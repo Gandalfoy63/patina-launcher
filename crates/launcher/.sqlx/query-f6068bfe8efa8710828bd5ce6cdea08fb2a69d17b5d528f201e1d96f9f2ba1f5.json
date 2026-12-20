@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE games SET\n                 description = coalesce(description, ?),\n                 developer = coalesce(developer, ?),\n                 publisher = coalesce(publisher, ?),\n                 release_year = coalesce(release_year, ?),\n                 genres = CASE WHEN genres = '[]' AND ? THEN ? ELSE genres END,\n                 tags = CASE WHEN tags = '[]' AND ? THEN ? ELSE tags END,\n                 updated_at = ?\n             WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 10
+    },
+    "nullable": []
+  },
+  "hash": "f6068bfe8efa8710828bd5ce6cdea08fb2a69d17b5d528f201e1d96f9f2ba1f5"
+}

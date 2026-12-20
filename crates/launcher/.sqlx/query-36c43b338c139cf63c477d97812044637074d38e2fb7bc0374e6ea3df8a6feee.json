@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT g.id AS \"id!\", s.external_id\n           FROM games g JOIN game_sources s ON s.game_id = g.id AND s.store = 'steam'\n           WHERE g.cover_path IS NULL OR g.hero_path IS NULL OR g.logo_path IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "external_id",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "external_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "36c43b338c139cf63c477d97812044637074d38e2fb7bc0374e6ea3df8a6feee"
+}

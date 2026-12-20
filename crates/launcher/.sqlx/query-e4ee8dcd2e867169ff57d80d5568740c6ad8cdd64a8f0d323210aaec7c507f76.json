@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO game_sources (game_id, store, external_id, is_installed, install_path, size_bytes,\n                 launch_kind, launch_target, launch_arguments, launch_working_directory,\n                 store_playtime_minutes, store_last_played, version, seen_at)\n             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)\n             ON CONFLICT (store, external_id) DO UPDATE SET\n                 is_installed = excluded.is_installed,\n                 install_path = excluded.install_path,\n                 size_bytes = excluded.size_bytes,\n                 launch_kind = excluded.launch_kind,\n                 launch_target = excluded.launch_target,\n                 launch_arguments = excluded.launch_arguments,\n                 launch_working_directory = excluded.launch_working_directory,\n                 store_playtime_minutes = max(game_sources.store_playtime_minutes, excluded.store_playtime_minutes),\n                 store_last_played = coalesce(excluded.store_last_played, game_sources.store_last_played),\n                 version = excluded.version,\n                 seen_at = excluded.seen_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 14
+    },
+    "nullable": []
+  },
+  "hash": "e4ee8dcd2e867169ff57d80d5568740c6ad8cdd64a8f0d323210aaec7c507f76"
+}

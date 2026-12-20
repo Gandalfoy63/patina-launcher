@@ -15,8 +15,39 @@ path = "src/main.rs"
 tauri-build.workspace = true
 
 [dependencies]
+patina-core.workspace = true
+patina-importers.workspace = true
+patina-search.workspace = true
+
 anyhow.workspace = true
-tauri.workspace = true
+dirs.workspace = true
+flate2.workspace = true
+fluent-bundle.workspace = true
+futures-util.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+sys-locale.workspace = true
+sysinfo.workspace = true
+tar.workspace = true
+tauri = { workspace = true, features = ["tray-icon", "protocol-asset", "image-png"] }
+tauri-plugin-autostart.workspace = true
+tauri-plugin-deep-link.workspace = true
+tauri-plugin-dialog.workspace = true
+tauri-plugin-opener.workspace = true
+tauri-plugin-single-instance = { workspace = true, features = ["deep-link"] }
+thiserror.workspace = true
+tokio = { workspace = true, features = ["process", "time", "fs", "sync"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+ts-rs.workspace = true
+unic-langid.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

@@ -1,6 +1,209 @@
 //! Patina launcher backend.
 
-/// Builds and runs the launcher window until the user quits.
-pub fn run() -> tauri::Result<()> {
-    tauri::Builder::default().run(tauri::generate_context!())
+pub mod commands;
+pub mod db;
+pub mod error;
+pub mod http;
+pub mod i18n;
+pub mod import;
+pub mod launch;
+pub mod library;
+pub mod model;
+pub mod protondb;
+pub mod runners;
+pub mod settings;
+pub mod shortcuts;
+pub mod state;
+pub mod system;
+pub mod tray;
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, RwLock};
+use std::time::Duration;
+
+use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
+use tauri_plugin_deep_link::DeepLinkExt;
+use tracing_subscriber::EnvFilter;
+
+use crate::state::{AppPaths, AppState};
+
+const DATABASE_FILE: &str = "patina.db";
+const LOG_FILTER_VARIABLE: &str = "PATINA_LOG";
+const MINIMIZED_FLAG: &str = "--minimized";
+const AUTO_SCAN_CHECK_INTERVAL: Duration = Duration::from_secs(60);
+
+/// Builds and runs the launcher until the user quits.
+pub fn run() -> anyhow::Result<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            EnvFilter::try_from_env(LOG_FILTER_VARIABLE).unwrap_or_else(|_| EnvFilter::new("info")),
+        )
+        .init();
+
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(
+            |app, _arguments, _cwd| tray::show_main_window(app),
+        ))
+        .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .args([MINIMIZED_FLAG])
+                .build(),
+        )
+        .setup(|app| {
+            setup(app.handle())?;
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let state = window.state::<AppState>();
+                if state.close_to_tray.load(Ordering::Relaxed) {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::get_bootstrap,
+            commands::update_settings,
+            commands::list_games,
+            commands::get_game,
+            commands::search_games,
+            commands::import_library,
+            commands::list_library_folders,
+            commands::add_library_folder,
+            commands::remove_library_folder,
+            commands::launch_game,
+            commands::stop_game,
+            commands::save_launch_options,
+            commands::list_runners,
+            commands::install_proton_ge,
+            commands::get_protondb,
+            commands::create_shortcut,
+            commands::scan_system,
+            commands::complete_onboarding,
+            commands::create_profile,
+            commands::rename_profile,
+            commands::switch_profile,
+            commands::delete_profile,
+        ])
+        .build(tauri::generate_context!())?;
+
+    app.run(|_app, event| {
+        if let RunEvent::ExitRequested { .. } = event {
+            tracing::info!("Patina is closing");
+        }
+    });
+    Ok(())
+}
+
+fn setup(app: &AppHandle) -> anyhow::Result<()> {
+    let paths = AppPaths::new(app.path().app_data_dir()?);
+    paths.create_all()?;
+
+    let pool = tauri::async_runtime::block_on(db::open(&paths.data_dir.join(DATABASE_FILE)))?;
+    let profile_id = tauri::async_runtime::block_on(db::ensure_active_profile(&pool))?;
+    let settings = tauri::async_runtime::block_on(db::load_settings(&pool))?;
+
+    app.manage(AppState {
+        pool,
+        search: patina_search::SearchIndex::new()?,
+        http: state::http_client(),
+        paths,
+        profile_id: RwLock::new(profile_id),
+        running: Mutex::new(HashMap::new()),
+        close_to_tray: AtomicBool::new(settings.close_to_tray),
+        import_lock: tokio::sync::Mutex::new(()),
+    });
+
+    if std::env::args().any(|argument| argument == MINIMIZED_FLAG)
+        && let Some(window) = app.get_webview_window("main")
+    {
+        let _ = window.hide();
+    }
+    commands::apply_autostart(app, settings.start_with_os);
+    register_deep_links(app);
+
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) = allow_library_artwork(&handle).await {
+            tracing::warn!(?error, "could not allow library folders for artwork");
+        }
+        if let Err(error) = import::reindex(&handle.state::<AppState>()).await {
+            tracing::warn!(?error, "could not build the search index");
+        }
+        if let Err(error) = tray::install(&handle).await {
+            tracing::warn!(?error, "could not create the tray icon");
+        }
+        auto_scan_loop(handle, settings.is_onboarded).await;
+    });
+    Ok(())
+}
+
+async fn allow_library_artwork(app: &AppHandle) -> error::CommandResult<()> {
+    let state = app.state::<AppState>();
+    let folders = sqlx::query_scalar!("SELECT path FROM library_folders")
+        .fetch_all(&state.pool)
+        .await?;
+    for folder in folders {
+        import::allow_artwork_folder(app, std::path::Path::new(&folder));
+    }
+    Ok(())
+}
+
+/// Imports at startup, then again every `auto_scan_minutes` while enabled.
+async fn auto_scan_loop(app: AppHandle, is_onboarded: bool) {
+    let mut last_scan: Option<tokio::time::Instant> = None;
+    let mut should_scan_now = is_onboarded;
+    loop {
+        let settings = db::load_settings(&app.state::<AppState>().pool)
+            .await
+            .unwrap_or_default();
+        let interval = Duration::from_secs(u64::from(settings.auto_scan_minutes) * 60);
+        let is_due = last_scan.is_none_or(|last| last.elapsed() >= interval);
+        if settings.is_onboarded && (should_scan_now || settings.auto_scan && is_due) {
+            if let Err(error) = import::import_all(&app).await {
+                tracing::warn!(?error, "automatic library scan failed");
+            }
+            let _ = tray::refresh(&app).await;
+            last_scan = Some(tokio::time::Instant::now());
+            should_scan_now = false;
+        }
+        tokio::time::sleep(AUTO_SCAN_CHECK_INTERVAL).await;
+    }
+}
+
+fn register_deep_links(app: &AppHandle) {
+    #[cfg(any(windows, target_os = "linux"))]
+    if let Err(error) = app.deep_link().register_all() {
+        tracing::warn!(%error, "could not register the patina:// link handler");
+    }
+
+    let handle = app.clone();
+    app.deep_link().on_open_url(move |event| {
+        for url in event.urls() {
+            open_launch_link(&handle, url.as_str());
+        }
+    });
+    if let Ok(Some(urls)) = app.deep_link().get_current() {
+        for url in urls {
+            open_launch_link(app, url.as_str());
+        }
+    }
+}
+
+fn open_launch_link(app: &AppHandle, url: &str) {
+    let Some(game_id) = shortcuts::game_id_from_url(url) else {
+        return;
+    };
+    let app = app.clone();
+    let game_id = game_id.to_owned();
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) = launch::launch_game(&app, &game_id).await {
+            tracing::warn!(?error, "could not launch a game from a link");
+        }
+    });
 }

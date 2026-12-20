@@ -8,7 +8,9 @@ use std::sync::Mutex;
 
 use tantivy::collector::TopDocs;
 use tantivy::query::{BooleanQuery, BoostQuery, FuzzyTermQuery, Occur, Query, TermQuery};
-use tantivy::schema::{Field, IndexRecordOption, STORED, STRING, Schema, TEXT, TantivyDocument, Value};
+use tantivy::schema::{
+    Field, IndexRecordOption, STORED, STRING, Schema, TEXT, TantivyDocument, Value,
+};
 use tantivy::tokenizer::TokenStream;
 use tantivy::{Index, IndexReader, IndexWriter, ReloadPolicy, Term, doc};
 
@@ -54,7 +56,10 @@ impl SearchIndex {
         let keywords = schema.add_text_field("keywords", TEXT);
         let index = Index::create_in_ram(schema.build());
         let writer = index.writer(WRITER_MEMORY_BYTES)?;
-        let reader = index.reader_builder().reload_policy(ReloadPolicy::Manual).try_into()?;
+        let reader = index
+            .reader_builder()
+            .reload_policy(ReloadPolicy::Manual)
+            .try_into()?;
         Ok(Self {
             index,
             reader,
@@ -67,7 +72,10 @@ impl SearchIndex {
 
     /// Replaces the whole index with `documents`.
     pub fn replace_all(&self, documents: &[SearchDocument]) -> Result<(), SearchError> {
-        let mut writer = self.writer.lock().expect("search writer lock is never poisoned");
+        let mut writer = self
+            .writer
+            .lock()
+            .expect("search writer lock is never poisoned");
         writer.delete_all_documents()?;
         for document in documents {
             writer.add_document(doc!(
@@ -103,7 +111,10 @@ impl SearchIndex {
         for (score, address) in top {
             let document: TantivyDocument = searcher.doc(address)?;
             if let Some(id) = document.get_first(self.id).and_then(|value| value.as_str()) {
-                hits.push(SearchHit { id: id.to_owned(), score });
+                hits.push(SearchHit {
+                    id: id.to_owned(),
+                    score,
+                });
             }
         }
         Ok(hits)
@@ -119,7 +130,10 @@ impl SearchIndex {
         for (field, boost) in [(self.title, TITLE_BOOST), (self.keywords, 1.0)] {
             let term = Term::from_field_text(field, word);
             let exact = TermQuery::new(term.clone(), IndexRecordOption::WithFreqs);
-            alternatives.push((Occur::Should, Box::new(BoostQuery::new(Box::new(exact), boost * EXACT_BOOST))));
+            alternatives.push((
+                Occur::Should,
+                Box::new(BoostQuery::new(Box::new(exact), boost * EXACT_BOOST)),
+            ));
             let fuzzy: Box<dyn Query> = if is_last {
                 Box::new(FuzzyTermQuery::new_prefix(term, distance, true))
             } else {
@@ -150,7 +164,11 @@ mod tests {
     fn index() -> SearchIndex {
         let index = SearchIndex::new().expect("index");
         let documents = [
-            ("1", "The Legend of Zelda: Breath of the Wild", "switch nintendo adventure"),
+            (
+                "1",
+                "The Legend of Zelda: Breath of the Wild",
+                "switch nintendo adventure",
+            ),
             ("2", "Hades", "pc steam roguelike action"),
             ("3", "Hollow Knight", "pc steam metroidvania"),
             ("4", "Portal 2", "pc steam puzzle"),
@@ -166,7 +184,12 @@ mod tests {
     }
 
     fn ids(index: &SearchIndex, query: &str) -> Vec<String> {
-        index.search(query, 10).expect("search").into_iter().map(|hit| hit.id).collect()
+        index
+            .search(query, 10)
+            .expect("search")
+            .into_iter()
+            .map(|hit| hit.id)
+            .collect()
     }
 
     #[test]

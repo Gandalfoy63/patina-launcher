@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT arguments, environment, runner, working_directory, emulator_id, preferred_source_id\n         FROM launch_options WHERE game_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "arguments",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "launch_options",
+            "name": "arguments"
+          }
+        }
+      },
+      {
+        "name": "environment",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "launch_options",
+            "name": "environment"
+          }
+        }
+      },
+      {
+        "name": "runner",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "launch_options",
+            "name": "runner"
+          }
+        }
+      },
+      {
+        "name": "working_directory",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "launch_options",
+            "name": "working_directory"
+          }
+        }
+      },
+      {
+        "name": "emulator_id",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "launch_options",
+            "name": "emulator_id"
+          }
+        }
+      },
+      {
+        "name": "preferred_source_id",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "launch_options",
+            "name": "preferred_source_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "38a5ae8110c9093b9655744d7f12484e32fe909f9d0b8e8960d20a3073448c17"
+}

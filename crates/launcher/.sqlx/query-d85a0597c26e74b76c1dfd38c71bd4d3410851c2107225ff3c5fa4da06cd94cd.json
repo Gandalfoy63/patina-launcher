@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT store, install_path, launch_kind, launch_target, launch_arguments, launch_working_directory\n         FROM game_sources\n         WHERE game_id = ? AND is_installed = 1 AND launch_kind IS NOT NULL\n         ORDER BY id = ? DESC, store = 'manual' DESC, id\n         LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "store",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "store"
+          }
+        }
+      },
+      {
+        "name": "install_path",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "install_path"
+          }
+        }
+      },
+      {
+        "name": "launch_kind",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "launch_kind"
+          }
+        }
+      },
+      {
+        "name": "launch_target",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "launch_target"
+          }
+        }
+      },
+      {
+        "name": "launch_arguments",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "launch_arguments"
+          }
+        }
+      },
+      {
+        "name": "launch_working_directory",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "launch_working_directory"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "d85a0597c26e74b76c1dfd38c71bd4d3410851c2107225ff3c5fa4da06cd94cd"
+}

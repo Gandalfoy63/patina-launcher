@@ -1,0 +1,312 @@
+//! Launching games and recording play sessions.
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use patina_core::game::Runner;
+use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System, UpdateKind};
+use tauri::{AppHandle, Emitter, Manager};
+use tauri_plugin_opener::OpenerExt;
+
+use crate::db::now_seconds;
+use crate::error::{CommandError, CommandResult, ErrorCode};
+use crate::library;
+use crate::model::{LaunchOptions, SessionEvent};
+use crate::runners::{self, WindowsLaunch};
+use crate::state::{AppState, RunningGame};
+
+pub const SESSION_EVENT: &str = "session";
+/// Sessions shorter than this are crashes or misclicks, not play.
+const MIN_SESSION_SECONDS: i64 = 30;
+const PROCESS_POLL_INTERVAL: Duration = Duration::from_secs(5);
+/// How long a store client may take to start the game.
+const STORE_START_GRACE: Duration = Duration::from_secs(180);
+
+struct SourceRow {
+    store: String,
+    install_path: Option<String>,
+    launch_kind: Option<String>,
+    launch_target: Option<String>,
+    launch_arguments: String,
+    launch_working_directory: Option<String>,
+}
+
+enum Tracking {
+    Child(tokio::process::Child),
+    Folder(PathBuf),
+}
+
+pub async fn launch_game(app: &AppHandle, game_id: &str) -> CommandResult<()> {
+    let state = app.state::<AppState>();
+    if state.is_running(game_id) {
+        return Err(CommandError::new(
+            ErrorCode::AlreadyRunning,
+            "the game is already running",
+        ));
+    }
+    let options = library::load_launch_options(&state.pool, game_id).await?;
+    let source = pick_source(&state, game_id, &options).await?;
+    let kind = source.launch_kind.as_deref().unwrap_or_default();
+    let target = source
+        .launch_target
+        .clone()
+        .ok_or_else(|| CommandError::new(ErrorCode::NotInstalled, "no launch target"))?;
+
+    let tracking = match kind {
+        "uri" => {
+            app.opener()
+                .open_url(&target, None::<&str>)
+                .map_err(|error| CommandError::new(ErrorCode::LaunchFailed, error.to_string()))?;
+            match source.install_path.as_deref() {
+                Some(path) => Tracking::Folder(PathBuf::from(path)),
+                None => return Ok(()),
+            }
+        }
+        "executable" => {
+            let manifest_arguments: Vec<String> =
+                serde_json::from_str(&source.launch_arguments).unwrap_or_default();
+            let arguments = if options.arguments.is_empty() {
+                manifest_arguments
+            } else {
+                options.arguments.clone()
+            };
+            let working_directory = options
+                .working_directory
+                .clone()
+                .or(source.launch_working_directory.clone())
+                .map(PathBuf::from)
+                .or_else(|| Path::new(&target).parent().map(Path::to_path_buf));
+            let command = build_executable_command(
+                &state,
+                game_id,
+                Path::new(&target),
+                &arguments,
+                &options,
+            )?;
+            let mut command = tokio::process::Command::from(command);
+            command.envs(&options.environment);
+            if let Some(directory) = working_directory {
+                command.current_dir(directory);
+            }
+            let child = command
+                .spawn()
+                .map_err(|error| CommandError::new(ErrorCode::LaunchFailed, error.to_string()))?;
+            Tracking::Child(child)
+        }
+        "rom" => {
+            return Err(CommandError::new(
+                ErrorCode::EmulatorMissing,
+                "no emulator is set up for this platform",
+            ));
+        }
+        _ => {
+            return Err(CommandError::new(
+                ErrorCode::NotInstalled,
+                format!("store {} has no launch target", source.store),
+            ));
+        }
+    };
+
+    let started_at = now_seconds();
+    let process_id = match &tracking {
+        Tracking::Child(child) => child.id(),
+        Tracking::Folder(_) => None,
+    };
+    state
+        .running
+        .lock()
+        .expect("running lock is never poisoned")
+        .insert(
+            game_id.to_owned(),
+            RunningGame {
+                started_at,
+                process_id,
+            },
+        );
+    let _ = app.emit(
+        SESSION_EVENT,
+        SessionEvent::Started {
+            game_id: game_id.to_owned(),
+        },
+    );
+
+    let app = app.clone();
+    let game_id = game_id.to_owned();
+    tauri::async_runtime::spawn(async move {
+        let played_from = match tracking {
+            Tracking::Child(mut child) => {
+                if let Err(error) = child.wait().await {
+                    tracing::warn!(%error, "lost track of a game process");
+                }
+                Some(started_at)
+            }
+            Tracking::Folder(folder) => watch_folder_processes(folder).await,
+        };
+        finish_session(&app, &game_id, played_from).await;
+    });
+    Ok(())
+}
+
+async fn pick_source(
+    state: &AppState,
+    game_id: &str,
+    options: &LaunchOptions,
+) -> CommandResult<SourceRow> {
+    let preferred = options.preferred_source_id.unwrap_or(-1);
+    sqlx::query_as!(
+        SourceRow,
+        "SELECT store, install_path, launch_kind, launch_target, launch_arguments, launch_working_directory
+         FROM game_sources
+         WHERE game_id = ? AND is_installed = 1 AND launch_kind IS NOT NULL
+         ORDER BY id = ? DESC, store = 'manual' DESC, id
+         LIMIT 1",
+        game_id,
+        preferred
+    )
+    .fetch_optional(&state.pool)
+    .await?
+    .ok_or_else(|| CommandError::new(ErrorCode::NotInstalled, "no installed copy"))
+}
+
+fn build_executable_command(
+    state: &AppState,
+    game_id: &str,
+    executable: &Path,
+    arguments: &[String],
+    options: &LaunchOptions,
+) -> CommandResult<std::process::Command> {
+    let is_windows_executable = executable
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("exe"));
+    if cfg!(windows) || !is_windows_executable || options.runner == Some(Runner::Native) {
+        let mut command = std::process::Command::new(executable);
+        command.args(arguments);
+        return Ok(command);
+    }
+
+    let steam = patina_importers::steam::SteamSource::detect();
+    let libraries = steam
+        .as_ref()
+        .and_then(|steam| steam.library_paths().ok())
+        .unwrap_or_default();
+    let protons = runners::find_proton_builds(
+        steam.as_ref().map(|steam| steam.root()),
+        &libraries,
+        &state.paths.runners_dir,
+    );
+    let runner = match &options.runner {
+        Some(Runner::Proton { version }) => {
+            protons.into_iter().find(|build| &build.name == version)
+        }
+        Some(Runner::Wine) => runners::find_wine(),
+        Some(Runner::Native) => None,
+        None => protons.into_iter().next().or_else(runners::find_wine),
+    }
+    .ok_or_else(|| {
+        CommandError::new(
+            ErrorCode::RunnerMissing,
+            "install Proton or Wine to run Windows games",
+        )
+    })?;
+
+    runners::windows_command(
+        &runner,
+        &WindowsLaunch {
+            executable,
+            arguments,
+            prefix: &state.paths.prefixes_dir.join(game_id),
+            steam_root: steam.as_ref().map(|steam| steam.root()),
+        },
+    )
+}
+
+/// Waits for a process from `folder` to appear, then for all of them to end.
+/// Returns when the first one was seen, or `None` if none ever started.
+async fn watch_folder_processes(folder: PathBuf) -> Option<i64> {
+    let folder = folder.canonicalize().unwrap_or(folder);
+    let refresh = ProcessRefreshKind::nothing()
+        .with_exe(UpdateKind::OnlyIfNotSet)
+        .with_cmd(UpdateKind::OnlyIfNotSet)
+        .with_cwd(UpdateKind::OnlyIfNotSet);
+    let mut system =
+        match System::new_with_specifics(RefreshKind::nothing().with_processes(refresh)) {
+            Ok(system) => system,
+            Err(error) => {
+                tracing::warn!(%error, "cannot watch processes, playtime is not recorded");
+                return None;
+            }
+        };
+    let deadline = tokio::time::Instant::now() + STORE_START_GRACE;
+    let mut first_seen: Option<i64> = None;
+
+    loop {
+        tokio::time::sleep(PROCESS_POLL_INTERVAL).await;
+        system.refresh_processes_specifics(ProcessesToUpdate::All, true, refresh);
+        let is_alive = system.processes().values().any(|process| {
+            process.exe().is_some_and(|exe| exe.starts_with(&folder))
+                || process.cwd().is_some_and(|cwd| cwd.starts_with(&folder))
+                || process
+                    .cmd()
+                    .iter()
+                    .any(|argument| Path::new(argument).starts_with(&folder))
+        });
+        match (is_alive, first_seen) {
+            (true, None) => first_seen = Some(now_seconds()),
+            (false, Some(_)) => return first_seen,
+            (false, None) if tokio::time::Instant::now() > deadline => return None,
+            _ => {}
+        }
+    }
+}
+
+async fn finish_session(app: &AppHandle, game_id: &str, played_from: Option<i64>) {
+    let state = app.state::<AppState>();
+    state
+        .running
+        .lock()
+        .expect("running lock is never poisoned")
+        .remove(game_id);
+    let ended_at = now_seconds();
+    let duration = played_from.map(|started| ended_at - started).unwrap_or(0);
+
+    if let Some(started) = played_from
+        && duration >= MIN_SESSION_SECONDS
+        && let Err(error) =
+            library::record_session(&state.pool, game_id, &state.profile_id(), started, ended_at)
+                .await
+    {
+        tracing::error!(?error, "could not record a play session");
+    }
+    let _ = app.emit(
+        SESSION_EVENT,
+        SessionEvent::Stopped {
+            game_id: game_id.to_owned(),
+            duration_seconds: i32::try_from(duration).unwrap_or(i32::MAX),
+        },
+    );
+}
+
+/// Ends a game Patina started directly. Store-launched games are closed in the game.
+pub fn stop_game(state: &AppState, game_id: &str) -> CommandResult<()> {
+    let process_id = state
+        .running
+        .lock()
+        .expect("running lock is never poisoned")
+        .get(game_id)
+        .and_then(|running| running.process_id)
+        .ok_or_else(|| {
+            CommandError::new(
+                ErrorCode::InvalidInput,
+                "this game was not started by Patina",
+            )
+        })?;
+    let system = System::new_with_specifics(
+        RefreshKind::nothing().with_processes(ProcessRefreshKind::nothing()),
+    )
+    .map_err(|error| CommandError::new(ErrorCode::Internal, error.to_string()))?;
+    let process = system
+        .process(sysinfo::Pid::from_u32(process_id))
+        .ok_or_else(|| CommandError::not_found("game process"))?;
+    process.kill();
+    Ok(())
+}

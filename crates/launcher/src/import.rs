@@ -1,0 +1,223 @@
+//! Runs every library source, merges the results, copies artwork into the
+//! launcher data folder, and fetches missing Steam artwork in the background.
+
+use std::path::{Path, PathBuf};
+
+use patina_core::game::Store;
+use patina_core::manifest::{COVER_FILE, HERO_FILE, LOGO_FILE};
+use patina_importers::library_folder::LibraryFolderSource;
+use patina_importers::steam::SteamSource;
+use patina_importers::{Artwork, ImportedGame, LibrarySource};
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::error::CommandResult;
+use crate::library::{self, MergeOutcome};
+use crate::model::{ImportReport, SourceReport};
+use crate::state::{AppPaths, AppState};
+
+pub const LIBRARY_CHANGED_EVENT: &str = "library-changed";
+const HEADER_FILE: &str = "header.jpg";
+const MAX_ARTWORK_BYTES: u64 = 20 * 1024 * 1024;
+const STEAM_CDN: &str = "https://shared.steamstatic.com/store_item_assets/steam/apps";
+
+pub async fn import_all(app: &AppHandle) -> CommandResult<ImportReport> {
+    let state = app.state::<AppState>();
+    let _guard = state.import_lock.lock().await;
+    let mut report = ImportReport::default();
+
+    let steam = tokio::task::spawn_blocking(|| {
+        SteamSource::detect().map(|steam| (steam.root().display().to_string(), steam.scan()))
+    })
+    .await?;
+    if let Some((location, scan)) = steam {
+        import_source(&state, &mut report, Store::Steam, location, None, scan).await?;
+    }
+
+    let folders = sqlx::query_scalar!("SELECT path FROM library_folders ORDER BY id")
+        .fetch_all(&state.pool)
+        .await?;
+    for folder in folders {
+        let root = PathBuf::from(&folder);
+        allow_artwork_folder(app, &root);
+        let source = LibraryFolderSource::new(root.clone());
+        let scan = tokio::task::spawn_blocking(move || source.scan()).await?;
+        import_source(
+            &state,
+            &mut report,
+            Store::Manual,
+            folder,
+            Some(&root),
+            scan,
+        )
+        .await?;
+    }
+
+    reindex(&state).await?;
+    let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
+
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) = fetch_missing_steam_artwork(&app).await {
+            tracing::warn!(%error, "could not fetch Steam artwork");
+        }
+    });
+    Ok(report)
+}
+
+async fn import_source(
+    state: &AppState,
+    report: &mut ImportReport,
+    store: Store,
+    location: String,
+    scope: Option<&Path>,
+    scan: Result<Vec<ImportedGame>, patina_importers::ImportError>,
+) -> CommandResult<()> {
+    let games = match scan {
+        Ok(games) => games,
+        Err(error) => {
+            tracing::warn!(%error, ?store, "a library source failed");
+            report.sources.push(SourceReport {
+                store,
+                location,
+                game_count: 0,
+                error: Some(error.to_string()),
+            });
+            return Ok(());
+        }
+    };
+    let MergeOutcome {
+        added,
+        updated,
+        game_ids,
+    } = library::merge_scan(&state.pool, store, scope, &games).await?;
+    report.added += added;
+    report.updated += updated;
+    report.sources.push(SourceReport {
+        store,
+        location,
+        game_count: i32::try_from(games.len()).unwrap_or(i32::MAX),
+        error: None,
+    });
+
+    for (game, game_id) in games.iter().zip(game_ids) {
+        let artwork = if store == Store::Manual {
+            game.artwork.clone()
+        } else {
+            let paths = state.paths.clone();
+            let source = game.artwork.clone();
+            let id = game_id.clone();
+            tokio::task::spawn_blocking(move || copy_artwork(&paths, &id, &source)).await?
+        };
+        library::fill_artwork(
+            &state.pool,
+            &game_id,
+            path_string(artwork.cover),
+            path_string(artwork.hero),
+            path_string(artwork.logo),
+            path_string(artwork.header),
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+/// Copies store-cached artwork into the game's `.patina` folder in the
+/// launcher data folder, so it survives the store clearing its cache.
+fn copy_artwork(paths: &AppPaths, game_id: &str, source: &Artwork) -> Artwork {
+    let target_dir = paths.game_metadata_dir(game_id);
+    if let Err(error) = std::fs::create_dir_all(&target_dir) {
+        tracing::warn!(%error, "could not create a game metadata folder");
+        return Artwork::default();
+    }
+    let copy = |from: &Option<PathBuf>, file_name: &str| -> Option<PathBuf> {
+        let target = target_dir.join(file_name);
+        if target.is_file() {
+            return Some(target);
+        }
+        let from = from.as_ref()?;
+        match std::fs::copy(from, &target) {
+            Ok(_) => Some(target),
+            Err(error) => {
+                tracing::warn!(%error, "could not copy artwork");
+                None
+            }
+        }
+    };
+    Artwork {
+        cover: copy(&source.cover, COVER_FILE),
+        hero: copy(&source.hero, HERO_FILE),
+        logo: copy(&source.logo, LOGO_FILE),
+        header: copy(&source.header, HEADER_FILE),
+    }
+}
+
+/// Downloads cover, hero, logo and header from the Steam CDN for Steam games
+/// that have no local artwork. Public files: no key is needed.
+async fn fetch_missing_steam_artwork(app: &AppHandle) -> CommandResult<()> {
+    let state = app.state::<AppState>();
+    let missing = sqlx::query!(
+        r#"SELECT g.id AS "id!", s.external_id
+           FROM games g JOIN game_sources s ON s.game_id = g.id AND s.store = 'steam'
+           WHERE g.cover_path IS NULL OR g.hero_path IS NULL OR g.logo_path IS NULL"#
+    )
+    .fetch_all(&state.pool)
+    .await?;
+
+    let mut changed = false;
+    for game in missing {
+        let Ok(app_id) = game.external_id.parse::<u32>() else {
+            continue;
+        };
+        let target_dir = state.paths.game_metadata_dir(&game.id);
+        let fetch = async |remote: &str, file_name: &str| -> Option<String> {
+            let target = target_dir.join(file_name);
+            if target.is_file() {
+                return Some(target.display().to_string());
+            }
+            let url = format!("{STEAM_CDN}/{app_id}/{remote}");
+            match crate::http::download_to(&state.http, &url, &target, MAX_ARTWORK_BYTES, |_, _| {})
+                .await
+            {
+                Ok(true) => Some(target.display().to_string()),
+                Ok(false) => None,
+                Err(error) => {
+                    tracing::debug!(?error, "artwork download failed");
+                    None
+                }
+            }
+        };
+        let cover = fetch("library_600x900_2x.jpg", COVER_FILE).await;
+        let cover = match cover {
+            Some(cover) => Some(cover),
+            None => fetch("library_600x900.jpg", COVER_FILE).await,
+        };
+        let hero = fetch("library_hero.jpg", HERO_FILE).await;
+        let logo = fetch("logo.png", LOGO_FILE).await;
+        let header = fetch("header.jpg", HEADER_FILE).await;
+        changed |= cover.is_some() || hero.is_some() || logo.is_some();
+        library::fill_artwork(&state.pool, &game.id, cover, hero, logo, header).await?;
+    }
+    if changed {
+        let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
+    }
+    Ok(())
+}
+
+pub async fn reindex(state: &AppState) -> CommandResult<()> {
+    let documents = library::search_documents(&state.pool).await?;
+    if let Err(error) = state.search.replace_all(&documents) {
+        tracing::error!(%error, "could not rebuild the search index");
+    }
+    Ok(())
+}
+
+/// Lets the webview load artwork from a library folder's `.patina` folders.
+pub fn allow_artwork_folder(app: &AppHandle, folder: &Path) {
+    if let Err(error) = app.asset_protocol_scope().allow_directory(folder, true) {
+        tracing::warn!(%error, "could not allow a library folder for artwork");
+    }
+}
+
+fn path_string(path: Option<PathBuf>) -> Option<String> {
+    path.map(|path| path.display().to_string())
+}

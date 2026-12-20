@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO launch_options (game_id, arguments, environment, runner, working_directory, emulator_id, preferred_source_id)\n         VALUES (?, ?, ?, ?, ?, ?, ?)\n         ON CONFLICT (game_id) DO UPDATE SET\n             arguments = excluded.arguments, environment = excluded.environment, runner = excluded.runner,\n             working_directory = excluded.working_directory, emulator_id = excluded.emulator_id,\n             preferred_source_id = excluded.preferred_source_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "1a3227fab27709eb33a2b2e2c3f1e48a254eec7358e2b2c938d4ef474a2252c8"
+}

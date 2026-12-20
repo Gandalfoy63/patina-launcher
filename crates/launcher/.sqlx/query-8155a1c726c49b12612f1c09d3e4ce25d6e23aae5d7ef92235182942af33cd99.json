@@ -1,0 +1,171 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT\n             g.id AS \"id!\", g.title, g.sort_title, g.platform, g.cover_path, g.hero_path, g.added_at,\n             g.genres, g.release_year AS \"release_year: i32\",\n             (SELECT group_concat(DISTINCT s.store) FROM game_sources s WHERE s.game_id = g.id) AS \"stores: String\",\n             (SELECT max(s.is_installed) FROM game_sources s WHERE s.game_id = g.id) AS \"is_installed: bool\",\n             (SELECT max(s.store_playtime_minutes) FROM game_sources s WHERE s.game_id = g.id) AS \"store_minutes: i64\",\n             (SELECT max(s.store_last_played) FROM game_sources s WHERE s.game_id = g.id) AS \"store_last_played: i64\",\n             (SELECT sum(s.size_bytes) FROM game_sources s WHERE s.game_id = g.id AND s.is_installed = 1) AS \"size_bytes: i64\",\n             (SELECT sum(p.duration_seconds) FROM play_sessions p WHERE p.game_id = g.id AND p.profile_id = ?1) AS \"session_seconds: i64\",\n             (SELECT max(p.ended_at) FROM play_sessions p WHERE p.game_id = g.id AND p.profile_id = ?1) AS \"session_last_played: i64\"\n           FROM games g\n           ORDER BY g.sort_title",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "title",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "sort_title",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "sort_title"
+          }
+        }
+      },
+      {
+        "name": "platform",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "platform"
+          }
+        }
+      },
+      {
+        "name": "cover_path",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "cover_path"
+          }
+        }
+      },
+      {
+        "name": "hero_path",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "hero_path"
+          }
+        }
+      },
+      {
+        "name": "added_at",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "added_at"
+          }
+        }
+      },
+      {
+        "name": "genres",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "genres"
+          }
+        }
+      },
+      {
+        "name": "release_year: i32",
+        "ordinal": 8,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "release_year"
+          }
+        }
+      },
+      {
+        "name": "stores: String",
+        "ordinal": 9,
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "name": "is_installed: bool",
+        "ordinal": 10,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "store_minutes: i64",
+        "ordinal": 11,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "store_last_played: i64",
+        "ordinal": 12,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "size_bytes: i64",
+        "ordinal": 13,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "session_seconds: i64",
+        "ordinal": 14,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "session_last_played: i64",
+        "ordinal": 15,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "8155a1c726c49b12612f1c09d3e4ce25d6e23aae5d7ef92235182942af33cd99"
+}
