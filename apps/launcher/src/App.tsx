@@ -11,6 +11,7 @@ import { Home } from "./screens/Home";
 import { Library } from "./screens/Library";
 import { Onboarding } from "./screens/Onboarding";
 import { Settings } from "./screens/Settings";
+import { LibraryLayout } from "./shell/LibraryLayout";
 import { Shell } from "./shell/Shell";
 
 const queryClient = new QueryClient({
@@ -26,8 +27,13 @@ const router = createHashRouter([
     errorElement: <RouteError />,
     children: [
       { index: true, element: <Home /> },
-      { path: "library", element: <Library /> },
-      { path: "game/:gameId", element: <GamePage /> },
+      {
+        element: <LibraryLayout />,
+        children: [
+          { path: "library", element: <Library /> },
+          { path: "game/:gameId", element: <GamePage /> },
+        ],
+      },
       { path: "downloads", element: <Downloads /> },
       { path: "settings", element: <Settings /> },
     ],

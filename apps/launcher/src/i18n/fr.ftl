@@ -7,6 +7,10 @@ nav-downloads = Téléchargements
 nav-settings = Paramètres
 search-label = Rechercher dans la bibliothèque
 search-placeholder = Rechercher dans la bibliothèque
+search-see-all = { $count ->
+    [one] Voir le résultat pour « { $query } »
+   *[other] Voir les { $count } résultats pour « { $query } »
+}
 search-results = Résultats de recherche
 search-no-results = Aucun jeu ne correspond à « { $query } »
 action-scan = Analyser la bibliothèque
@@ -47,6 +51,12 @@ action-scan-now = Analyser maintenant
 
 ## Library
 
+library-list-label = Liste des jeux
+library-filter-label = Filtrer les jeux par nom
+library-filter-placeholder = Filtrer par nom
+library-list-heading = Tous les jeux ({ $count })
+library-list-empty = Aucun jeu ne porte ce nom
+library-query = Résultats pour « { $query } »
 library-title = Bibliothèque
 library-count = { $count ->
     [one] { $count } jeu
@@ -99,7 +109,6 @@ game-publisher = Éditeur
 game-released = Sortie
 game-size = Taille
 game-added = Ajouté
-section-stats = Vos statistiques
 section-about = À propos
 section-sources = Sources
 section-launch-options = Options de lancement
@@ -108,7 +117,6 @@ stat-last-played = Dernière partie
 stat-sessions = Sessions
 stat-average-session = Session moyenne
 stat-first-played = Première partie
-stat-none = Aucune
 source-version = Version { $version }
 launch-arguments = Arguments
 launch-arguments-help = Séparés par des espaces. Mettez entre guillemets les valeurs qui en contiennent.

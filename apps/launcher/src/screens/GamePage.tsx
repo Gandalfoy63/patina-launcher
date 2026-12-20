@@ -2,9 +2,21 @@ import type { GameDetail } from "@patina/bindings/GameDetail";
 import { Badge, Button, cx, EmptyState, Skeleton } from "@patina/ui";
 import { useQuery } from "@tanstack/react-query";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { ArrowLeft, CircleCheck, FolderOpen, Link2, Play, SearchX, Square } from "lucide-react";
+import {
+  ArrowLeft,
+  CircleCheck,
+  Clock,
+  FolderOpen,
+  Hourglass,
+  Link2,
+  type LucideIcon,
+  Play,
+  SearchX,
+  Square,
+} from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
+import { BrandMark, PlatformIcon, RUNNER_MARKS, StoreIcon } from "../components/BrandIcon";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes, formatDate, formatPlaytime, formatRelativeTime } from "../lib/format";
@@ -49,7 +61,7 @@ function GameView({ game }: { game: GameDetail }) {
   const navigate = useNavigate();
   const bootstrap = useBootstrap();
   const { summary, stats } = game;
-  const hero = fileUrl(summary.hero_path ?? game.header_path);
+  const hero = fileUrl(summary.hero_path ?? summary.header_path);
   const logo = fileUrl(game.logo_path);
   const isLinux = bootstrap.data?.platform === "linux";
   const isSteam = summary.stores.includes("steam");
@@ -61,8 +73,8 @@ function GameView({ game }: { game: GameDetail }) {
     <article>
       <header
         className={cx(
-          "relative flex items-end overflow-hidden border-border border-b bg-surface",
-          hero && "min-h-80",
+          "relative flex items-end overflow-hidden bg-surface",
+          hero ? "min-h-96" : "min-h-40",
         )}
       >
         {hero && (
@@ -76,18 +88,16 @@ function GameView({ game }: { game: GameDetail }) {
         {/* The only gradient allowed: a scrim so text stays readable over art. */}
         {hero && (
           <div
-            className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/70 to-canvas/10"
+            className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/40 to-transparent"
             aria-hidden
           />
         )}
-        <div
-          className={cx("relative flex w-full flex-col gap-5 px-8 pb-8", hero ? "pt-16" : "pt-8")}
-        >
+        <div className="relative flex w-full flex-col gap-4 px-8 pt-6 pb-6">
           <Button
             variant="ghost"
             size="sm"
             icon={ArrowLeft}
-            className="self-start"
+            className="absolute top-4 left-6"
             onClick={() => navigate(-1)}
           >
             {t("action-back")}
@@ -96,58 +106,51 @@ function GameView({ game }: { game: GameDetail }) {
             <img
               src={logo}
               alt={summary.title}
-              className="max-h-28 max-w-md self-start object-contain object-left"
+              className="mt-12 max-h-32 max-w-md self-start object-contain object-left"
             />
           ) : (
-            <h1 className="font-semibold text-4xl text-fg">{summary.title}</h1>
+            <h1 className="mt-12 font-semibold text-4xl text-fg">{summary.title}</h1>
           )}
-          <div className="flex flex-wrap items-center gap-3">
-            <PlayButton game={game} />
-            <Badge>{platformLabel(t, summary.platform)}</Badge>
-            {summary.stores.map((store) => (
-              <Badge key={store}>{storeLabel(t, store)}</Badge>
-            ))}
-            {summary.is_installed && (
-              <Badge tone="success" icon={CircleCheck}>
-                {t("game-installed")}
-              </Badge>
-            )}
-            {isLinux && isSteam && <ProtonDbBadge gameId={summary.id} />}
-          </div>
         </div>
       </header>
 
+      {/* Steam's action bar: the primary action, then the numbers that matter at a glance. */}
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-4 border-border border-y bg-surface/80 px-8 py-4">
+        <PlayButton game={game} />
+        <BarStat
+          icon={Clock}
+          label={t("stat-last-played")}
+          value={
+            summary.last_played
+              ? formatRelativeTime(locale, summary.last_played)
+              : t("game-never-played")
+          }
+        />
+        <BarStat
+          icon={Hourglass}
+          label={t("stat-playtime")}
+          value={formatPlaytime(locale, summary.playtime_minutes)}
+        />
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Badge leading={<PlatformIcon platform={summary.platform} size={12} />}>
+            {platformLabel(t, summary.platform)}
+          </Badge>
+          {summary.stores.map((store) => (
+            <Badge key={store} leading={<StoreIcon store={store} size={12} />}>
+              {storeLabel(t, store)}
+            </Badge>
+          ))}
+          {summary.is_installed && (
+            <Badge tone="success" icon={CircleCheck}>
+              {t("game-installed")}
+            </Badge>
+          )}
+          {isLinux && isSteam && <ProtonDbBadge gameId={summary.id} />}
+        </div>
+      </div>
+
       <div className="grid gap-10 px-8 py-8 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-10">
-          <section aria-labelledby="stats-heading">
-            <h2 id="stats-heading" className="mb-4 font-semibold text-fg text-lg">
-              {t("section-stats")}
-            </h2>
-            <dl className="grid grid-cols-2 gap-4 2xl:grid-cols-4">
-              <Stat
-                label={t("stat-playtime")}
-                value={formatPlaytime(locale, summary.playtime_minutes)}
-              />
-              <Stat
-                label={t("stat-last-played")}
-                value={
-                  summary.last_played
-                    ? formatRelativeTime(locale, summary.last_played)
-                    : t("game-never-played")
-                }
-              />
-              <Stat label={t("stat-sessions")} value={String(stats.session_count)} />
-              <Stat
-                label={t("stat-average-session")}
-                value={
-                  stats.session_count > 0
-                    ? formatPlaytime(locale, stats.average_session_minutes)
-                    : t("stat-none")
-                }
-              />
-            </dl>
-          </section>
-
           <section aria-labelledby="about-heading">
             <h2 id="about-heading" className="mb-4 font-semibold text-fg text-lg">
               {t("section-about")}
@@ -187,6 +190,13 @@ function GameView({ game }: { game: GameDetail }) {
               <Detail label={t("game-size")} value={formatBytes(locale, summary.size_bytes)} />
             )}
             <Detail label={t("game-added")} value={formatDate(locale, summary.added_at)} />
+            <Detail label={t("stat-sessions")} value={String(stats.session_count)} />
+            {stats.session_count > 0 && (
+              <Detail
+                label={t("stat-average-session")}
+                value={formatPlaytime(locale, stats.average_session_minutes)}
+              />
+            )}
             {stats.first_played && (
               <Detail
                 label={t("stat-first-played")}
@@ -203,7 +213,10 @@ function GameView({ game }: { game: GameDetail }) {
               {game.sources.map((source) => (
                 <li key={source.id} className="rounded-md border border-border bg-surface p-3">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-fg">{storeLabel(t, source.store)}</span>
+                    <span className="flex items-center gap-2 text-fg">
+                      <StoreIcon store={source.store} />
+                      {storeLabel(t, source.store)}
+                    </span>
                     <Badge tone={source.is_installed ? "success" : "neutral"}>
                       {source.is_installed ? t("game-installed") : t("game-not-installed")}
                     </Badge>
@@ -306,7 +319,10 @@ function ProtonDbBadge({ gameId }: { gameId: string }) {
   } as const;
   const tier = protonDb.data.tier as keyof typeof tone;
   return (
-    <Badge tone={tone[tier] ?? "neutral"}>
+    <Badge
+      tone={tone[tier] ?? "neutral"}
+      leading={<BrandMark mark={RUNNER_MARKS.protondb} size={12} />}
+    >
       {t("protondb-tier", { tier: t(`protondb-${protonDb.data.tier}`) })}
     </Badge>
   );
@@ -345,11 +361,14 @@ function ShortcutButton({ gameId }: { gameId: string }) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function BarStat({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
   return (
-    <div className="rounded-md border border-border bg-surface p-4">
-      <dt className="text-fg-subtle text-xs">{label}</dt>
-      <dd className="mt-1 truncate font-semibold text-base text-fg tabular-nums">{value}</dd>
+    <div className="flex items-center gap-3">
+      <Icon aria-hidden size={20} className="text-fg-subtle" />
+      <div>
+        <p className="text-fg-subtle text-xs">{label}</p>
+        <p className="font-semibold text-fg tabular-nums">{value}</p>
+      </div>
     </div>
   );
 }

@@ -3,22 +3,37 @@ import type { Settings as SettingsValue } from "@patina/bindings/Settings";
 import {
   Badge,
   Button,
+  cx,
   Dialog,
   EmptyState,
   Field,
   Input,
+  Logo,
   Progress,
   Select,
   Skeleton,
   Switch,
-  Tabs,
 } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
-import { CircleAlert, Download, FolderPlus, Trash2, UserPlus, Wine } from "lucide-react";
+import {
+  CircleAlert,
+  Download,
+  FolderPlus,
+  HardDrive,
+  Info,
+  Layers,
+  type LucideIcon,
+  SlidersHorizontal,
+  Trash2,
+  UserPlus,
+  Users,
+  Wine,
+} from "lucide-react";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
+import { BrandMark, RUNNER_MARKS } from "../components/BrandIcon";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes } from "../lib/format";
@@ -30,47 +45,95 @@ type Tab = "general" | "library" | "compatibility" | "profiles" | "about";
 const SCAN_INTERVALS = [5, 15, 30, 60];
 const PROTON_PROGRESS_EVENT = "proton-install-progress";
 
+type Section = { id: Tab; label: string; icon: LucideIcon };
+
+/** Settings as a sidebar of sections, each a real link (?tab=) so Back works. */
 export function Settings() {
   const { t } = useI18n();
   const bootstrap = useBootstrap();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const isLinux = bootstrap.data?.platform === "linux";
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "general", label: t("settings-general") },
-    { id: "library", label: t("settings-library") },
-    ...(isLinux ? [{ id: "compatibility" as const, label: t("settings-compatibility") }] : []),
-    { id: "profiles", label: t("settings-profiles") },
-    { id: "about", label: t("settings-about") },
+  const sections: Section[] = [
+    { id: "general", label: t("settings-general"), icon: SlidersHorizontal },
+    { id: "library", label: t("settings-library"), icon: HardDrive },
+    ...(isLinux
+      ? [{ id: "compatibility" as const, label: t("settings-compatibility"), icon: Layers }]
+      : []),
+    { id: "profiles", label: t("settings-profiles"), icon: Users },
+    { id: "about", label: t("settings-about"), icon: Info },
   ];
-  const requested = params.get("tab") as Tab | null;
-  const selected = tabs.some((tab) => tab.id === requested) ? (requested as Tab) : "general";
+  const requested = params.get("tab");
+  const selected = sections.find((section) => section.id === requested) ?? sections[0];
+  if (!selected) return null;
 
   return (
-    <div className="mx-auto max-w-3xl p-8">
-      <h1 className="mb-6 font-semibold text-fg text-xl">{t("settings-title")}</h1>
-      <Tabs
-        tabs={tabs}
-        selected={selected}
-        onSelect={(tab) => setParams({ tab }, { replace: true })}
-        label={t("settings-title")}
-      />
-      <div role="tabpanel" className="mt-6">
-        {bootstrap.isPending && <Skeleton className="h-64" />}
-        {bootstrap.isError && (
-          <QueryError error={bootstrap.error} onRetry={() => void bootstrap.refetch()} />
-        )}
-        {bootstrap.data && selected === "general" && (
-          <GeneralSettings settings={bootstrap.data.settings} />
-        )}
-        {selected === "library" && <LibraryFolders />}
-        {selected === "compatibility" && <Compatibility />}
-        {bootstrap.data && selected === "profiles" && <Profiles bootstrap={bootstrap.data} />}
-        {bootstrap.data && selected === "about" && (
-          <div className="flex flex-col gap-2 text-fg-muted">
-            <p className="text-fg">{t("about-version", { version: bootstrap.data.version })}</p>
-            <p>{t("about-licence")}</p>
-          </div>
-        )}
+    <div className="flex h-full min-h-0">
+      <nav
+        aria-label={t("settings-title")}
+        className="w-64 shrink-0 border-border border-r bg-surface/60 px-3 py-6"
+      >
+        <h1 className="mb-4 px-3 font-semibold text-fg text-lg">{t("settings-title")}</h1>
+        <ul className="flex flex-col gap-1">
+          {sections.map(({ id, label, icon: Icon }) => {
+            const isSelected = id === selected.id;
+            return (
+              <li key={id}>
+                <Link
+                  to={`?tab=${id}`}
+                  replace
+                  aria-current={isSelected ? "page" : undefined}
+                  className={cx(
+                    "flex h-10 items-center gap-3 rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                    isSelected
+                      ? "bg-surface-raised text-fg"
+                      : "text-fg-muted hover:bg-surface-hover hover:text-fg",
+                  )}
+                >
+                  <Icon aria-hidden size={18} className={isSelected ? "text-accent" : undefined} />
+                  <span className="truncate">{label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+      <section
+        aria-labelledby="settings-section-title"
+        className="min-w-0 flex-1 overflow-y-auto px-10 py-8"
+      >
+        <div className="max-w-2xl">
+          <h2
+            id="settings-section-title"
+            className="mb-6 flex items-center gap-3 font-semibold text-fg text-xl"
+          >
+            <selected.icon aria-hidden size={22} className="text-fg-subtle" />
+            {selected.label}
+          </h2>
+          {bootstrap.isPending && <Skeleton className="h-64" />}
+          {bootstrap.isError && (
+            <QueryError error={bootstrap.error} onRetry={() => void bootstrap.refetch()} />
+          )}
+          {bootstrap.data && selected.id === "general" && (
+            <GeneralSettings settings={bootstrap.data.settings} />
+          )}
+          {selected.id === "library" && <LibraryFolders />}
+          {selected.id === "compatibility" && <Compatibility />}
+          {bootstrap.data && selected.id === "profiles" && <Profiles bootstrap={bootstrap.data} />}
+          {bootstrap.data && selected.id === "about" && <About version={bootstrap.data.version} />}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function About({ version }: { version: string }) {
+  const { t } = useI18n();
+  return (
+    <div className="flex items-start gap-4">
+      <Logo variant="mark" size={40} />
+      <div className="flex flex-col gap-1 text-fg-muted">
+        <p className="font-semibold text-fg">{t("about-version", { version })}</p>
+        <p>{t("about-licence")}</p>
       </div>
     </div>
   );
@@ -269,11 +332,21 @@ function Compatibility() {
       {runners.data && runners.data.length > 0 && (
         <ul className="flex flex-col gap-2">
           {runners.data.map((runner) => (
-            <li key={runner.path} className="rounded-md border border-border bg-surface p-3">
-              <p className="text-fg">
-                {runner.runner.kind === "wine" ? t("runner-wine") : runner.name}
-              </p>
-              <p className="truncate font-mono text-fg-subtle text-xs">{runner.path}</p>
+            <li
+              key={runner.path}
+              className="flex items-center gap-3 rounded-md border border-border bg-surface p-3"
+            >
+              {runner.runner.kind === "wine" ? (
+                <BrandMark mark={RUNNER_MARKS.wine} size={20} className="text-fg-muted" />
+              ) : (
+                <Layers aria-hidden size={20} className="text-fg-muted" />
+              )}
+              <div className="min-w-0">
+                <p className="text-fg">
+                  {runner.runner.kind === "wine" ? t("runner-wine") : runner.name}
+                </p>
+                <p className="truncate font-mono text-fg-subtle text-xs">{runner.path}</p>
+              </div>
             </li>
           ))}
         </ul>

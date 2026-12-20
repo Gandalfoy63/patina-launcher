@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
 import { ArrowLeft, CircleCheck, FolderOpen, HardDrive, RotateCw } from "lucide-react";
 import { useState } from "react";
+import { StoreIcon } from "../components/BrandIcon";
 import { describeError } from "../components/ErrorMessage";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes } from "../lib/format";
@@ -159,13 +160,15 @@ function StoreList({
           key={`${store.store}-${store.location}`}
           className="flex items-center gap-3 rounded-md border border-border bg-surface-raised p-3"
         >
-          <CircleCheck aria-hidden size={18} className="text-success" />
+          <StoreIcon store={store.store} size={20} className="text-fg" />
           <div className="min-w-0 flex-1">
             <p className="text-fg">{storeLabel(t, store.store)}</p>
             <p className="truncate font-mono text-fg-subtle text-xs">{store.location}</p>
           </div>
           {store.game_count !== null && (
-            <Badge>{t("game-count", { count: store.game_count })}</Badge>
+            <Badge tone="success" icon={CircleCheck}>
+              {t("game-count", { count: store.game_count })}
+            </Badge>
           )}
         </li>
       ))}

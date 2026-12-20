@@ -1,18 +1,24 @@
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import { cx, Kbd } from "@patina/ui";
-import { Search } from "lucide-react";
+import { ArrowRight, Search } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { Cover } from "../components/Cover";
-import { useT } from "../i18n/I18nProvider";
+import { PlatformIcon, StoreIcon } from "../components/BrandIcon";
+import { useI18n } from "../i18n/I18nProvider";
+import { formatPlaytime } from "../lib/format";
+import { fileUrl } from "../lib/ipc";
 import { platformLabel } from "../lib/labels";
 import { useGames, useSearch } from "../lib/queries";
 
-const MAX_SUGGESTIONS = 8;
+const MAX_SUGGESTIONS = 6;
 
-/** Instant library search with typo tolerance, opened from anywhere with Ctrl+K. */
+/**
+ * Instant library search in the style of Steam's: wide capsule art per result,
+ * typo tolerant, and a last row that opens the Library filtered by the query.
+ * Ctrl+K focuses it from anywhere.
+ */
 export function SearchBox() {
-  const t = useT();
+  const { locale, t } = useI18n();
   const navigate = useNavigate();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -21,6 +27,7 @@ export function SearchBox() {
   const [activeIndex, setActiveIndex] = useState(0);
   const games = useGames();
   const search = useSearch(query);
+  const trimmed = query.trim();
 
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
@@ -34,36 +41,50 @@ export function SearchBox() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const results = useMemo<GameSummary[]>(() => {
+  const matches = useMemo<GameSummary[]>(() => {
     const byId = new Map((games.data ?? []).map((game) => [game.id, game]));
-    return (search.data ?? []).flatMap((id) => byId.get(id) ?? []).slice(0, MAX_SUGGESTIONS);
+    return (search.data ?? []).flatMap((id) => byId.get(id) ?? []);
   }, [games.data, search.data]);
+  const results = matches.slice(0, MAX_SUGGESTIONS);
+  // The last option is "see all results", present whenever there is a match.
+  const optionCount = results.length > 0 ? results.length + 1 : 0;
+  const isListVisible = isOpen && trimmed.length > 0;
 
-  const hasQuery = query.trim().length > 0;
-  const isListVisible = isOpen && hasQuery;
-
-  const open = (game: GameSummary) => {
+  const close = () => {
     setIsOpen(false);
     setQuery("");
+    inputRef.current?.blur();
+  };
+  const openGame = (game: GameSummary) => {
+    close();
     navigate(`/game/${game.id}`);
+  };
+  const openAll = () => {
+    close();
+    navigate(`/library?q=${encodeURIComponent(trimmed)}`);
+  };
+  const activate = (index: number) => {
+    const game = results[index];
+    if (game) openGame(game);
+    else if (index === results.length && optionCount > 0) openAll();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      if (optionCount === 0) return;
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
-      setActiveIndex((index) =>
-        results.length === 0 ? 0 : (index + step + results.length) % results.length,
-      );
+      setActiveIndex((index) => (index + step + optionCount) % optionCount);
     } else if (event.key === "Enter") {
-      const game = results[activeIndex];
-      if (game) open(game);
+      activate(activeIndex);
     } else if (event.key === "Escape") {
       if (isListVisible) event.preventDefault();
       setIsOpen(false);
       inputRef.current?.blur();
     }
   };
+
+  const optionId = (index: number) => `${listId}-${index}`;
 
   return (
     <div className="relative max-w-xl flex-1">
@@ -79,9 +100,7 @@ export function SearchBox() {
         aria-expanded={isListVisible}
         aria-controls={listId}
         aria-autocomplete="list"
-        aria-activedescendant={
-          isListVisible && results[activeIndex] ? `${listId}-${activeIndex}` : undefined
-        }
+        aria-activedescendant={isListVisible && optionCount > 0 ? optionId(activeIndex) : undefined}
         aria-label={t("search-label")}
         placeholder={t("search-placeholder")}
         value={query}
@@ -93,7 +112,7 @@ export function SearchBox() {
         onFocus={() => setIsOpen(true)}
         onBlur={() => setIsOpen(false)}
         onKeyDown={onKeyDown}
-        className="h-9 w-full rounded-md border border-border bg-surface-raised pr-16 pl-9 text-fg placeholder:text-fg-subtle focus:border-focus focus:outline-none"
+        className="h-9 w-full rounded-sm border border-border bg-surface-raised pr-16 pl-9 text-fg placeholder:text-fg-subtle focus:border-focus focus:outline-none"
       />
       <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2">
         <Kbd>Ctrl K</Kbd>
@@ -103,48 +122,124 @@ export function SearchBox() {
           id={listId}
           role="listbox"
           aria-label={t("search-results")}
-          className="absolute top-full right-0 left-0 z-20 mt-2 overflow-hidden rounded-lg border border-border bg-surface-raised py-1 shadow-overlay"
+          className="absolute top-full right-0 left-0 z-30 mt-1 overflow-hidden rounded-sm border border-border bg-surface-raised shadow-overlay"
         >
-          {results.length === 0 && !search.isFetching && (
-            <li className="px-4 py-3 text-fg-muted">
-              {t("search-no-results", { query: query.trim() })}
-            </li>
+          {optionCount === 0 && !search.isFetching && (
+            <p className="px-4 py-3 text-fg-muted">{t("search-no-results", { query: trimmed })}</p>
           )}
           {results.map((game, index) => (
             <div
               key={game.id}
-              id={`${listId}-${index}`}
+              id={optionId(index)}
               role="option"
               tabIndex={-1}
               aria-selected={index === activeIndex}
               onMouseDown={(event) => {
                 event.preventDefault();
-                open(game);
+                openGame(game);
               }}
               onMouseEnter={() => setActiveIndex(index)}
               className={cx(
-                "flex cursor-pointer items-center gap-3 px-3 py-2",
-                index === activeIndex && "bg-surface-hover",
+                "flex cursor-pointer items-center gap-3 border-border border-b px-2 py-2",
+                index === activeIndex ? "bg-surface-hover" : undefined,
               )}
             >
-              <Cover game={game} isThumbnail className="w-8 shrink-0 rounded-sm" />
-              <div className="min-w-0">
+              <Capsule game={game} />
+              <div className="min-w-0 flex-1">
                 <p className="truncate text-fg">
-                  <Highlight text={game.title} query={query.trim()} />
+                  <Highlight text={game.title} query={trimmed} />
                 </p>
-                <p className="truncate text-fg-subtle text-xs">{platformLabel(t, game.platform)}</p>
+                <p className="mt-1 flex items-center gap-2 text-fg-subtle text-xs">
+                  <PlatformIcon platform={game.platform} size={12} />
+                  <span>{platformLabel(t, game.platform)}</span>
+                  {game.stores.map((store) => (
+                    <StoreIcon key={store} store={store} size={12} />
+                  ))}
+                </p>
               </div>
+              <span className="shrink-0 text-fg-subtle text-xs tabular-nums">
+                {game.is_installed
+                  ? game.playtime_minutes > 0
+                    ? formatPlaytime(locale, game.playtime_minutes)
+                    : t("game-installed")
+                  : t("game-not-installed")}
+              </span>
             </div>
           ))}
+          {optionCount > 0 && (
+            <div
+              id={optionId(results.length)}
+              role="option"
+              tabIndex={-1}
+              aria-selected={activeIndex === results.length}
+              onMouseDown={(event) => {
+                event.preventDefault();
+                openAll();
+              }}
+              onMouseEnter={() => setActiveIndex(results.length)}
+              className={cx(
+                "flex cursor-pointer items-center justify-between px-4 py-2 text-fg-muted",
+                activeIndex === results.length && "bg-surface-hover text-fg",
+              )}
+            >
+              <span>{t("search-see-all", { count: matches.length, query: trimmed })}</span>
+              <ArrowRight aria-hidden size={14} />
+            </div>
+          )}
         </div>
       )}
     </div>
   );
 }
 
+/** The wide store capsule, like Steam's search, falling back to hero art, then the cover. */
+function Capsule({ game }: { game: GameSummary }) {
+  const wide = fileUrl(game.header_path ?? game.hero_path);
+  const cover = fileUrl(game.cover_path);
+  return (
+    <div className="flex h-[45px] w-[120px] shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface">
+      {wide ? (
+        <img
+          src={wide}
+          alt=""
+          loading="lazy"
+          className="h-full w-full object-cover"
+          draggable={false}
+        />
+      ) : cover ? (
+        <img
+          src={cover}
+          alt=""
+          loading="lazy"
+          className="h-full object-contain"
+          draggable={false}
+        />
+      ) : (
+        <PlatformIcon platform={game.platform} size={20} className="text-fg-subtle" />
+      )}
+    </div>
+  );
+}
+
+/** Where `query` starts in `text`, preferring the start of a word, as search matches words. */
+function matchStart(text: string, query: string): number {
+  if (!query) return -1;
+  const haystack = text.toLowerCase();
+  const needle = query.toLowerCase();
+  for (
+    let index = haystack.indexOf(needle);
+    index >= 0;
+    index = haystack.indexOf(needle, index + 1)
+  ) {
+    const previous = haystack[index - 1];
+    if (previous === undefined || !/[\p{L}\p{N}]/u.test(previous)) return index;
+  }
+  return haystack.indexOf(needle);
+}
+
 /** Marks the part of `text` that matches `query`, when it matches literally. */
 function Highlight({ text, query }: { text: string; query: string }) {
-  const start = query ? text.toLowerCase().indexOf(query.toLowerCase()) : -1;
+  const start = matchStart(text, query);
   if (start < 0) return <>{text}</>;
   const end = start + query.length;
   return (

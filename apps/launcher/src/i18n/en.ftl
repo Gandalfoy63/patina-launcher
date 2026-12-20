@@ -7,6 +7,10 @@ nav-downloads = Downloads
 nav-settings = Settings
 search-label = Search your library
 search-placeholder = Search your library
+search-see-all = { $count ->
+    [one] See the result for "{ $query }"
+   *[other] See all { $count } results for "{ $query }"
+}
 search-results = Search results
 search-no-results = No games match "{ $query }"
 action-scan = Scan library
@@ -47,6 +51,15 @@ action-scan-now = Scan now
 
 ## Library
 
+library-list-label = Game list
+library-filter-label = Filter games by name
+library-filter-placeholder = Filter by name
+library-list-heading = { $count ->
+    [one] All games (1)
+   *[other] All games ({ $count })
+}
+library-list-empty = No game has that name
+library-query = Results for "{ $query }"
 library-title = Library
 library-count = { $count ->
     [one] 1 game
@@ -99,7 +112,6 @@ game-publisher = Publisher
 game-released = Released
 game-size = Size
 game-added = Added
-section-stats = Your stats
 section-about = About
 section-sources = Sources
 section-launch-options = Launch options
@@ -108,7 +120,6 @@ stat-last-played = Last played
 stat-sessions = Sessions
 stat-average-session = Average session
 stat-first-played = First played
-stat-none = None
 source-version = Version { $version }
 launch-arguments = Arguments
 launch-arguments-help = Separated by spaces. Put values with spaces in quotes.

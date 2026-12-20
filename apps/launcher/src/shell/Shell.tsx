@@ -6,6 +6,7 @@ import { useT } from "../i18n/I18nProvider";
 import { installGamepadNavigation } from "../lib/gamepad";
 import { useBackendEvents } from "../lib/queries";
 import { installKeyboardNavigation } from "../lib/spatialNavigation";
+import { Backdrop } from "./Backdrop";
 import { ScanButton } from "./ScanButton";
 import { SearchBox } from "./SearchBox";
 
@@ -26,10 +27,11 @@ export function Shell() {
   ];
 
   return (
-    <div className="flex h-full">
+    <div className="relative isolate flex h-full">
+      <Backdrop />
       <nav
         aria-label={t("nav-label")}
-        className="flex w-16 shrink-0 flex-col border-border border-r bg-surface lg:w-56"
+        className="flex w-16 shrink-0 flex-col border-border border-r bg-surface/85 lg:w-56"
       >
         <div className="flex h-14 items-center px-4">
           <Logo className="hidden lg:inline-flex" />
@@ -63,7 +65,7 @@ export function Shell() {
         </ul>
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-border border-b px-6">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-border border-b bg-surface/60 px-6">
           <SearchBox />
           <ScanButton />
         </header>

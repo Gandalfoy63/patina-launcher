@@ -3,16 +3,17 @@ import type { Platform } from "@patina/bindings/Platform";
 import type { Store } from "@patina/bindings/Store";
 import { Button, cx, EmptyState, IconButton, Select, Skeleton } from "@patina/ui";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { FilterX, Gamepad2, LayoutGrid, List } from "lucide-react";
+import { FilterX, Gamepad2, LayoutGrid, List, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { PlatformIcon, StoreIcon } from "../components/BrandIcon";
 import { Cover } from "../components/Cover";
 import { QueryError } from "../components/ErrorMessage";
 import { GameCard } from "../components/GameCard";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes, formatPlaytime, formatRelativeTime } from "../lib/format";
 import { platformLabel, storeLabel } from "../lib/labels";
-import { useBootstrap, useGames } from "../lib/queries";
+import { useBootstrap, useGames, useSearch } from "../lib/queries";
 
 type Sort = "title" | "recent" | "playtime" | "added";
 type InstalledFilter = "all" | "yes" | "no";
@@ -64,6 +65,7 @@ function useLibraryParams() {
     store: (params.get("store") as Store | null) ?? null,
     platform: (params.get("platform") as Platform | null) ?? null,
     view: params.get("view") === "list" ? ("list" as const) : ("grid" as const),
+    query: params.get("q")?.trim() ?? "",
   };
   const update = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -84,15 +86,28 @@ export function Library() {
   const filters = useLibraryParams();
 
   const allGames = games.data ?? [];
+  const search = useSearch(filters.query);
   const visible = useMemo(() => {
-    const filtered = allGames.filter(
+    // A search query keeps its relevance order, like Steam's search results.
+    const ranked = filters.query
+      ? (search.data ?? []).flatMap((id) => allGames.find((game) => game.id === id) ?? [])
+      : allGames;
+    const filtered = ranked.filter(
       (game) =>
         (filters.installed === "all" || game.is_installed === (filters.installed === "yes")) &&
         (filters.store === null || game.stores.includes(filters.store)) &&
         (filters.platform === null || game.platform === filters.platform),
     );
-    return sortGames(filtered, filters.sort);
-  }, [allGames, filters.installed, filters.store, filters.platform, filters.sort]);
+    return filters.query ? filtered : sortGames(filtered, filters.sort);
+  }, [
+    allGames,
+    search.data,
+    filters.query,
+    filters.installed,
+    filters.store,
+    filters.platform,
+    filters.sort,
+  ]);
 
   const stores = useMemo(
     () => [...new Set(allGames.flatMap((game) => game.stores))].sort(),
@@ -103,73 +118,96 @@ export function Library() {
     [allGames],
   );
   const hasFilters =
-    filters.installed !== "all" || filters.store !== null || filters.platform !== null;
+    filters.query !== "" ||
+    filters.installed !== "all" ||
+    filters.store !== null ||
+    filters.platform !== null;
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex flex-wrap items-center gap-3 border-border border-b px-8 py-4">
-        <h1 className="mr-auto font-semibold text-fg text-xl">
-          {t("library-title")}
-          {games.data && (
-            <span className="ml-3 font-normal text-fg-subtle text-sm tabular-nums">
-              {t("library-count", { count: visible.length })}
-            </span>
+      <div className="flex flex-col gap-3 border-border border-b px-8 py-4">
+        <div className="flex min-h-9 items-center gap-3">
+          <h1 className="font-semibold text-fg text-xl">
+            {t("library-title")}
+            {games.data && (
+              <span className="ml-3 font-normal text-fg-subtle text-sm tabular-nums">
+                {t("library-count", { count: visible.length })}
+              </span>
+            )}
+          </h1>
+          {filters.query && (
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={X}
+              onClick={() => filters.update({ q: null })}
+            >
+              {t("library-query", { query: filters.query })}
+            </Button>
           )}
-        </h1>
-        <Select
-          aria-label={t("filter-installed-label")}
-          value={filters.installed}
-          onChange={(value) => filters.update({ installed: value === "all" ? null : value })}
-          options={[
-            { value: "all", label: t("filter-all-games") },
-            { value: "yes", label: t("filter-installed") },
-            { value: "no", label: t("filter-not-installed") },
-          ]}
-        />
-        <Select
-          aria-label={t("filter-store-label")}
-          value={filters.store ?? ""}
-          onChange={(value) => filters.update({ store: value || null })}
-          options={[
-            { value: "", label: t("filter-all-stores") },
-            ...stores.map((store) => ({ value: store, label: storeLabel(t, store) })),
-          ]}
-        />
-        <Select
-          aria-label={t("filter-platform-label")}
-          value={filters.platform ?? ""}
-          onChange={(value) => filters.update({ platform: value || null })}
-          options={[
-            { value: "", label: t("filter-all-platforms") },
-            ...platforms.map((platform) => ({
-              value: platform,
-              label: platformLabel(t, platform),
-            })),
-          ]}
-        />
-        <Select
-          aria-label={t("sort-label")}
-          value={filters.sort}
-          onChange={(value) => filters.update({ sort: value === "title" ? null : value })}
-          options={SORTS.map((sort) => ({ value: sort, label: t(`sort-${sort}`) }))}
-        />
-        <fieldset className="flex gap-1">
-          <legend className="sr-only">{t("view-label")}</legend>
-          <IconButton
-            icon={LayoutGrid}
-            label={t("view-grid")}
-            aria-pressed={filters.view === "grid"}
-            variant={filters.view === "grid" ? "secondary" : "ghost"}
-            onClick={() => filters.update({ view: null })}
+        </div>
+        {/* View first, then filters: one row, so arrow keys and the controller move along it. */}
+        <div className="flex flex-wrap items-center gap-3">
+          <fieldset className="flex gap-1">
+            <legend className="sr-only">{t("view-label")}</legend>
+            <IconButton
+              icon={LayoutGrid}
+              label={t("view-grid")}
+              aria-pressed={filters.view === "grid"}
+              variant={filters.view === "grid" ? "secondary" : "ghost"}
+              onClick={() => filters.update({ view: null })}
+            />
+            <IconButton
+              icon={List}
+              label={t("view-list")}
+              aria-pressed={filters.view === "list"}
+              variant={filters.view === "list" ? "secondary" : "ghost"}
+              onClick={() => filters.update({ view: "list" })}
+            />
+          </fieldset>
+          <Select
+            aria-label={t("filter-installed-label")}
+            value={filters.installed}
+            onChange={(value) => filters.update({ installed: value === "all" ? null : value })}
+            options={[
+              { value: "all", label: t("filter-all-games") },
+              { value: "yes", label: t("filter-installed") },
+              { value: "no", label: t("filter-not-installed") },
+            ]}
           />
-          <IconButton
-            icon={List}
-            label={t("view-list")}
-            aria-pressed={filters.view === "list"}
-            variant={filters.view === "list" ? "secondary" : "ghost"}
-            onClick={() => filters.update({ view: "list" })}
+          <Select
+            aria-label={t("filter-store-label")}
+            value={filters.store ?? ""}
+            onChange={(value) => filters.update({ store: value || null })}
+            options={[
+              { value: "", label: t("filter-all-stores") },
+              ...stores.map((store) => ({
+                value: store,
+                label: storeLabel(t, store),
+                icon: <StoreIcon store={store} size={14} />,
+              })),
+            ]}
           />
-        </fieldset>
+          <Select
+            aria-label={t("filter-platform-label")}
+            value={filters.platform ?? ""}
+            onChange={(value) => filters.update({ platform: value || null })}
+            options={[
+              { value: "", label: t("filter-all-platforms") },
+              ...platforms.map((platform) => ({
+                value: platform,
+                label: platformLabel(t, platform),
+                icon: <PlatformIcon platform={platform} size={14} />,
+              })),
+            ]}
+          />
+          <Select
+            aria-label={t("sort-label")}
+            value={filters.sort}
+            onChange={(value) => filters.update({ sort: value === "title" ? null : value })}
+            options={SORTS.map((sort) => ({ value: sort, label: t(`sort-${sort}`) }))}
+          />
+        </div>
       </div>
 
       {games.isPending ? (
@@ -194,7 +232,9 @@ export function Library() {
             hasFilters && (
               <Button
                 variant="secondary"
-                onClick={() => filters.update({ installed: null, store: null, platform: null })}
+                onClick={() =>
+                  filters.update({ q: null, installed: null, store: null, platform: null })
+                }
               >
                 {t("action-clear-filters")}
               </Button>
@@ -321,7 +361,10 @@ function GameList({ games }: { games: GameSummary[] }) {
                     <Cover game={game} isThumbnail className="w-7 shrink-0 rounded-sm" />
                     <span className="truncate text-fg">{game.title}</span>
                   </span>
-                  <span className="truncate text-fg-muted">{platformLabel(t, game.platform)}</span>
+                  <span className="flex min-w-0 items-center gap-2 text-fg-muted">
+                    <PlatformIcon platform={game.platform} size={14} />
+                    <span className="truncate">{platformLabel(t, game.platform)}</span>
+                  </span>
                   <span className="text-fg-muted tabular-nums">
                     {formatPlaytime(locale, game.playtime_minutes)}
                   </span>
