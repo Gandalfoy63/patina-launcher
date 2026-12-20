@@ -542,6 +542,8 @@ mod tests {
             artwork: Artwork::default(),
             metadata: Default::default(),
             version: None,
+            file_format: None,
+            serial: None,
         }
     }
 
