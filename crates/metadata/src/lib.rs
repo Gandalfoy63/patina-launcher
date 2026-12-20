@@ -4,6 +4,8 @@
 //! answers on disk and decides when to ask. Every request goes through the
 //! launcher's shared client, which has connect and total timeouts.
 
+pub mod dates;
+pub mod epic;
 pub mod igdb;
 pub mod libretro;
 pub mod steam_store;
@@ -18,6 +20,10 @@ pub struct FoundMetadata {
     pub genres: Vec<String>,
     pub tags: Vec<String>,
     pub release_year: Option<i32>,
+    /// Unix seconds, only when the source gives a full date.
+    pub release_date: Option<i64>,
+    /// Minimum age from PEGI, USK or ESRB, in years.
+    pub age_rating: Option<u8>,
     /// Adult or erotic content, for the content filter.
     pub is_adult: bool,
 }

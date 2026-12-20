@@ -167,6 +167,9 @@ pub fn parse_games(body: &str, title: &str) -> Result<Option<(FoundMetadata, Art
             .filter_map(|theme| theme.name.clone())
             .collect(),
         release_year: game.first_release_date.map(year_of_timestamp),
+        release_date: game.first_release_date,
+        // The search query does not ask for age ratings.
+        age_rating: None,
         is_adult: game.themes.iter().any(|theme| theme.id == EROTIC_THEME),
     };
     let image =
