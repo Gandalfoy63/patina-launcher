@@ -101,6 +101,8 @@ pub struct Profile {
     pub name: String,
     pub age_limit: Option<i32>,
     pub is_child: bool,
+    /// Switching into this profile from a child profile asks for its PIN.
+    pub has_pin: bool,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]

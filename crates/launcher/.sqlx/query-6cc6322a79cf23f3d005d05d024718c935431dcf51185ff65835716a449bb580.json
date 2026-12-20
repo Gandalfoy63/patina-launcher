@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT catalog_id AS \"catalog_id!\" FROM taste_seeds WHERE profile_id = ? AND catalog_id IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "name": "catalog_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "taste_seeds",
+            "name": "catalog_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "6cc6322a79cf23f3d005d05d024718c935431dcf51185ff65835716a449bb580"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM completion WHERE profile_id = ? AND game_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "db0a9463a2cd91da39f6ecc21d0c46d9661f12992301556683eaa9735088dc78"
+}

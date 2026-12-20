@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM free_games WHERE store = 'epic'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "2d7a8ca92c6e7a46eb2f579ed4ef4865bf498a0f3b5bb6f3d3703f1d4e6b140e"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE profiles SET age_limit = ?, is_child = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "f8cd07d8ee22624cd3a19a645d24a0388ff3095dbd86f10ffaa932fbc089f8a5"
+}

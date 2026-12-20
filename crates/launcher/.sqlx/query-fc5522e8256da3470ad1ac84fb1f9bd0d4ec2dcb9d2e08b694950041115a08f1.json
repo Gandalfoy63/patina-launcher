@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id!\", name, age_limit AS \"age_limit: i32\", is_child AS \"is_child: bool\" FROM profiles ORDER BY created_at",
+  "query": "SELECT id AS \"id!\", name, age_limit AS \"age_limit: i32\", is_child AS \"is_child: bool\", pin_hash\n           FROM profiles ORDER BY created_at",
   "describe": {
     "columns": [
       {
@@ -46,6 +46,17 @@
             "name": "is_child"
           }
         }
+      },
+      {
+        "name": "pin_hash",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "profiles",
+            "name": "pin_hash"
+          }
+        }
       }
     ],
     "parameters": {
@@ -55,8 +66,9 @@
       false,
       false,
       true,
-      false
+      false,
+      true
     ]
   },
-  "hash": "a50cda2ce6c79f3ab17a6ecbfc4b37acc911d26297dcd05cd394a9e3926393d8"
+  "hash": "fc5522e8256da3470ad1ac84fb1f9bd0d4ec2dcb9d2e08b694950041115a08f1"
 }

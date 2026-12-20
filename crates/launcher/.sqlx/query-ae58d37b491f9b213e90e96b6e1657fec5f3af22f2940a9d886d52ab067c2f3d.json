@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM wishlist WHERE profile_id = ? AND catalog_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "ae58d37b491f9b213e90e96b6e1657fec5f3af22f2940a9d886d52ab067c2f3d"
+}

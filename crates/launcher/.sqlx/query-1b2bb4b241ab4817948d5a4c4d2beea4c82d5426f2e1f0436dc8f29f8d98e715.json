@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT pin_hash FROM profiles WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "pin_hash",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "profiles",
+            "name": "pin_hash"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "1b2bb4b241ab4817948d5a4c4d2beea4c82d5426f2e1f0436dc8f29f8d98e715"
+}

@@ -18,6 +18,34 @@ fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
     era * 146_097 + day_of_era - 719_468
 }
 
+/// The date for days since 1970-01-01 (Howard Hinnant's `civil_from_days`).
+fn civil_from_days(days: i64) -> (i64, u32, u32) {
+    let shifted = days + 719_468;
+    let era = shifted.div_euclid(146_097);
+    let day_of_era = shifted - era * 146_097;
+    let year_of_era =
+        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_index = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_index + 2) / 5 + 1;
+    let month = if month_index < 10 {
+        month_index + 3
+    } else {
+        month_index - 9
+    };
+    let year = year_of_era + era * 400 + i64::from(month <= 2);
+    (
+        year,
+        u32::try_from(month).unwrap_or(1),
+        u32::try_from(day).unwrap_or(1),
+    )
+}
+
+/// Year, month and day (UTC) of a Unix time.
+pub fn civil_date(unix: i64) -> (i64, u32, u32) {
+    civil_from_days(unix.div_euclid(SECONDS_PER_DAY))
+}
+
 fn is_valid(month: u32, day: u32) -> bool {
     (1..=12).contains(&month) && (1..=31).contains(&day)
 }
@@ -86,6 +114,18 @@ mod tests {
         assert_eq!(unix_date(2000, 3, 1), Some(951_868_800));
         assert_eq!(unix_date(2020, 9, 17), Some(1_600_300_800));
         assert_eq!(unix_date(2020, 13, 1), None);
+    }
+
+    #[test]
+    fn converts_back_to_calendar_dates() {
+        assert_eq!(civil_date(0), (1970, 1, 1));
+        assert_eq!(civil_date(951_868_800), (2000, 3, 1));
+        assert_eq!(civil_date(951_868_799), (2000, 2, 29));
+        assert_eq!(civil_date(-1), (1969, 12, 31));
+        for (year, month, day) in [(2024, 2, 29), (2026, 12, 20), (1999, 12, 31)] {
+            let unix = unix_date(year, month, day).expect("valid");
+            assert_eq!(civil_date(unix + 3600), (year, month, day));
+        }
     }
 
     #[test]

@@ -222,6 +222,7 @@ async fn save_metadata(
     let tags = serde_json::to_string(&found.tags).expect("strings serialize");
     let has_genres = !found.genres.is_empty();
     let has_tags = !found.tags.is_empty();
+    let age_rating = found.age_rating.map(i64::from);
     let now = now_seconds();
     sqlx::query!(
         "UPDATE games SET
@@ -232,6 +233,8 @@ async fn save_metadata(
              genres = CASE WHEN genres = '[]' AND ? THEN ? ELSE genres END,
              tags = CASE WHEN tags = '[]' AND ? THEN ? ELSE tags END,
              is_adult = max(is_adult, ?),
+             age_rating = coalesce(age_rating, ?),
+             release_date = coalesce(release_date, ?),
              metadata_checked_at = ?
          WHERE id = ?",
         found.description,
@@ -243,6 +246,8 @@ async fn save_metadata(
         has_tags,
         tags,
         found.is_adult,
+        age_rating,
+        found.release_date,
         now,
         game_id
     )

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO wishlist (profile_id, catalog_id, added_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "4a32efa4d311a045c874a2bd03d03d232e3c6e30ced1694a29b8e0eb4b26a93f"
+}

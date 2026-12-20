@@ -9,6 +9,7 @@ use patina_importers::{ImportedGame, LaunchTarget};
 use patina_search::SearchDocument;
 use sqlx::SqlitePool;
 
+use crate::content::ContentFilter;
 use crate::db::now_seconds;
 use crate::error::{CommandError, CommandResult};
 use crate::model::{GameDetail, GameSource, GameSummary, LaunchOptions, PlayStats};
@@ -282,7 +283,7 @@ pub async fn list_summaries(
     let rows = sqlx::query!(
         r#"SELECT
              g.id AS "id!", g.title, g.sort_title, g.platform, g.cover_path, g.hero_path, g.header_path, g.added_at,
-             g.genres, g.release_year AS "release_year: i32",
+             g.genres, g.release_year AS "release_year: i32", g.is_adult AS "is_adult: bool", g.age_rating,
              (SELECT group_concat(DISTINCT s.store) FROM game_sources s WHERE s.game_id = g.id) AS "stores: String",
              (SELECT max(s.is_installed) FROM game_sources s WHERE s.game_id = g.id) AS "is_installed: bool",
              (SELECT max(s.store_playtime_minutes) FROM game_sources s WHERE s.game_id = g.id) AS "store_minutes: i64",
@@ -296,9 +297,11 @@ pub async fn list_summaries(
     )
     .fetch_all(pool)
     .await?;
+    let filter = ContentFilter::for_profile(pool, profile_id).await?;
 
     Ok(rows
         .into_iter()
+        .filter(|row| filter.allows_owned(row.is_adult, row.age_rating))
         .map(|row| GameSummary {
             playtime_minutes: combined_minutes(row.store_minutes, row.session_seconds),
             last_played: row.store_last_played.max(row.session_last_played),

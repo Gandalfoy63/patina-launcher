@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT status, count(*) AS \"count!: i32\" FROM completion WHERE profile_id = ? GROUP BY status",
+  "describe": {
+    "columns": [
+      {
+        "name": "status",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "completion",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "name": "count!: i32",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "ddbdd4b2a1c66b338792b9d54987eae87e32031ffdfee8da960f987ad5c15375"
+}

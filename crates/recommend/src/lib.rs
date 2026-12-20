@@ -275,19 +275,20 @@ impl TasteProfile {
         entries
     }
 
+    /// True when the game has a feature the user never wants to see.
+    pub fn is_muted(&self, game: &GameFeatures) -> bool {
+        game.features()
+            .iter()
+            .any(|feature| self.weight(feature) <= MUTED_AT_OR_BELOW)
+    }
+
     /// `None` when there is nothing to go on, or the game has a feature the
     /// user muted.
     pub fn score(&self, game: &GameFeatures) -> Option<Match> {
-        if self.is_empty() {
+        if self.is_empty() || self.is_muted(game) {
             return None;
         }
         let features = game.features();
-        if features
-            .iter()
-            .any(|feature| self.weight(feature) <= MUTED_AT_OR_BELOW)
-        {
-            return None;
-        }
         let mut by_kind: BTreeMap<FeatureKind, Vec<f64>> = BTreeMap::new();
         for feature in &features {
             by_kind
@@ -489,6 +490,7 @@ mod tests {
             }],
         );
         assert_eq!(muted.score(&game(&["Action"], &["Horror"], None)), None);
+        assert!(muted.is_muted(&game(&["Puzzle"], &["Horror"], None)));
         assert!(muted.score(&game(&["Action"], &[], None)).is_some());
 
         let boosted = TasteProfile::build(

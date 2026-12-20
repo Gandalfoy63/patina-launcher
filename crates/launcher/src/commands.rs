@@ -7,7 +7,11 @@ use patina_core::game::Store;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 
+use crate::catalog;
 use crate::db;
+use crate::discover::{
+    self, CalendarEntry, CatalogGameDetail, DiscoverFeed, DiscoverItem, FavouriteChange, TasteView,
+};
 use crate::emulators::{self, EmulatorStatus, PlatformEmulators};
 use crate::error::{CommandError, CommandResult, ErrorCode};
 use crate::identify::{self, DatFile};
@@ -17,13 +21,14 @@ use crate::model::{
     Bootstrap, GameDetail, GameSummary, ImportReport, LaunchOptions, LibraryFolder, Profile,
     ProtonDbSummary, RunnerInfo, SystemScan,
 };
+use crate::profiles::{self, ProfileLimits};
 use crate::reorganize::{self, ReorganizePlan, ReorganizeReport, TransferMode, UndoSummary};
 use crate::secrets::{self, Secret, SecretStatus};
 use crate::settings::Settings;
 use crate::state::AppState;
 use patina_emulators::registry::SystemFileKind;
+use patina_recommend::{Completion, Feature};
 
-const MAX_PROFILE_NAME_LENGTH: usize = 40;
 const SEARCH_RESULT_LIMIT: usize = 50;
 pub const PROTON_PROGRESS_EVENT: &str = "proton-install-progress";
 
@@ -315,42 +320,20 @@ pub async fn complete_onboarding(
 }
 
 async fn list_profiles(state: &AppState) -> CommandResult<Vec<Profile>> {
-    let rows = sqlx::query!(
-        r#"SELECT id AS "id!", name, age_limit AS "age_limit: i32", is_child AS "is_child: bool" FROM profiles ORDER BY created_at"#
-    )
-    .fetch_all(&state.pool)
-    .await?;
-    Ok(rows
-        .into_iter()
-        .map(|row| Profile {
-            id: row.id,
-            name: row.name,
-            age_limit: row.age_limit,
-            is_child: row.is_child,
-        })
-        .collect())
-}
-
-fn validate_profile_name(name: &str) -> CommandResult<String> {
-    let name = name.trim();
-    if name.is_empty() || name.chars().count() > MAX_PROFILE_NAME_LENGTH {
-        return Err(CommandError::new(
-            ErrorCode::InvalidInput,
-            "profile names have 1 to 40 characters",
-        ));
-    }
-    Ok(name.to_owned())
+    profiles::list(&state.pool).await
 }
 
 #[tauri::command]
 pub async fn create_profile(state: State<'_, AppState>, name: String) -> CommandResult<Profile> {
-    let name = validate_profile_name(&name)?;
+    profiles::ensure_not_child(&state).await?;
+    let name = profiles::validate_name(&name)?;
     let id = db::create_profile(&state.pool, &name).await?;
     Ok(Profile {
         id,
         name,
         age_limit: None,
         is_child: false,
+        has_pin: false,
     })
 }
 
@@ -360,7 +343,8 @@ pub async fn rename_profile(
     profile_id: String,
     name: String,
 ) -> CommandResult<()> {
-    let name = validate_profile_name(&name)?;
+    profiles::ensure_not_child(&state).await?;
+    let name = profiles::validate_name(&name)?;
     let updated = sqlx::query!(
         "UPDATE profiles SET name = ? WHERE id = ?",
         name,
@@ -379,6 +363,7 @@ pub async fn switch_profile(
     app: AppHandle,
     state: State<'_, AppState>,
     profile_id: String,
+    pin: Option<String>,
 ) -> CommandResult<()> {
     let exists = sqlx::query_scalar!("SELECT count(*) FROM profiles WHERE id = ?", profile_id)
         .fetch_one(&state.pool)
@@ -387,6 +372,7 @@ pub async fn switch_profile(
     if !exists {
         return Err(CommandError::not_found("profile"));
     }
+    profiles::authorize_switch(&state, &profile_id, pin).await?;
     db::set_active_profile(&state.pool, &profile_id).await?;
     *state
         .profile_id
@@ -399,6 +385,7 @@ pub async fn switch_profile(
 
 #[tauri::command]
 pub async fn delete_profile(state: State<'_, AppState>, profile_id: String) -> CommandResult<()> {
+    profiles::ensure_not_child(&state).await?;
     if profile_id == state.profile_id() {
         return Err(CommandError::new(
             ErrorCode::InvalidInput,
@@ -409,6 +396,27 @@ pub async fn delete_profile(state: State<'_, AppState>, profile_id: String) -> C
         .execute(&state.pool)
         .await?;
     Ok(())
+}
+
+#[tauri::command]
+pub async fn set_profile_limits(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    profile_id: String,
+    limits: ProfileLimits,
+) -> CommandResult<()> {
+    profiles::set_limits(&state, &profile_id, limits).await?;
+    let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn set_profile_pin(
+    state: State<'_, AppState>,
+    profile_id: String,
+    pin: Option<String>,
+) -> CommandResult<()> {
+    profiles::set_pin(&state, &profile_id, pin).await
 }
 
 #[tauri::command]
@@ -546,4 +554,111 @@ pub async fn undo_reorganization(
     let report = reorganize::undo_latest(&state.pool, &state.paths.data_dir).await?;
     let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
     Ok(report)
+}
+
+#[tauri::command]
+pub async fn get_discover(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> CommandResult<DiscoverFeed> {
+    let refresh_app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) = catalog::refresh(&refresh_app, false).await {
+            tracing::warn!(?error, "catalog refresh failed");
+        }
+    });
+    discover::feed(&state.pool, &state.profile_id()).await
+}
+
+#[tauri::command]
+pub async fn refresh_catalog(app: AppHandle) -> CommandResult<()> {
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) = catalog::refresh(&app, true).await {
+            tracing::warn!(?error, "catalog refresh failed");
+        }
+    });
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn get_catalog_game(
+    state: State<'_, AppState>,
+    catalog_id: String,
+) -> CommandResult<CatalogGameDetail> {
+    discover::catalog_game(&state.pool, &state.profile_id(), &catalog_id).await
+}
+
+#[tauri::command]
+pub async fn set_wishlisted(
+    state: State<'_, AppState>,
+    catalog_id: String,
+    is_wishlisted: bool,
+) -> CommandResult<()> {
+    discover::set_wishlisted(&state.pool, &state.profile_id(), &catalog_id, is_wishlisted).await
+}
+
+#[tauri::command]
+pub async fn get_wishlist(state: State<'_, AppState>) -> CommandResult<Vec<DiscoverItem>> {
+    discover::wishlist(&state.pool, &state.profile_id()).await
+}
+
+#[tauri::command]
+pub async fn get_calendar(state: State<'_, AppState>) -> CommandResult<Vec<CalendarEntry>> {
+    discover::calendar(&state.pool, &state.profile_id()).await
+}
+
+#[tauri::command]
+pub async fn get_taste(state: State<'_, AppState>) -> CommandResult<TasteView> {
+    discover::taste(&state.pool, &state.profile_id()).await
+}
+
+#[tauri::command]
+pub async fn set_taste_weight(
+    state: State<'_, AppState>,
+    feature: Feature,
+    weight: Option<f64>,
+) -> CommandResult<()> {
+    discover::set_adjustment(&state.pool, &state.profile_id(), &feature, weight).await
+}
+
+#[tauri::command]
+pub async fn set_favourite(
+    state: State<'_, AppState>,
+    change: FavouriteChange,
+) -> CommandResult<()> {
+    discover::set_favourite(&state.pool, &state.profile_id(), &change).await
+}
+
+#[tauri::command]
+pub async fn get_favourite_candidates(
+    state: State<'_, AppState>,
+) -> CommandResult<Vec<DiscoverItem>> {
+    discover::favourite_candidates(&state.pool, &state.profile_id()).await
+}
+
+#[tauri::command]
+pub async fn set_completion(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    game_id: String,
+    completion: Option<Completion>,
+) -> CommandResult<()> {
+    discover::set_completion(&state.pool, &state.profile_id(), &game_id, completion).await?;
+    let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn get_completion(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<Option<Completion>> {
+    discover::completion_of(&state.pool, &state.profile_id(), &game_id).await
+}
+
+#[tauri::command]
+pub async fn get_library_stats(
+    state: State<'_, AppState>,
+) -> CommandResult<crate::stats::LibraryStats> {
+    crate::stats::library_stats(&state.pool, &state.profile_id()).await
 }

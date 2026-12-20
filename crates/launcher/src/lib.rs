@@ -1,8 +1,11 @@
 //! Patina launcher backend.
 
+pub mod catalog;
 pub mod commands;
+pub mod content;
 pub mod controller;
 pub mod db;
+pub mod discover;
 pub mod emulators;
 pub mod error;
 pub mod http;
@@ -13,6 +16,7 @@ pub mod launch;
 pub mod library;
 pub mod metadata;
 pub mod model;
+pub mod profiles;
 pub mod protondb;
 pub mod reorganize;
 pub mod runners;
@@ -20,6 +24,7 @@ pub mod secrets;
 pub mod settings;
 pub mod shortcuts;
 pub mod state;
+pub mod stats;
 pub mod system;
 pub mod tray;
 
@@ -95,6 +100,21 @@ pub fn run() -> anyhow::Result<()> {
             commands::rename_profile,
             commands::switch_profile,
             commands::delete_profile,
+            commands::set_profile_limits,
+            commands::set_profile_pin,
+            commands::get_discover,
+            commands::refresh_catalog,
+            commands::get_catalog_game,
+            commands::set_wishlisted,
+            commands::get_wishlist,
+            commands::get_calendar,
+            commands::get_taste,
+            commands::set_taste_weight,
+            commands::set_favourite,
+            commands::get_favourite_candidates,
+            commands::set_completion,
+            commands::get_completion,
+            commands::get_library_stats,
             commands::list_emulators,
             commands::install_emulator,
             commands::uninstall_emulator,
@@ -139,6 +159,8 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
         close_to_tray: AtomicBool::new(settings.close_to_tray),
         import_lock: tokio::sync::Mutex::new(()),
         background_lock: tokio::sync::Mutex::new(()),
+        pin_attempts: Mutex::new(profiles::PinAttempts::default()),
+        catalog_lock: tokio::sync::Mutex::new(()),
     });
 
     if std::env::args().any(|argument| argument == MINIMIZED_FLAG)

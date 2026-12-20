@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT age_limit AS \"age_limit: i64\", is_child AS \"is_child: bool\" FROM profiles WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "age_limit: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "profiles",
+            "name": "age_limit"
+          }
+        }
+      },
+      {
+        "name": "is_child: bool",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "profiles",
+            "name": "is_child"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  "hash": "d3b0fdc38dac1829fc0c0652292e5ca6af6deaef92fbb26a1c607026b4becdbf"
+}

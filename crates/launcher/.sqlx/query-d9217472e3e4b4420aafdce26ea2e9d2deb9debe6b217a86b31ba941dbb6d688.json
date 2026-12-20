@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT catalog_id FROM wishlist WHERE profile_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "catalog_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "wishlist",
+            "name": "catalog_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d9217472e3e4b4420aafdce26ea2e9d2deb9debe6b217a86b31ba941dbb6d688"
+}

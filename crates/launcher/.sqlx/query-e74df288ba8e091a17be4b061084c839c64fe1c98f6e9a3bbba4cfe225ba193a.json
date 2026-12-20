@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO catalog_games (id, title, platforms, store_url, currency, price_cents, original_price_cents,\n                 discount_percent, discount_ends_at, is_coming_soon, lists, steam_app_id, seen_at)\n             VALUES (?, ?, '[\"pc\"]', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)\n             ON CONFLICT (id) DO UPDATE SET\n                 title = excluded.title,\n                 currency = coalesce(excluded.currency, catalog_games.currency),\n                 price_cents = coalesce(excluded.price_cents, catalog_games.price_cents),\n                 original_price_cents = coalesce(excluded.original_price_cents, catalog_games.original_price_cents),\n                 discount_percent = coalesce(excluded.discount_percent, catalog_games.discount_percent),\n                 discount_ends_at = excluded.discount_ends_at,\n                 is_coming_soon = max(catalog_games.is_coming_soon, excluded.is_coming_soon),\n                 lists = excluded.lists,\n                 seen_at = excluded.seen_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 12
+    },
+    "nullable": []
+  },
+  "hash": "e74df288ba8e091a17be4b061084c839c64fe1c98f6e9a3bbba4cfe225ba193a"
+}

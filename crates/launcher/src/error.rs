@@ -25,6 +25,11 @@ pub enum ErrorCode {
     Unauthorized,
     /// The system keyring (Secret Service, Windows Credential Manager) is unavailable.
     KeyringUnavailable,
+    /// A child profile tried to change profiles or limits.
+    ProfileLocked,
+    WrongPin,
+    /// Too many wrong PINs; try again shortly.
+    TooManyAttempts,
     Network,
     ChecksumMismatch,
     Storage,

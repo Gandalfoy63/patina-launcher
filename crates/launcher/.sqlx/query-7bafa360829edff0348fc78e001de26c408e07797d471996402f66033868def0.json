@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM taste_adjustments WHERE profile_id = ? AND kind = ? AND value = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "7bafa360829edff0348fc78e001de26c408e07797d471996402f66033868def0"
+}

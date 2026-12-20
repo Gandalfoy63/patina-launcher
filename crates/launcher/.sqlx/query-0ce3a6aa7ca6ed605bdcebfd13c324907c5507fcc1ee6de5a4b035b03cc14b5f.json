@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id, title, store_url, cover_path, ends_at FROM free_games WHERE starts_at <= ? AND ends_at > ? ORDER BY ends_at",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "free_games",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "title",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "free_games",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "store_url",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "free_games",
+            "name": "store_url"
+          }
+        }
+      },
+      {
+        "name": "cover_path",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "free_games",
+            "name": "cover_path"
+          }
+        }
+      },
+      {
+        "name": "ends_at",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "free_games",
+            "name": "ends_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "0ce3a6aa7ca6ed605bdcebfd13c324907c5507fcc1ee6de5a4b035b03cc14b5f"
+}

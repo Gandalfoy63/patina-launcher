@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT is_child AS \"is_child: bool\" FROM profiles WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "is_child: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "profiles",
+            "name": "is_child"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d4511c459b216a92daf59df1a91c53ce4951e0bce2cd5bc664e473e2aab064ae"
+}

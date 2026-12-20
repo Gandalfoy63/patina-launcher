@@ -1,0 +1,314 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\", title, platforms, genres, tags, description, developer,\n                  release_year AS \"release_year: i32\", release_date, is_coming_soon AS \"is_coming_soon: bool\",\n                  is_adult AS \"is_adult: bool\", age_rating, score, review_count, store_url, currency,\n                  price_cents, original_price_cents, discount_percent, is_free AS \"is_free: bool\",\n                  lists, steam_app_id, cover_path, hero_path, header_path\n           FROM catalog_games",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "title",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "platforms",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "platforms"
+          }
+        }
+      },
+      {
+        "name": "genres",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "genres"
+          }
+        }
+      },
+      {
+        "name": "tags",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "tags"
+          }
+        }
+      },
+      {
+        "name": "description",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "name": "developer",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "developer"
+          }
+        }
+      },
+      {
+        "name": "release_year: i32",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "release_year"
+          }
+        }
+      },
+      {
+        "name": "release_date",
+        "ordinal": 8,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "release_date"
+          }
+        }
+      },
+      {
+        "name": "is_coming_soon: bool",
+        "ordinal": 9,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "is_coming_soon"
+          }
+        }
+      },
+      {
+        "name": "is_adult: bool",
+        "ordinal": 10,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "is_adult"
+          }
+        }
+      },
+      {
+        "name": "age_rating",
+        "ordinal": 11,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "age_rating"
+          }
+        }
+      },
+      {
+        "name": "score",
+        "ordinal": 12,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "score"
+          }
+        }
+      },
+      {
+        "name": "review_count",
+        "ordinal": 13,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "review_count"
+          }
+        }
+      },
+      {
+        "name": "store_url",
+        "ordinal": 14,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "store_url"
+          }
+        }
+      },
+      {
+        "name": "currency",
+        "ordinal": 15,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "currency"
+          }
+        }
+      },
+      {
+        "name": "price_cents",
+        "ordinal": 16,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "price_cents"
+          }
+        }
+      },
+      {
+        "name": "original_price_cents",
+        "ordinal": 17,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "original_price_cents"
+          }
+        }
+      },
+      {
+        "name": "discount_percent",
+        "ordinal": 18,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "discount_percent"
+          }
+        }
+      },
+      {
+        "name": "is_free: bool",
+        "ordinal": 19,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "is_free"
+          }
+        }
+      },
+      {
+        "name": "lists",
+        "ordinal": 20,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "lists"
+          }
+        }
+      },
+      {
+        "name": "steam_app_id",
+        "ordinal": 21,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "steam_app_id"
+          }
+        }
+      },
+      {
+        "name": "cover_path",
+        "ordinal": 22,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "cover_path"
+          }
+        }
+      },
+      {
+        "name": "hero_path",
+        "ordinal": 23,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "hero_path"
+          }
+        }
+      },
+      {
+        "name": "header_path",
+        "ordinal": 24,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "header_path"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "ef9862e5f0ec177a641f33d557021373e5865e7e21df96bba32835c926c73722"
+}

@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT c.id AS \"id!\", c.steam_app_id AS \"steam_app_id!\"\n           FROM catalog_games c\n           WHERE c.steam_app_id IS NOT NULL AND (c.details_at IS NULL OR c.details_at < ?)\n           ORDER BY (SELECT count(*) FROM wishlist w WHERE w.catalog_id = c.id) DESC, c.seen_at DESC\n           LIMIT ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "steam_app_id!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "steam_app_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "4cabf78f48428941960a620479a6640fcb52c3258492d887e503fd1d6cffe6ca"
+}

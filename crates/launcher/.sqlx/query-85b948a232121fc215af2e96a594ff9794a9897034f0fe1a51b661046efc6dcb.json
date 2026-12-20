@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM taste_seeds WHERE profile_id = ? AND (game_id = ? OR catalog_id = ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "85b948a232121fc215af2e96a594ff9794a9897034f0fe1a51b661046efc6dcb"
+}

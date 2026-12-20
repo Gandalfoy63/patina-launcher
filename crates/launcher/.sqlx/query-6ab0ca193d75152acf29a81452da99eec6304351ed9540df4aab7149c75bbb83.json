@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE catalog_games SET lists = '[]' WHERE id LIKE 'steam:%'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "6ab0ca193d75152acf29a81452da99eec6304351ed9540df4aab7149c75bbb83"
+}

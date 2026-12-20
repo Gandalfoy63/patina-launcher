@@ -75,6 +75,9 @@ pub struct AppState {
     pub import_lock: tokio::sync::Mutex<()>,
     /// Held by the background pass (artwork, identification, metadata).
     pub background_lock: tokio::sync::Mutex<()>,
+    pub pin_attempts: Mutex<crate::profiles::PinAttempts>,
+    /// Held while the Discover catalog refreshes.
+    pub catalog_lock: tokio::sync::Mutex<()>,
 }
 
 impl AppState {

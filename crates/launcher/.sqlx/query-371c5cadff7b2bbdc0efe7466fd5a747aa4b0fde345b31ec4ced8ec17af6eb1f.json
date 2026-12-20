@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO free_games (id, store, title, store_url, cover_path, starts_at, ends_at, seen_at)\n             VALUES (?, 'epic', ?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "371c5cadff7b2bbdc0efe7466fd5a747aa4b0fde345b31ec4ced8ec17af6eb1f"
+}

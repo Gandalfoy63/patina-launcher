@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO taste_seeds (profile_id, game_id, catalog_id, added_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "a52d0fa4f99fd542c58aa549234831e8e3a29fd0854e9c4124bc8fb6b5a954f5"
+}

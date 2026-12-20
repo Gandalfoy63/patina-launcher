@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE catalog_games SET\n             title = CASE WHEN ? <> '' THEN ? ELSE title END,\n             genres = ?, tags = ?, description = ?, developer = ?,\n             release_year = ?, release_date = ?, is_coming_soon = ?, is_adult = ?, age_rating = ?,\n             score = ?, review_count = ?, is_free = ?,\n             currency = coalesce(?, currency), price_cents = coalesce(?, price_cents),\n             original_price_cents = coalesce(?, original_price_cents),\n             discount_percent = coalesce(?, discount_percent),\n             cover_path = coalesce(?, cover_path), hero_path = coalesce(?, hero_path),\n             header_path = coalesce(?, header_path),\n             details_at = ?\n         WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 23
+    },
+    "nullable": []
+  },
+  "hash": "a3ca5f6e983e5e7c1fc17b1bcdd2693c1b4b01aeee56dc202d5ac22e7016b8c6"
+}
