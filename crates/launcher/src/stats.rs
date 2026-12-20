@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use patina_core::platform::Platform;
-use patina_metadata::dates::{civil_date, unix_date};
+use patina_metadata::dates::civil_date;
 use serde::Serialize;
 use sqlx::SqlitePool;
 use ts_rs::TS;
@@ -74,6 +74,45 @@ pub struct LibraryStats {
     pub completion: CompletionCounts,
     /// Sessions launched through Patina, oldest month first.
     pub history: Vec<MonthTime>,
+    /// Days in a row with a session, ending today or yesterday.
+    pub current_streak_days: i32,
+    pub longest_streak_days: i32,
+}
+
+const SECONDS_PER_DAY: i64 = 86_400;
+/// No time zone is more than 14 hours from UTC.
+const MAX_UTC_OFFSET_MINUTES: i32 = 14 * 60;
+
+/// Seconds to add to a UTC time to get the user's wall-clock time.
+fn offset_seconds(utc_offset_minutes: i32) -> i64 {
+    i64::from(utc_offset_minutes.clamp(-MAX_UTC_OFFSET_MINUTES, MAX_UTC_OFFSET_MINUTES))
+        * SECONDS_PER_MINUTE
+}
+
+/// Current and longest runs of consecutive days with play. `days` are day
+/// numbers (local days since 1970) in any order; the current run counts if it
+/// ends today or yesterday, so a streak survives until a day is missed.
+fn streaks(days: &[i64], today: i64) -> (i32, i32) {
+    let mut days = days.to_vec();
+    days.sort_unstable();
+    days.dedup();
+    let mut longest = 0;
+    let mut run = 0;
+    let mut previous: Option<i64> = None;
+    for day in &days {
+        run = if previous == Some(day - 1) {
+            run + 1
+        } else {
+            1
+        };
+        longest = longest.max(run);
+        previous = Some(*day);
+    }
+    let current = match previous {
+        Some(last) if last == today || last == today - 1 => run,
+        _ => 0,
+    };
+    (current, longest)
 }
 
 fn saturating_i32(value: i64) -> i32 {
@@ -115,7 +154,11 @@ fn monthly_history(sessions: &[(i64, i64)], now: i64, count: u32) -> Vec<MonthTi
         .collect()
 }
 
-pub async fn library_stats(pool: &SqlitePool, profile_id: &str) -> CommandResult<LibraryStats> {
+pub async fn library_stats(
+    pool: &SqlitePool,
+    profile_id: &str,
+    utc_offset_minutes: i32,
+) -> CommandResult<LibraryStats> {
     let games = library::list_summaries(pool, profile_id).await?;
 
     let mut by_platform: BTreeMap<Platform, (i64, i32)> = BTreeMap::new();
@@ -180,19 +223,23 @@ pub async fn library_stats(pool: &SqlitePool, profile_id: &str) -> CommandResult
         }
     }
 
-    let now = now_seconds();
-    let (year, month, _) = civil_date(now);
-    let since = unix_date(year - 1, month, 1).unwrap_or(0);
+    let offset = offset_seconds(utc_offset_minutes);
+    // Every time below is shifted to local wall-clock time.
+    let now = now_seconds() + offset;
     let sessions: Vec<(i64, i64)> = sqlx::query!(
-        "SELECT started_at, duration_seconds FROM play_sessions WHERE profile_id = ? AND started_at >= ?",
-        profile_id,
-        since
+        "SELECT started_at, duration_seconds FROM play_sessions WHERE profile_id = ?",
+        profile_id
     )
     .fetch_all(pool)
     .await?
     .into_iter()
-    .map(|row| (row.started_at, row.duration_seconds))
+    .map(|row| (row.started_at + offset, row.duration_seconds))
     .collect();
+    let days: Vec<i64> = sessions
+        .iter()
+        .map(|(started_at, _)| started_at.div_euclid(SECONDS_PER_DAY))
+        .collect();
+    let (current_streak, longest_streak) = streaks(&days, now.div_euclid(SECONDS_PER_DAY));
 
     Ok(LibraryStats {
         game_count: saturating_i32(i64::try_from(games.len()).unwrap_or(i64::MAX)),
@@ -212,11 +259,37 @@ pub async fn library_stats(pool: &SqlitePool, profile_id: &str) -> CommandResult
         top_games,
         completion,
         history: monthly_history(&sessions, now, HISTORY_MONTHS),
+        current_streak_days: current_streak,
+        longest_streak_days: longest_streak,
     })
+}
+
+/// One game's monthly playtime through Patina, for its game page chart.
+pub async fn game_history(
+    pool: &SqlitePool,
+    profile_id: &str,
+    game_id: &str,
+    utc_offset_minutes: i32,
+) -> CommandResult<Vec<MonthTime>> {
+    let offset = offset_seconds(utc_offset_minutes);
+    let now = now_seconds() + offset;
+    let sessions: Vec<(i64, i64)> = sqlx::query!(
+        "SELECT started_at, duration_seconds FROM play_sessions WHERE profile_id = ? AND game_id = ?",
+        profile_id,
+        game_id
+    )
+    .fetch_all(pool)
+    .await?
+    .into_iter()
+    .map(|row| (row.started_at + offset, row.duration_seconds))
+    .collect();
+    Ok(monthly_history(&sessions, now, HISTORY_MONTHS))
 }
 
 #[cfg(test)]
 mod tests {
+    use patina_metadata::dates::unix_date;
+
     use super::*;
 
     #[test]
@@ -236,6 +309,26 @@ mod tests {
         let last = history.last().expect("current month");
         assert_eq!((last.year, last.month, last.minutes), (2026, 3, 90));
         assert_eq!(history.iter().map(|month| month.minutes).sum::<i32>(), 100);
+    }
+
+    #[test]
+    fn counts_current_and_longest_streaks() {
+        // Days 10 to 13, then 20 and 21, with a duplicate session on day 11.
+        let days = [12, 10, 11, 11, 13, 20, 21];
+        assert_eq!(streaks(&days, 21), (2, 4));
+        assert_eq!(
+            streaks(&days, 22),
+            (2, 4),
+            "a streak survives until a day is missed"
+        );
+        assert_eq!(streaks(&days, 23), (0, 4));
+        assert_eq!(streaks(&[], 5), (0, 0));
+    }
+
+    #[test]
+    fn clamps_impossible_offsets() {
+        assert_eq!(offset_seconds(60), 3600);
+        assert_eq!(offset_seconds(-10_000), -14 * 3600);
     }
 
     #[test]

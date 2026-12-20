@@ -10,7 +10,8 @@ use tauri_plugin_autostart::ManagerExt;
 use crate::catalog;
 use crate::db;
 use crate::discover::{
-    self, CalendarEntry, CatalogGameDetail, DiscoverFeed, DiscoverItem, FavouriteChange, TasteView,
+    self, CalendarEntry, CatalogGameDetail, DiscoverFeed, DiscoverFilters, DiscoverItem,
+    FavouriteChange, Feedback, TasteView,
 };
 use crate::emulators::{self, EmulatorStatus, PlatformEmulators};
 use crate::error::{CommandError, CommandResult, ErrorCode};
@@ -560,6 +561,7 @@ pub async fn undo_reorganization(
 pub async fn get_discover(
     app: AppHandle,
     state: State<'_, AppState>,
+    filters: Option<DiscoverFilters>,
 ) -> CommandResult<DiscoverFeed> {
     let refresh_app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -567,7 +569,12 @@ pub async fn get_discover(
             tracing::warn!(?error, "catalog refresh failed");
         }
     });
-    discover::feed(&state.pool, &state.profile_id()).await
+    discover::feed(
+        &state.pool,
+        &state.profile_id(),
+        filters.unwrap_or_default(),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -659,6 +666,42 @@ pub async fn get_completion(
 #[tauri::command]
 pub async fn get_library_stats(
     state: State<'_, AppState>,
+    utc_offset_minutes: i32,
 ) -> CommandResult<crate::stats::LibraryStats> {
-    crate::stats::library_stats(&state.pool, &state.profile_id()).await
+    crate::stats::library_stats(&state.pool, &state.profile_id(), utc_offset_minutes).await
+}
+
+#[tauri::command]
+pub async fn get_game_history(
+    state: State<'_, AppState>,
+    game_id: String,
+    utc_offset_minutes: i32,
+) -> CommandResult<Vec<crate::stats::MonthTime>> {
+    crate::stats::game_history(
+        &state.pool,
+        &state.profile_id(),
+        &game_id,
+        utc_offset_minutes,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn set_feedback(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    item_key: String,
+    feedback: Option<Feedback>,
+) -> CommandResult<()> {
+    discover::set_feedback(&state.pool, &state.profile_id(), &item_key, feedback).await?;
+    let _ = app.emit(crate::catalog::CATALOG_CHANGED_EVENT, ());
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn get_feedback(
+    state: State<'_, AppState>,
+    item_key: String,
+) -> CommandResult<Option<Feedback>> {
+    discover::feedback_of(&state.pool, &state.profile_id(), &item_key).await
 }

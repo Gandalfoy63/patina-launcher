@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT verdict FROM taste_feedback WHERE profile_id = ? AND item_key = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "verdict",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "taste_feedback",
+            "name": "verdict"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d29ce71939ab012ccdebe404ede03d09d984a5e354564182c036b6fd04349380"
+}

@@ -129,14 +129,19 @@ pub struct PlayRecord {
     pub features: GameFeatures,
     pub minutes: u32,
     pub days_since_played: Option<u32>,
-    /// Picked as a favourite in onboarding or on the taste page.
+    /// Picked as a favourite, or given a thumbs up.
     pub is_seed: bool,
+    /// Given a thumbs down: a dislike whatever the playtime.
+    pub is_disliked: bool,
     pub completion: Option<Completion>,
 }
 
 impl PlayRecord {
     /// How much this game says about the user's taste; negative for dislikes.
     pub fn signal(&self) -> f64 {
+        if self.is_disliked {
+            return NEGATIVE_WEIGHT;
+        }
         let is_left_early = self.minutes > 0
             && self.minutes < EARLY_QUIT_MINUTES
             && self
@@ -381,6 +386,7 @@ mod tests {
             minutes,
             days_since_played: days,
             is_seed: false,
+            is_disliked: false,
             completion: None,
         }
     }
@@ -439,6 +445,13 @@ mod tests {
         seed.is_seed = true;
         let taste = TasteProfile::build(&[seed], &[]);
         assert_eq!(taste.weight(&genre("strategy")), 1.0);
+    }
+
+    #[test]
+    fn a_thumbs_down_beats_playtime() {
+        let mut record = played(game(&["Racing"], &[], None), 3000, Some(1));
+        record.is_disliked = true;
+        assert_eq!(record.signal(), NEGATIVE_WEIGHT);
     }
 
     #[test]

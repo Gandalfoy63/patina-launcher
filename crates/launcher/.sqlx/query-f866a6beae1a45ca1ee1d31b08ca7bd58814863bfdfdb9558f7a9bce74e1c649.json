@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT started_at, duration_seconds FROM play_sessions WHERE profile_id = ? AND started_at >= ?",
+  "query": "SELECT started_at, duration_seconds FROM play_sessions WHERE profile_id = ?",
   "describe": {
     "columns": [
       {
@@ -27,12 +27,12 @@
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 1
     },
     "nullable": [
       false,
       false
     ]
   },
-  "hash": "01e7b3cbbb828d283eadd9136c155fee20ac222fcbd833b477fac7ac7202c756"
+  "hash": "f866a6beae1a45ca1ee1d31b08ca7bd58814863bfdfdb9558f7a9bce74e1c649"
 }

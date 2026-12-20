@@ -42,6 +42,69 @@ pub struct Price {
     pub discount_percent: i64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum Feedback {
+    Up,
+    Down,
+    /// Hidden from Discover, with no effect on the taste profile.
+    NotInterested,
+}
+
+impl Feedback {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Up => "up",
+            Self::Down => "down",
+            Self::NotInterested => "not_interested",
+        }
+    }
+
+    fn parse(name: &str) -> Option<Self> {
+        match name {
+            "up" => Some(Self::Up),
+            "down" => Some(Self::Down),
+            "not_interested" => Some(Self::NotInterested),
+            _ => None,
+        }
+    }
+}
+
+/// The played game a recommendation is most like, to explain the match.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct SimilarGame {
+    pub title: String,
+    pub minutes: u32,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum Ownership {
+    #[default]
+    All,
+    Owned,
+    NotOwned,
+}
+
+/// Discover filters (section 8.3). Empty fields filter nothing.
+#[derive(Debug, Clone, Default, Deserialize, TS)]
+#[ts(export)]
+pub struct DiscoverFilters {
+    pub platform: Option<Platform>,
+    /// A genre as the store names it, compared without case.
+    pub genre: Option<String>,
+    /// A decade: `1990s`.
+    pub era: Option<String>,
+    /// 0 keeps free games only.
+    #[ts(type = "number | null")]
+    pub max_price_cents: Option<i64>,
+    #[serde(default)]
+    pub ownership: Ownership,
+}
+
 /// A game in a Discover row: a store game, an owned game, or both.
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
@@ -70,6 +133,8 @@ pub struct DiscoverItem {
     #[serde(rename = "match")]
     #[ts(rename = "match")]
     pub fit: Option<Match>,
+    pub similar_to: Option<SimilarGame>,
+    pub feedback: Option<Feedback>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -105,6 +170,9 @@ pub struct DiscoverFeed {
     pub has_taste: bool,
     /// False until the first store refresh has finished.
     pub has_catalog: bool,
+    /// Genres and decades present in the catalog, for the filter menus.
+    pub genres: Vec<String>,
+    pub eras: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -278,6 +346,7 @@ async fn load_owned(pool: &SqlitePool, profile_id: &str) -> CommandResult<Vec<Ow
                     minutes: u32::try_from(summary.playtime_minutes).unwrap_or(0),
                     days_since_played,
                     is_seed: row.is_seed,
+                    is_disliked: false,
                     completion: row.status.as_deref().and_then(parse_completion),
                 },
                 id: summary.id,
@@ -332,15 +401,119 @@ fn kind_name(kind: FeatureKind) -> &'static str {
 /// Everything the feed needs, loaded once.
 struct Context {
     owned: Vec<OwnedGame>,
+    /// Store games the rows may show: allowed, not muted, not hidden, filtered.
     catalog: Vec<CatalogRow>,
+    /// Allowed store games the rows leave out; still open on their own page.
+    set_aside: Vec<CatalogRow>,
     taste: TasteProfile,
     wishlist: HashSet<String>,
     owned_steam: HashMap<String, String>,
+    feedback: HashMap<String, Feedback>,
+    /// Owned games by index, for "Because you played" and match explanations.
+    played: Vec<(usize, PlayRecord)>,
+    filters: DiscoverFilters,
 }
 
-async fn load_context(pool: &SqlitePool, profile_id: &str) -> CommandResult<Context> {
+async fn load_feedback(
+    pool: &SqlitePool,
+    profile_id: &str,
+) -> CommandResult<HashMap<String, Feedback>> {
+    let rows = sqlx::query!(
+        "SELECT item_key, verdict FROM taste_feedback WHERE profile_id = ?",
+        profile_id
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .filter_map(|row| Some((row.item_key, Feedback::parse(&row.verdict)?)))
+        .collect())
+}
+
+fn owned_key(game_id: &str) -> String {
+    format!("game:{game_id}")
+}
+
+impl DiscoverFilters {
+    fn allows_catalog(&self, row: &CatalogRow, is_owned: bool) -> bool {
+        if let Some(platform) = self.platform
+            && !row.platforms.contains(&platform)
+        {
+            return false;
+        }
+        if let Some(genre) = &self.genre
+            && !row
+                .genres
+                .iter()
+                .any(|name| name.eq_ignore_ascii_case(genre))
+        {
+            return false;
+        }
+        if let Some(era) = &self.era
+            && row.release_year.map(patina_recommend::era_of).as_ref() != Some(era)
+        {
+            return false;
+        }
+        if let Some(max) = self.max_price_cents {
+            let price = if row.is_free {
+                Some(0)
+            } else {
+                row.price.as_ref().map(|price| price.final_cents)
+            };
+            if !price.is_some_and(|price| price <= max) {
+                return false;
+            }
+        }
+        match self.ownership {
+            Ownership::All => true,
+            Ownership::Owned => is_owned,
+            Ownership::NotOwned => !is_owned,
+        }
+    }
+
+    fn allows_owned(&self, game: &OwnedGame) -> bool {
+        if self.ownership == Ownership::NotOwned || self.max_price_cents.is_some() {
+            return false;
+        }
+        let features = &game.record.features;
+        if self
+            .platform
+            .is_some_and(|platform| platform != game.platform)
+        {
+            return false;
+        }
+        if let Some(genre) = &self.genre
+            && !features
+                .genres
+                .iter()
+                .any(|name| name.eq_ignore_ascii_case(genre))
+        {
+            return false;
+        }
+        if let Some(era) = &self.era
+            && features.release_year.map(patina_recommend::era_of).as_ref() != Some(era)
+        {
+            return false;
+        }
+        true
+    }
+}
+
+async fn load_context(
+    pool: &SqlitePool,
+    profile_id: &str,
+    filters: DiscoverFilters,
+) -> CommandResult<Context> {
     let filter = ContentFilter::for_profile(pool, profile_id).await?;
-    let owned = load_owned(pool, profile_id).await?;
+    let feedback = load_feedback(pool, profile_id).await?;
+    let mut owned = load_owned(pool, profile_id).await?;
+    for game in &mut owned {
+        match feedback.get(&owned_key(&game.id)) {
+            Some(Feedback::Up) => game.record.is_seed = true,
+            Some(Feedback::Down) => game.record.is_disliked = true,
+            _ => {}
+        }
+    }
     let catalog = load_catalog(pool, &filter).await?;
     let catalog_seeds: HashSet<String> = sqlx::query_scalar!(
         r#"SELECT catalog_id AS "catalog_id!" FROM taste_seeds WHERE profile_id = ? AND catalog_id IS NOT NULL"#,
@@ -351,23 +524,44 @@ async fn load_context(pool: &SqlitePool, profile_id: &str) -> CommandResult<Cont
     .into_iter()
     .collect();
     let mut records: Vec<PlayRecord> = owned.iter().map(|game| game.record.clone()).collect();
-    records.extend(
-        catalog
-            .iter()
-            .filter(|row| catalog_seeds.contains(&row.id))
-            .map(|row| PlayRecord {
-                features: row.features(),
-                minutes: 0,
-                days_since_played: None,
-                is_seed: true,
-                completion: None,
-            }),
-    );
+    records.extend(catalog.iter().filter_map(|row| {
+        let verdict = feedback.get(&row.id);
+        let is_seed = catalog_seeds.contains(&row.id) || verdict == Some(&Feedback::Up);
+        let is_disliked = verdict == Some(&Feedback::Down);
+        (is_seed || is_disliked).then(|| PlayRecord {
+            features: row.features(),
+            minutes: 0,
+            days_since_played: None,
+            is_seed,
+            is_disliked,
+            completion: None,
+        })
+    }));
     let taste = TasteProfile::build(&records, &load_adjustments(pool, profile_id).await?);
-    // Muting a genre or tag hides its games from every row, not only ranked ones.
-    let catalog: Vec<CatalogRow> = catalog
-        .into_iter()
-        .filter(|row| !taste.is_muted(&row.features()))
+    let owned_steam: HashMap<String, String> = owned
+        .iter()
+        .filter_map(|game| Some((game.steam_app_id.clone()?, game.id.clone())))
+        .collect();
+    // Muting a genre or tag hides its games from every row, not only ranked
+    // ones; so do a thumbs down, "Not interested" and the filters. The taste above still
+    // learns from everything.
+    let (catalog, set_aside): (Vec<CatalogRow>, Vec<CatalogRow>) =
+        catalog.into_iter().partition(|row| {
+            let is_owned = row
+                .steam_app_id
+                .as_ref()
+                .is_some_and(|app_id| owned_steam.contains_key(app_id));
+            !taste.is_muted(&row.features())
+                && !matches!(
+                    feedback.get(&row.id),
+                    Some(Feedback::NotInterested | Feedback::Down)
+                )
+                && filters.allows_catalog(row, is_owned)
+        });
+    let played = owned
+        .iter()
+        .enumerate()
+        .map(|(index, game)| (index, game.record.clone()))
         .collect();
     let wishlist = sqlx::query_scalar!(
         "SELECT catalog_id FROM wishlist WHERE profile_id = ?",
@@ -377,16 +571,16 @@ async fn load_context(pool: &SqlitePool, profile_id: &str) -> CommandResult<Cont
     .await?
     .into_iter()
     .collect();
-    let owned_steam = owned
-        .iter()
-        .filter_map(|game| Some((game.steam_app_id.clone()?, game.id.clone())))
-        .collect();
     Ok(Context {
         owned,
         catalog,
+        set_aside,
         taste,
         wishlist,
         owned_steam,
+        feedback,
+        played,
+        filters,
     })
 }
 
@@ -395,7 +589,26 @@ impl Context {
         self.owned_steam.get(row.steam_app_id.as_ref()?).cloned()
     }
 
+    fn similar_to(&self, features: &GameFeatures) -> Option<SimilarGame> {
+        let index = most_similar(features, &self.played)?;
+        let game = self.owned.get(*index)?;
+        Some(SimilarGame {
+            title: game.title.clone(),
+            minutes: game.record.minutes,
+        })
+    }
+
+    /// Any allowed store game, shown in rows or not.
+    fn find_catalog(&self, id: &str) -> Option<&CatalogRow> {
+        self.catalog
+            .iter()
+            .chain(&self.set_aside)
+            .find(|row| row.id == id)
+    }
+
     fn item(&self, row: &CatalogRow) -> DiscoverItem {
+        let features = row.features();
+        let fit = self.taste.score(&features);
         DiscoverItem {
             key: row.id.clone(),
             catalog_id: Some(row.id.clone()),
@@ -413,7 +626,9 @@ impl Context {
             free_until: None,
             store_url: Some(row.store_url.clone()),
             is_wishlisted: self.wishlist.contains(&row.id),
-            fit: self.taste.score(&row.features()),
+            similar_to: fit.as_ref().and_then(|_| self.similar_to(&features)),
+            fit,
+            feedback: self.feedback.get(&row.id).copied(),
         }
     }
 
@@ -436,6 +651,8 @@ impl Context {
             store_url: None,
             is_wishlisted: false,
             fit: self.taste.score(&game.record.features),
+            similar_to: None,
+            feedback: self.feedback.get(&owned_key(&game.id)).copied(),
         }
     }
 
@@ -471,8 +688,12 @@ fn row(kind: RowKind, subject: Option<String>, items: Vec<DiscoverItem>) -> Opti
     })
 }
 
-pub async fn feed(pool: &SqlitePool, profile_id: &str) -> CommandResult<DiscoverFeed> {
-    let context = load_context(pool, profile_id).await?;
+pub async fn feed(
+    pool: &SqlitePool,
+    profile_id: &str,
+    filters: DiscoverFilters,
+) -> CommandResult<DiscoverFeed> {
+    let context = load_context(pool, profile_id, filters).await?;
     let free_now = free_now(pool, &context).await?;
     let mut rows: Vec<Option<DiscoverRow>> = Vec::new();
 
@@ -508,10 +729,26 @@ pub async fn feed(pool: &SqlitePool, profile_id: &str) -> CommandResult<Discover
         rows.push(row(RowKind::TryNext, None, try_next(&context)));
     }
 
+    let all_catalog = context.catalog.iter().chain(&context.set_aside);
+    let mut genres: Vec<String> = all_catalog
+        .clone()
+        .flat_map(|row| row.genres.iter().cloned())
+        .collect();
+    genres.sort_by_key(|genre| genre.to_lowercase());
+    genres.dedup_by(|left, right| left.eq_ignore_ascii_case(right));
+    let mut eras: Vec<String> = all_catalog
+        .clone()
+        .filter_map(|row| row.release_year.map(patina_recommend::era_of))
+        .collect();
+    eras.sort();
+    eras.dedup();
+    eras.reverse();
     Ok(DiscoverFeed {
         rows: rows.into_iter().flatten().collect(),
         has_taste: !context.taste.is_empty(),
-        has_catalog: !context.catalog.is_empty(),
+        has_catalog: all_catalog.clone().next().is_some(),
+        genres,
+        eras,
     })
 }
 
@@ -525,9 +762,22 @@ async fn free_now(pool: &SqlitePool, context: &Context) -> CommandResult<Vec<Dis
     )
     .fetch_all(pool)
     .await?;
+    let filters = &context.filters;
+    // Giveaways carry no genre, year or platform beyond PC, so any of those
+    // filters leaves them out.
+    let shows_giveaways = filters.genre.is_none()
+        && filters.era.is_none()
+        && filters
+            .platform
+            .is_none_or(|platform| platform == Platform::Pc)
+        && filters.ownership != Ownership::Owned;
     let mut items: Vec<DiscoverItem> = giveaways
         .into_iter()
+        .filter(|game| {
+            shows_giveaways && context.feedback.get(&game.id) != Some(&Feedback::NotInterested)
+        })
         .map(|game| DiscoverItem {
+            feedback: context.feedback.get(&game.id).copied(),
             key: game.id,
             catalog_id: None,
             game_id: None,
@@ -545,6 +795,7 @@ async fn free_now(pool: &SqlitePool, context: &Context) -> CommandResult<Vec<Dis
             store_url: Some(game.store_url),
             is_wishlisted: false,
             fit: None,
+            similar_to: None,
         })
         .collect();
     items.extend(
@@ -562,12 +813,6 @@ async fn free_now(pool: &SqlitePool, context: &Context) -> CommandResult<Vec<Dis
 }
 
 fn because_you_played(context: &Context) -> Vec<Option<DiscoverRow>> {
-    let played: Vec<(usize, PlayRecord)> = context
-        .owned
-        .iter()
-        .enumerate()
-        .map(|(index, game)| (index, game.record.clone()))
-        .collect();
     let mut groups: BTreeMap<usize, Vec<DiscoverItem>> = BTreeMap::new();
     for item in context.unowned_by_match() {
         let Some(row) = context
@@ -577,7 +822,7 @@ fn because_you_played(context: &Context) -> Vec<Option<DiscoverRow>> {
         else {
             continue;
         };
-        if let Some(index) = most_similar(&row.features(), &played) {
+        if let Some(index) = most_similar(&row.features(), &context.played) {
             groups.entry(*index).or_default().push(item);
         }
     }
@@ -699,6 +944,8 @@ fn try_next(context: &Context) -> Vec<DiscoverItem> {
         .owned
         .iter()
         .filter(|game| game.record.minutes < 60)
+        .filter(|game| context.filters.allows_owned(game))
+        .filter(|game| context.feedback.get(&owned_key(&game.id)) != Some(&Feedback::NotInterested))
         .filter(|game| {
             !matches!(
                 game.record.completion,
@@ -717,11 +964,9 @@ pub async fn catalog_game(
     profile_id: &str,
     catalog_id: &str,
 ) -> CommandResult<CatalogGameDetail> {
-    let context = load_context(pool, profile_id).await?;
+    let context = load_context(pool, profile_id, DiscoverFilters::default()).await?;
     let row = context
-        .catalog
-        .iter()
-        .find(|row| row.id == catalog_id)
+        .find_catalog(catalog_id)
         .ok_or_else(|| CommandError::not_found("store game"))?;
     let to_i32 = |value: Option<i64>| value.and_then(|value| i32::try_from(value).ok());
     Ok(CatalogGameDetail {
@@ -765,10 +1010,11 @@ pub async fn set_wishlisted(
 }
 
 pub async fn wishlist(pool: &SqlitePool, profile_id: &str) -> CommandResult<Vec<DiscoverItem>> {
-    let context = load_context(pool, profile_id).await?;
+    let context = load_context(pool, profile_id, DiscoverFilters::default()).await?;
     let mut items: Vec<DiscoverItem> = context
         .catalog
         .iter()
+        .chain(&context.set_aside)
         .filter(|row| context.wishlist.contains(&row.id))
         .map(|row| context.item(row))
         .collect();
@@ -795,7 +1041,7 @@ pub struct CalendarEntry {
 
 /// Release dates of wishlisted and upcoming games, and when giveaways end.
 pub async fn calendar(pool: &SqlitePool, profile_id: &str) -> CommandResult<Vec<CalendarEntry>> {
-    let context = load_context(pool, profile_id).await?;
+    let context = load_context(pool, profile_id, DiscoverFilters::default()).await?;
     let since = now_seconds() - CALENDAR_PAST_SECONDS;
     let mut entries: Vec<CalendarEntry> = context
         .catalog
@@ -834,7 +1080,7 @@ pub struct TasteView {
 }
 
 pub async fn taste(pool: &SqlitePool, profile_id: &str) -> CommandResult<TasteView> {
-    let context = load_context(pool, profile_id).await?;
+    let context = load_context(pool, profile_id, DiscoverFilters::default()).await?;
     let catalog_seeds: HashSet<String> = sqlx::query_scalar!(
         r#"SELECT catalog_id AS "catalog_id!" FROM taste_seeds WHERE profile_id = ? AND catalog_id IS NOT NULL"#,
         profile_id
@@ -960,7 +1206,7 @@ pub async fn favourite_candidates(
     pool: &SqlitePool,
     profile_id: &str,
 ) -> CommandResult<Vec<DiscoverItem>> {
-    let context = load_context(pool, profile_id).await?;
+    let context = load_context(pool, profile_id, DiscoverFilters::default()).await?;
     let limit = usize::try_from(SEED_CANDIDATES).unwrap_or(ROW_LENGTH);
     let mut owned: Vec<&OwnedGame> = context.owned.iter().collect();
     owned.sort_by_key(|game| std::cmp::Reverse(game.record.minutes));
@@ -978,6 +1224,61 @@ pub async fn favourite_candidates(
             .map(|row| context.item(row)),
     );
     Ok(items)
+}
+
+/// `None` clears the verdict.
+pub async fn set_feedback(
+    pool: &SqlitePool,
+    profile_id: &str,
+    item_key: &str,
+    feedback: Option<Feedback>,
+) -> CommandResult<()> {
+    if item_key.trim().is_empty() {
+        return Err(CommandError::new(ErrorCode::InvalidInput, "empty game key"));
+    }
+    match feedback {
+        Some(feedback) => {
+            let verdict = feedback.name();
+            let now = now_seconds();
+            sqlx::query!(
+                "INSERT INTO taste_feedback (profile_id, item_key, verdict, updated_at) VALUES (?, ?, ?, ?)
+                 ON CONFLICT (profile_id, item_key) DO UPDATE SET verdict = excluded.verdict, updated_at = excluded.updated_at",
+                profile_id,
+                item_key,
+                verdict,
+                now
+            )
+            .execute(pool)
+            .await?;
+        }
+        None => {
+            sqlx::query!(
+                "DELETE FROM taste_feedback WHERE profile_id = ? AND item_key = ?",
+                profile_id,
+                item_key
+            )
+            .execute(pool)
+            .await?;
+        }
+    }
+    Ok(())
+}
+
+/// The verdict on an owned game, for its game page.
+pub async fn feedback_of(
+    pool: &SqlitePool,
+    profile_id: &str,
+    item_key: &str,
+) -> CommandResult<Option<Feedback>> {
+    Ok(sqlx::query_scalar!(
+        "SELECT verdict FROM taste_feedback WHERE profile_id = ? AND item_key = ?",
+        profile_id,
+        item_key
+    )
+    .fetch_optional(pool)
+    .await?
+    .as_deref()
+    .and_then(Feedback::parse))
 }
 
 pub async fn set_completion(
@@ -1109,7 +1410,9 @@ mod tests {
         add_catalog(&pool, "5", r#"["Action"]"#, true, false).await;
         add_catalog(&pool, "620", r#"["Action"]"#, false, false).await;
 
-        let feed = feed(&pool, &profile).await.expect("feed");
+        let feed = feed(&pool, &profile, DiscoverFilters::default())
+            .await
+            .expect("feed");
         assert!(feed.has_taste);
         let recommended = feed
             .rows
@@ -1149,7 +1452,12 @@ mod tests {
         let pool = test_pool().await;
         let profile = ensure_active_profile(&pool).await.expect("profile");
         add_catalog(&pool, "1", r#"["Strategy"]"#, false, false).await;
-        assert!(!feed(&pool, &profile).await.expect("feed").has_taste);
+        assert!(
+            !feed(&pool, &profile, DiscoverFilters::default())
+                .await
+                .expect("feed")
+                .has_taste
+        );
 
         let change = FavouriteChange {
             key: "steam:1".to_owned(),
@@ -1236,7 +1544,9 @@ mod tests {
         )
         .await
         .expect("mute");
-        let feed = feed(&pool, &profile).await.expect("feed");
+        let feed = feed(&pool, &profile, DiscoverFilters::default())
+            .await
+            .expect("feed");
         assert!(
             feed.rows
                 .iter()
@@ -1251,5 +1561,106 @@ mod tests {
         .await
         .expect_err("out of range");
         assert_eq!(error.code, ErrorCode::InvalidInput);
+    }
+
+    #[tokio::test]
+    async fn not_interested_hides_and_thumbs_shape_the_taste() {
+        let pool = test_pool().await;
+        let profile = ensure_active_profile(&pool).await.expect("profile");
+        for app_id in ["1", "2", "3", "4"] {
+            add_catalog(&pool, app_id, r#"["Puzzle"]"#, false, false).await;
+        }
+        add_catalog(&pool, "9", r#"["Racing"]"#, false, false).await;
+
+        set_feedback(&pool, &profile, "steam:1", Some(Feedback::Up))
+            .await
+            .expect("up");
+        set_feedback(&pool, &profile, "steam:2", Some(Feedback::NotInterested))
+            .await
+            .expect("hide");
+        set_feedback(&pool, &profile, "steam:9", Some(Feedback::Down))
+            .await
+            .expect("down");
+        let feed = feed(&pool, &profile, DiscoverFilters::default())
+            .await
+            .expect("feed");
+        assert!(feed.has_taste, "a thumbs up is enough to start");
+        let shown: Vec<&str> = feed.rows.iter().flat_map(|row| keys(row)).collect();
+        assert!(!shown.contains(&"steam:2"), "not interested hides the game");
+        assert!(!shown.contains(&"steam:9"), "a thumbs down hides the game");
+        let detail = catalog_game(&pool, &profile, "steam:2")
+            .await
+            .expect("still opens");
+        assert_eq!(detail.item.feedback, Some(Feedback::NotInterested));
+
+        set_feedback(&pool, &profile, "steam:2", None)
+            .await
+            .expect("clear");
+        assert_eq!(
+            feedback_of(&pool, &profile, "steam:2").await.expect("get"),
+            None
+        );
+    }
+
+    #[tokio::test]
+    async fn filters_narrow_every_row() {
+        let pool = test_pool().await;
+        let profile = library_with_played_action_game(&pool).await;
+        for app_id in ["1", "2", "3"] {
+            add_catalog(&pool, app_id, r#"["Action"]"#, false, false).await;
+        }
+        for app_id in ["4", "5", "6"] {
+            add_catalog(&pool, app_id, r#"["Puzzle"]"#, false, false).await;
+        }
+        add_catalog(&pool, "620", r#"["Action"]"#, false, false).await;
+        sqlx::query(
+            "UPDATE catalog_games SET is_free = 1 WHERE id IN ('steam:4', 'steam:5', 'steam:6')",
+        )
+        .execute(&pool)
+        .await
+        .expect("free");
+
+        let puzzle = DiscoverFilters {
+            genre: Some("puzzle".to_owned()),
+            ..DiscoverFilters::default()
+        };
+        let feed_puzzle = feed(&pool, &profile, puzzle).await.expect("feed");
+        let shown: Vec<&str> = feed_puzzle.rows.iter().flat_map(|row| keys(row)).collect();
+        assert!(!shown.is_empty());
+        assert!(
+            shown
+                .iter()
+                .all(|key| ["steam:4", "steam:5", "steam:6"].contains(key))
+        );
+        assert!(
+            feed_puzzle.genres.iter().any(|genre| genre == "Action"),
+            "menus list every genre"
+        );
+
+        let free = DiscoverFilters {
+            max_price_cents: Some(0),
+            ..DiscoverFilters::default()
+        };
+        let feed_free = feed(&pool, &profile, free).await.expect("feed");
+        assert!(
+            feed_free
+                .rows
+                .iter()
+                .flat_map(|row| keys(row))
+                .all(|key| ["steam:4", "steam:5", "steam:6"].contains(&key))
+        );
+
+        let not_owned = DiscoverFilters {
+            ownership: Ownership::NotOwned,
+            ..DiscoverFilters::default()
+        };
+        let feed_not_owned = feed(&pool, &profile, not_owned).await.expect("feed");
+        assert!(
+            feed_not_owned
+                .rows
+                .iter()
+                .flat_map(|row| keys(row))
+                .all(|key| key != "steam:620")
+        );
     }
 }

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM taste_feedback WHERE profile_id = ? AND item_key = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "42da854754913242a17f29c55c7fee62907d97a6acec1c6559c8583860a5380d"
+}
