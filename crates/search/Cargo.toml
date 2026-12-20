@@ -1,0 +1,15 @@
+[package]
+name = "patina-search"
+description = "Local, typo-tolerant search over the game library (Tantivy)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tantivy.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
