@@ -255,3 +255,124 @@ platform-saturn = Saturn
 platform-dreamcast = Dreamcast
 platform-ps5 = PlayStation 5
 platform-xbox_series = Xbox Series
+
+## Emulators
+
+settings-emulators = Emulators
+emulators-description = Patina downloads emulators from their official releases and keeps their settings and files apart from any copy you installed yourself.
+emulators-empty = No emulators for these platforms yet
+emulator-label = Emulator
+emulator-name-unavailable = { $name } (no official download)
+emulator-installed = Version { $version }
+emulator-system-copy = Uses your installed copy
+emulator-unavailable = No official download
+emulator-not-installed = Not installed
+emulator-downloading = Downloading { $received } of { $total }
+action-install = Install
+action-update = Update
+action-uninstall = Uninstall
+action-import = Import
+action-replace = Replace
+action-open-emulator-settings = Open emulator settings
+system-files-title = System files
+system-files-help = Dump these from your own console. Patina never downloads them.
+system-files-own-copy = Your installed copy keeps its own keys, firmware and BIOS.
+system-file-switch_keys = Product keys
+system-file-switch_firmware = Firmware
+system-file-ps2_bios = BIOS
+system-file-present = Imported
+system-file-missing = Missing
+
+## Metadata
+
+settings-metadata = Metadata
+metadata-description = Patina fills in missing descriptions, genres and artwork. The Steam store and libretro need no account; IGDB and SteamGridDB need a free key, kept in your system keyring.
+setting-fetch-metadata = Fetch details and artwork
+setting-fetch-metadata-help = Each game is looked up at most once a month.
+metadata-steamgriddb-help = Covers, heroes and logos made for launchers.
+metadata-igdb-help = Descriptions, genres and release dates for console games. Uses a Twitch developer application.
+metadata-api-key = API key
+metadata-client-id = Client ID
+metadata-client-secret = Client secret
+metadata-key-saved = Key saved
+metadata-key-none = No key
+action-get-key = Get a key
+action-refresh-metadata = Refresh all metadata
+metadata-refreshing = Refreshing in the background.
+
+## ROM verification
+
+dat-files-title = ROM verification
+dat-files-description = Import No-Intro or Redump DAT files. ROMs and discs whose hash matches get a Verified badge.
+dat-files-empty = No DAT files imported
+dat-files-filter = DAT files
+dat-file-details = { $count ->
+    [one] 1 entry
+   *[other] { $count } entries
+}, imported { $date }
+action-import-dat = Import DAT file
+
+## Game page, emulated games
+
+section-dependencies = Requirements
+dependencies-unsupported = Patina cannot start games for this platform yet.
+game-verified = Verified
+source-verified = Verified dump: { $name }
+launch-emulator = Emulator
+launch-emulator-help = Overrides the platform's emulator for this game.
+launch-emulator-default = Platform default
+
+error-system_files_missing = This emulator needs keys, firmware or a BIOS. Import them in Settings.
+error-wrong_file = That file is not the one asked for. Check it and pick another.
+error-unauthorized = The service refused the key. Check it and save it again.
+error-keyring_unavailable = The system keyring is unavailable, so keys cannot be saved. Unlock or install a keyring service and try again.
+
+## ROM reorganization
+
+reorganize-title = Organize ROMs
+reorganize-description = Move ROMs and disc images found in other folders into the library layout: platform, then format, then game. You see the plan first, and the last change can be undone.
+action-organize-roms = Review the plan
+action-undo-reorganize = { $count ->
+    [one] Undo the last change (1 game, { $when })
+   *[other] Undo the last change ({ $count } games, { $when })
+}
+reorganize-undone = { $count ->
+    [one] 1 game put back.
+   *[other] { $count } games put back.
+}
+reorganize-empty = Every ROM is already organized
+reorganize-mode = What to do with the files
+reorganize-mode-move = Move them
+reorganize-mode-copy = Copy them and keep the originals
+reorganize-summary = { $count ->
+    [one] 1 game selected, { $size }
+   *[other] { $count } games selected, { $size }
+}
+reorganize-item-size = { $count ->
+    [one] 1 file, { $size }
+   *[other] { $count } files, { $size }
+}
+reorganize-from = From
+reorganize-to = To
+reorganize-skipped = { $count ->
+    [one] 1 game is left where it is
+   *[other] { $count } games are left where they are
+}
+reorganize-skip-outside_references = its playlist lists files in other folders
+reorganize-skip-target_exists = a file with the same name is already in the library
+action-move-games = { $count ->
+    [one] Move 1 game
+   *[other] Move { $count } games
+}
+action-copy-games = { $count ->
+    [one] Copy 1 game
+   *[other] Copy { $count } games
+}
+reorganize-result = { $failed ->
+    [0] { $done ->
+        [one] 1 game organized.
+       *[other] { $done } games organized.
+    }
+   *[other] { $done } organized, { $failed } could not be moved and were left in place.
+}
+action-done = Done

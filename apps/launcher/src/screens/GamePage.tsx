@@ -12,10 +12,11 @@ import {
   type LucideIcon,
   Play,
   SearchX,
+  ShieldCheck,
   Square,
 } from "lucide-react";
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { BrandMark, PlatformIcon, RUNNER_MARKS, StoreIcon } from "../components/BrandIcon";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { useI18n } from "../i18n/I18nProvider";
@@ -23,6 +24,7 @@ import { formatBytes, formatDate, formatPlaytime, formatRelativeTime } from "../
 import { api, fileUrl, PatinaError } from "../lib/ipc";
 import { platformLabel, storeLabel } from "../lib/labels";
 import { keys, useBootstrap, useGame, useLaunchGame } from "../lib/queries";
+import { EMULATOR_SETTINGS_PATH, GameDependencies } from "./GameDependencies";
 import { LaunchOptionsForm } from "./LaunchOptionsForm";
 
 export function GamePage() {
@@ -66,8 +68,11 @@ function GameView({ game }: { game: GameDetail }) {
   const isLinux = bootstrap.data?.platform === "linux";
   const isSteam = summary.stores.includes("steam");
   const installedSource = game.sources.find((source) => source.is_installed && source.install_path);
-  // Store launches (steam://) ignore Patina's arguments and runner, so the form only shows when Patina starts the executable.
-  const isLaunchedByPatina = game.sources.some((source) => source.launch_kind === "executable");
+  // Store launches (steam://) ignore Patina's arguments and runner, so the form only shows when Patina starts the game.
+  const isEmulated = game.sources.some((source) => source.launch_kind === "rom");
+  const isLaunchedByPatina =
+    isEmulated || game.sources.some((source) => source.launch_kind === "executable");
+  const verifiedName = game.sources.find((source) => source.verified_name)?.verified_name;
 
   return (
     <article>
@@ -145,6 +150,11 @@ function GameView({ game }: { game: GameDetail }) {
               {t("game-installed")}
             </Badge>
           )}
+          {verifiedName && (
+            <Badge tone="success" icon={ShieldCheck}>
+              {t("game-verified")}
+            </Badge>
+          )}
           {isLinux && isSteam && <ProtonDbBadge gameId={summary.id} />}
         </div>
       </div>
@@ -174,7 +184,16 @@ function GameView({ game }: { game: GameDetail }) {
               <h2 id="launch-heading" className="mb-4 font-semibold text-fg text-lg">
                 {t("section-launch-options")}
               </h2>
-              <LaunchOptionsForm game={game} isLinux={isLinux} />
+              <LaunchOptionsForm game={game} isLinux={isLinux} isEmulated={isEmulated} />
+            </section>
+          )}
+
+          {isEmulated && (
+            <section aria-labelledby="dependencies-heading">
+              <h2 id="dependencies-heading" className="mb-4 font-semibold text-fg text-lg">
+                {t("section-dependencies")}
+              </h2>
+              <GameDependencies game={game} />
             </section>
           )}
         </div>
@@ -226,6 +245,21 @@ function GameView({ game }: { game: GameDetail }) {
                       {t("source-version", { version: source.version })}
                     </p>
                   )}
+                  {(source.file_format || source.serial) && (
+                    <p className="mt-1 text-fg-subtle text-xs">
+                      {[source.file_format?.toUpperCase(), source.serial]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  )}
+                  {source.verified_name && (
+                    <p className="mt-1 flex items-center gap-1 text-success text-xs">
+                      <ShieldCheck aria-hidden size={12} />
+                      <span className="truncate">
+                        {t("source-verified", { name: source.verified_name })}
+                      </span>
+                    </p>
+                  )}
                 </li>
               ))}
             </ul>
@@ -249,6 +283,8 @@ function GameView({ game }: { game: GameDetail }) {
     </article>
   );
 }
+
+const NEEDS_EMULATOR_SETUP = new Set<string>(["emulator_missing", "system_files_missing"]);
 
 function PlayButton({ game }: { game: GameDetail }) {
   const { t } = useI18n();
@@ -282,8 +318,9 @@ function PlayButton({ game }: { game: GameDetail }) {
       </div>
     );
   }
+  // The error takes a row of its own at the end of the wrapping action bar.
   return (
-    <div className="flex items-center gap-3">
+    <>
       <Button
         variant="primary"
         size="lg"
@@ -294,11 +331,16 @@ function PlayButton({ game }: { game: GameDetail }) {
         {t("action-play")}
       </Button>
       {launch.isError && (
-        <span role="alert" className="text-danger">
+        <p role="alert" className="order-last flex basis-full items-center gap-3 text-danger">
           {describeError(t, launch.error)}
-        </span>
+          {launch.error instanceof PatinaError && NEEDS_EMULATOR_SETUP.has(launch.error.code) && (
+            <Link to={EMULATOR_SETTINGS_PATH} className="text-accent underline">
+              {t("action-open-emulator-settings")}
+            </Link>
+          )}
+        </p>
       )}
-    </div>
+    </>
   );
 }
 

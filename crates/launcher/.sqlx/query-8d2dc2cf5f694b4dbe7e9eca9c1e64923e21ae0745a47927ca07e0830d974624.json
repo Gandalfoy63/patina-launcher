@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE game_sources SET external_id = ?, launch_target = ?, install_path = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "8d2dc2cf5f694b4dbe7e9eca9c1e64923e21ae0745a47927ca07e0830d974624"
+}

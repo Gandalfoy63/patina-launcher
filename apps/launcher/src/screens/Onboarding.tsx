@@ -6,6 +6,7 @@ import { ArrowLeft, CircleCheck, FolderOpen, HardDrive, RotateCw } from "lucide-
 import { useState } from "react";
 import { StoreIcon } from "../components/BrandIcon";
 import { describeError } from "../components/ErrorMessage";
+import { ReorganizeDialog } from "../components/ReorganizeRoms";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes } from "../lib/format";
 import { api } from "../lib/ipc";
@@ -20,11 +21,22 @@ export function Onboarding() {
   const [step, setStep] = useState<Step>("welcome");
   const [libraryPath, setLibraryPath] = useState<string | null>(null);
   const scan = useQuery({ queryKey: keys.system, queryFn: api.scanSystem });
+  const [isOrganizing, setIsOrganizing] = useState(false);
+  const enterLibrary = async () => {
+    await client.invalidateQueries({ queryKey: keys.bootstrap });
+    await client.invalidateQueries({ queryKey: keys.games });
+  };
   const finish = useMutation({
     mutationFn: (path: string | null) => api.completeOnboarding(path),
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: keys.bootstrap });
-      await client.invalidateQueries({ queryKey: keys.games });
+      // ROMs found outside the library layout: offer to organize them first.
+      const plan = await api.planReorganization().catch(() => null);
+      if (plan && plan.items.length > 0) {
+        client.setQueryData(keys.reorganizePlan, plan);
+        setIsOrganizing(true);
+        return;
+      }
+      await enterLibrary();
     },
   });
   const chosenPath = libraryPath ?? scan.data?.suggested_library_path ?? null;
@@ -114,6 +126,7 @@ export function Onboarding() {
           </>
         )}
       </div>
+      <ReorganizeDialog isOpen={isOrganizing} onClose={() => void enterLibrary()} />
     </div>
   );
 }

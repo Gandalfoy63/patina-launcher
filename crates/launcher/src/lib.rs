@@ -14,6 +14,7 @@ pub mod library;
 pub mod metadata;
 pub mod model;
 pub mod protondb;
+pub mod reorganize;
 pub mod runners;
 pub mod secrets;
 pub mod settings;
@@ -105,6 +106,10 @@ pub fn run() -> anyhow::Result<()> {
             commands::set_secret,
             commands::remove_secret,
             commands::refresh_metadata,
+            commands::plan_reorganization,
+            commands::apply_reorganization,
+            commands::get_reorganization_undo,
+            commands::undo_reorganization,
         ])
         .build(tauri::generate_context!())?;
 

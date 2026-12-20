@@ -1,0 +1,257 @@
+import type { EmulatorStatus } from "@patina/bindings/EmulatorStatus";
+import type { InstallProgress } from "@patina/bindings/InstallProgress";
+import type { PlatformEmulators } from "@patina/bindings/PlatformEmulators";
+import type { Settings } from "@patina/bindings/Settings";
+import type { SystemFileKind } from "@patina/bindings/SystemFileKind";
+import { Badge, Button, EmptyState, Field, Progress, Select, Skeleton } from "@patina/ui";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { listen } from "@tauri-apps/api/event";
+import { open } from "@tauri-apps/plugin-dialog";
+import { CircleAlert, CircleCheck, Download, FileUp, Gamepad2, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { PlatformIcon } from "../../components/BrandIcon";
+import { describeError, QueryError } from "../../components/ErrorMessage";
+import { useI18n } from "../../i18n/I18nProvider";
+import { formatBytes } from "../../lib/format";
+import { api } from "../../lib/ipc";
+import { platformLabel } from "../../lib/labels";
+import { keys, useUpdateSettings } from "../../lib/queries";
+
+const INSTALL_PROGRESS_EVENT = "emulator-install-progress";
+
+/** The file types the picker offers for each system file. */
+const SYSTEM_FILE_EXTENSIONS: Record<SystemFileKind, string[]> = {
+  switch_keys: ["keys"],
+  switch_firmware: ["zip"],
+  ps2_bios: ["bin", "rom"],
+};
+
+/** One card per platform: which emulator, its install, and its system files. */
+export function Emulators({ settings }: { settings: Settings }) {
+  const { t } = useI18n();
+  const emulators = useQuery({ queryKey: keys.emulators, queryFn: api.listEmulators });
+
+  return (
+    <div className="flex flex-col gap-6">
+      <p className="text-fg-muted">{t("emulators-description")}</p>
+      {emulators.isPending && <Skeleton className="h-48" />}
+      {emulators.isError && (
+        <QueryError error={emulators.error} onRetry={() => void emulators.refetch()} />
+      )}
+      {emulators.data?.length === 0 && <EmptyState icon={Gamepad2} title={t("emulators-empty")} />}
+      {emulators.data?.map((platform) => (
+        <PlatformCard key={platform.platform} platform={platform} settings={settings} />
+      ))}
+    </div>
+  );
+}
+
+function PlatformCard({ platform, settings }: { platform: PlatformEmulators; settings: Settings }) {
+  const { t } = useI18n();
+  const update = useUpdateSettings();
+  const client = useQueryClient();
+  const selected = platform.emulators.find((emulator) => emulator.id === platform.selected_id);
+  const choose = (emulatorId: string) =>
+    update.mutate(
+      { ...settings, emulators: { ...settings.emulators, [platform.platform]: emulatorId } },
+      { onSuccess: () => void client.invalidateQueries({ queryKey: keys.emulators }) },
+    );
+
+  return (
+    <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4">
+      <h3 className="flex items-center gap-3 font-semibold text-fg">
+        <PlatformIcon platform={platform.platform} size={20} className="text-fg-muted" />
+        {platformLabel(t, platform.platform)}
+      </h3>
+      <Field label={t("emulator-label")}>
+        {(id) => (
+          <Select
+            id={id}
+            value={platform.selected_id}
+            onChange={choose}
+            options={platform.emulators.map((emulator) => ({
+              value: emulator.id,
+              label: emulator.is_installable
+                ? emulator.name
+                : t("emulator-name-unavailable", { name: emulator.name }),
+            }))}
+          />
+        )}
+      </Field>
+      {update.isError && (
+        <p role="alert" className="text-danger">
+          {describeError(t, update.error)}
+        </p>
+      )}
+      {selected && <EmulatorDetails emulator={selected} />}
+    </section>
+  );
+}
+
+function EmulatorDetails({ emulator }: { emulator: EmulatorStatus }) {
+  const { locale, t } = useI18n();
+  const client = useQueryClient();
+  const [progress, setProgress] = useState<InstallProgress | null>(null);
+  const refresh = () => void client.invalidateQueries({ queryKey: keys.emulators });
+  const install = useMutation({
+    mutationFn: () => api.installEmulator(emulator.id),
+    onSettled: () => {
+      setProgress(null);
+      refresh();
+    },
+  });
+  const uninstall = useMutation({
+    mutationFn: () => api.uninstallEmulator(emulator.id),
+    onSettled: refresh,
+  });
+
+  useEffect(() => {
+    const unlisten = listen<InstallProgress>(INSTALL_PROGRESS_EVENT, (event) => {
+      if (event.payload.emulator_id === emulator.id) setProgress(event.payload);
+    });
+    return () => void unlisten.then((stop) => stop());
+  }, [emulator.id]);
+
+  const isManaged = emulator.installed_version !== null;
+  const usesSystemCopy = !isManaged && emulator.system_program !== null;
+  const error = install.error ?? uninstall.error;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <InstallState emulator={emulator} />
+        <div className="ml-auto flex gap-2">
+          {emulator.is_installable && (
+            <Button
+              variant={isManaged ? "secondary" : "primary"}
+              size="sm"
+              icon={Download}
+              isLoading={install.isPending}
+              onClick={() => install.mutate()}
+            >
+              {isManaged ? t("action-update") : t("action-install")}
+            </Button>
+          )}
+          {isManaged && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={Trash2}
+              isLoading={uninstall.isPending}
+              disabled={install.isPending}
+              onClick={() => uninstall.mutate()}
+            >
+              {t("action-uninstall")}
+            </Button>
+          )}
+        </div>
+      </div>
+      {progress && (
+        <Progress
+          value={progress.total ? progress.received / progress.total : undefined}
+          label={t("emulator-downloading", {
+            received: formatBytes(locale, progress.received),
+            total: progress.total ? formatBytes(locale, progress.total) : "",
+          })}
+        />
+      )}
+      {error && (
+        <p role="alert" className="text-danger">
+          {describeError(t, error)}
+        </p>
+      )}
+      {emulator.system_files.length > 0 &&
+        (usesSystemCopy ? (
+          <p className="text-fg-subtle text-sm">{t("system-files-own-copy")}</p>
+        ) : (
+          <SystemFiles emulator={emulator} />
+        ))}
+    </div>
+  );
+}
+
+function InstallState({ emulator }: { emulator: EmulatorStatus }) {
+  const { t } = useI18n();
+  if (emulator.installed_version) {
+    return (
+      <Badge tone="success" icon={CircleCheck}>
+        {t("emulator-installed", { version: emulator.installed_version })}
+      </Badge>
+    );
+  }
+  if (emulator.system_program) {
+    return (
+      <div className="flex min-w-0 flex-col gap-1">
+        <Badge tone="info" icon={CircleCheck}>
+          {t("emulator-system-copy")}
+        </Badge>
+        <span className="truncate font-mono text-fg-subtle text-xs">{emulator.system_program}</span>
+      </div>
+    );
+  }
+  if (!emulator.is_installable) {
+    return (
+      <Badge tone="warning" icon={CircleAlert}>
+        {t("emulator-unavailable")}
+      </Badge>
+    );
+  }
+  return <Badge icon={CircleAlert}>{t("emulator-not-installed")}</Badge>;
+}
+
+function SystemFiles({ emulator }: { emulator: EmulatorStatus }) {
+  const { t } = useI18n();
+  const client = useQueryClient();
+  const importFile = useMutation({
+    mutationFn: async (kind: SystemFileKind) => {
+      const picked = await open({
+        multiple: false,
+        title: t(`system-file-${kind}`),
+        filters: [{ name: t(`system-file-${kind}`), extensions: SYSTEM_FILE_EXTENSIONS[kind] }],
+      });
+      if (typeof picked !== "string") return;
+      await api.importSystemFile(emulator.id, kind, picked);
+    },
+    onSettled: () => void client.invalidateQueries({ queryKey: keys.emulators }),
+  });
+
+  return (
+    <div className="flex flex-col gap-2">
+      <h4 className="font-semibold text-fg text-sm">{t("system-files-title")}</h4>
+      <p className="text-fg-subtle text-sm">{t("system-files-help")}</p>
+      <ul className="flex flex-col gap-2">
+        {emulator.system_files.map((file) => (
+          <li
+            key={file.kind}
+            className="flex items-center gap-3 rounded-md border border-border bg-surface-raised p-3"
+          >
+            <span className="flex-1 text-fg">{t(`system-file-${file.kind}`)}</span>
+            {file.is_present ? (
+              <Badge tone="success" icon={CircleCheck}>
+                {t("system-file-present")}
+              </Badge>
+            ) : (
+              <Badge tone="warning" icon={CircleAlert}>
+                {t("system-file-missing")}
+              </Badge>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={FileUp}
+              isLoading={importFile.isPending && importFile.variables === file.kind}
+              onClick={() => importFile.mutate(file.kind)}
+            >
+              {file.is_present ? t("action-replace") : t("action-import")}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {importFile.isError && (
+        <p role="alert" className="text-danger">
+          {describeError(t, importFile.error)}
+        </p>
+      )}
+    </div>
+  );
+}

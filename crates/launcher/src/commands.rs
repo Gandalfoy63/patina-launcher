@@ -17,6 +17,7 @@ use crate::model::{
     Bootstrap, GameDetail, GameSummary, ImportReport, LaunchOptions, LibraryFolder, Profile,
     ProtonDbSummary, RunnerInfo, SystemScan,
 };
+use crate::reorganize::{self, ReorganizePlan, ReorganizeReport, TransferMode, UndoSummary};
 use crate::secrets::{self, Secret, SecretStatus};
 use crate::settings::Settings;
 use crate::state::AppState;
@@ -508,4 +509,41 @@ async fn reset_metadata_checks(app: &AppHandle) -> CommandResult<()> {
         .execute(&state.pool)
         .await?;
     Ok(())
+}
+
+#[tauri::command]
+pub async fn plan_reorganization(state: State<'_, AppState>) -> CommandResult<ReorganizePlan> {
+    reorganize::plan(&state.pool).await
+}
+
+#[tauri::command]
+pub async fn apply_reorganization(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    source_ids: Vec<i64>,
+    mode: TransferMode,
+) -> CommandResult<ReorganizeReport> {
+    let _guard = state.import_lock.lock().await;
+    let report = reorganize::apply(&state.pool, &state.paths.data_dir, source_ids, mode).await?;
+    let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
+    Ok(report)
+}
+
+#[tauri::command]
+pub async fn get_reorganization_undo(
+    state: State<'_, AppState>,
+) -> CommandResult<Option<UndoSummary>> {
+    let data_dir = state.paths.data_dir.clone();
+    Ok(tokio::task::spawn_blocking(move || reorganize::latest_undo(&data_dir)).await?)
+}
+
+#[tauri::command]
+pub async fn undo_reorganization(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> CommandResult<ReorganizeReport> {
+    let _guard = state.import_lock.lock().await;
+    let report = reorganize::undo_latest(&state.pool, &state.paths.data_dir).await?;
+    let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
+    Ok(report)
 }

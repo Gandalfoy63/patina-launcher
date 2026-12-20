@@ -1,0 +1,220 @@
+import type { Secret } from "@patina/bindings/Secret";
+import type { SecretStatus } from "@patina/bindings/SecretStatus";
+import type { Settings } from "@patina/bindings/Settings";
+import { Badge, Button, Field, Input, Skeleton, Switch } from "@patina/ui";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { CircleAlert, CircleCheck, ExternalLink, KeyRound, RefreshCw, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { describeError, QueryError } from "../../components/ErrorMessage";
+import { useI18n } from "../../i18n/I18nProvider";
+import { api } from "../../lib/ipc";
+import { keys, useUpdateSettings } from "../../lib/queries";
+
+const STEAMGRIDDB_KEY_PAGE = "https://www.steamgriddb.com/profile/preferences/api";
+const IGDB_ACCOUNT_PAGE = "https://api-docs.igdb.com/#account-creation";
+
+/** Outside sources for details and artwork. Keys live in the system keyring. */
+export function Metadata({ settings }: { settings: Settings }) {
+  const { t } = useI18n();
+  const update = useUpdateSettings();
+  const status = useQuery({ queryKey: keys.secrets, queryFn: api.getSecretStatus });
+  const refresh = useMutation({ mutationFn: api.refreshMetadata });
+
+  return (
+    <div className="flex flex-col gap-6">
+      <p className="text-fg-muted">{t("metadata-description")}</p>
+      <Switch
+        label={t("setting-fetch-metadata")}
+        description={t("setting-fetch-metadata-help")}
+        checked={settings.fetch_metadata}
+        onChange={(checked) => update.mutate({ ...settings, fetch_metadata: checked })}
+      />
+      {update.isError && (
+        <p role="alert" className="text-danger">
+          {describeError(t, update.error)}
+        </p>
+      )}
+      {status.isPending && <Skeleton className="h-40" />}
+      {status.isError && <QueryError error={status.error} onRetry={() => void status.refetch()} />}
+      {status.data && !status.data.is_keyring_available && (
+        <p role="alert" className="flex items-center gap-2 text-warning">
+          <CircleAlert aria-hidden size={16} />
+          {t("error-keyring_unavailable")}
+        </p>
+      )}
+      {status.data?.is_keyring_available && (
+        <>
+          <KeyCard
+            title="SteamGridDB"
+            description={t("metadata-steamgriddb-help")}
+            link={STEAMGRIDDB_KEY_PAGE}
+            isSaved={status.data.has_steamgriddb}
+            fields={[{ secret: "steam_grid_db_key", label: t("metadata-api-key") }]}
+          />
+          <KeyCard
+            title="IGDB"
+            description={t("metadata-igdb-help")}
+            link={IGDB_ACCOUNT_PAGE}
+            isSaved={status.data.has_igdb}
+            fields={[
+              { secret: "igdb_client_id", label: t("metadata-client-id") },
+              { secret: "igdb_client_secret", label: t("metadata-client-secret") },
+            ]}
+          />
+        </>
+      )}
+      <div className="flex items-center gap-3">
+        <Button
+          variant="secondary"
+          icon={RefreshCw}
+          isLoading={refresh.isPending}
+          disabled={!settings.fetch_metadata}
+          onClick={() => refresh.mutate()}
+        >
+          {t("action-refresh-metadata")}
+        </Button>
+        {refresh.isSuccess && <span className="text-fg-muted">{t("metadata-refreshing")}</span>}
+        {refresh.isError && (
+          <span role="alert" className="text-danger">
+            {describeError(t, refresh.error)}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+type KeyField = { secret: Secret; label: string };
+
+/** A saved key is never shown again: the card only offers to replace or remove it. */
+function KeyCard({
+  title,
+  description,
+  link,
+  isSaved,
+  fields,
+}: {
+  title: string;
+  description: string;
+  link: string;
+  isSaved: boolean;
+  fields: KeyField[];
+}) {
+  const { t } = useI18n();
+  const client = useQueryClient();
+  const [isEditing, setIsEditing] = useState(false);
+  const [values, setValues] = useState<Partial<Record<Secret, string>>>({});
+  const setStatus = (status: SecretStatus) => client.setQueryData(keys.secrets, status);
+  const save = useMutation({
+    mutationFn: async () => {
+      let status: SecretStatus | undefined;
+      for (const field of fields) {
+        status = await api.setSecret(field.secret, values[field.secret] ?? "");
+      }
+      return status;
+    },
+    onSuccess: (status) => {
+      if (status) setStatus(status);
+      setValues({});
+      setIsEditing(false);
+    },
+  });
+  const remove = useMutation({
+    mutationFn: async () => {
+      let status: SecretStatus | undefined;
+      for (const field of fields) status = await api.removeSecret(field.secret);
+      return status;
+    },
+    onSuccess: (status) => status && setStatus(status),
+  });
+  const isComplete = fields.every((field) => (values[field.secret] ?? "").trim().length > 0);
+  const error = save.error ?? remove.error;
+
+  return (
+    <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+      <div className="flex items-center gap-3">
+        <KeyRound aria-hidden size={18} className="text-fg-muted" />
+        <h3 className="flex-1 font-semibold text-fg">{title}</h3>
+        {isSaved ? (
+          <Badge tone="success" icon={CircleCheck}>
+            {t("metadata-key-saved")}
+          </Badge>
+        ) : (
+          <Badge>{t("metadata-key-none")}</Badge>
+        )}
+      </div>
+      <p className="text-fg-muted text-sm">{description}</p>
+      {(isEditing || !isSaved) && (
+        <div className="flex flex-col gap-3">
+          {fields.map((field) => (
+            <Field key={field.secret} label={field.label}>
+              {(id) => (
+                <Input
+                  id={id}
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={values[field.secret] ?? ""}
+                  onChange={(event) =>
+                    setValues((current) => ({ ...current, [field.secret]: event.target.value }))
+                  }
+                />
+              )}
+            </Field>
+          ))}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {isEditing || !isSaved ? (
+          <>
+            <Button
+              size="sm"
+              variant="secondary"
+              isLoading={save.isPending}
+              disabled={!isComplete}
+              onClick={() => save.mutate()}
+            >
+              {t("action-save")}
+            </Button>
+            {isEditing && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setValues({});
+                  setIsEditing(false);
+                }}
+              >
+                {t("action-cancel")}
+              </Button>
+            )}
+          </>
+        ) : (
+          <>
+            <Button size="sm" variant="secondary" onClick={() => setIsEditing(true)}>
+              {t("action-replace")}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={Trash2}
+              isLoading={remove.isPending}
+              onClick={() => remove.mutate()}
+            >
+              {t("action-remove")}
+            </Button>
+          </>
+        )}
+        <Button size="sm" variant="ghost" icon={ExternalLink} onClick={() => void openUrl(link)}>
+          {t("action-get-key")}
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="text-danger">
+          {describeError(t, error)}
+        </p>
+      )}
+    </section>
+  );
+}

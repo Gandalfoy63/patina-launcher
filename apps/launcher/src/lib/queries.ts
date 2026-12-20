@@ -14,6 +14,11 @@ export const keys = {
   runners: ["runners"] as const,
   protonDb: (gameId: string) => ["protondb", gameId] as const,
   system: ["system-scan"] as const,
+  emulators: ["emulators"] as const,
+  dats: ["dats"] as const,
+  secrets: ["secrets"] as const,
+  reorganizePlan: ["reorganize-plan"] as const,
+  reorganizeUndo: ["reorganize-undo"] as const,
 };
 
 // Names of the events the backend emits; they match the Rust constants.

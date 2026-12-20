@@ -49,7 +49,17 @@ function argumentsText(values: string[]): string {
   return values.map((value) => (value.includes(" ") ? `"${value}"` : value)).join(" ");
 }
 
-export function LaunchOptionsForm({ game, isLinux }: { game: GameDetail; isLinux: boolean }) {
+const DEFAULT_EMULATOR = "default";
+
+export function LaunchOptionsForm({
+  game,
+  isLinux,
+  isEmulated,
+}: {
+  game: GameDetail;
+  isLinux: boolean;
+  isEmulated: boolean;
+}) {
   const t = useT();
   const client = useQueryClient();
   const gameId = game.summary.id;
@@ -57,7 +67,20 @@ export function LaunchOptionsForm({ game, isLinux }: { game: GameDetail; isLinux
   const [argumentsValue, setArgumentsValue] = useState(argumentsText(options.arguments));
   const [environment, setEnvironment] = useState(environmentText(options.environment));
   const [runner, setRunner] = useState(runnerValue(options.runner));
-  const runners = useQuery({ queryKey: keys.runners, queryFn: api.listRunners, enabled: isLinux });
+  const [emulator, setEmulator] = useState(options.emulator_id ?? DEFAULT_EMULATOR);
+  const showsRunner = isLinux && !isEmulated;
+  const runners = useQuery({
+    queryKey: keys.runners,
+    queryFn: api.listRunners,
+    enabled: showsRunner,
+  });
+  const emulators = useQuery({
+    queryKey: keys.emulators,
+    queryFn: api.listEmulators,
+    enabled: isEmulated,
+  });
+  const platformEmulators =
+    emulators.data?.find((entry) => entry.platform === game.summary.platform)?.emulators ?? [];
 
   const save = useMutation({
     mutationFn: (next: LaunchOptions) => api.saveLaunchOptions(gameId, next),
@@ -70,6 +93,7 @@ export function LaunchOptionsForm({ game, isLinux }: { game: GameDetail; isLinux
       arguments: parseArguments(argumentsValue),
       environment: parseEnvironment(environment),
       runner: parseRunner(runner),
+      emulator_id: emulator === DEFAULT_EMULATOR ? null : emulator,
     });
 
   const runnerOptions = [
@@ -111,7 +135,22 @@ export function LaunchOptionsForm({ game, isLinux }: { game: GameDetail; isLinux
           />
         )}
       </Field>
-      {isLinux && (
+      {isEmulated && platformEmulators.length > 0 && (
+        <Field label={t("launch-emulator")} description={t("launch-emulator-help")}>
+          {(id) => (
+            <Select
+              id={id}
+              value={emulator}
+              onChange={setEmulator}
+              options={[
+                { value: DEFAULT_EMULATOR, label: t("launch-emulator-default") },
+                ...platformEmulators.map((entry) => ({ value: entry.id, label: entry.name })),
+              ]}
+            />
+          )}
+        </Field>
+      )}
+      {showsRunner && (
         <Field label={t("launch-runner")} description={t("launch-runner-help")}>
           {(id) => (
             <Select

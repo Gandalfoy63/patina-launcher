@@ -1,15 +1,25 @@
 import type { Bootstrap } from "@patina/bindings/Bootstrap";
 import type { CommandError } from "@patina/bindings/CommandError";
+import type { DatFile } from "@patina/bindings/DatFile";
+import type { EmulatorStatus } from "@patina/bindings/EmulatorStatus";
 import type { GameDetail } from "@patina/bindings/GameDetail";
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import type { ImportReport } from "@patina/bindings/ImportReport";
 import type { LaunchOptions } from "@patina/bindings/LaunchOptions";
 import type { LibraryFolder } from "@patina/bindings/LibraryFolder";
+import type { PlatformEmulators } from "@patina/bindings/PlatformEmulators";
 import type { Profile } from "@patina/bindings/Profile";
 import type { ProtonDbSummary } from "@patina/bindings/ProtonDbSummary";
+import type { ReorganizePlan } from "@patina/bindings/ReorganizePlan";
+import type { ReorganizeReport } from "@patina/bindings/ReorganizeReport";
 import type { RunnerInfo } from "@patina/bindings/RunnerInfo";
+import type { Secret } from "@patina/bindings/Secret";
+import type { SecretStatus } from "@patina/bindings/SecretStatus";
 import type { Settings } from "@patina/bindings/Settings";
+import type { SystemFileKind } from "@patina/bindings/SystemFileKind";
 import type { SystemScan } from "@patina/bindings/SystemScan";
+import type { TransferMode } from "@patina/bindings/TransferMode";
+import type { UndoSummary } from "@patina/bindings/UndoSummary";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 
 /** Every command error the backend returns has this shape. */
@@ -67,4 +77,22 @@ export const api = {
     call<void>("rename_profile", { profileId, name }),
   switchProfile: (profileId: string) => call<void>("switch_profile", { profileId }),
   deleteProfile: (profileId: string) => call<void>("delete_profile", { profileId }),
+  listEmulators: () => call<PlatformEmulators[]>("list_emulators"),
+  installEmulator: (emulatorId: string) => call<EmulatorStatus>("install_emulator", { emulatorId }),
+  uninstallEmulator: (emulatorId: string) =>
+    call<EmulatorStatus>("uninstall_emulator", { emulatorId }),
+  importSystemFile: (emulatorId: string, kind: SystemFileKind, path: string) =>
+    call<EmulatorStatus>("import_system_file", { emulatorId, kind, path }),
+  listDats: () => call<DatFile[]>("list_dats"),
+  importDat: (path: string) => call<DatFile[]>("import_dat", { path }),
+  removeDat: (id: number) => call<DatFile[]>("remove_dat", { id }),
+  getSecretStatus: () => call<SecretStatus>("get_secret_status"),
+  setSecret: (secret: Secret, value: string) => call<SecretStatus>("set_secret", { secret, value }),
+  removeSecret: (secret: Secret) => call<SecretStatus>("remove_secret", { secret }),
+  refreshMetadata: () => call<void>("refresh_metadata"),
+  planReorganization: () => call<ReorganizePlan>("plan_reorganization"),
+  applyReorganization: (sourceIds: number[], mode: TransferMode) =>
+    call<ReorganizeReport>("apply_reorganization", { sourceIds, mode }),
+  getReorganizationUndo: () => call<UndoSummary | null>("get_reorganization_undo"),
+  undoReorganization: () => call<ReorganizeReport>("undo_reorganization"),
 };

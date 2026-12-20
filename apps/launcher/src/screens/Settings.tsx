@@ -21,7 +21,9 @@ import {
   CircleAlert,
   Download,
   FolderPlus,
+  Gamepad2,
   HardDrive,
+  Images,
   Info,
   Layers,
   type LucideIcon,
@@ -35,12 +37,17 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { BrandMark, RUNNER_MARKS } from "../components/BrandIcon";
 import { describeError, QueryError } from "../components/ErrorMessage";
+import { ReorganizeRoms } from "../components/ReorganizeRoms";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes } from "../lib/format";
 import { api } from "../lib/ipc";
 import { keys, useBootstrap, useUpdateSettings } from "../lib/queries";
+import { DatFiles } from "./settings/DatFiles";
+import { Emulators } from "./settings/Emulators";
+import { Metadata } from "./settings/Metadata";
 
-type Tab = "general" | "library" | "compatibility" | "profiles" | "about";
+type Tab =
+  "general" | "library" | "emulators" | "metadata" | "compatibility" | "profiles" | "about";
 
 const SCAN_INTERVALS = [5, 15, 30, 60];
 const PROTON_PROGRESS_EVENT = "proton-install-progress";
@@ -56,6 +63,8 @@ export function Settings() {
   const sections: Section[] = [
     { id: "general", label: t("settings-general"), icon: SlidersHorizontal },
     { id: "library", label: t("settings-library"), icon: HardDrive },
+    { id: "emulators", label: t("settings-emulators"), icon: Gamepad2 },
+    { id: "metadata", label: t("settings-metadata"), icon: Images },
     ...(isLinux
       ? [{ id: "compatibility" as const, label: t("settings-compatibility"), icon: Layers }]
       : []),
@@ -116,7 +125,19 @@ export function Settings() {
           {bootstrap.data && selected.id === "general" && (
             <GeneralSettings settings={bootstrap.data.settings} />
           )}
-          {selected.id === "library" && <LibraryFolders />}
+          {selected.id === "library" && (
+            <div className="flex flex-col gap-10">
+              <LibraryFolders />
+              <ReorganizeRoms />
+              <DatFiles />
+            </div>
+          )}
+          {bootstrap.data && selected.id === "emulators" && (
+            <Emulators settings={bootstrap.data.settings} />
+          )}
+          {bootstrap.data && selected.id === "metadata" && (
+            <Metadata settings={bootstrap.data.settings} />
+          )}
           {selected.id === "compatibility" && <Compatibility />}
           {bootstrap.data && selected.id === "profiles" && <Profiles bootstrap={bootstrap.data} />}
           {bootstrap.data && selected.id === "about" && <About version={bootstrap.data.version} />}

@@ -252,3 +252,124 @@ platform-saturn = Saturn
 platform-dreamcast = Dreamcast
 platform-ps5 = PlayStation 5
 platform-xbox_series = Xbox Series
+
+## Emulateurs
+
+settings-emulators = Émulateurs
+emulators-description = Patina télécharge les émulateurs depuis leurs versions officielles et garde leurs réglages et fichiers à part de toute copie que vous avez installée vous-même.
+emulators-empty = Aucun émulateur pour ces plateformes pour l'instant
+emulator-label = Émulateur
+emulator-name-unavailable = { $name } (pas de téléchargement officiel)
+emulator-installed = Version { $version }
+emulator-system-copy = Utilise votre copie installée
+emulator-unavailable = Pas de téléchargement officiel
+emulator-not-installed = Non installé
+emulator-downloading = Téléchargement : { $received } sur { $total }
+action-install = Installer
+action-update = Mettre à jour
+action-uninstall = Désinstaller
+action-import = Importer
+action-replace = Remplacer
+action-open-emulator-settings = Ouvrir les réglages des émulateurs
+system-files-title = Fichiers système
+system-files-help = Extrayez-les de votre propre console. Patina ne les télécharge jamais.
+system-files-own-copy = Votre copie installée garde ses propres clés, firmware et BIOS.
+system-file-switch_keys = Clés produit
+system-file-switch_firmware = Firmware
+system-file-ps2_bios = BIOS
+system-file-present = Importé
+system-file-missing = Manquant
+
+## Métadonnées
+
+settings-metadata = Métadonnées
+metadata-description = Patina complète les descriptions, genres et illustrations manquants. La boutique Steam et libretro ne demandent aucun compte ; IGDB et SteamGridDB demandent une clé gratuite, gardée dans le trousseau du système.
+setting-fetch-metadata = Récupérer les détails et illustrations
+setting-fetch-metadata-help = Chaque jeu est recherché au plus une fois par mois.
+metadata-steamgriddb-help = Jaquettes, bannières et logos conçus pour les lanceurs.
+metadata-igdb-help = Descriptions, genres et dates de sortie des jeux console. Utilise une application développeur Twitch.
+metadata-api-key = Clé d'API
+metadata-client-id = Identifiant client
+metadata-client-secret = Secret client
+metadata-key-saved = Clé enregistrée
+metadata-key-none = Aucune clé
+action-get-key = Obtenir une clé
+action-refresh-metadata = Actualiser toutes les métadonnées
+metadata-refreshing = Actualisation en arrière-plan.
+
+## Vérification des ROM
+
+dat-files-title = Vérification des ROM
+dat-files-description = Importez des fichiers DAT No-Intro ou Redump. Les ROM et disques dont l'empreinte correspond reçoivent un badge Vérifié.
+dat-files-empty = Aucun fichier DAT importé
+dat-files-filter = Fichiers DAT
+dat-file-details = { $count ->
+    [one] { $count } entrée
+   *[other] { $count } entrées
+}, importé le { $date }
+action-import-dat = Importer un fichier DAT
+
+## Page de jeu, jeux émulés
+
+section-dependencies = Prérequis
+dependencies-unsupported = Patina ne peut pas encore lancer les jeux de cette plateforme.
+game-verified = Vérifié
+source-verified = Copie vérifiée : { $name }
+launch-emulator = Émulateur
+launch-emulator-help = Remplace l'émulateur de la plateforme pour ce jeu.
+launch-emulator-default = Par défaut pour la plateforme
+
+error-system_files_missing = Cet émulateur a besoin de clés, d'un firmware ou d'un BIOS. Importez-les dans les réglages.
+error-wrong_file = Ce fichier n'est pas celui demandé. Vérifiez-le et choisissez-en un autre.
+error-unauthorized = Le service a refusé la clé. Vérifiez-la et enregistrez-la à nouveau.
+error-keyring_unavailable = Le trousseau du système est indisponible, les clés ne peuvent pas être enregistrées. Déverrouillez ou installez un service de trousseau et réessayez.
+
+## Réorganisation des ROM
+
+reorganize-title = Ranger les ROM
+reorganize-description = Déplacez les ROM et images disque trouvées dans d'autres dossiers vers la structure de la bibliothèque : plateforme, puis format, puis jeu. Vous voyez le plan d'abord, et la dernière modification peut être annulée.
+action-organize-roms = Voir le plan
+action-undo-reorganize = { $count ->
+    [one] Annuler la dernière modification ({ $count } jeu, { $when })
+   *[other] Annuler la dernière modification ({ $count } jeux, { $when })
+}
+reorganize-undone = { $count ->
+    [one] { $count } jeu remis en place.
+   *[other] { $count } jeux remis en place.
+}
+reorganize-empty = Toutes les ROM sont déjà rangées
+reorganize-mode = Que faire des fichiers
+reorganize-mode-move = Les déplacer
+reorganize-mode-copy = Les copier et garder les originaux
+reorganize-summary = { $count ->
+    [one] { $count } jeu sélectionné, { $size }
+   *[other] { $count } jeux sélectionnés, { $size }
+}
+reorganize-item-size = { $count ->
+    [one] { $count } fichier, { $size }
+   *[other] { $count } fichiers, { $size }
+}
+reorganize-from = De
+reorganize-to = Vers
+reorganize-skipped = { $count ->
+    [one] { $count } jeu reste à sa place
+   *[other] { $count } jeux restent à leur place
+}
+reorganize-skip-outside_references = sa liste de lecture pointe vers d'autres dossiers
+reorganize-skip-target_exists = un fichier du même nom est déjà dans la bibliothèque
+action-move-games = { $count ->
+    [one] Déplacer { $count } jeu
+   *[other] Déplacer { $count } jeux
+}
+action-copy-games = { $count ->
+    [one] Copier { $count } jeu
+   *[other] Copier { $count } jeux
+}
+reorganize-result = { $failed ->
+    [0] { $done ->
+        [one] { $done } jeu rangé.
+       *[other] { $done } jeux rangés.
+    }
+   *[other] { $done } rangés, { $failed } n'ont pas pu être déplacés et sont restés en place.
+}
+action-done = Terminé

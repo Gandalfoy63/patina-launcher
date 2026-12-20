@@ -9,11 +9,6 @@ import {
   siGogdotcom,
   siItchdotio,
   siPlaystation,
-  siPlaystation2,
-  siPlaystation3,
-  siPlaystation4,
-  siPlaystation5,
-  siPlaystationportable,
   siProtondb,
   siSega,
   siSteam,
@@ -39,14 +34,16 @@ const STORE_MARKS: Record<Store, Mark> = {
   depot: Server,
 };
 
+// The numbered PlayStation logos are wordmarks that shrink to a line at icon
+// size, so every PlayStation uses the symbol; the name is always shown beside it.
 const PLATFORM_MARKS: Partial<Record<Platform, Mark>> = {
   pc: Monitor,
   ps1: siPlaystation,
-  ps2: siPlaystation2,
-  ps3: siPlaystation3,
-  ps4: siPlaystation4,
-  ps5: siPlaystation5,
-  psp: siPlaystationportable,
+  ps2: siPlaystation,
+  ps3: siPlaystation,
+  ps4: siPlaystation,
+  ps5: siPlaystation,
+  psp: siPlaystation,
   genesis: siSega,
   saturn: siSega,
   dreamcast: siSega,
