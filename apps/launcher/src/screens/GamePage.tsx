@@ -1,0 +1,378 @@
+import type { GameDetail } from "@patina/bindings/GameDetail";
+import { Badge, Button, cx, EmptyState, Skeleton } from "@patina/ui";
+import { useQuery } from "@tanstack/react-query";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { ArrowLeft, CircleCheck, FolderOpen, Link2, Play, SearchX, Square } from "lucide-react";
+import { useState } from "react";
+import { useNavigate, useParams } from "react-router";
+import { describeError, QueryError } from "../components/ErrorMessage";
+import { useI18n } from "../i18n/I18nProvider";
+import { formatBytes, formatDate, formatPlaytime, formatRelativeTime } from "../lib/format";
+import { api, fileUrl, PatinaError } from "../lib/ipc";
+import { platformLabel, storeLabel } from "../lib/labels";
+import { keys, useBootstrap, useGame, useLaunchGame } from "../lib/queries";
+import { LaunchOptionsForm } from "./LaunchOptionsForm";
+
+export function GamePage() {
+  const { gameId = "" } = useParams();
+  const game = useGame(gameId);
+  const { t } = useI18n();
+  const navigate = useNavigate();
+
+  if (game.isPending) return <GamePageSkeleton />;
+  if (game.isError) {
+    if (game.error instanceof PatinaError && game.error.code === "not_found") {
+      return (
+        <EmptyState
+          className="mt-24"
+          icon={SearchX}
+          title={t("game-missing-title")}
+          action={
+            <Button variant="secondary" icon={ArrowLeft} onClick={() => navigate("/library")}>
+              {t("action-back-to-library")}
+            </Button>
+          }
+        />
+      );
+    }
+    return (
+      <div className="p-8">
+        <QueryError error={game.error} onRetry={() => void game.refetch()} />
+      </div>
+    );
+  }
+  return <GameView game={game.data} />;
+}
+
+function GameView({ game }: { game: GameDetail }) {
+  const { locale, t } = useI18n();
+  const navigate = useNavigate();
+  const bootstrap = useBootstrap();
+  const { summary, stats } = game;
+  const hero = fileUrl(summary.hero_path ?? game.header_path);
+  const logo = fileUrl(game.logo_path);
+  const isLinux = bootstrap.data?.platform === "linux";
+  const isSteam = summary.stores.includes("steam");
+  const installedSource = game.sources.find((source) => source.is_installed && source.install_path);
+  // Store launches (steam://) ignore Patina's arguments and runner, so the form only shows when Patina starts the executable.
+  const isLaunchedByPatina = game.sources.some((source) => source.launch_kind === "executable");
+
+  return (
+    <article>
+      <header
+        className={cx(
+          "relative flex items-end overflow-hidden border-border border-b bg-surface",
+          hero && "min-h-80",
+        )}
+      >
+        {hero && (
+          <img
+            src={hero}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+            draggable={false}
+          />
+        )}
+        {/* The only gradient allowed: a scrim so text stays readable over art. */}
+        {hero && (
+          <div
+            className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/70 to-canvas/10"
+            aria-hidden
+          />
+        )}
+        <div
+          className={cx("relative flex w-full flex-col gap-5 px-8 pb-8", hero ? "pt-16" : "pt-8")}
+        >
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={ArrowLeft}
+            className="self-start"
+            onClick={() => navigate(-1)}
+          >
+            {t("action-back")}
+          </Button>
+          {logo ? (
+            <img
+              src={logo}
+              alt={summary.title}
+              className="max-h-28 max-w-md self-start object-contain object-left"
+            />
+          ) : (
+            <h1 className="font-semibold text-4xl text-fg">{summary.title}</h1>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <PlayButton game={game} />
+            <Badge>{platformLabel(t, summary.platform)}</Badge>
+            {summary.stores.map((store) => (
+              <Badge key={store}>{storeLabel(t, store)}</Badge>
+            ))}
+            {summary.is_installed && (
+              <Badge tone="success" icon={CircleCheck}>
+                {t("game-installed")}
+              </Badge>
+            )}
+            {isLinux && isSteam && <ProtonDbBadge gameId={summary.id} />}
+          </div>
+        </div>
+      </header>
+
+      <div className="grid gap-10 px-8 py-8 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-10">
+          <section aria-labelledby="stats-heading">
+            <h2 id="stats-heading" className="mb-4 font-semibold text-fg text-lg">
+              {t("section-stats")}
+            </h2>
+            <dl className="grid grid-cols-2 gap-4 2xl:grid-cols-4">
+              <Stat
+                label={t("stat-playtime")}
+                value={formatPlaytime(locale, summary.playtime_minutes)}
+              />
+              <Stat
+                label={t("stat-last-played")}
+                value={
+                  summary.last_played
+                    ? formatRelativeTime(locale, summary.last_played)
+                    : t("game-never-played")
+                }
+              />
+              <Stat label={t("stat-sessions")} value={String(stats.session_count)} />
+              <Stat
+                label={t("stat-average-session")}
+                value={
+                  stats.session_count > 0
+                    ? formatPlaytime(locale, stats.average_session_minutes)
+                    : t("stat-none")
+                }
+              />
+            </dl>
+          </section>
+
+          <section aria-labelledby="about-heading">
+            <h2 id="about-heading" className="mb-4 font-semibold text-fg text-lg">
+              {t("section-about")}
+            </h2>
+            <p className="max-w-prose whitespace-pre-line text-fg-muted">
+              {game.description ?? t("game-no-description")}
+            </p>
+            {summary.genres.length + game.tags.length > 0 && (
+              <ul className="mt-4 flex flex-wrap gap-2" aria-label={t("game-tags")}>
+                {[...summary.genres, ...game.tags].map((tag) => (
+                  <li key={tag}>
+                    <Badge>{tag}</Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {isLaunchedByPatina && (
+            <section aria-labelledby="launch-heading">
+              <h2 id="launch-heading" className="mb-4 font-semibold text-fg text-lg">
+                {t("section-launch-options")}
+              </h2>
+              <LaunchOptionsForm game={game} isLinux={isLinux} />
+            </section>
+          )}
+        </div>
+
+        <aside className="flex min-w-0 flex-col gap-8">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-3">
+            {game.developer && <Detail label={t("game-developer")} value={game.developer} />}
+            {game.publisher && <Detail label={t("game-publisher")} value={game.publisher} />}
+            {summary.release_year && (
+              <Detail label={t("game-released")} value={String(summary.release_year)} />
+            )}
+            {summary.size_bytes && (
+              <Detail label={t("game-size")} value={formatBytes(locale, summary.size_bytes)} />
+            )}
+            <Detail label={t("game-added")} value={formatDate(locale, summary.added_at)} />
+            {stats.first_played && (
+              <Detail
+                label={t("stat-first-played")}
+                value={formatDate(locale, stats.first_played)}
+              />
+            )}
+          </dl>
+
+          <section aria-labelledby="sources-heading">
+            <h2 id="sources-heading" className="mb-3 font-semibold text-fg">
+              {t("section-sources")}
+            </h2>
+            <ul className="flex flex-col gap-2">
+              {game.sources.map((source) => (
+                <li key={source.id} className="rounded-md border border-border bg-surface p-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-fg">{storeLabel(t, source.store)}</span>
+                    <Badge tone={source.is_installed ? "success" : "neutral"}>
+                      {source.is_installed ? t("game-installed") : t("game-not-installed")}
+                    </Badge>
+                  </div>
+                  {source.version && (
+                    <p className="mt-1 text-fg-subtle text-xs">
+                      {t("source-version", { version: source.version })}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <div className="flex flex-wrap gap-2">
+            {installedSource?.install_path && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={FolderOpen}
+                onClick={() => void revealItemInDir(installedSource.install_path ?? "")}
+              >
+                {t("action-show-folder")}
+              </Button>
+            )}
+            <ShortcutButton key={summary.id} gameId={summary.id} />
+          </div>
+        </aside>
+      </div>
+    </article>
+  );
+}
+
+function PlayButton({ game }: { game: GameDetail }) {
+  const { t } = useI18n();
+  const launch = useLaunchGame();
+  const [stopError, setStopError] = useState<string | null>(null);
+  const gameId = game.summary.id;
+
+  if (!game.summary.is_installed) {
+    return (
+      <Button size="lg" icon={Play} disabled>
+        {t("game-not-installed")}
+      </Button>
+    );
+  }
+  if (game.is_running) {
+    return (
+      <div className="flex items-center gap-3">
+        <Button
+          size="lg"
+          variant="secondary"
+          icon={Square}
+          onClick={() =>
+            api.stopGame(gameId).catch((error) => setStopError(describeError(t, error)))
+          }
+        >
+          {t("action-stop")}
+        </Button>
+        <span className="text-fg-muted" aria-live="polite">
+          {stopError ?? t("game-running")}
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-center gap-3">
+      <Button
+        variant="primary"
+        size="lg"
+        icon={Play}
+        isLoading={launch.isPending}
+        onClick={() => launch.mutate(gameId)}
+      >
+        {t("action-play")}
+      </Button>
+      {launch.isError && (
+        <span role="alert" className="text-danger">
+          {describeError(t, launch.error)}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function ProtonDbBadge({ gameId }: { gameId: string }) {
+  const { t } = useI18n();
+  const protonDb = useQuery({
+    queryKey: keys.protonDb(gameId),
+    queryFn: () => api.getProtonDb(gameId),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  if (!protonDb.data) return null;
+  const tone = {
+    platinum: "success",
+    gold: "success",
+    silver: "warning",
+    bronze: "warning",
+    borked: "danger",
+  } as const;
+  const tier = protonDb.data.tier as keyof typeof tone;
+  return (
+    <Badge tone={tone[tier] ?? "neutral"}>
+      {t("protondb-tier", { tier: t(`protondb-${protonDb.data.tier}`) })}
+    </Badge>
+  );
+}
+
+function ShortcutButton({ gameId }: { gameId: string }) {
+  const { t } = useI18n();
+  const [status, setStatus] = useState<string | null>(null);
+  const [isWorking, setIsWorking] = useState(false);
+  const create = async () => {
+    setIsWorking(true);
+    try {
+      await api.createShortcut(gameId);
+      setStatus(t("shortcut-created"));
+    } catch (error) {
+      setStatus(describeError(t, error));
+    } finally {
+      setIsWorking(false);
+    }
+  };
+  return (
+    <div className="flex items-center gap-3">
+      <Button
+        variant="secondary"
+        size="sm"
+        icon={Link2}
+        isLoading={isWorking}
+        onClick={() => void create()}
+      >
+        {t("action-create-shortcut")}
+      </Button>
+      <span className="text-fg-muted text-xs" aria-live="polite">
+        {status}
+      </span>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-md border border-border bg-surface p-4">
+      <dt className="text-fg-subtle text-xs">{label}</dt>
+      <dd className="mt-1 truncate font-semibold text-base text-fg tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <>
+      <dt className="text-fg-subtle">{label}</dt>
+      <dd className="truncate text-fg">{value}</dd>
+    </>
+  );
+}
+
+function GamePageSkeleton() {
+  return (
+    <div aria-busy="true">
+      <Skeleton className="h-80 w-full rounded-none" />
+      <div className="grid grid-cols-4 gap-4 p-8">
+        <Skeleton className="h-20" />
+        <Skeleton className="h-20" />
+        <Skeleton className="h-20" />
+        <Skeleton className="h-20" />
+      </div>
+    </div>
+  );
+}

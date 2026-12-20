@@ -177,7 +177,8 @@ async fn auto_scan_loop(app: AppHandle, is_onboarded: bool) {
 }
 
 fn register_deep_links(app: &AppHandle) {
-    #[cfg(any(windows, target_os = "linux"))]
+    // Registration writes OS handler entries, so debug builds leave the system alone.
+    #[cfg(all(not(debug_assertions), any(windows, target_os = "linux")))]
     if let Err(error) = app.deep_link().register_all() {
         tracing::warn!(%error, "could not register the patina:// link handler");
     }

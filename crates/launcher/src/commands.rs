@@ -59,7 +59,11 @@ pub async fn update_settings(
     Ok(settings)
 }
 
+/// Debug builds never touch the OS autostart entry: it would point at a dev binary.
 pub fn apply_autostart(app: &AppHandle, is_enabled: bool) {
+    if cfg!(debug_assertions) {
+        return;
+    }
     let autolaunch = app.autolaunch();
     let result = if is_enabled {
         autolaunch.enable()

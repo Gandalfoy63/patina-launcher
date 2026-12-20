@@ -1,0 +1,82 @@
+import { Button, EmptyState } from "@patina/ui";
+import { Gamepad2, RefreshCw } from "lucide-react";
+import { useMemo } from "react";
+import { QueryError } from "../components/ErrorMessage";
+import { GameRow, GameRowSkeleton } from "../components/GameRow";
+import { useT } from "../i18n/I18nProvider";
+import { useGames, useImportLibrary } from "../lib/queries";
+
+const ROW_LENGTH = 20;
+const SKELETON_ROWS = 3;
+
+export function Home() {
+  const t = useT();
+  const games = useGames();
+  const scan = useImportLibrary();
+
+  const rows = useMemo(() => {
+    const all = games.data ?? [];
+    const continuePlaying = all
+      .filter((game) => game.is_installed && game.last_played !== null)
+      .sort((left, right) => (right.last_played ?? 0) - (left.last_played ?? 0));
+    const recentlyAdded = [...all].sort((left, right) => right.added_at - left.added_at);
+    const installed = all.filter((game) => game.is_installed);
+    return {
+      continuePlaying: continuePlaying.slice(0, ROW_LENGTH),
+      recentlyAdded: recentlyAdded.slice(0, ROW_LENGTH),
+      installed: installed.slice(0, ROW_LENGTH),
+    };
+  }, [games.data]);
+
+  if (games.isPending) {
+    return (
+      <div className="flex flex-col gap-10 p-8" aria-busy="true">
+        {Array.from({ length: SKELETON_ROWS }, (_, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size skeleton list
+          <GameRowSkeleton key={index} />
+        ))}
+      </div>
+    );
+  }
+  if (games.isError) {
+    return (
+      <div className="p-8">
+        <QueryError error={games.error} onRetry={() => void games.refetch()} />
+      </div>
+    );
+  }
+  if (games.data.length === 0) {
+    return (
+      <EmptyState
+        className="mt-24"
+        icon={Gamepad2}
+        title={t("home-empty-title")}
+        description={t("home-empty-description")}
+        action={
+          <Button icon={RefreshCw} isLoading={scan.isPending} onClick={() => scan.mutate()}>
+            {t("action-scan-now")}
+          </Button>
+        }
+      />
+    );
+  }
+  return (
+    <div className="flex flex-col gap-10 p-8">
+      <GameRow
+        title={t("home-continue")}
+        games={rows.continuePlaying}
+        seeAllHref="/library?sort=recent"
+      />
+      <GameRow
+        title={t("home-recent")}
+        games={rows.recentlyAdded}
+        seeAllHref="/library?sort=added"
+      />
+      <GameRow
+        title={t("home-installed")}
+        games={rows.installed}
+        seeAllHref="/library?installed=yes"
+      />
+    </div>
+  );
+}

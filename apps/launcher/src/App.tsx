@@ -1,12 +1,68 @@
+import { Skeleton } from "@patina/ui";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createHashRouter, RouterProvider } from "react-router";
+import { QueryError } from "./components/ErrorMessage";
+import { RouteError } from "./components/RouteError";
+import { I18nProvider } from "./i18n/I18nProvider";
+import { useBootstrap } from "./lib/queries";
+import { Downloads } from "./screens/Downloads";
+import { GamePage } from "./screens/GamePage";
+import { Home } from "./screens/Home";
+import { Library } from "./screens/Library";
+import { Onboarding } from "./screens/Onboarding";
+import { Settings } from "./screens/Settings";
+import { Shell } from "./shell/Shell";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    // Data is local, so refetching on focus only adds work; events keep it fresh.
+    queries: { refetchOnWindowFocus: false, retry: 1, staleTime: 30_000 },
+  },
+});
+
+const router = createHashRouter([
+  {
+    element: <Shell />,
+    errorElement: <RouteError />,
+    children: [
+      { index: true, element: <Home /> },
+      { path: "library", element: <Library /> },
+      { path: "game/:gameId", element: <GamePage /> },
+      { path: "downloads", element: <Downloads /> },
+      { path: "settings", element: <Settings /> },
+    ],
+  },
+]);
+
+function Root() {
+  const bootstrap = useBootstrap();
+  if (bootstrap.isPending) {
+    return (
+      <div className="flex h-full" aria-busy="true">
+        <Skeleton className="h-full w-56 rounded-none" />
+      </div>
+    );
+  }
+  if (bootstrap.isError) {
+    return (
+      <I18nProvider language="system">
+        <div className="p-8">
+          <QueryError error={bootstrap.error} onRetry={() => void bootstrap.refetch()} />
+        </div>
+      </I18nProvider>
+    );
+  }
+  return (
+    <I18nProvider language={bootstrap.data.settings.language}>
+      {bootstrap.data.settings.is_onboarded ? <RouterProvider router={router} /> : <Onboarding />}
+    </I18nProvider>
+  );
+}
+
 export function App() {
   return (
-    <main className="flex h-full items-center justify-center p-8">
-      <div className="flex max-w-md flex-col gap-3 text-center">
-        <h1 className="text-2xl font-semibold">Patina</h1>
-        <p className="text-fg-muted">
-          The launcher is set up. Your library appears here once Steam import is built.
-        </p>
-      </div>
-    </main>
+    <QueryClientProvider client={queryClient}>
+      <Root />
+    </QueryClientProvider>
   );
 }

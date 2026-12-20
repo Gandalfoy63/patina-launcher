@@ -1,0 +1,82 @@
+import type { SessionEvent } from "@patina/bindings/SessionEvent";
+import type { Settings } from "@patina/bindings/Settings";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { listen } from "@tauri-apps/api/event";
+import { useEffect } from "react";
+import { api } from "./ipc";
+
+export const keys = {
+  bootstrap: ["bootstrap"] as const,
+  games: ["games"] as const,
+  game: (gameId: string) => ["game", gameId] as const,
+  search: (query: string) => ["search", query] as const,
+  folders: ["library-folders"] as const,
+  runners: ["runners"] as const,
+  protonDb: (gameId: string) => ["protondb", gameId] as const,
+  system: ["system-scan"] as const,
+};
+
+// Names of the events the backend emits; they match the Rust constants.
+const LIBRARY_CHANGED_EVENT = "library-changed";
+const SESSION_EVENT = "session";
+
+export const useBootstrap = () => useQuery({ queryKey: keys.bootstrap, queryFn: api.getBootstrap });
+export const useGames = () => useQuery({ queryKey: keys.games, queryFn: api.listGames });
+export const useGame = (gameId: string) =>
+  useQuery({ queryKey: keys.game(gameId), queryFn: () => api.getGame(gameId) });
+
+export function useSearch(query: string) {
+  const trimmed = query.trim();
+  return useQuery({
+    queryKey: keys.search(trimmed),
+    queryFn: () => api.searchGames(trimmed),
+    enabled: trimmed.length > 0,
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useUpdateSettings() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (settings: Settings) => api.updateSettings(settings),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.bootstrap }),
+  });
+}
+
+export function useImportLibrary() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: api.importLibrary,
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.games }),
+  });
+}
+
+export function useLaunchGame() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (gameId: string) => api.launchGame(gameId),
+    onSettled: (_data, _error, gameId) => client.invalidateQueries({ queryKey: keys.game(gameId) }),
+  });
+}
+
+/** Keeps cached data in step with what the backend changes on its own. */
+export function useBackendEvents() {
+  const client = useQueryClient();
+  useEffect(() => {
+    const libraryChanged = listen(LIBRARY_CHANGED_EVENT, () => {
+      void client.invalidateQueries({ queryKey: keys.games });
+      void client.invalidateQueries({ queryKey: ["game"] });
+      void client.invalidateQueries({ queryKey: ["search"] });
+    });
+    const session = listen<SessionEvent>(SESSION_EVENT, (event) => {
+      void client.invalidateQueries({ queryKey: keys.game(event.payload.game_id) });
+      if (event.payload.state === "stopped") {
+        void client.invalidateQueries({ queryKey: keys.games });
+      }
+    });
+    return () => {
+      void libraryChanged.then((unlisten) => unlisten());
+      void session.then((unlisten) => unlisten());
+    };
+  }, [client]);
+}

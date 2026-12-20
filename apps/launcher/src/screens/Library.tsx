@@ -1,0 +1,361 @@
+import type { GameSummary } from "@patina/bindings/GameSummary";
+import type { Platform } from "@patina/bindings/Platform";
+import type { Store } from "@patina/bindings/Store";
+import { Button, cx, EmptyState, IconButton, Select, Skeleton } from "@patina/ui";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { FilterX, Gamepad2, LayoutGrid, List } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import { Cover } from "../components/Cover";
+import { QueryError } from "../components/ErrorMessage";
+import { GameCard } from "../components/GameCard";
+import { useI18n } from "../i18n/I18nProvider";
+import { formatBytes, formatPlaytime, formatRelativeTime } from "../lib/format";
+import { platformLabel, storeLabel } from "../lib/labels";
+import { useBootstrap, useGames } from "../lib/queries";
+
+type Sort = "title" | "recent" | "playtime" | "added";
+type InstalledFilter = "all" | "yes" | "no";
+
+const SORTS: Sort[] = ["title", "recent", "playtime", "added"];
+const CARD_MIN_WIDTH = { compact: 136, comfortable: 176 } as const;
+const GRID_GAP = 16;
+/** Title and playtime under the cover. */
+const CARD_CAPTION_HEIGHT = 48;
+const LIST_ROW_HEIGHT = 56;
+const SKELETON_CARDS = 18;
+const REMEMBERED_FILTERS_KEY = "patina.library.filters";
+
+function sortGames(games: GameSummary[], sort: Sort): GameSummary[] {
+  const sorted = [...games];
+  switch (sort) {
+    case "recent":
+      return sorted.sort((left, right) => (right.last_played ?? 0) - (left.last_played ?? 0));
+    case "playtime":
+      return sorted.sort((left, right) => right.playtime_minutes - left.playtime_minutes);
+    case "added":
+      return sorted.sort((left, right) => right.added_at - left.added_at);
+    case "title":
+      return sorted.sort((left, right) => left.sort_title.localeCompare(right.sort_title));
+  }
+}
+
+/** Filters, sort and view live in the URL, so Back and links restore them. */
+function useLibraryParams() {
+  const [params, setParams] = useSearchParams();
+
+  // Opening the Library with no filters in the URL restores the last ones used, once.
+  const hasRestored = useRef(false);
+  useEffect(() => {
+    if (hasRestored.current) return;
+    hasRestored.current = true;
+    const remembered = localStorage.getItem(REMEMBERED_FILTERS_KEY);
+    if (params.size === 0 && remembered)
+      setParams(new URLSearchParams(remembered), { replace: true });
+  }, [params, setParams]);
+
+  const sortParam = params.get("sort");
+  const installedParam = params.get("installed");
+  const state = {
+    sort: (SORTS as string[]).includes(sortParam ?? "") ? (sortParam as Sort) : "title",
+    installed: (installedParam === "yes" || installedParam === "no"
+      ? installedParam
+      : "all") as InstalledFilter,
+    store: (params.get("store") as Store | null) ?? null,
+    platform: (params.get("platform") as Platform | null) ?? null,
+    view: params.get("view") === "list" ? ("list" as const) : ("grid" as const),
+  };
+  const update = (changes: Record<string, string | null>) => {
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === null) next.delete(key);
+      else next.set(key, value);
+    }
+    localStorage.setItem(REMEMBERED_FILTERS_KEY, next.toString());
+    setParams(next, { replace: true });
+  };
+  return { ...state, update };
+}
+
+export function Library() {
+  const { t } = useI18n();
+  const games = useGames();
+  const bootstrap = useBootstrap();
+  const filters = useLibraryParams();
+
+  const allGames = games.data ?? [];
+  const visible = useMemo(() => {
+    const filtered = allGames.filter(
+      (game) =>
+        (filters.installed === "all" || game.is_installed === (filters.installed === "yes")) &&
+        (filters.store === null || game.stores.includes(filters.store)) &&
+        (filters.platform === null || game.platform === filters.platform),
+    );
+    return sortGames(filtered, filters.sort);
+  }, [allGames, filters.installed, filters.store, filters.platform, filters.sort]);
+
+  const stores = useMemo(
+    () => [...new Set(allGames.flatMap((game) => game.stores))].sort(),
+    [allGames],
+  );
+  const platforms = useMemo(
+    () => [...new Set(allGames.map((game) => game.platform))].sort(),
+    [allGames],
+  );
+  const hasFilters =
+    filters.installed !== "all" || filters.store !== null || filters.platform !== null;
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex flex-wrap items-center gap-3 border-border border-b px-8 py-4">
+        <h1 className="mr-auto font-semibold text-fg text-xl">
+          {t("library-title")}
+          {games.data && (
+            <span className="ml-3 font-normal text-fg-subtle text-sm tabular-nums">
+              {t("library-count", { count: visible.length })}
+            </span>
+          )}
+        </h1>
+        <Select
+          aria-label={t("filter-installed-label")}
+          value={filters.installed}
+          onChange={(value) => filters.update({ installed: value === "all" ? null : value })}
+          options={[
+            { value: "all", label: t("filter-all-games") },
+            { value: "yes", label: t("filter-installed") },
+            { value: "no", label: t("filter-not-installed") },
+          ]}
+        />
+        <Select
+          aria-label={t("filter-store-label")}
+          value={filters.store ?? ""}
+          onChange={(value) => filters.update({ store: value || null })}
+          options={[
+            { value: "", label: t("filter-all-stores") },
+            ...stores.map((store) => ({ value: store, label: storeLabel(t, store) })),
+          ]}
+        />
+        <Select
+          aria-label={t("filter-platform-label")}
+          value={filters.platform ?? ""}
+          onChange={(value) => filters.update({ platform: value || null })}
+          options={[
+            { value: "", label: t("filter-all-platforms") },
+            ...platforms.map((platform) => ({
+              value: platform,
+              label: platformLabel(t, platform),
+            })),
+          ]}
+        />
+        <Select
+          aria-label={t("sort-label")}
+          value={filters.sort}
+          onChange={(value) => filters.update({ sort: value === "title" ? null : value })}
+          options={SORTS.map((sort) => ({ value: sort, label: t(`sort-${sort}`) }))}
+        />
+        <fieldset className="flex gap-1">
+          <legend className="sr-only">{t("view-label")}</legend>
+          <IconButton
+            icon={LayoutGrid}
+            label={t("view-grid")}
+            aria-pressed={filters.view === "grid"}
+            variant={filters.view === "grid" ? "secondary" : "ghost"}
+            onClick={() => filters.update({ view: null })}
+          />
+          <IconButton
+            icon={List}
+            label={t("view-list")}
+            aria-pressed={filters.view === "list"}
+            variant={filters.view === "list" ? "secondary" : "ghost"}
+            onClick={() => filters.update({ view: "list" })}
+          />
+        </fieldset>
+      </div>
+
+      {games.isPending ? (
+        <GridSkeleton />
+      ) : games.isError ? (
+        <div className="p-8">
+          <QueryError error={games.error} onRetry={() => void games.refetch()} />
+        </div>
+      ) : allGames.length === 0 ? (
+        <EmptyState
+          className="mt-24"
+          icon={Gamepad2}
+          title={t("home-empty-title")}
+          description={t("home-empty-description")}
+        />
+      ) : visible.length === 0 ? (
+        <EmptyState
+          className="mt-24"
+          icon={FilterX}
+          title={t("library-filtered-empty")}
+          action={
+            hasFilters && (
+              <Button
+                variant="secondary"
+                onClick={() => filters.update({ installed: null, store: null, platform: null })}
+              >
+                {t("action-clear-filters")}
+              </Button>
+            )
+          }
+        />
+      ) : filters.view === "list" ? (
+        <GameList games={visible} />
+      ) : (
+        <GameGrid
+          games={visible}
+          density={bootstrap.data?.settings.grid_density ?? "comfortable"}
+        />
+      )}
+    </div>
+  );
+}
+
+function useElementWidth<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, width };
+}
+
+function GameGrid({
+  games,
+  density,
+}: {
+  games: GameSummary[];
+  density: keyof typeof CARD_MIN_WIDTH;
+}) {
+  const { ref, width } = useElementWidth<HTMLDivElement>();
+  const columns = Math.max(
+    1,
+    Math.floor((width + GRID_GAP) / (CARD_MIN_WIDTH[density] + GRID_GAP)),
+  );
+  const cardWidth =
+    width > 0 ? (width - GRID_GAP * (columns - 1)) / columns : CARD_MIN_WIDTH[density];
+  const rowHeight = (cardWidth * 3) / 2 + CARD_CAPTION_HEIGHT + GRID_GAP;
+  const rowCount = Math.ceil(games.length / columns);
+
+  const virtualizer = useVirtualizer({
+    count: rowCount,
+    getScrollElement: () => ref.current,
+    estimateSize: () => rowHeight,
+    overscan: 3,
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: cached row sizes are stale when the row height changes
+  useEffect(() => virtualizer.measure(), [virtualizer, rowHeight]);
+
+  return (
+    <div ref={ref} className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
+      <ul className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+        {virtualizer.getVirtualItems().map((row) => (
+          <li
+            key={row.key}
+            className="absolute right-0 left-0 grid"
+            style={{
+              top: row.start,
+              gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+              columnGap: GRID_GAP,
+            }}
+          >
+            {games.slice(row.index * columns, row.index * columns + columns).map((game) => (
+              <GameCard key={game.id} game={game} />
+            ))}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function GameList({ games }: { games: GameSummary[] }) {
+  const { locale, t } = useI18n();
+  const ref = useRef<HTMLDivElement>(null);
+  const virtualizer = useVirtualizer({
+    count: games.length,
+    getScrollElement: () => ref.current,
+    estimateSize: () => LIST_ROW_HEIGHT,
+    overscan: 8,
+  });
+  const columns =
+    "grid grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-4";
+
+  return (
+    <div ref={ref} className="min-h-0 flex-1 overflow-y-auto px-8 py-4">
+      <div>
+        <div
+          aria-hidden
+          className={cx(columns, "h-10 border-border border-b px-2 text-fg-subtle text-xs")}
+        >
+          <span>{t("column-title")}</span>
+          <span>{t("column-platform")}</span>
+          <span>{t("column-playtime")}</span>
+          <span>{t("column-last-played")}</span>
+          <span>{t("column-size")}</span>
+        </div>
+        <ul className="relative" style={{ height: virtualizer.getTotalSize() }}>
+          {virtualizer.getVirtualItems().map((item) => {
+            const game = games[item.index];
+            if (!game) return null;
+            return (
+              <li
+                key={game.id}
+                className="absolute right-0 left-0"
+                style={{ top: item.start, height: LIST_ROW_HEIGHT }}
+              >
+                <Link
+                  to={`/game/${game.id}`}
+                  className={cx(
+                    columns,
+                    "h-full rounded-md px-2 outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus",
+                  )}
+                >
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Cover game={game} isThumbnail className="w-7 shrink-0 rounded-sm" />
+                    <span className="truncate text-fg">{game.title}</span>
+                  </span>
+                  <span className="truncate text-fg-muted">{platformLabel(t, game.platform)}</span>
+                  <span className="text-fg-muted tabular-nums">
+                    {formatPlaytime(locale, game.playtime_minutes)}
+                  </span>
+                  <span className="text-fg-muted">
+                    {game.last_played
+                      ? formatRelativeTime(locale, game.last_played)
+                      : t("game-never-played")}
+                  </span>
+                  <span className="text-fg-muted tabular-nums">
+                    {game.size_bytes ? formatBytes(locale, game.size_bytes) : ""}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function GridSkeleton() {
+  return (
+    <div
+      className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-4 px-8 py-6"
+      aria-busy="true"
+    >
+      {Array.from({ length: SKELETON_CARDS }, (_, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size skeleton list
+        <div key={index}>
+          <Skeleton className="aspect-[2/3] w-full" />
+          <Skeleton className="mt-2 h-4 w-3/4" />
+        </div>
+      ))}
+    </div>
+  );
+}
