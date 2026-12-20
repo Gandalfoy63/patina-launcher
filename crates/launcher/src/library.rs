@@ -277,7 +277,7 @@ pub async fn list_summaries(
 ) -> CommandResult<Vec<GameSummary>> {
     let rows = sqlx::query!(
         r#"SELECT
-             g.id AS "id!", g.title, g.sort_title, g.platform, g.cover_path, g.hero_path, g.added_at,
+             g.id AS "id!", g.title, g.sort_title, g.platform, g.cover_path, g.hero_path, g.header_path, g.added_at,
              g.genres, g.release_year AS "release_year: i32",
              (SELECT group_concat(DISTINCT s.store) FROM game_sources s WHERE s.game_id = g.id) AS "stores: String",
              (SELECT max(s.is_installed) FROM game_sources s WHERE s.game_id = g.id) AS "is_installed: bool",
@@ -307,6 +307,7 @@ pub async fn list_summaries(
             sort_title: row.sort_title,
             cover_path: row.cover_path,
             hero_path: row.hero_path,
+            header_path: row.header_path,
             added_at: row.added_at,
             size_bytes: row.size_bytes,
             release_year: row.release_year,
@@ -347,7 +348,7 @@ pub async fn get_detail(
         .ok_or_else(|| CommandError::not_found("game"))?;
 
     let game = sqlx::query!(
-        "SELECT description, developer, publisher, tags, logo_path, header_path FROM games WHERE id = ?",
+        "SELECT description, developer, publisher, tags, logo_path FROM games WHERE id = ?",
         game_id
     )
     .fetch_one(pool)
@@ -402,7 +403,6 @@ pub async fn get_detail(
         publisher: game.publisher,
         tags: serde_json::from_str(&game.tags).unwrap_or_default(),
         logo_path: game.logo_path,
-        header_path: game.header_path,
         sources,
         launch_options: load_launch_options(pool, game_id).await?,
         is_running,

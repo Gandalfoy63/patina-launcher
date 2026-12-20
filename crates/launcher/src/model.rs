@@ -21,6 +21,8 @@ pub struct GameSummary {
     pub is_installed: bool,
     pub cover_path: Option<String>,
     pub hero_path: Option<String>,
+    /// Wide store capsule, used in search results.
+    pub header_path: Option<String>,
     pub playtime_minutes: i32,
     /// Unix seconds.
     #[ts(type = "number | null")]
@@ -42,7 +44,6 @@ pub struct GameDetail {
     pub publisher: Option<String>,
     pub tags: Vec<String>,
     pub logo_path: Option<String>,
-    pub header_path: Option<String>,
     pub sources: Vec<GameSource>,
     pub launch_options: LaunchOptions,
     pub stats: PlayStats,
