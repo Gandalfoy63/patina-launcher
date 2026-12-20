@@ -1,0 +1,22 @@
+[package]
+name = "patina-launcher"
+description = "Patina launcher backend: Tauri commands, downloads, installs, Depot client"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "patina"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+tauri.workspace = true
+
+[lints]
+workspace = true
