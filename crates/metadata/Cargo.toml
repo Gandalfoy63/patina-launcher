@@ -1,0 +1,19 @@
+[package]
+name = "patina-metadata"
+description = "Metadata and artwork clients: Steam store, SteamGridDB, IGDB, libretro thumbnails"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+patina-core.workspace = true
+
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
