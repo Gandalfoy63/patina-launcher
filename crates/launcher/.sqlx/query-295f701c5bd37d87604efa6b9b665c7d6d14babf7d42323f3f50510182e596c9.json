@@ -1,0 +1,122 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT g.id AS \"id!\", g.title, g.platform, g.cover_path, g.hero_path, g.logo_path, g.header_path,\n                  (SELECT s.external_id FROM game_sources s WHERE s.game_id = g.id AND s.store = 'steam' LIMIT 1) AS steam_app_id,\n                  (SELECT s.verified_name FROM game_sources s WHERE s.game_id = g.id AND s.verified_name IS NOT NULL LIMIT 1) AS verified_name\n           FROM games g\n           WHERE g.metadata_checked_at IS NULL OR g.metadata_checked_at < ?\n           ORDER BY g.added_at DESC\n           LIMIT ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "title",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "platform",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "platform"
+          }
+        }
+      },
+      {
+        "name": "cover_path",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "cover_path"
+          }
+        }
+      },
+      {
+        "name": "hero_path",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "hero_path"
+          }
+        }
+      },
+      {
+        "name": "logo_path",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "logo_path"
+          }
+        }
+      },
+      {
+        "name": "header_path",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "header_path"
+          }
+        }
+      },
+      {
+        "name": "steam_app_id",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "external_id"
+          }
+        }
+      },
+      {
+        "name": "verified_name",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "verified_name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "295f701c5bd37d87604efa6b9b665c7d6d14babf7d42323f3f50510182e596c9"
+}

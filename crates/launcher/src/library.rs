@@ -119,8 +119,8 @@ pub async fn merge_scan(
         sqlx::query!(
             "INSERT INTO game_sources (game_id, store, external_id, is_installed, install_path, size_bytes,
                  launch_kind, launch_target, launch_arguments, launch_working_directory,
-                 store_playtime_minutes, store_last_played, version, seen_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 store_playtime_minutes, store_last_played, version, seen_at, file_format, serial)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (store, external_id) DO UPDATE SET
                  is_installed = excluded.is_installed,
                  install_path = excluded.install_path,
@@ -132,7 +132,9 @@ pub async fn merge_scan(
                  store_playtime_minutes = max(game_sources.store_playtime_minutes, excluded.store_playtime_minutes),
                  store_last_played = coalesce(excluded.store_last_played, game_sources.store_last_played),
                  version = excluded.version,
-                 seen_at = excluded.seen_at",
+                 seen_at = excluded.seen_at,
+                 file_format = excluded.file_format,
+                 serial = coalesce(excluded.serial, game_sources.serial)",
             game_id,
             store_id,
             game.external_id,
@@ -146,7 +148,9 @@ pub async fn merge_scan(
             playtime,
             game.last_played,
             game.version,
-            scan_started
+            scan_started,
+            game.file_format,
+            game.serial
         )
         .execute(&mut *transaction)
         .await?;
@@ -355,7 +359,8 @@ pub async fn get_detail(
     .await?;
 
     let sources = sqlx::query!(
-        r#"SELECT id AS "id!", store, external_id, is_installed AS "is_installed: bool", install_path, size_bytes, version, launch_kind
+        r#"SELECT id AS "id!", store, external_id, is_installed AS "is_installed: bool", install_path, size_bytes, version, launch_kind,
+                  file_format, serial, verified_name
            FROM game_sources WHERE game_id = ? ORDER BY is_installed DESC, store"#,
         game_id
     )
@@ -372,6 +377,9 @@ pub async fn get_detail(
             size_bytes: row.size_bytes,
             version: row.version,
             launch_kind: row.launch_kind,
+            file_format: row.file_format,
+            serial: row.serial,
+            verified_name: row.verified_name,
         })
     })
     .collect();

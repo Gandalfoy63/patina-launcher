@@ -4,19 +4,23 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
 use patina_core::game::Store;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::db;
+use crate::emulators::{self, EmulatorStatus, PlatformEmulators};
 use crate::error::{CommandError, CommandResult, ErrorCode};
+use crate::identify::{self, DatFile};
 use crate::import::{self, LIBRARY_CHANGED_EVENT};
 use crate::library;
 use crate::model::{
     Bootstrap, GameDetail, GameSummary, ImportReport, LaunchOptions, LibraryFolder, Profile,
     ProtonDbSummary, RunnerInfo, SystemScan,
 };
+use crate::secrets::{self, Secret, SecretStatus};
 use crate::settings::Settings;
 use crate::state::AppState;
+use patina_emulators::registry::SystemFileKind;
 
 const MAX_PROFILE_NAME_LENGTH: usize = 40;
 const SEARCH_RESULT_LIMIT: usize = 50;
@@ -44,6 +48,16 @@ pub async fn update_settings(
             ErrorCode::InvalidInput,
             "auto scan interval out of range",
         ));
+    }
+    for (platform, emulator_id) in &settings.emulators {
+        let is_valid = patina_emulators::registry::find(emulator_id)
+            .is_some_and(|emulator| emulator.platforms.contains(platform));
+        if !is_valid {
+            return Err(CommandError::new(
+                ErrorCode::InvalidInput,
+                "unknown emulator for this platform",
+            ));
+        }
     }
     let previous = db::load_settings(&state.pool).await?;
     db::save_settings(&state.pool, &settings).await?;
@@ -391,6 +405,106 @@ pub async fn delete_profile(state: State<'_, AppState>, profile_id: String) -> C
         ));
     }
     sqlx::query!("DELETE FROM profiles WHERE id = ?", profile_id)
+        .execute(&state.pool)
+        .await?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn list_emulators(state: State<'_, AppState>) -> CommandResult<Vec<PlatformEmulators>> {
+    let settings = db::load_settings(&state.pool).await?;
+    let paths = state.paths.clone();
+    Ok(tokio::task::spawn_blocking(move || emulators::list(&settings, &paths)).await?)
+}
+
+#[tauri::command]
+pub async fn install_emulator(
+    app: AppHandle,
+    emulator_id: String,
+) -> CommandResult<EmulatorStatus> {
+    let emulator = emulators::find(&emulator_id)?;
+    emulators::install_latest(&app, emulator).await
+}
+
+#[tauri::command]
+pub async fn uninstall_emulator(
+    state: State<'_, AppState>,
+    emulator_id: String,
+) -> CommandResult<EmulatorStatus> {
+    let emulator = emulators::find(&emulator_id)?;
+    emulators::uninstall(&state.paths, emulator).await
+}
+
+#[tauri::command]
+pub async fn import_system_file(
+    state: State<'_, AppState>,
+    emulator_id: String,
+    kind: SystemFileKind,
+    path: String,
+) -> CommandResult<EmulatorStatus> {
+    let emulator = emulators::find(&emulator_id)?;
+    let source = PathBuf::from(path);
+    if !source.exists() {
+        return Err(CommandError::not_found("file"));
+    }
+    emulators::import_system_file(&state.paths, emulator, kind, source).await
+}
+
+#[tauri::command]
+pub async fn list_dats(state: State<'_, AppState>) -> CommandResult<Vec<DatFile>> {
+    identify::list_dats(&state.pool).await
+}
+
+#[tauri::command]
+pub async fn import_dat(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+) -> CommandResult<Vec<DatFile>> {
+    let dats = identify::import_dat(&state.pool, PathBuf::from(path)).await?;
+    import::start_background_pass(&app);
+    Ok(dats)
+}
+
+#[tauri::command]
+pub async fn remove_dat(state: State<'_, AppState>, id: i64) -> CommandResult<Vec<DatFile>> {
+    identify::remove_dat(&state.pool, id).await
+}
+
+#[tauri::command]
+pub async fn get_secret_status() -> CommandResult<SecretStatus> {
+    Ok(tokio::task::spawn_blocking(secrets::status).await?)
+}
+
+#[tauri::command]
+pub async fn set_secret(
+    app: AppHandle,
+    secret: Secret,
+    value: String,
+) -> CommandResult<SecretStatus> {
+    tokio::task::spawn_blocking(move || secrets::set(secret, &value)).await??;
+    // New keys can fill in what earlier passes could not.
+    reset_metadata_checks(&app).await?;
+    import::start_background_pass(&app);
+    Ok(tokio::task::spawn_blocking(secrets::status).await?)
+}
+
+#[tauri::command]
+pub async fn remove_secret(secret: Secret) -> CommandResult<SecretStatus> {
+    tokio::task::spawn_blocking(move || secrets::delete(secret)).await??;
+    Ok(tokio::task::spawn_blocking(secrets::status).await?)
+}
+
+#[tauri::command]
+pub async fn refresh_metadata(app: AppHandle) -> CommandResult<()> {
+    reset_metadata_checks(&app).await?;
+    import::start_background_pass(&app);
+    Ok(())
+}
+
+async fn reset_metadata_checks(app: &AppHandle) -> CommandResult<()> {
+    let state = app.state::<AppState>();
+    sqlx::query!("UPDATE games SET metadata_checked_at = NULL")
         .execute(&state.pool)
         .await?;
     Ok(())

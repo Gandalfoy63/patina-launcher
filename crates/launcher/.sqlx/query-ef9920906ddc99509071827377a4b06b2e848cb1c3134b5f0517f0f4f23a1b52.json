@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT sha1, headerless_sha1 FROM file_hashes WHERE path = ? AND size = ? AND modified_at = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "sha1",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "file_hashes",
+            "name": "sha1"
+          }
+        }
+      },
+      {
+        "name": "headerless_sha1",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "file_hashes",
+            "name": "headerless_sha1"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "ef9920906ddc99509071827377a4b06b2e848cb1c3134b5f0517f0f4f23a1b52"
+}

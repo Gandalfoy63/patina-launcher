@@ -1,6 +1,9 @@
 //! Launcher settings, stored as one JSON value. Unknown or missing fields
 //! fall back to their defaults, so old settings survive an update.
 
+use std::collections::BTreeMap;
+
+use patina_core::platform::Platform;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -35,6 +38,12 @@ pub struct Settings {
     pub auto_scan_minutes: u32,
     pub grid_density: GridDensity,
     pub hide_adult_content: bool,
+    /// The emulator each platform uses, by id. Missing platforms use the default.
+    pub emulators: BTreeMap<Platform, String>,
+    /// Ask Steam, IGDB, SteamGridDB and libretro for missing details and artwork.
+    pub fetch_metadata: bool,
+    /// Start emulated games in full screen.
+    pub emulators_fullscreen: bool,
 }
 
 impl Default for Settings {
@@ -48,6 +57,9 @@ impl Default for Settings {
             auto_scan_minutes: DEFAULT_AUTO_SCAN_MINUTES,
             grid_density: GridDensity::Comfortable,
             hide_adult_content: true,
+            emulators: BTreeMap::new(),
+            fetch_metadata: true,
+            emulators_fullscreen: true,
         }
     }
 }

@@ -9,6 +9,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::db::now_seconds;
+use crate::emulators;
 use crate::error::{CommandError, CommandResult, ErrorCode};
 use crate::library;
 use crate::model::{LaunchOptions, SessionEvent};
@@ -94,10 +95,14 @@ pub async fn launch_game(app: &AppHandle, game_id: &str) -> CommandResult<()> {
             Tracking::Child(child)
         }
         "rom" => {
-            return Err(CommandError::new(
-                ErrorCode::EmulatorMissing,
-                "no emulator is set up for this platform",
-            ));
+            let command =
+                build_emulator_command(&state, game_id, Path::new(&target), &options).await?;
+            let mut command = tokio::process::Command::from(command);
+            command.envs(&options.environment);
+            let child = command
+                .spawn()
+                .map_err(|error| CommandError::new(ErrorCode::LaunchFailed, error.to_string()))?;
+            Tracking::Child(child)
         }
         _ => {
             return Err(CommandError::new(
@@ -121,6 +126,7 @@ pub async fn launch_game(app: &AppHandle, game_id: &str) -> CommandResult<()> {
             RunningGame {
                 started_at,
                 process_id,
+                is_emulated: kind == "rom",
             },
         );
     let _ = app.emit(
@@ -166,6 +172,55 @@ async fn pick_source(
     .fetch_optional(&state.pool)
     .await?
     .ok_or_else(|| CommandError::new(ErrorCode::NotInstalled, "no installed copy"))
+}
+
+/// The emulator command for a ROM: the game's own emulator choice, else the
+/// platform's. Refuses early, with a reason the UI can show, when the
+/// emulator or its system files are missing.
+async fn build_emulator_command(
+    state: &AppState,
+    game_id: &str,
+    rom: &Path,
+    options: &LaunchOptions,
+) -> CommandResult<std::process::Command> {
+    let platform_folder = sqlx::query_scalar!("SELECT platform FROM games WHERE id = ?", game_id)
+        .fetch_one(&state.pool)
+        .await?;
+    let platform = patina_core::platform::Platform::from_folder(&platform_folder)
+        .ok_or_else(|| CommandError::new(ErrorCode::EmulatorMissing, "unknown platform"))?;
+    let settings = crate::db::load_settings(&state.pool).await?;
+    let emulator = options
+        .emulator_id
+        .as_deref()
+        .and_then(patina_emulators::registry::find)
+        .filter(|emulator| emulator.platforms.contains(&platform))
+        .or_else(|| emulators::selected_for(&settings, &state.paths, platform))
+        .ok_or_else(|| {
+            CommandError::new(ErrorCode::EmulatorMissing, "no emulator for this platform")
+        })?;
+    let installation = emulators::installation(&state.paths, emulator)
+        .ok_or_else(|| CommandError::new(ErrorCode::EmulatorMissing, emulator.id))?;
+    let missing = emulators::missing_system_files(&installation, emulator);
+    if !missing.is_empty() {
+        let names: Vec<String> = missing.iter().map(|kind| format!("{kind:?}")).collect();
+        return Err(CommandError::new(
+            ErrorCode::SystemFilesMissing,
+            names.join(","),
+        ));
+    }
+    let built = patina_emulators::launch::game_command(
+        emulator,
+        &installation,
+        rom,
+        settings.emulators_fullscreen,
+    );
+    let mut command = std::process::Command::new(&built.program);
+    command.args(&built.arguments);
+    command.args(&options.arguments);
+    if let Some(directory) = &built.working_directory {
+        command.current_dir(directory);
+    }
+    Ok(command)
 }
 
 fn build_executable_command(

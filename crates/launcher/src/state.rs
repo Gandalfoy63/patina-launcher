@@ -58,6 +58,8 @@ impl AppPaths {
 pub struct RunningGame {
     pub started_at: i64,
     pub process_id: Option<u32>,
+    /// Started in an emulator, so the controller quit combo applies.
+    pub is_emulated: bool,
 }
 
 pub struct AppState {
@@ -71,6 +73,8 @@ pub struct AppState {
     pub close_to_tray: AtomicBool,
     /// Held while a library import runs, so two never overlap.
     pub import_lock: tokio::sync::Mutex<()>,
+    /// Held by the background pass (artwork, identification, metadata).
+    pub background_lock: tokio::sync::Mutex<()>,
 }
 
 impl AppState {

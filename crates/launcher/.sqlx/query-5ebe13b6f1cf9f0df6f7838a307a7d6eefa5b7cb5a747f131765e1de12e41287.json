@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO file_hashes (path, size, modified_at, crc32, sha1, headerless_sha1, hashed_at)\n         VALUES (?, ?, ?, ?, ?, ?, ?)\n         ON CONFLICT (path) DO UPDATE SET size = excluded.size, modified_at = excluded.modified_at,\n             crc32 = excluded.crc32, sha1 = excluded.sha1, headerless_sha1 = excluded.headerless_sha1,\n             hashed_at = excluded.hashed_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "5ebe13b6f1cf9f0df6f7838a307a7d6eefa5b7cb5a747f131765e1de12e41287"
+}

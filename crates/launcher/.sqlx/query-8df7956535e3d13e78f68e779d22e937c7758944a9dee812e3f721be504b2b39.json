@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE games SET metadata_checked_at = NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "8df7956535e3d13e78f68e779d22e937c7758944a9dee812e3f721be504b2b39"
+}

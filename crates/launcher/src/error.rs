@@ -17,6 +17,14 @@ pub enum ErrorCode {
     LaunchFailed,
     RunnerMissing,
     EmulatorMissing,
+    /// Keys, firmware or BIOS the emulator needs are not imported yet.
+    SystemFilesMissing,
+    /// The file the user picked is not what was asked for.
+    WrongFile,
+    /// A service refused the API key.
+    Unauthorized,
+    /// The system keyring (Secret Service, Windows Credential Manager) is unavailable.
+    KeyringUnavailable,
     Network,
     ChecksumMismatch,
     Storage,
@@ -80,3 +88,33 @@ impl From<tokio::task::JoinError> for CommandError {
 }
 
 pub type CommandResult<T> = Result<T, CommandError>;
+
+impl From<patina_emulators::EmulatorError> for CommandError {
+    fn from(error: patina_emulators::EmulatorError) -> Self {
+        use patina_emulators::EmulatorError as Emulator;
+        let code = match &error {
+            Emulator::NoPackage(_) => ErrorCode::EmulatorMissing,
+            Emulator::ChecksumMismatch | Emulator::SizeMismatch => ErrorCode::ChecksumMismatch,
+            Emulator::WrongFile(_) | Emulator::UnsafeEntry(_) | Emulator::Archive(_) => {
+                ErrorCode::WrongFile
+            }
+            Emulator::ExecutableMissing(_) => ErrorCode::EmulatorMissing,
+            Emulator::Io { .. } => ErrorCode::Storage,
+        };
+        tracing::warn!(%error, "emulator operation failed");
+        Self::new(code, error.to_string())
+    }
+}
+
+impl From<patina_metadata::MetadataError> for CommandError {
+    fn from(error: patina_metadata::MetadataError) -> Self {
+        use patina_metadata::MetadataError as Metadata;
+        let code = match &error {
+            Metadata::Unauthorized => ErrorCode::Unauthorized,
+            Metadata::Network(_) | Metadata::RateLimited | Metadata::Format(_) => {
+                ErrorCode::Network
+            }
+        };
+        Self::new(code, error.to_string())
+    }
+}

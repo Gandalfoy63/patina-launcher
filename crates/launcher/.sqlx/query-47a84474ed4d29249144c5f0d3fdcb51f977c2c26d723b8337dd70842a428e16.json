@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT game FROM dat_entries WHERE sha1 = ? LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "game",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "dat_entries",
+            "name": "game"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "47a84474ed4d29249144c5f0d3fdcb51f977c2c26d723b8337dd70842a428e16"
+}

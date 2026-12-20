@@ -1,0 +1,114 @@
+//! API keys the user gives Patina, kept in the system keyring (Secret
+//! Service on Linux, Credential Manager on Windows), never in the database
+//! or logs. The UI can set and remove them, and only learns whether one is set.
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::error::{CommandError, CommandResult, ErrorCode};
+
+const SERVICE: &str = "app.patina.launcher";
+/// Keys are short; refuse anything that is clearly not one.
+const MAX_SECRET_LENGTH: usize = 512;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum Secret {
+    SteamGridDbKey,
+    IgdbClientId,
+    IgdbClientSecret,
+}
+
+impl Secret {
+    fn account(self) -> &'static str {
+        match self {
+            Self::SteamGridDbKey => "steamgriddb-api-key",
+            Self::IgdbClientId => "igdb-client-id",
+            Self::IgdbClientSecret => "igdb-client-secret",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, TS)]
+#[ts(export)]
+pub struct SecretStatus {
+    pub has_steamgriddb: bool,
+    pub has_igdb: bool,
+    /// False when the keyring cannot be reached; keys cannot be saved then.
+    pub is_keyring_available: bool,
+}
+
+fn unavailable(error: keyring::Error) -> CommandError {
+    tracing::warn!(%error, "the system keyring is unavailable");
+    CommandError::new(
+        ErrorCode::KeyringUnavailable,
+        "the system keyring is unavailable",
+    )
+}
+
+fn entry(secret: Secret) -> CommandResult<keyring::Entry> {
+    keyring::Entry::new(SERVICE, secret.account()).map_err(unavailable)
+}
+
+/// Blocking: call from `spawn_blocking`.
+pub fn get(secret: Secret) -> CommandResult<Option<String>> {
+    match entry(secret)?.get_password() {
+        Ok(value) => Ok(Some(value)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(error) => Err(unavailable(error)),
+    }
+}
+
+/// Blocking: call from `spawn_blocking`.
+pub fn set(secret: Secret, value: &str) -> CommandResult<()> {
+    let value = value.trim();
+    if value.is_empty() || value.len() > MAX_SECRET_LENGTH || value.chars().any(char::is_whitespace)
+    {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "that does not look like a key",
+        ));
+    }
+    entry(secret)?.set_password(value).map_err(unavailable)
+}
+
+/// Blocking: call from `spawn_blocking`.
+pub fn delete(secret: Secret) -> CommandResult<()> {
+    match entry(secret)?.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(error) => Err(unavailable(error)),
+    }
+}
+
+/// Blocking: call from `spawn_blocking`.
+pub fn status() -> SecretStatus {
+    let has = |secret| get(secret).map(|value| value.is_some());
+    match (
+        has(Secret::SteamGridDbKey),
+        has(Secret::IgdbClientId),
+        has(Secret::IgdbClientSecret),
+    ) {
+        (Ok(steamgriddb), Ok(client_id), Ok(client_secret)) => SecretStatus {
+            has_steamgriddb: steamgriddb,
+            has_igdb: client_id && client_secret,
+            is_keyring_available: true,
+        },
+        _ => SecretStatus::default(),
+    }
+}
+
+/// Every stored key, for the metadata job. Missing or unreachable keys are `None`.
+pub struct MetadataKeys {
+    pub steamgriddb: Option<String>,
+    pub igdb: Option<(String, String)>,
+}
+
+/// Blocking: call from `spawn_blocking`.
+pub fn metadata_keys() -> MetadataKeys {
+    let read = |secret| get(secret).ok().flatten();
+    MetadataKeys {
+        steamgriddb: read(Secret::SteamGridDbKey),
+        igdb: read(Secret::IgdbClientId).zip(read(Secret::IgdbClientSecret)),
+    }
+}

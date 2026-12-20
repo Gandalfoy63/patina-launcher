@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT platform FROM games WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "platform",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "platform"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "428018f52c7e9f779710a4e846e0c574ef0f8ef2a23900432fe227924095c589"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO dat_files (file_name, system, entry_count, imported_at) VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "a7b026eb3667c4d609ea440c3dab24ec6cd53ba5420114142bb992176dcfb46e"
+}

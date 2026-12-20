@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO dat_entries (dat_id, game, file_name, size, crc32, sha1, serial) VALUES (?, ?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "b08bf8255d8cfc203e39abcc2a84d5ac361b5eff908a90bcb1349c69d9060f4f"
+}

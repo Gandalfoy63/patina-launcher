@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\", file_name, system, entry_count, imported_at FROM dat_files ORDER BY system",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "dat_files",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "file_name",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "dat_files",
+            "name": "file_name"
+          }
+        }
+      },
+      {
+        "name": "system",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "dat_files",
+            "name": "system"
+          }
+        }
+      },
+      {
+        "name": "entry_count",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "dat_files",
+            "name": "entry_count"
+          }
+        }
+      },
+      {
+        "name": "imported_at",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "dat_files",
+            "name": "imported_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "0c77717416cc087cfccbd3380c87be5debc68af0938f5f1337ae5497f633bbd3"
+}

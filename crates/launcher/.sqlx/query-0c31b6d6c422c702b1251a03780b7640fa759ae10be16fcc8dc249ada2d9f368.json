@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT verified_name FROM game_sources",
+  "describe": {
+    "columns": [
+      {
+        "name": "verified_name",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "verified_name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "0c31b6d6c422c702b1251a03780b7640fa759ae10be16fcc8dc249ada2d9f368"
+}

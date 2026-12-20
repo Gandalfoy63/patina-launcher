@@ -63,6 +63,11 @@ pub struct GameSource {
     pub size_bytes: Option<i64>,
     pub version: Option<String>,
     pub launch_kind: Option<String>,
+    /// For ROMs and disc images: `iso`, `nsp`, `chd`.
+    pub file_format: Option<String>,
+    pub serial: Option<String>,
+    /// The No-Intro or Redump name of a verified dump.
+    pub verified_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]

@@ -16,13 +16,17 @@ tauri-build.workspace = true
 
 [dependencies]
 patina-core.workspace = true
+patina-emulators.workspace = true
 patina-importers.workspace = true
+patina-metadata.workspace = true
 patina-search.workspace = true
 
 anyhow.workspace = true
 dirs.workspace = true
 flate2.workspace = true
 fluent-bundle.workspace = true
+gilrs.workspace = true
+keyring.workspace = true
 futures-util.workspace = true
 reqwest.workspace = true
 serde.workspace = true
@@ -45,6 +49,7 @@ tracing-subscriber.workspace = true
 ts-rs.workspace = true
 unic-langid.workspace = true
 uuid.workspace = true
+zip.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

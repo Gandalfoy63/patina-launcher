@@ -1,16 +1,21 @@
 //! Patina launcher backend.
 
 pub mod commands;
+pub mod controller;
 pub mod db;
+pub mod emulators;
 pub mod error;
 pub mod http;
 pub mod i18n;
+pub mod identify;
 pub mod import;
 pub mod launch;
 pub mod library;
+pub mod metadata;
 pub mod model;
 pub mod protondb;
 pub mod runners;
+pub mod secrets;
 pub mod settings;
 pub mod shortcuts;
 pub mod state;
@@ -89,6 +94,17 @@ pub fn run() -> anyhow::Result<()> {
             commands::rename_profile,
             commands::switch_profile,
             commands::delete_profile,
+            commands::list_emulators,
+            commands::install_emulator,
+            commands::uninstall_emulator,
+            commands::import_system_file,
+            commands::list_dats,
+            commands::import_dat,
+            commands::remove_dat,
+            commands::get_secret_status,
+            commands::set_secret,
+            commands::remove_secret,
+            commands::refresh_metadata,
         ])
         .build(tauri::generate_context!())?;
 
@@ -117,6 +133,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
         running: Mutex::new(HashMap::new()),
         close_to_tray: AtomicBool::new(settings.close_to_tray),
         import_lock: tokio::sync::Mutex::new(()),
+        background_lock: tokio::sync::Mutex::new(()),
     });
 
     if std::env::args().any(|argument| argument == MINIMIZED_FLAG)
@@ -126,6 +143,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
     }
     commands::apply_autostart(app, settings.start_with_os);
     register_deep_links(app);
+    controller::start_quit_combo_watcher(app.clone());
 
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {

@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use patina_core::game::Store;
 use patina_core::manifest::{COVER_FILE, HERO_FILE, LOGO_FILE};
 use patina_importers::library_folder::LibraryFolderSource;
+use patina_importers::rom_folder::RomFolderSource;
 use patina_importers::steam::SteamSource;
 use patina_importers::{Artwork, ImportedGame, LibrarySource};
 use tauri::{AppHandle, Emitter, Manager};
@@ -39,8 +40,15 @@ pub async fn import_all(app: &AppHandle) -> CommandResult<ImportReport> {
     for folder in folders {
         let root = PathBuf::from(&folder);
         allow_artwork_folder(app, &root);
-        let source = LibraryFolderSource::new(root.clone());
-        let scan = tokio::task::spawn_blocking(move || source.scan()).await?;
+        // Games with a `.patina` manifest, then loose ROMs and disc images.
+        let manifests = LibraryFolderSource::new(root.clone());
+        let roms = RomFolderSource::new(root.clone());
+        let scan = tokio::task::spawn_blocking(move || {
+            let mut games = manifests.scan()?;
+            games.extend(roms.scan()?);
+            Ok(games)
+        })
+        .await?;
         import_source(
             &state,
             &mut report,
@@ -55,12 +63,7 @@ pub async fn import_all(app: &AppHandle) -> CommandResult<ImportReport> {
     reindex(&state).await?;
     let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
 
-    let app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        if let Err(error) = fetch_missing_steam_artwork(&app).await {
-            tracing::warn!(%error, "could not fetch Steam artwork");
-        }
-    });
+    start_background_pass(app);
     Ok(report)
 }
 
@@ -119,6 +122,30 @@ async fn import_source(
         .await?;
     }
     Ok(())
+}
+
+/// After a scan: Steam artwork, then ROM identification, then metadata from
+/// outside sources. One pass at a time; a scan during a pass just skips it,
+/// and the next scan picks up what is left.
+pub fn start_background_pass(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let state = app.state::<AppState>();
+        let Ok(_guard) = state.background_lock.try_lock() else {
+            return;
+        };
+        if let Err(error) = fetch_missing_steam_artwork(&app).await {
+            tracing::warn!(%error, "could not fetch Steam artwork");
+        }
+        match crate::identify::identify_all(&app).await {
+            Ok(count) if count > 0 => tracing::info!(count, "identified ROMs from DAT files"),
+            Ok(_) => {}
+            Err(error) => tracing::warn!(%error, "ROM identification failed"),
+        }
+        if let Err(error) = crate::metadata::refresh_all(&app).await {
+            tracing::warn!(%error, "metadata refresh failed");
+        }
+    });
 }
 
 /// Copies store-cached artwork into the game's `.patina` folder in the
