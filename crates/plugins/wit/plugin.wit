@@ -1,0 +1,89 @@
+/// Patina plugins are WebAssembly components built for this package, for
+/// example with `cargo build --target wasm32-wasip2` and `wit-bindgen`.
+///
+/// A plugin has no file or network access of its own: WASI gives it no
+/// folders and no sockets. It reaches the network only through `host.fetch`,
+/// over HTTPS, to the hosts its `plugin.json` declares and the person
+/// approved. CPU time and memory are capped per call.
+package patina:plugin@0.1.0;
+
+/// What Patina offers every plugin.
+interface host {
+    record header {
+        name: string,
+        value: string,
+    }
+
+    record request {
+        /// `GET` or `POST`.
+        method: string,
+        /// An `https://` address on a declared and approved host.
+        url: string,
+        headers: list<header>,
+        body: option<list<u8>>,
+    }
+
+    record response {
+        status: u16,
+        body: list<u8>,
+    }
+
+    /// Fails for any other scheme, method or host, past 64 calls in one
+    /// plugin call, or past 8 MiB of response.
+    fetch: func(request: request) -> result<response, string>;
+
+    /// A line in Patina's log, cut to 1000 characters.
+    log: func(message: string);
+}
+
+interface types {
+    record game {
+        /// Stable id of the game in the plugin's service.
+        id: string,
+        title: string,
+        /// A Patina platform folder: `pc`, `switch`, `ps2`.
+        platform: string,
+        /// Opened with the system's handler, such as `steam://run/620`. Its
+        /// scheme must be one the plugin declared and the person approved.
+        launch-uri: option<string>,
+        is-installed: bool,
+        playtime-minutes: u64,
+        /// An `https://` picture on a declared host.
+        cover-url: option<string>,
+    }
+
+    record metadata {
+        description: option<string>,
+        developer: option<string>,
+        publisher: option<string>,
+        release-year: option<s32>,
+        genres: list<string>,
+        /// `https://` pictures on a declared host.
+        cover-url: option<string>,
+        hero-url: option<string>,
+    }
+}
+
+/// A plugin that adds games to the library.
+interface library-source {
+    use types.{game};
+
+    list-games: func() -> result<list<game>, string>;
+}
+
+/// A plugin that fills in details Patina's own sources did not find.
+interface metadata-provider {
+    use types.{metadata};
+
+    lookup: func(title: string, platform: string) -> result<option<metadata>, string>;
+}
+
+world library-source-plugin {
+    import host;
+    export library-source;
+}
+
+world metadata-provider-plugin {
+    import host;
+    export metadata-provider;
+}
