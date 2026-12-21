@@ -90,7 +90,10 @@ function playTone(cue: Cue) {
   });
 }
 
-function playRumble(cue: Cue, pad: Gamepad | undefined) {
+function playRumble(
+  cue: Cue,
+  pad: { vibrationActuator?: GamepadHapticActuator | null } | undefined,
+) {
   const actuator = pad?.vibrationActuator;
   if (rumble <= 0 || !actuator || typeof actuator.playEffect !== "function") return;
   // Not every WebView supports rumble; it is a nicety, so a refusal is fine.
@@ -103,7 +106,7 @@ function playRumble(cue: Cue, pad: Gamepad | undefined) {
     .catch((error: unknown) => console.debug("rumble refused", error));
 }
 
-export function playCue(cue: Cue, pad?: Gamepad) {
+export function playCue(cue: Cue, pad?: { vibrationActuator?: GamepadHapticActuator | null }) {
   playTone(cue);
   playRumble(cue, pad);
 }

@@ -1,3 +1,5 @@
+import type { ControllerState } from "@patina/bindings/ControllerState";
+import { listen } from "@tauri-apps/api/event";
 import { useSyncExternalStore } from "react";
 import { type Cue, playCue } from "./feedback";
 import { type GamepadAction, runGamepadAction } from "./gamepadActions";
@@ -38,6 +40,17 @@ const FOCUSABLE =
 
 export type ControllerFamily = "xbox" | "playstation" | "nintendo";
 
+/** What the poller reads: a browser `Gamepad`, or the backend's view of one. */
+export type Pad = {
+  id: string;
+  buttons: readonly { pressed: boolean }[];
+  axes: readonly number[];
+  vibrationActuator?: GamepadHapticActuator | null;
+};
+
+/** Matches `CONTROLLER_STATE_EVENT` in the backend. */
+const CONTROLLER_STATE_EVENT = "controller-state";
+
 // USB vendor ids as browsers print them in Gamepad.id.
 const SONY_VENDOR = "054c";
 const NINTENDO_VENDOR = "057e";
@@ -74,14 +87,14 @@ export function useControllerFamily(): ControllerFamily {
   );
 }
 
-function stickDirection(pad: Gamepad): Direction | null {
+function stickDirection(pad: Pad): Direction | null {
   const [x = 0, y = 0] = pad.axes;
   if (Math.abs(x) < STICK_THRESHOLD && Math.abs(y) < STICK_THRESHOLD) return null;
   if (Math.abs(x) > Math.abs(y)) return x > 0 ? "right" : "left";
   return y > 0 ? "down" : "up";
 }
 
-function heldDirection(pad: Gamepad): Direction | null {
+function heldDirection(pad: Pad): Direction | null {
   for (const [index, direction] of BUTTON_DIRECTIONS) {
     if (pad.buttons[index]?.pressed) return direction;
   }
@@ -153,20 +166,22 @@ export function installGamepadNavigation(options: GamepadOptions): () => void {
   let nextRepeatAt = 0;
   let longPress: { element: HTMLElement; startedAt: number; hasFired: boolean } | null = null;
   const pressed = new Set<number>();
+  // WebKitGTK may see no controller; the backend's gilrs then stands in.
+  let bridged: Pad | null = null;
 
-  const isNewPress = (pad: Gamepad, button: number) => {
+  const isNewPress = (pad: Pad, button: number) => {
     const isDown = pad.buttons[button]?.pressed ?? false;
     const wasDown = pressed.has(button);
     if (isDown) pressed.add(button);
     else pressed.delete(button);
     return isDown && !wasDown;
   };
-  const isReleased = (pad: Gamepad, button: number) => {
+  const isReleased = (pad: Pad, button: number) => {
     const wasDown = pressed.has(button);
     return wasDown && !(pad.buttons[button]?.pressed ?? false);
   };
 
-  const confirm = (pad: Gamepad, now: number) => {
+  const confirm = (pad: Pad, now: number) => {
     const active = document.activeElement;
     if (!(active instanceof HTMLElement)) return;
     if (isTextField(active)) {
@@ -182,7 +197,7 @@ export function installGamepadNavigation(options: GamepadOptions): () => void {
     playCue("select", pad);
   };
 
-  const trackLongPress = (pad: Gamepad, now: number) => {
+  const trackLongPress = (pad: Pad, now: number) => {
     if (!longPress) return;
     if (isReleased(pad, BUTTON_CONFIRM)) {
       if (!longPress.hasFired) {
@@ -199,12 +214,15 @@ export function installGamepadNavigation(options: GamepadOptions): () => void {
     }
   };
 
-  const cue = (name: Cue, pad: Gamepad, hasMoved: boolean) => {
+  const cue = (name: Cue, pad: Pad, hasMoved: boolean) => {
     if (hasMoved) playCue(name, pad);
   };
 
   const poll = (now: number) => {
-    const pad = navigator.getGamepads().find((candidate) => candidate?.connected);
+    const pad =
+      navigator.getGamepads().find((candidate) => candidate?.connected) ??
+      // Like the browser, react only while the window has focus.
+      (document.hasFocus() ? bridged : null);
     if (pad) {
       setFamily(controllerFamily(pad.id));
       const direction = heldDirection(pad);
@@ -242,8 +260,18 @@ export function installGamepadNavigation(options: GamepadOptions): () => void {
   };
   window.addEventListener("gamepadconnected", start);
   if (navigator.getGamepads().some((pad) => pad?.connected)) start();
+  const unlisten = listen<ControllerState | null>(CONTROLLER_STATE_EVENT, (event) => {
+    const state = event.payload;
+    bridged = state && {
+      id: state.id,
+      buttons: state.buttons.map((isPressed) => ({ pressed: isPressed })),
+      axes: state.axes,
+    };
+    if (bridged) start();
+  });
 
   return () => {
+    void unlisten.then((stop) => stop());
     window.removeEventListener("gamepadconnected", start);
     cancelAnimationFrame(frame);
     frame = 0;

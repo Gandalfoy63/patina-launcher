@@ -87,7 +87,9 @@ pub struct Settings {
     /// The controller's Home button opens Big Picture when no game runs.
     pub big_picture_home_button: bool,
     /// Holding Select and Start opens Big Picture when no game runs, for
-    /// systems that keep the Home button for themselves.
+    /// systems that keep the Home button for themselves. On by default on
+    /// Windows, whose controller API (Windows.Gaming.Input) never reports
+    /// the Guide button to apps.
     pub big_picture_combo: bool,
     /// Start in Big Picture when Patina starts with the OS.
     pub big_picture_at_login: bool,
@@ -132,7 +134,7 @@ impl Default for Settings {
             lan_sharing: false,
             lan_scope: patina_core::lan::LanScope::OwnDevices,
             big_picture_home_button: true,
-            big_picture_combo: false,
+            big_picture_combo: cfg!(windows),
             big_picture_at_login: false,
             big_picture_on_new_display: true,
             big_picture_after_sleep: true,
