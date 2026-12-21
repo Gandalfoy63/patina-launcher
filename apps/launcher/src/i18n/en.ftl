@@ -169,6 +169,30 @@ library-folders-empty = No library folders yet
 action-add-folder = Add folder
 folder-free = { $free } free
 folder-unavailable = Not connected
+action-platform-folders = Create platform folders
+platform-folders-title = Create platform folders
+platform-folders-description = Adds a folder per console, then per file format, so each game has a place to go. Files dropped in a console's folder are recognised as that console's. Existing folders and files are left as they are.
+platform-folders-preset-all = All consoles
+platform-folders-preset-nintendo = Nintendo
+platform-folders-preset-playstation = PlayStation
+platform-folders-preset-xbox = Xbox
+platform-folders-preset-sega = Sega
+platform-folders-preset-none = Clear
+platform-folders-formats = One folder per file format
+platform-folders-formats-description = Matches the layout Patina uses when it sorts your games, such as ps2/iso.
+action-create-folders = { $count ->
+    [one] Create 1 folder
+   *[other] Create { $count } folders
+}
+platform-folders-result = { $created ->
+    [one] Created 1 folder.
+   *[other] Created { $created } folders.
+} { $existing ->
+    [0] {""}
+    [one] 1 was already there.
+   *[other] { $existing } were already there.
+}
+platform-folders-blocked = A file is in the way, so these were skipped: { $paths }
 runners-description = Proton and Wine run Windows games on Linux. Each game gets its own prefix.
 runners-empty = No Proton or Wine found
 action-install-proton = Install Proton-GE

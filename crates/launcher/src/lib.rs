@@ -16,6 +16,7 @@ pub mod launch;
 pub mod library;
 pub mod metadata;
 pub mod model;
+pub mod platform_folders;
 pub mod profiles;
 pub mod protondb;
 pub mod reorganize;
@@ -87,6 +88,8 @@ pub fn run() -> anyhow::Result<()> {
             commands::list_library_folders,
             commands::add_library_folder,
             commands::remove_library_folder,
+            commands::list_platform_folder_presets,
+            commands::create_platform_folders,
             commands::launch_game,
             commands::stop_game,
             commands::save_launch_options,

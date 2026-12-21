@@ -106,7 +106,7 @@ export function ReorganizeDialog({ isOpen, onClose }: { isOpen: boolean; onClose
       size="lg"
       footer={
         apply.isSuccess ? (
-          <Button variant="secondary" autoFocus onClick={close}>
+          <Button variant="secondary" data-autofocus onClick={close}>
             {t("action-done")}
           </Button>
         ) : (

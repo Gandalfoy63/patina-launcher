@@ -18,7 +18,10 @@ import type { LaunchOptions } from "@patina/bindings/LaunchOptions";
 import type { LibraryFolder } from "@patina/bindings/LibraryFolder";
 import type { LibraryStats } from "@patina/bindings/LibraryStats";
 import type { MonthTime } from "@patina/bindings/MonthTime";
+import type { Platform } from "@patina/bindings/Platform";
 import type { PlatformEmulators } from "@patina/bindings/PlatformEmulators";
+import type { PlatformFolderPreset } from "@patina/bindings/PlatformFolderPreset";
+import type { PlatformFoldersReport } from "@patina/bindings/PlatformFoldersReport";
 import type { Profile } from "@patina/bindings/Profile";
 import type { ProfileLimits } from "@patina/bindings/ProfileLimits";
 import type { ProtonDbSummary } from "@patina/bindings/ProtonDbSummary";
@@ -74,6 +77,9 @@ export const api = {
   listLibraryFolders: () => call<LibraryFolder[]>("list_library_folders"),
   addLibraryFolder: (path: string) => call<void>("add_library_folder", { path }),
   removeLibraryFolder: (folderId: number) => call<void>("remove_library_folder", { folderId }),
+  listPlatformFolderPresets: () => call<PlatformFolderPreset[]>("list_platform_folder_presets"),
+  createPlatformFolders: (folderId: number, platforms: Platform[], withFormats: boolean) =>
+    call<PlatformFoldersReport>("create_platform_folders", { folderId, platforms, withFormats }),
   launchGame: (gameId: string) => call<void>("launch_game", { gameId }),
   stopGame: (gameId: string) => call<void>("stop_game", { gameId }),
   saveLaunchOptions: (gameId: string, options: LaunchOptions) =>

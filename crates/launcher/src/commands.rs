@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
 use patina_core::game::Store;
+use patina_core::platform::Platform;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 
@@ -22,6 +23,7 @@ use crate::model::{
     Bootstrap, GameDetail, GameSummary, ImportReport, LaunchOptions, LibraryFolder, Profile,
     ProtonDbSummary, RunnerInfo, SystemScan,
 };
+use crate::platform_folders::{self, PlatformFolderPreset, PlatformFoldersReport};
 use crate::profiles::{self, ProfileLimits};
 use crate::reorganize::{self, ReorganizePlan, ReorganizeReport, TransferMode, UndoSummary};
 use crate::secrets::{self, Secret, SecretStatus};
@@ -201,6 +203,45 @@ pub async fn remove_library_folder(
     library::merge_scan(&state.pool, Store::Manual, Some(Path::new(&path)), &[]).await?;
     let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
     Ok(())
+}
+
+#[tauri::command]
+pub fn list_platform_folder_presets() -> Vec<PlatformFolderPreset> {
+    platform_folders::presets()
+}
+
+#[tauri::command]
+pub async fn create_platform_folders(
+    state: State<'_, AppState>,
+    folder_id: i64,
+    platforms: Vec<Platform>,
+    with_formats: bool,
+) -> CommandResult<PlatformFoldersReport> {
+    if platforms.is_empty() {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "no platform chosen",
+        ));
+    }
+    if let Some(platform) = platforms
+        .iter()
+        .find(|platform| !platform_folders::is_preset(**platform))
+    {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            format!("{platform:?} has no platform folder"),
+        ));
+    }
+    // The path comes from the database, never from the UI.
+    let path = sqlx::query_scalar!("SELECT path FROM library_folders WHERE id = ?", folder_id)
+        .fetch_optional(&state.pool)
+        .await?
+        .ok_or_else(|| CommandError::not_found("library folder"))?;
+    let root = PathBuf::from(path);
+    Ok(tokio::task::spawn_blocking(move || {
+        platform_folders::create(&root, &platforms, with_formats)
+    })
+    .await??)
 }
 
 #[tauri::command]

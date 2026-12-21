@@ -1,3 +1,4 @@
+import type { LibraryFolder } from "@patina/bindings/LibraryFolder";
 import type { Settings as SettingsValue } from "@patina/bindings/Settings";
 import {
   Badge,
@@ -18,6 +19,7 @@ import {
   CircleAlert,
   Download,
   FolderPlus,
+  FolderTree,
   Gamepad2,
   HardDrive,
   Images,
@@ -33,6 +35,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { BrandMark, RUNNER_MARKS } from "../components/BrandIcon";
 import { describeError, QueryError } from "../components/ErrorMessage";
+import { PlatformFoldersDialog } from "../components/PlatformFolders";
 import { ReorganizeRoms } from "../components/ReorganizeRoms";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes } from "../lib/format";
@@ -255,6 +258,7 @@ function LibraryFolders() {
     onSuccess: refresh,
   });
   const remove = useMutation({ mutationFn: api.removeLibraryFolder, onSuccess: refresh });
+  const [presetFolder, setPresetFolder] = useState<LibraryFolder | null>(null);
 
   return (
     <div className="flex flex-col gap-4">
@@ -287,6 +291,16 @@ function LibraryFolders() {
                   {t("folder-unavailable")}
                 </Badge>
               )}
+              {folder.is_available && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={FolderTree}
+                  onClick={() => setPresetFolder(folder)}
+                >
+                  {t("action-platform-folders")}
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="sm"
@@ -315,6 +329,7 @@ function LibraryFolders() {
           </span>
         )}
       </div>
+      <PlatformFoldersDialog folder={presetFolder} onClose={() => setPresetFolder(null)} />
     </div>
   );
 }

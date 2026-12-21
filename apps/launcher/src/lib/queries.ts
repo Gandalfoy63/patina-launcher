@@ -11,6 +11,7 @@ export const keys = {
   game: (gameId: string) => ["game", gameId] as const,
   search: (query: string) => ["search", query] as const,
   folders: ["library-folders"] as const,
+  platformFolderPresets: ["platform-folder-presets"] as const,
   runners: ["runners"] as const,
   protonDb: (gameId: string) => ["protondb", gameId] as const,
   system: ["system-scan"] as const,
