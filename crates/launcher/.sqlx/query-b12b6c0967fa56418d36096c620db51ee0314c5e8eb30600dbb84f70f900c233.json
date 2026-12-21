@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO plugins (id, name, version, kind, description, permissions, component_sha256, installed_at)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?)\n         ON CONFLICT (id) DO UPDATE SET\n             name = excluded.name, version = excluded.version, kind = excluded.kind,\n             description = excluded.description, permissions = excluded.permissions,\n             component_sha256 = excluded.component_sha256, installed_at = excluded.installed_at,\n             last_error = NULL,\n             is_enabled = CASE WHEN plugins.approved_permissions = excluded.permissions\n                               AND plugins.kind = excluded.kind THEN plugins.is_enabled ELSE 0 END,\n             approved_permissions = CASE WHEN plugins.approved_permissions = excluded.permissions\n                               AND plugins.kind = excluded.kind THEN plugins.approved_permissions ELSE NULL END",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 8
+    },
+    "nullable": []
+  },
+  "hash": "b12b6c0967fa56418d36096c620db51ee0314c5e8eb30600dbb84f70f900c233"
+}

@@ -64,8 +64,10 @@ pub async fn refresh_all(app: &AppHandle) -> CommandResult<()> {
 
     let keys = tokio::task::spawn_blocking(secrets::metadata_keys).await?;
     let mut igdb_token: Option<String> = None;
+    let providers =
+        crate::plugins::load(&state, patina_plugins::PluginKind::MetadataProvider).await?;
     for (index, game) in games.iter().enumerate() {
-        if let Err(error) = refresh_game(&state, &keys, &mut igdb_token, game).await {
+        if let Err(error) = refresh_game(&state, &keys, &providers, &mut igdb_token, game).await {
             tracing::debug!(?error, "metadata refresh failed for one game");
         }
         if (index + 1) % NOTIFY_EVERY == 0 {
@@ -81,6 +83,7 @@ pub async fn refresh_all(app: &AppHandle) -> CommandResult<()> {
 async fn refresh_game(
     state: &AppState,
     keys: &MetadataKeys,
+    providers: &[crate::plugins::Loaded],
     igdb_token: &mut Option<String>,
     game: &GameRow,
 ) -> CommandResult<()> {
@@ -119,6 +122,23 @@ async fn refresh_game(
             found = metadata;
             artwork = urls;
         }
+    }
+
+    // Plugins fill in what Patina's own sources did not find.
+    if found.description.is_none()
+        && !providers.is_empty()
+        && let Some(extra) =
+            crate::plugins::lookup(state, providers, &search_title, &game.platform).await?
+    {
+        found.description = extra.description;
+        found.developer = found.developer.or(extra.developer);
+        found.publisher = found.publisher.or(extra.publisher);
+        found.release_year = found.release_year.or(extra.release_year);
+        if found.genres.is_empty() {
+            found.genres = extra.genres;
+        }
+        artwork.cover = artwork.cover.or(extra.cover_url);
+        artwork.hero = artwork.hero.or(extra.hero_url);
     }
 
     let needs_art =

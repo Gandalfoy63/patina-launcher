@@ -58,6 +58,7 @@ export const keys = {
   screenshots: (gameId: string) => ["screenshots", gameId] as const,
   clips: (gameId: string) => ["clips", gameId] as const,
   recorder: ["clips", "recorder"] as const,
+  plugins: ["plugins"] as const,
   overlaySupport: (gameId: string) => ["overlay", "support", gameId] as const,
   community: (gameId: string) => ["community", gameId] as const,
   compatibility: (gameId: string) => ["compatibility", gameId] as const,

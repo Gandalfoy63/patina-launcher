@@ -29,6 +29,7 @@ import {
   Layers,
   type LucideIcon,
   Palette,
+  Puzzle,
   Server,
   Shield,
   SlidersHorizontal,
@@ -56,6 +57,7 @@ import { DatFiles } from "./settings/DatFiles";
 import { Depot } from "./settings/Depot";
 import { Emulators } from "./settings/Emulators";
 import { Metadata } from "./settings/Metadata";
+import { PluginsSettings } from "./settings/Plugins";
 import { PrivacySettingsSection } from "./settings/Privacy";
 import { Profiles } from "./settings/Profiles";
 
@@ -72,7 +74,8 @@ type Tab =
   | "about"
   | "appearance"
   | "backup"
-  | "clips";
+  | "clips"
+  | "plugins";
 
 const SCAN_INTERVALS = [5, 15, 30, 60];
 const PROTON_PROGRESS_EVENT = "proton-install-progress";
@@ -104,7 +107,10 @@ export function Settings() {
     { id: "clips", label: t("settings-overlay-clips"), icon: Clapperboard },
     ...(isChild
       ? []
-      : [{ id: "backup" as const, label: t("settings-backup"), icon: ArchiveRestore }]),
+      : [
+          { id: "plugins" as const, label: t("settings-plugins"), icon: Puzzle },
+          { id: "backup" as const, label: t("settings-backup"), icon: ArchiveRestore },
+        ]),
     { id: "about", label: t("settings-about"), icon: Info },
   ];
   const requested = params.get("tab");
@@ -165,6 +171,7 @@ export function Settings() {
           {bootstrap.data && selected.id === "clips" && (
             <ClipsSettings settings={bootstrap.data.settings} />
           )}
+          {selected.id === "plugins" && <PluginsSettings />}
           {bootstrap.data && selected.id === "big-picture" && (
             <BigPictureSettings settings={bootstrap.data.settings} />
           )}

@@ -347,9 +347,14 @@ mod tests {
         std::fs::File::create(&dat)
             .and_then(|mut file| file.write_all(dat_text(dat_sha1).as_bytes()))
             .expect("write dat");
-        merge_scan(&pool, Store::Manual, Some(folder.path()), &[rom_game(&rom)])
-            .await
-            .expect("merge");
+        merge_scan(
+            &pool,
+            Store::Manual,
+            crate::library::Scope::Folder(folder.path()),
+            &[rom_game(&rom)],
+        )
+        .await
+        .expect("merge");
         import_dat(&pool, dat).await.expect("import dat");
         (pool, folder)
     }

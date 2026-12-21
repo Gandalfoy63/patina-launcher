@@ -1,6 +1,14 @@
 import type { Platform } from "@patina/bindings/Platform";
 import type { Store } from "@patina/bindings/Store";
-import { FolderOpen, Gamepad2, type LucideIcon, Monitor, Server, ShoppingBag } from "lucide-react";
+import {
+  FolderOpen,
+  Gamepad2,
+  type LucideIcon,
+  Monitor,
+  Puzzle,
+  Server,
+  ShoppingBag,
+} from "lucide-react";
 import {
   type SimpleIcon,
   siBattledotnet,
@@ -32,6 +40,7 @@ const STORE_MARKS: Record<Store, Mark> = {
   amazon: ShoppingBag,
   manual: FolderOpen,
   depot: Server,
+  plugin: Puzzle,
 };
 
 // The numbered PlayStation logos are wordmarks that shrink to a line at icon

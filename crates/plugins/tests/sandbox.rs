@@ -57,7 +57,9 @@ fn approved() -> Permissions {
 }
 
 fn compile(runtime: &Runtime, kind: PluginKind) -> Plugin {
-    runtime.compile(manifest(kind), SAMPLE).expect("the sample plugin compiles")
+    runtime
+        .compile(manifest(kind), SAMPLE)
+        .expect("the sample plugin compiles")
 }
 
 #[test]
@@ -68,14 +70,23 @@ fn lists_games_and_drops_what_was_not_approved() {
     let games = runtime
         .list_games(&plugin, &approved(), fetcher, Limits::default())
         .unwrap();
-    assert_eq!(asked.lock().unwrap().as_slice(), ["https://games.example.com/list"]);
+    assert_eq!(
+        asked.lock().unwrap().as_slice(),
+        ["https://games.example.com/list"]
+    );
     assert_eq!(games.len(), 2);
     assert_eq!(games[0].title, "Portal 2");
     assert_eq!(games[0].launch_uri.as_deref(), Some("steam://run/620"));
-    assert_eq!(games[0].cover_url.as_deref(), Some("https://games.example.com/620.jpg"));
+    assert_eq!(
+        games[0].cover_url.as_deref(),
+        Some("https://games.example.com/620.jpg")
+    );
     assert_eq!(games[0].playtime_minutes, 90);
     assert_eq!(games[1].launch_uri, None, "file: is never a launch target");
-    assert_eq!(games[1].cover_url, None, "pictures follow the approved hosts");
+    assert_eq!(
+        games[1].cover_url, None,
+        "pictures follow the approved hosts"
+    );
 }
 
 #[test]
@@ -90,7 +101,11 @@ fn hosts_not_approved_are_refused_before_any_request() {
     let (fetcher, asked) = canned("elsewhere");
     let result = runtime.list_games(&plugin, &approved(), fetcher, Limits::default());
     assert!(matches!(result, Err(PluginError::Failed(_))));
-    assert_eq!(asked.lock().unwrap().len(), 1, "only the approved host was asked");
+    assert_eq!(
+        asked.lock().unwrap().len(),
+        1,
+        "only the approved host was asked"
+    );
 }
 
 #[test]
@@ -139,17 +154,40 @@ fn metadata_providers_answer_lookups() {
     let plugin = compile(&runtime, PluginKind::MetadataProvider);
     let (fetcher, asked) = canned("a test of portals");
     let found = runtime
-        .lookup(&plugin, &approved(), fetcher, Limits::default(), "Portal 2", "pc")
+        .lookup(
+            &plugin,
+            &approved(),
+            fetcher,
+            Limits::default(),
+            "Portal 2",
+            "pc",
+        )
         .unwrap()
         .expect("details found");
-    assert_eq!(asked.lock().unwrap().as_slice(), ["https://games.example.com/details?platform=pc"]);
-    assert_eq!(found.description.as_deref(), Some("Portal 2: a test of portals"));
+    assert_eq!(
+        asked.lock().unwrap().as_slice(),
+        ["https://games.example.com/details?platform=pc"]
+    );
+    assert_eq!(
+        found.description.as_deref(),
+        Some("Portal 2: a test of portals")
+    );
     assert_eq!(found.release_year, Some(2011));
-    assert_eq!(found.hero_url.as_deref(), Some("https://games.example.com/hero.jpg"));
+    assert_eq!(
+        found.hero_url.as_deref(),
+        Some("https://games.example.com/hero.jpg")
+    );
 
     let (fetcher, _) = canned("");
     let none = runtime
-        .lookup(&plugin, &approved(), fetcher, Limits::default(), "Unknown", "pc")
+        .lookup(
+            &plugin,
+            &approved(),
+            fetcher,
+            Limits::default(),
+            "Unknown",
+            "pc",
+        )
         .unwrap();
     assert_eq!(none, None);
 }

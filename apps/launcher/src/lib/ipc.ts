@@ -75,6 +75,7 @@ import type { Platform } from "@patina/bindings/Platform";
 import type { PlatformEmulators } from "@patina/bindings/PlatformEmulators";
 import type { PlatformFolderPreset } from "@patina/bindings/PlatformFolderPreset";
 import type { PlatformFoldersReport } from "@patina/bindings/PlatformFoldersReport";
+import type { PluginInfo } from "@patina/bindings/PluginInfo";
 import type { PowerAction } from "@patina/bindings/PowerAction";
 import type { PresenceGame } from "@patina/bindings/PresenceGame";
 import type { PrivacySettings } from "@patina/bindings/PrivacySettings";
@@ -254,6 +255,12 @@ export const api = {
   hideOverlay: () => call<void>("hide_overlay"),
   takeScreenshot: () => call<void>("take_screenshot"),
   getOverlaySupport: (gameId: string) => call<OverlaySupport>("get_overlay_support", { gameId }),
+  listPlugins: () => call<PluginInfo[]>("list_plugins"),
+  installPlugin: (folder: string) => call<PluginInfo>("install_plugin", { folder }),
+  approvePlugin: (pluginId: string) => call<void>("approve_plugin", { pluginId }),
+  setPluginEnabled: (pluginId: string, isEnabled: boolean) =>
+    call<void>("set_plugin_enabled", { pluginId, isEnabled }),
+  removePlugin: (pluginId: string) => call<void>("remove_plugin", { pluginId }),
   setOverlayInjection: (gameId: string, isOptedIn: boolean) =>
     call<void>("set_overlay_injection", { gameId, isOptedIn }),
   addScreenshots: (gameId: string, paths: string[]) =>

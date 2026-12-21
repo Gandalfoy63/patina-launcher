@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE plugins SET approved_permissions = permissions, is_enabled = 1 WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "ddc73ae29fe2d9b46ed00f4dd9ddd4317758c08bbbded08eb57fc5a16c9e492e"
+}

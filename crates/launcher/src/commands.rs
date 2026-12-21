@@ -252,7 +252,13 @@ pub async fn remove_library_folder(
         .execute(&state.pool)
         .await?;
     // Games stay in the library, marked as not installed: the files are untouched.
-    library::merge_scan(&state.pool, Store::Manual, Some(Path::new(&path)), &[]).await?;
+    library::merge_scan(
+        &state.pool,
+        Store::Manual,
+        library::Scope::Folder(Path::new(&path)),
+        &[],
+    )
+    .await?;
     let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
     Ok(())
 }
@@ -2224,4 +2230,67 @@ pub async fn set_overlay_injection(
     is_opted_in: bool,
 ) -> CommandResult<()> {
     crate::injection::set_opted_in(&state, &game_id, is_opted_in).await
+}
+
+#[tauri::command]
+pub async fn list_plugins(
+    state: State<'_, AppState>,
+) -> CommandResult<Vec<crate::plugins::PluginInfo>> {
+    crate::plugins::list(&state).await
+}
+
+#[tauri::command]
+pub async fn install_plugin(
+    state: State<'_, AppState>,
+    folder: String,
+) -> CommandResult<crate::plugins::PluginInfo> {
+    crate::profiles::ensure_not_child(&state).await?;
+    crate::plugins::install(&state, Path::new(&folder)).await
+}
+
+#[tauri::command]
+pub async fn approve_plugin(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    plugin_id: String,
+) -> CommandResult<()> {
+    crate::profiles::ensure_not_child(&state).await?;
+    crate::plugins::approve(&state, &plugin_id).await?;
+    refresh_after_plugin_change(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn set_plugin_enabled(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    plugin_id: String,
+    is_enabled: bool,
+) -> CommandResult<()> {
+    crate::profiles::ensure_not_child(&state).await?;
+    crate::plugins::set_enabled(&state, &plugin_id, is_enabled).await?;
+    refresh_after_plugin_change(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn remove_plugin(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    plugin_id: String,
+) -> CommandResult<()> {
+    crate::profiles::ensure_not_child(&state).await?;
+    crate::plugins::remove(&state, &plugin_id).await?;
+    refresh_after_plugin_change(&app);
+    Ok(())
+}
+
+/// A library source's games appear or go once the library is scanned again.
+fn refresh_after_plugin_change(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) = crate::import::import_all(&app).await {
+            tracing::warn!(?error, "the library scan after a plugin change failed");
+        }
+    });
 }

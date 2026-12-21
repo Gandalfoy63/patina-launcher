@@ -31,10 +31,50 @@ pub async fn import_all(app: &AppHandle) -> CommandResult<ImportReport> {
     })
     .await?;
     if let Some((location, scan)) = steam {
-        import_source(&state, &mut report, Store::Steam, location, None, scan).await?;
+        import_source(
+            &state,
+            &mut report,
+            Store::Steam,
+            location,
+            library::Scope::Store,
+            scan,
+        )
+        .await?;
     }
     for (store, location, scan) in scan_other_stores().await? {
-        import_source(&state, &mut report, store, location, None, scan).await?;
+        import_source(
+            &state,
+            &mut report,
+            store,
+            location,
+            library::Scope::Store,
+            scan,
+        )
+        .await?;
+    }
+    let mut plugin_covers = Vec::new();
+    for scan in crate::plugins::scan_libraries(&state).await? {
+        let games = scan.games.map_err(patina_importers::ImportError::Plugin);
+        import_source(
+            &state,
+            &mut report,
+            Store::Plugin,
+            scan.name,
+            library::Scope::Plugin(&scan.plugin_id),
+            games,
+        )
+        .await?;
+        plugin_covers.extend(scan.covers);
+    }
+    if !plugin_covers.is_empty() {
+        let covers_app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let state = covers_app.state::<AppState>();
+            if let Err(error) = crate::plugins::fetch_covers(&state, &plugin_covers).await {
+                tracing::warn!(?error, "could not fetch plugin covers");
+            }
+            let _ = covers_app.emit(LIBRARY_CHANGED_EVENT, ());
+        });
     }
 
     let folders = sqlx::query_scalar!("SELECT path FROM library_folders ORDER BY id")
@@ -57,7 +97,7 @@ pub async fn import_all(app: &AppHandle) -> CommandResult<ImportReport> {
             &mut report,
             Store::Manual,
             folder,
-            Some(&root),
+            library::Scope::Folder(&root),
             scan,
         )
         .await?;
@@ -93,7 +133,7 @@ async fn import_source(
     report: &mut ImportReport,
     store: Store,
     location: String,
-    scope: Option<&Path>,
+    scope: library::Scope<'_>,
     scan: Result<Vec<ImportedGame>, patina_importers::ImportError>,
 ) -> CommandResult<()> {
     let games = match scan {

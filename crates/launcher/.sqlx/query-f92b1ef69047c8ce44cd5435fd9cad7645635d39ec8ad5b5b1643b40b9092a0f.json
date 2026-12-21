@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, install_path FROM game_sources WHERE store IN (?, ?) AND seen_at < ? AND is_installed = 1",
+  "query": "SELECT id, install_path, external_id FROM game_sources WHERE store IN (?, ?) AND seen_at < ? AND is_installed = 1",
   "describe": {
     "columns": [
       {
@@ -24,6 +24,17 @@
             "name": "install_path"
           }
         }
+      },
+      {
+        "name": "external_id",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "external_id"
+          }
+        }
       }
     ],
     "parameters": {
@@ -31,8 +42,9 @@
     },
     "nullable": [
       false,
-      true
+      true,
+      false
     ]
   },
-  "hash": "b2071a0a4b6220980fdaf099dc594c97aad8d4c67fb226e1b3e5dede4a5fe557"
+  "hash": "f92b1ef69047c8ce44cd5435fd9cad7645635d39ec8ad5b5b1643b40b9092a0f"
 }

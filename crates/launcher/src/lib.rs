@@ -40,6 +40,7 @@ pub mod netplay;
 pub mod notifications;
 pub mod overlay;
 pub mod platform_folders;
+pub mod plugins;
 pub mod profiles;
 pub mod progress;
 pub mod protondb;
@@ -314,6 +315,11 @@ pub fn run() -> anyhow::Result<()> {
             commands::take_screenshot,
             commands::get_overlay_support,
             commands::set_overlay_injection,
+            commands::list_plugins,
+            commands::install_plugin,
+            commands::approve_plugin,
+            commands::set_plugin_enabled,
+            commands::remove_plugin,
             commands::get_year_in_review,
             commands::get_review_years,
             commands::get_personal_recap,

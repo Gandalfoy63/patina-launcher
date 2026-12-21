@@ -1400,7 +1400,7 @@ mod tests {
             file_format: None,
             serial: None,
         };
-        merge_scan(pool, Store::Steam, None, &[game])
+        merge_scan(pool, Store::Steam, crate::library::Scope::Store, &[game])
             .await
             .expect("scan");
         sqlx::query("UPDATE games SET genres = '[\"Action\"]'")

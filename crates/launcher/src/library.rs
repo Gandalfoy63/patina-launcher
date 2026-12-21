@@ -37,12 +37,37 @@ pub struct MergeOutcome {
     pub game_ids: Vec<String>,
 }
 
-/// Merges one source's scan into the library. Sources of `store` under
+/// Which sources of a store one scan covers.
+#[derive(Debug, Clone, Copy)]
+pub enum Scope<'a> {
+    /// Every source of the store.
+    Store,
+    /// Sources installed under a library folder.
+    Folder(&'a Path),
+    /// Sources from one plugin (`<plugin id>:` external ids).
+    Plugin(&'a str),
+}
+
+impl Scope<'_> {
+    fn covers(self, install_path: Option<&str>, external_id: &str) -> bool {
+        match self {
+            Self::Store => true,
+            Self::Folder(folder) => {
+                install_path.is_some_and(|path| Path::new(path).starts_with(folder))
+            }
+            Self::Plugin(plugin_id) => external_id
+                .strip_prefix(plugin_id)
+                .is_some_and(|rest| rest.starts_with(':')),
+        }
+    }
+}
+
+/// Merges one source's scan into the library. Sources of `store` in
 /// `scope` that were not in this scan are marked as not installed.
 pub async fn merge_scan(
     pool: &SqlitePool,
     store: Store,
-    scope: Option<&Path>,
+    scope: Scope<'_>,
     games: &[ImportedGame],
 ) -> CommandResult<MergeOutcome> {
     let scan_started = now_seconds();
@@ -274,7 +299,7 @@ pub async fn remove_source(pool: &SqlitePool, source_id: i64, game_id: &str) -> 
 async fn mark_missing_as_uninstalled(
     transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     store: Store,
-    scope: Option<&Path>,
+    scope: Scope<'_>,
     scan_started: i64,
 ) -> CommandResult<()> {
     // Library folders also hold games downloaded from a Depot.
@@ -285,7 +310,7 @@ async fn mark_missing_as_uninstalled(
     };
     let store_id = store.id();
     let stale = sqlx::query!(
-        "SELECT id, install_path FROM game_sources WHERE store IN (?, ?) AND seen_at < ? AND is_installed = 1",
+        "SELECT id, install_path, external_id FROM game_sources WHERE store IN (?, ?) AND seen_at < ? AND is_installed = 1",
         store_id,
         also,
         scan_started
@@ -293,12 +318,7 @@ async fn mark_missing_as_uninstalled(
     .fetch_all(&mut **transaction)
     .await?;
     for source in stale {
-        let is_in_scope = match (scope, &source.install_path) {
-            (None, _) => true,
-            (Some(scope), Some(path)) => Path::new(path).starts_with(scope),
-            (Some(_), None) => false,
-        };
-        if is_in_scope {
+        if scope.covers(source.install_path.as_deref(), &source.external_id) {
             sqlx::query!(
                 "UPDATE game_sources SET is_installed = 0 WHERE id = ?",
                 source.id
@@ -669,7 +689,7 @@ mod tests {
         let steam = merge_scan(
             &pool,
             Store::Steam,
-            None,
+            Scope::Store,
             &[imported(Store::Steam, "620", "Portal 2")],
         )
         .await
@@ -677,7 +697,7 @@ mod tests {
         let gog = merge_scan(
             &pool,
             Store::Gog,
-            None,
+            Scope::Store,
             &[imported(Store::Gog, "gog-1", "PORTAL 2")],
         )
         .await
@@ -696,10 +716,15 @@ mod tests {
     async fn rescans_update_instead_of_duplicating() {
         let pool = test_pool().await;
         let game = imported(Store::Steam, "620", "Portal 2");
-        merge_scan(&pool, Store::Steam, None, std::slice::from_ref(&game))
-            .await
-            .expect("first");
-        let second = merge_scan(&pool, Store::Steam, None, &[game])
+        merge_scan(
+            &pool,
+            Store::Steam,
+            Scope::Store,
+            std::slice::from_ref(&game),
+        )
+        .await
+        .expect("first");
+        let second = merge_scan(&pool, Store::Steam, Scope::Store, &[game])
             .await
             .expect("second");
         assert_eq!((second.added, second.updated), (0, 1));
@@ -711,7 +736,7 @@ mod tests {
         merge_scan(
             &pool,
             Store::Steam,
-            None,
+            Scope::Store,
             &[
                 imported(Store::Steam, "620", "Portal 2"),
                 imported(Store::Steam, "400", "Portal"),
@@ -723,7 +748,7 @@ mod tests {
         merge_scan(
             &pool,
             Store::Steam,
-            None,
+            Scope::Store,
             &[imported(Store::Steam, "620", "Portal 2")],
         )
         .await
@@ -738,6 +763,14 @@ mod tests {
         assert!(!portal.is_installed);
     }
 
+    #[test]
+    fn plugin_scopes_cover_only_their_plugin() {
+        assert!(Scope::Plugin("demo").covers(None, "demo:42"));
+        assert!(!Scope::Plugin("demo").covers(None, "demo-two:42"));
+        assert!(!Scope::Plugin("demo").covers(None, "other:42"));
+        assert!(!Scope::Plugin("demo").covers(None, "demo"));
+    }
+
     #[tokio::test]
     async fn scoped_scans_only_touch_their_folder() {
         let pool = test_pool().await;
@@ -745,14 +778,19 @@ mod tests {
         inside.install_path = Some(PathBuf::from("/library-a/pc/native/inside"));
         let mut outside = imported(Store::Manual, "b", "Outside Game");
         outside.install_path = Some(PathBuf::from("/library-b/pc/native/outside"));
-        merge_scan(&pool, Store::Manual, None, &[inside, outside])
+        merge_scan(&pool, Store::Manual, Scope::Store, &[inside, outside])
             .await
             .expect("first");
         tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
 
-        merge_scan(&pool, Store::Manual, Some(Path::new("/library-a")), &[])
-            .await
-            .expect("scoped");
+        merge_scan(
+            &pool,
+            Store::Manual,
+            Scope::Folder(Path::new("/library-a")),
+            &[],
+        )
+        .await
+        .expect("scoped");
 
         let profile = ensure_active_profile(&pool).await.expect("profile");
         let games = list_summaries(&pool, &profile).await.expect("list");
@@ -770,7 +808,7 @@ mod tests {
         let outcome = merge_scan(
             &pool,
             Store::Steam,
-            None,
+            Scope::Store,
             &[imported(Store::Steam, "620", "Portal 2")],
         )
         .await
@@ -804,7 +842,7 @@ mod tests {
         let outcome = merge_scan(
             &pool,
             Store::Steam,
-            None,
+            Scope::Store,
             &[imported(Store::Steam, "620", "Portal 2")],
         )
         .await

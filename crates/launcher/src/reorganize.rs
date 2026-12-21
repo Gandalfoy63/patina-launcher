@@ -628,9 +628,14 @@ mod tests {
             file_format: Some("iso".to_owned()),
             serial: None,
         };
-        merge_scan(&pool, Store::Manual, Some(root), &[game])
-            .await
-            .expect("merge");
+        merge_scan(
+            &pool,
+            Store::Manual,
+            crate::library::Scope::Folder(root),
+            &[game],
+        )
+        .await
+        .expect("merge");
         pool
     }
 
