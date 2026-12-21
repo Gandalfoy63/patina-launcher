@@ -45,6 +45,21 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # With the repository variable PATINA_UPDATER_PUBKEY set (the public half
+      # of the updater key), the build signs its update packages with the
+      # TAURI_SIGNING_PRIVATE_KEY secret and can update itself. Without it,
+      # the build has no updater.
+      - name: Prepare the updater
+        id: updater
+        shell: bash
+        env:
+          UPDATER_PUBKEY: ${{ vars.PATINA_UPDATER_PUBKEY }}
+        run: |
+          [[ -n "$UPDATER_PUBKEY" ]] || { echo "No updater key: this build cannot update itself"; exit 0; }
+          config="$RUNNER_TEMP/updater.conf.json"
+          node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ bundle: { createUpdaterArtifacts: true }, plugins: { updater: { pubkey: process.env.UPDATER_PUBKEY } } }))' "$config"
+          echo "args=--config $config" >> "$GITHUB_OUTPUT"
+          echo "PATINA_UPDATE_BASE=https://github.com/$GITHUB_REPOSITORY/releases/download" >> "$GITHUB_ENV"
       - name: Check the tag matches the workspace version
         shell: bash
         run: |
@@ -56,6 +71,8 @@ jobs:
           # Public Discord application id for Rich Presence (a repository variable, not a secret).
           # Unset, the build offers no Discord switch.
           PATINA_DISCORD_APPLICATION_ID: ${{ vars.PATINA_DISCORD_APPLICATION_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           # The root package.json holds the Tauri CLI; it finds crates/launcher/tauri.conf.json.
           projectPath: .
@@ -64,5 +81,6 @@ jobs:
           releaseName: Patina v__VERSION__
           releaseBody: Installers for Linux (AppImage) and Windows. Check the downloads against the SHA-256 sums shown by GitHub.
           releaseDraft: true
-          prerelease: false
-          args: --bundles ${{ matrix.bundles }}
+          # vX.Y.Z-beta.N is a beta: only the beta channel gets it.
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          args: --bundles ${{ matrix.bundles }} ${{ steps.updater.outputs.args }}

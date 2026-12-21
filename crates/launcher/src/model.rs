@@ -130,6 +130,8 @@ pub struct Bootstrap {
     pub platform: String,
     /// This build can show the game being played on Discord.
     pub has_discord: bool,
+    /// This build can update itself (release builds with an update address).
+    pub can_self_update: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, TS)]

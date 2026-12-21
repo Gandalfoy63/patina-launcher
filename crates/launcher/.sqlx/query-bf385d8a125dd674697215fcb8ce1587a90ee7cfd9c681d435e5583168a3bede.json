@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS (SELECT 1 FROM notifications\n             WHERE profile_id = ? AND json_extract(payload, '$.kind') = 'app_update'\n               AND json_extract(payload, '$.version') = ?) AS \"exists!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "exists!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "bf385d8a125dd674697215fcb8ce1587a90ee7cfd9c681d435e5583168a3bede"
+}

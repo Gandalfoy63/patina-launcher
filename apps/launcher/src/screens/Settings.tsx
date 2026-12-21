@@ -44,6 +44,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes } from "../lib/format";
 import { api } from "../lib/ipc";
 import { keys, useBootstrap, useUpdateSettings } from "../lib/queries";
+import { AppUpdates } from "./settings/AppUpdates";
 import { BigPictureSettings } from "./settings/BigPicture";
 import { DatFiles } from "./settings/DatFiles";
 import { Depot } from "./settings/Depot";
@@ -175,7 +176,12 @@ export function Settings() {
           )}
           {selected.id === "compatibility" && <Compatibility />}
           {bootstrap.data && selected.id === "profiles" && <Profiles bootstrap={bootstrap.data} />}
-          {bootstrap.data && selected.id === "about" && <About version={bootstrap.data.version} />}
+          {bootstrap.data && selected.id === "about" && (
+            <div className="flex flex-col gap-10">
+              <About version={bootstrap.data.version} />
+              {bootstrap.data.can_self_update && <AppUpdates settings={bootstrap.data.settings} />}
+            </div>
+          )}
         </div>
       </section>
     </div>

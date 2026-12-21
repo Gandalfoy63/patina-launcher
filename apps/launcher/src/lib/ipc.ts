@@ -1,5 +1,6 @@
 import type { AchievementsOverview } from "@patina/bindings/AchievementsOverview";
 import type { Activity } from "@patina/bindings/Activity";
+import type { AppUpdate } from "@patina/bindings/AppUpdate";
 import type { BigPictureState } from "@patina/bindings/BigPictureState";
 import type { Bootstrap } from "@patina/bindings/Bootstrap";
 import type { CalendarEntry } from "@patina/bindings/CalendarEntry";
@@ -149,6 +150,8 @@ export const api = {
   getInvites: () => call<GameInvite[]>("get_invites"),
   getDiscordLogin: (url: string) => call<boolean>("get_discord_login", { url }),
   getDepotQuota: () => call<QuotaUsage | null>("get_depot_quota"),
+  checkAppUpdate: () => call<AppUpdate | null>("check_app_update"),
+  installAppUpdate: () => call<void>("install_app_update"),
   startDiscordLogin: (url: string) => call<void>("start_discord_login", { url }),
   acceptInvite: (inviteId: number) => call<void>("accept_invite", { inviteId }),
   declineInvite: (inviteId: number) => call<void>("decline_invite", { inviteId }),

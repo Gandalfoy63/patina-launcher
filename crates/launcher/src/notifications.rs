@@ -29,6 +29,10 @@ pub enum NotificationBody {
         title: String,
         status: RequestStatus,
     },
+    /// A newer Patina on the chosen channel.
+    AppUpdate {
+        version: String,
+    },
     UpdateAvailable {
         /// The library game, for its page.
         game_id: String,
@@ -121,6 +125,12 @@ pub fn desktop_text(settings: &Settings, body: &NotificationBody) -> Option<(Str
                 .notify_updates
                 .then(|| (text("notify-update-title", &[]), message))
         }
+        NotificationBody::AppUpdate { version } => settings.notify_updates.then(|| {
+            (
+                text("notify-app-update-title", &[]),
+                text("notify-app-update", &[("version", version)]),
+            )
+        }),
         NotificationBody::DepotAlert { alert } => {
             let id = match alert {
                 AlertKind::DiskLow => "notify-alert-disk-low",
@@ -202,6 +212,23 @@ pub async fn add(
 }
 
 /// Whether an unread chat notification for this person is already in the center.
+/// Each Patina version is announced once.
+pub async fn has_app_update_notice(
+    pool: &SqlitePool,
+    profile_id: &str,
+    version: &str,
+) -> CommandResult<bool> {
+    Ok(sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM notifications
+             WHERE profile_id = ? AND json_extract(payload, '$.kind') = 'app_update'
+               AND json_extract(payload, '$.version') = ?) AS "exists!: bool""#,
+        profile_id,
+        version
+    )
+    .fetch_one(pool)
+    .await?)
+}
+
 pub async fn has_unread_chat_from(
     pool: &SqlitePool,
     profile_id: &str,

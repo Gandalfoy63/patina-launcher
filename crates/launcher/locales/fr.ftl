@@ -23,3 +23,5 @@ notify-chat-title = Nouveau message
 notify-chat-message = { $name } vous a envoyé un message.
 notify-invite-title = Invitation à jouer
 notify-invite = { $name } vous invite à jouer à { $title }.
+notify-app-update-title = Mise à jour de Patina
+notify-app-update = Patina { $version } est prêt à être installé depuis les paramètres.

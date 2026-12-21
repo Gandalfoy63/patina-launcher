@@ -45,6 +45,7 @@ pub async fn get_bootstrap(state: State<'_, AppState>) -> CommandResult<Bootstra
         version: env!("CARGO_PKG_VERSION").to_owned(),
         platform: std::env::consts::OS.to_owned(),
         has_discord: crate::discord::is_available(),
+        can_self_update: crate::self_update::is_available(),
     })
 }
 
@@ -1510,4 +1511,17 @@ pub async fn get_depot_quota(
     state: State<'_, AppState>,
 ) -> CommandResult<Option<patina_core::api::QuotaUsage>> {
     Ok(crate::depot::client(&state).await?.me().await?.quota)
+}
+
+#[tauri::command]
+pub async fn check_app_update(
+    app: AppHandle,
+) -> CommandResult<Option<crate::self_update::AppUpdate>> {
+    crate::self_update::check(&app).await
+}
+
+/// Installs the update and restarts Patina.
+#[tauri::command]
+pub async fn install_app_update(app: AppHandle) -> CommandResult<()> {
+    crate::self_update::install(&app).await
 }

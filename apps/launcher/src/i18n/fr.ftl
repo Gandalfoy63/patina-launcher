@@ -1082,3 +1082,16 @@ downloads-quota-day = { $used } sur { $total } téléchargés depuis le Depot ce
 downloads-quota-month = { $used } sur { $total } téléchargés depuis le Depot ces 30 derniers jours.
 downloads-quota-used-up = Les nouveaux téléchargements attendent que les plus anciens sortent de cette période.
 error-quota_reached = Cet appareil a atteint sa limite de téléchargement du Depot. Les téléchargements reprennent quand les plus anciens sortent de la période, ou demandez au propriétaire du Depot.
+
+# Mises à jour de Patina
+app-updates-heading = Mises à jour de Patina
+app-updates-channel = Canal
+app-updates-channel-hint = La bêta reçoit les nouveautés plus tôt, avec plus de bugs. Chaque mise à jour est vérifiée avec la signature de Patina avant d'être installée.
+app-updates-channel-stable = Stable
+app-updates-channel-beta = Bêta
+app-updates-automatic = Rechercher les mises à jour au démarrage et une fois par jour
+app-updates-current = Patina est à jour.
+app-updates-available = Patina { $version } est disponible. Vous avez la { $current }.
+action-check-updates = Vérifier à nouveau
+action-install-update = Installer et redémarrer
+notification-app-update = Patina { $version } est prêt à être installé.

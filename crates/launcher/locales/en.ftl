@@ -23,3 +23,5 @@ notify-chat-title = New message
 notify-chat-message = { $name } sent you a message.
 notify-invite-title = Game invite
 notify-invite = { $name } invites you to play { $title }.
+notify-app-update-title = Patina update
+notify-app-update = Patina { $version } is ready to install from Settings.

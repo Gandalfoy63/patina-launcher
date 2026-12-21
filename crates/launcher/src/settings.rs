@@ -30,6 +30,16 @@ pub enum GridDensity {
     Comfortable,
 }
 
+/// Which launcher releases to update to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum UpdateChannel {
+    Stable,
+    /// Stable releases and the betas before them.
+    Beta,
+}
+
 /// How far the screen is in Big Picture: farther means larger.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -112,6 +122,9 @@ pub struct Settings {
     pub notify_chat: bool,
     /// Show the game being played on Discord. Off until turned on.
     pub discord_presence: bool,
+    pub update_channel: UpdateChannel,
+    /// Look for a new Patina at start and once a day.
+    pub check_app_updates: bool,
 }
 
 impl Default for Settings {
@@ -153,6 +166,8 @@ impl Default for Settings {
             notify_friends: true,
             notify_chat: true,
             discord_presence: false,
+            update_channel: UpdateChannel::Stable,
+            check_app_updates: true,
         }
     }
 }

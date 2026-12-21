@@ -36,6 +36,7 @@ pub mod reorganize;
 pub mod runners;
 pub mod saves;
 pub mod secrets;
+pub mod self_update;
 pub mod session;
 pub mod settings;
 pub mod setup;
@@ -71,7 +72,11 @@ pub fn run() -> anyhow::Result<()> {
         )
         .init();
 
-    let app = tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    if let Some(updater) = self_update::plugin() {
+        builder = builder.plugin(updater);
+    }
+    let app = builder
         .plugin(tauri_plugin_single_instance::init(
             |app, arguments, _cwd| {
                 if arguments
@@ -240,6 +245,8 @@ pub fn run() -> anyhow::Result<()> {
             commands::get_discord_login,
             commands::start_discord_login,
             commands::get_depot_quota,
+            commands::check_app_update,
+            commands::install_app_update,
         ])
         .build(tauri::generate_context!())?;
 
@@ -308,6 +315,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
     tauri::async_runtime::spawn(live::run(app.clone()));
     tauri::async_runtime::spawn(lan_share::run(app.clone()));
     tauri::async_runtime::spawn(social::run(app.clone()));
+    tauri::async_runtime::spawn(self_update::run(app.clone()));
     tauri::async_runtime::spawn(forward_notifications(app.clone()));
 
     let handle = app.clone();

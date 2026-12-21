@@ -1085,3 +1085,16 @@ downloads-quota-day = { $used } of { $total } downloaded from the Depot in the l
 downloads-quota-month = { $used } of { $total } downloaded from the Depot in the last 30 days.
 downloads-quota-used-up = New downloads wait until older ones leave that window.
 error-quota_reached = This device used its Depot download allowance. Downloads go on once older ones leave the window, or ask the Depot's owner.
+
+# Patina updates
+app-updates-heading = Patina updates
+app-updates-channel = Channel
+app-updates-channel-hint = Beta gets new features earlier, with more bugs. Every update is checked against Patina's signature before it installs.
+app-updates-channel-stable = Stable
+app-updates-channel-beta = Beta
+app-updates-automatic = Look for updates at start and once a day
+app-updates-current = Patina is up to date.
+app-updates-available = Patina { $version } is available. You have { $current }.
+action-check-updates = Check again
+action-install-update = Install and restart
+notification-app-update = Patina { $version } is ready to install.

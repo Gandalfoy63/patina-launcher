@@ -41,6 +41,8 @@ function describe(t: Translate, body: NotificationBody): string {
       return t("notification-chat-message", { name: body.display_name });
     case "game_invite":
       return t("notification-invite", { name: body.display_name, title: body.title });
+    case "app_update":
+      return t("notification-app-update", { version: body.version });
   }
 }
 
@@ -58,6 +60,8 @@ function target(body: NotificationBody): string | null {
       return `/chat/${body.user_id}`;
     case "game_invite":
       return "/friends?tab=activity";
+    case "app_update":
+      return "/settings?tab=about";
   }
 }
 
