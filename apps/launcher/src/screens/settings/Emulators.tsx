@@ -1,3 +1,4 @@
+import type { DepotSystemFiles } from "@patina/bindings/DepotSystemFiles";
 import type { EmulatorStatus } from "@patina/bindings/EmulatorStatus";
 import type { InstallProgress } from "@patina/bindings/InstallProgress";
 import type { PlatformEmulators } from "@patina/bindings/PlatformEmulators";
@@ -7,7 +8,16 @@ import { Badge, Button, EmptyState, Field, Progress, Select, Skeleton } from "@p
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
-import { CircleAlert, CircleCheck, Download, FileUp, Gamepad2, Trash2 } from "lucide-react";
+import {
+  CircleAlert,
+  CircleCheck,
+  Download,
+  FileUp,
+  Gamepad2,
+  Server,
+  ThumbsUp,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { PlatformIcon } from "../../components/BrandIcon";
 import { describeError, QueryError } from "../../components/ErrorMessage";
@@ -30,6 +40,12 @@ const SYSTEM_FILE_EXTENSIONS: Record<SystemFileKind, string[]> = {
 export function Emulators({ settings }: { settings: Settings }) {
   const { t } = useI18n();
   const emulators = useQuery({ queryKey: keys.emulators, queryFn: api.listEmulators });
+  // The Depot is optional: without one, or while it loads, nothing is recommended.
+  const depot = useQuery({
+    queryKey: keys.depotSystemFiles,
+    queryFn: api.depotSystemFiles,
+    retry: false,
+  });
 
   return (
     <div className="flex flex-col gap-6">
@@ -39,15 +55,36 @@ export function Emulators({ settings }: { settings: Settings }) {
         <QueryError error={emulators.error} onRetry={() => void emulators.refetch()} />
       )}
       {emulators.data?.length === 0 && <EmptyState icon={Gamepad2} title={t("emulators-empty")} />}
+      {depot.isError && (
+        <p role="alert" className="text-fg-subtle text-sm">
+          {t("system-files-depot-error")}
+        </p>
+      )}
       {emulators.data?.map((platform) => (
-        <PlatformCard key={platform.platform} platform={platform} settings={settings} />
+        <PlatformCard
+          key={platform.platform}
+          platform={platform}
+          settings={settings}
+          depot={depot.data}
+        />
       ))}
     </div>
   );
 }
 
-function PlatformCard({ platform, settings }: { platform: PlatformEmulators; settings: Settings }) {
+function PlatformCard({
+  platform,
+  settings,
+  depot,
+}: {
+  platform: PlatformEmulators;
+  settings: Settings;
+  depot: DepotSystemFiles | undefined;
+}) {
   const { t } = useI18n();
+  const recommendedId = depot?.recommended.find(
+    (recommendation) => recommendation.platform === platform.platform,
+  )?.emulator_id;
   const update = useUpdateSettings();
   const client = useQueryClient();
   const selected = platform.emulators.find((emulator) => emulator.id === platform.selected_id);
@@ -71,9 +108,11 @@ function PlatformCard({ platform, settings }: { platform: PlatformEmulators; set
             onChange={choose}
             options={platform.emulators.map((emulator) => ({
               value: emulator.id,
-              label: emulator.is_installable
-                ? emulator.name
-                : t("emulator-name-unavailable", { name: emulator.name }),
+              label: !emulator.is_installable
+                ? t("emulator-name-unavailable", { name: emulator.name })
+                : emulator.id === recommendedId
+                  ? t("emulator-name-recommended", { name: emulator.name })
+                  : emulator.name,
             }))}
           />
         )}
@@ -83,12 +122,26 @@ function PlatformCard({ platform, settings }: { platform: PlatformEmulators; set
           {describeError(t, update.error)}
         </p>
       )}
-      {selected && <EmulatorDetails emulator={selected} />}
+      {selected && (
+        <EmulatorDetails
+          emulator={selected}
+          isRecommended={selected.id === recommendedId}
+          depotKinds={depot?.kinds ?? []}
+        />
+      )}
     </section>
   );
 }
 
-function EmulatorDetails({ emulator }: { emulator: EmulatorStatus }) {
+function EmulatorDetails({
+  emulator,
+  isRecommended,
+  depotKinds,
+}: {
+  emulator: EmulatorStatus;
+  isRecommended: boolean;
+  depotKinds: SystemFileKind[];
+}) {
   const { locale, t } = useI18n();
   const client = useQueryClient();
   const [progress, setProgress] = useState<InstallProgress | null>(null);
@@ -120,6 +173,13 @@ function EmulatorDetails({ emulator }: { emulator: EmulatorStatus }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <InstallState emulator={emulator} />
+        {isRecommended && (
+          <span title={t("emulator-recommended-help")}>
+            <Badge tone="info" icon={ThumbsUp}>
+              {t("emulator-recommended")}
+            </Badge>
+          </span>
+        )}
         <div className="ml-auto flex gap-2">
           {emulator.is_installable && (
             <Button
@@ -164,7 +224,7 @@ function EmulatorDetails({ emulator }: { emulator: EmulatorStatus }) {
         (usesSystemCopy ? (
           <p className="text-fg-subtle text-sm">{t("system-files-own-copy")}</p>
         ) : (
-          <SystemFiles emulator={emulator} />
+          <SystemFiles emulator={emulator} depotKinds={depotKinds} />
         ))}
     </div>
   );
@@ -199,9 +259,19 @@ function InstallState({ emulator }: { emulator: EmulatorStatus }) {
   return <Badge icon={CircleAlert}>{t("emulator-not-installed")}</Badge>;
 }
 
-function SystemFiles({ emulator }: { emulator: EmulatorStatus }) {
+function SystemFiles({
+  emulator,
+  depotKinds,
+}: {
+  emulator: EmulatorStatus;
+  depotKinds: SystemFileKind[];
+}) {
   const { t } = useI18n();
   const client = useQueryClient();
+  const fromDepot = useMutation({
+    mutationFn: (kind: SystemFileKind) => api.installSystemFileFromDepot(emulator.id, kind),
+    onSettled: () => void client.invalidateQueries({ queryKey: keys.emulators }),
+  });
   const importFile = useMutation({
     mutationFn: async (kind: SystemFileKind) => {
       const picked = await open({
@@ -214,6 +284,7 @@ function SystemFiles({ emulator }: { emulator: EmulatorStatus }) {
     },
     onSettled: () => void client.invalidateQueries({ queryKey: keys.emulators }),
   });
+  const error = importFile.error ?? fromDepot.error;
 
   return (
     <div className="flex flex-col gap-2">
@@ -235,11 +306,24 @@ function SystemFiles({ emulator }: { emulator: EmulatorStatus }) {
                 {t("system-file-missing")}
               </Badge>
             )}
+            {depotKinds.includes(file.kind) && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={Server}
+                isLoading={fromDepot.isPending && fromDepot.variables === file.kind}
+                disabled={importFile.isPending}
+                onClick={() => fromDepot.mutate(file.kind)}
+              >
+                {t("action-get-from-depot")}
+              </Button>
+            )}
             <Button
               variant="secondary"
               size="sm"
               icon={FileUp}
               isLoading={importFile.isPending && importFile.variables === file.kind}
+              disabled={fromDepot.isPending}
               onClick={() => importFile.mutate(file.kind)}
             >
               {file.is_present ? t("action-replace") : t("action-import")}
@@ -247,9 +331,9 @@ function SystemFiles({ emulator }: { emulator: EmulatorStatus }) {
           </li>
         ))}
       </ul>
-      {importFile.isError && (
+      {error && (
         <p role="alert" className="text-danger">
-          {describeError(t, importFile.error)}
+          {describeError(t, error)}
         </p>
       )}
     </div>

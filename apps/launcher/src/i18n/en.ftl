@@ -306,13 +306,18 @@ action-import = Import
 action-replace = Replace
 action-open-emulator-settings = Open emulator settings
 system-files-title = System files
-system-files-help = Dump these from your own console. Patina never downloads them.
+system-files-help = Dump these from your own console, or get them from your Depot. Patina never downloads them from anywhere else.
 system-files-own-copy = Your installed copy keeps its own keys, firmware and BIOS.
 system-file-switch_keys = Product keys
 system-file-switch_firmware = Firmware
 system-file-ps2_bios = BIOS
 system-file-present = Imported
 system-file-missing = Missing
+action-get-from-depot = Get from Depot
+emulator-recommended = Recommended
+emulator-recommended-help = Your Depot has every system file this emulator needs.
+emulator-name-recommended = { $name } (recommended)
+system-files-depot-error = Could not reach your Depot to check its system files.
 
 ## Metadata
 

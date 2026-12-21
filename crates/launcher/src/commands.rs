@@ -10,6 +10,7 @@ use tauri_plugin_autostart::ManagerExt;
 
 use crate::catalog;
 use crate::db;
+use crate::depot_system;
 use crate::discover::{
     self, CalendarEntry, CatalogGameDetail, DiscoverFeed, DiscoverFilters, DiscoverItem,
     FavouriteChange, Feedback, TasteView,
@@ -674,6 +675,23 @@ pub async fn uninstall_emulator(
 ) -> CommandResult<EmulatorStatus> {
     let emulator = emulators::find(&emulator_id)?;
     emulators::uninstall(&state.paths, emulator).await
+}
+
+#[tauri::command]
+pub async fn depot_system_files(
+    state: State<'_, AppState>,
+) -> CommandResult<depot_system::DepotSystemFiles> {
+    depot_system::available(&state).await
+}
+
+#[tauri::command]
+pub async fn install_system_file_from_depot(
+    state: State<'_, AppState>,
+    emulator_id: String,
+    kind: SystemFileKind,
+) -> CommandResult<EmulatorStatus> {
+    let emulator = emulators::find(&emulator_id)?;
+    depot_system::install(&state, emulator, kind).await
 }
 
 #[tauri::command]

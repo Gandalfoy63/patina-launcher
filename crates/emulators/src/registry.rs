@@ -73,20 +73,7 @@ pub enum DataLayout {
     DataPathArgument,
 }
 
-/// The system files a platform needs before games can start.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, ts_rs::TS,
-)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum SystemFileKind {
-    /// `prod.keys`, dumped by the user from their own console.
-    SwitchKeys,
-    /// A firmware archive of `.nca` files, dumped from the user's console.
-    SwitchFirmware,
-    /// A BIOS image, dumped from the user's own PlayStation 2.
-    Ps2Bios,
-}
+pub use patina_core::system::SystemFileKind;
 
 #[derive(Debug, Clone, Copy)]
 pub struct EmulatorInfo {
@@ -249,6 +236,23 @@ pub fn for_platform(platform: Platform) -> Vec<&'static EmulatorInfo> {
         .collect()
 }
 
+/// The emulator to mark **Recommended** for `platform` when the linked Depot
+/// offers `available` system files: the first one Patina can install, in
+/// table order, that needs system files and finds every one of them there.
+pub fn recommended_for(
+    platform: Platform,
+    available: &[SystemFileKind],
+) -> Option<&'static EmulatorInfo> {
+    for_platform(platform).into_iter().find(|emulator| {
+        emulator.is_installable()
+            && !emulator.system_files.is_empty()
+            && emulator
+                .system_files
+                .iter()
+                .all(|kind| available.contains(kind))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -303,5 +307,23 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn recommends_the_first_emulator_the_depot_can_complete() {
+        let both = [SystemFileKind::SwitchKeys, SystemFileKind::SwitchFirmware];
+        assert_eq!(
+            recommended_for(Platform::Switch, &both).map(|e| e.id),
+            Some("eden")
+        );
+        // Keys alone leave every Switch emulator without its firmware.
+        assert!(recommended_for(Platform::Switch, &[SystemFileKind::SwitchKeys]).is_none());
+        assert_eq!(
+            recommended_for(Platform::Ps2, &[SystemFileKind::Ps2Bios]).map(|e| e.id),
+            Some("pcsx2")
+        );
+        // Emulators that need nothing get no badge from the Depot.
+        assert!(recommended_for(Platform::Gba, &both).is_none());
+        assert!(recommended_for(Platform::Ps2, &[]).is_none());
     }
 }

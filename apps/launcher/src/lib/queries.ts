@@ -31,6 +31,8 @@ export const keys = {
   feedback: (itemKey: string) => ["feedback", itemKey] as const,
   gameHistory: (gameId: string) => ["game-history", gameId] as const,
   depot: ["depot"] as const,
+  // Under "depot", so linking or unlinking refreshes it too.
+  depotSystemFiles: ["depot", "system-files"] as const,
   downloads: ["downloads"] as const,
   setupPlan: (gameId: string) => ["setup-plan", gameId] as const,
 };

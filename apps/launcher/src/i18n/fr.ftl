@@ -303,13 +303,18 @@ action-import = Importer
 action-replace = Remplacer
 action-open-emulator-settings = Ouvrir les réglages des émulateurs
 system-files-title = Fichiers système
-system-files-help = Extrayez-les de votre propre console. Patina ne les télécharge jamais.
+system-files-help = Extrayez-les de votre propre console, ou récupérez-les depuis votre Depot. Patina ne les télécharge jamais ailleurs.
 system-files-own-copy = Votre copie installée garde ses propres clés, firmware et BIOS.
 system-file-switch_keys = Clés produit
 system-file-switch_firmware = Firmware
 system-file-ps2_bios = BIOS
 system-file-present = Importé
 system-file-missing = Manquant
+action-get-from-depot = Récupérer depuis le Depot
+emulator-recommended = Recommandé
+emulator-recommended-help = Votre Depot a tous les fichiers système dont cet émulateur a besoin.
+emulator-name-recommended = { $name } (recommandé)
+system-files-depot-error = Impossible de joindre votre Depot pour vérifier ses fichiers système.
 
 ## Métadonnées
 

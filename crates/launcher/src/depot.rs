@@ -5,7 +5,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use patina_core::api::{
-    ApiErrorBody, ApiErrorCode, DepotGame, DepotGameDetail, MeResponse, SetupReportRequest,
+    ApiErrorBody, ApiErrorCode, DepotGame, DepotGameDetail, DepotSystemFile, DepotSystemFileDetail,
+    MeResponse, SetupReportRequest,
 };
 use patina_core::game::Store;
 use patina_core::manifest::SetupManifest;
@@ -304,6 +305,39 @@ impl DepotClient {
             return Err(CommandError::not_found("Depot game"));
         }
         self.get_json(&format!("/games/{game_id}")).await
+    }
+
+    pub async fn system_files(&self) -> CommandResult<Vec<DepotSystemFile>> {
+        self.get_json("/system-files").await
+    }
+
+    pub async fn system_file(&self, system_file_id: &str) -> CommandResult<DepotSystemFileDetail> {
+        if !is_canonical_key(system_file_id) {
+            return Err(CommandError::not_found("Depot system file"));
+        }
+        self.get_json(&format!("/system-files/{system_file_id}"))
+            .await
+    }
+
+    /// Downloads one system file from the start: they are small enough not
+    /// to need resuming.
+    pub async fn system_file_data(
+        &self,
+        system_file_id: &str,
+        path: &str,
+    ) -> CommandResult<reqwest::Response> {
+        if !is_canonical_key(system_file_id) {
+            return Err(CommandError::not_found("Depot system file"));
+        }
+        let request = self
+            .downloads
+            .get(format!(
+                "{}/system-files/{system_file_id}/file?path={}",
+                self.base,
+                percent_encode(path)
+            ))
+            .bearer_auth(&self.key);
+        Self::check(request.send().await?).await
     }
 
     /// Starts a file download at `from_byte`, to resume a partial file.

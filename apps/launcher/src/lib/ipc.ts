@@ -5,6 +5,7 @@ import type { CommandError } from "@patina/bindings/CommandError";
 import type { Completion } from "@patina/bindings/Completion";
 import type { DatFile } from "@patina/bindings/DatFile";
 import type { DepotStatus } from "@patina/bindings/DepotStatus";
+import type { DepotSystemFiles } from "@patina/bindings/DepotSystemFiles";
 import type { DiscoverFeed } from "@patina/bindings/DiscoverFeed";
 import type { DiscoverFilters } from "@patina/bindings/DiscoverFilters";
 import type { DiscoverItem } from "@patina/bindings/DiscoverItem";
@@ -110,6 +111,9 @@ export const api = {
     call<EmulatorStatus>("uninstall_emulator", { emulatorId }),
   importSystemFile: (emulatorId: string, kind: SystemFileKind, path: string) =>
     call<EmulatorStatus>("import_system_file", { emulatorId, kind, path }),
+  depotSystemFiles: () => call<DepotSystemFiles>("depot_system_files"),
+  installSystemFileFromDepot: (emulatorId: string, kind: SystemFileKind) =>
+    call<EmulatorStatus>("install_system_file_from_depot", { emulatorId, kind }),
   listDats: () => call<DatFile[]>("list_dats"),
   importDat: (path: string) => call<DatFile[]>("import_dat", { path }),
   removeDat: (id: number) => call<DatFile[]>("remove_dat", { id }),

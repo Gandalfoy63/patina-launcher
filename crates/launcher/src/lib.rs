@@ -6,6 +6,7 @@ pub mod content;
 pub mod controller;
 pub mod db;
 pub mod depot;
+pub mod depot_system;
 pub mod discover;
 pub mod downloads;
 pub mod emulators;
@@ -145,6 +146,8 @@ pub fn run() -> anyhow::Result<()> {
             commands::install_emulator,
             commands::uninstall_emulator,
             commands::import_system_file,
+            commands::depot_system_files,
+            commands::install_system_file_from_depot,
             commands::list_dats,
             commands::import_dat,
             commands::remove_dat,
