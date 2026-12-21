@@ -4,9 +4,6 @@
 use std::path::{Path, PathBuf};
 
 use patina_core::game::Store;
-use patina_importers::epic::EpicSource;
-use patina_importers::gog::GogSource;
-use patina_importers::itch::ItchSource;
 use patina_importers::steam::SteamSource;
 use patina_importers::{ImportError, ImportedGame, LibrarySource};
 use sysinfo::Disks;
@@ -109,14 +106,8 @@ fn detect_stores() -> Vec<DetectedStore> {
             steam.scan(),
         );
     }
-    if let Some(gog) = GogSource::detect() {
-        add(Store::Gog, gog.location(), gog.scan());
-    }
-    if let Some(epic) = EpicSource::detect() {
-        add(Store::Epic, epic.location(), epic.scan());
-    }
-    if let Some(itch) = ItchSource::detect() {
-        add(Store::Itch, itch.location(), itch.scan());
+    for found in patina_importers::detect_other_stores() {
+        add(found.source.store(), found.location, found.source.scan());
     }
     stores
 }

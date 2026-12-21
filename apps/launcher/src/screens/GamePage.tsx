@@ -416,7 +416,7 @@ function PlayButton({ game }: { game: GameDetail }) {
 
 const ACTIVE_DOWNLOAD = new Set(["queued", "downloading", "paused", "verifying", "installing"]);
 /** Stores whose own app can install a game the user owns there. */
-const STORE_INSTALLS = new Set<Store>(["steam", "gog", "epic", "itch"]);
+const STORE_INSTALLS = new Set<Store>(["steam", "gog", "epic", "itch", "amazon"]);
 
 /** Hands the install to the store's app (Steam, Heroic, itch); the next
  * library scan picks the game up. */

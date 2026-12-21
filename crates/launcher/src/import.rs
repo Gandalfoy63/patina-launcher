@@ -5,9 +5,6 @@ use std::path::{Path, PathBuf};
 
 use patina_core::game::Store;
 use patina_core::manifest::{COVER_FILE, HERO_FILE, LOGO_FILE};
-use patina_importers::epic::EpicSource;
-use patina_importers::gog::GogSource;
-use patina_importers::itch::ItchSource;
 use patina_importers::library_folder::LibraryFolderSource;
 use patina_importers::rom_folder::RomFolderSource;
 use patina_importers::steam::SteamSource;
@@ -79,20 +76,14 @@ type StoreScan = (
     Result<Vec<ImportedGame>, patina_importers::ImportError>,
 );
 
-/// GOG, Epic and itch.io, each from whichever of its launchers is here.
+/// Every other store app here, each from whichever of its launchers is
+/// installed.
 async fn scan_other_stores() -> CommandResult<Vec<StoreScan>> {
     Ok(tokio::task::spawn_blocking(|| {
-        let mut scans = Vec::new();
-        if let Some(gog) = GogSource::detect() {
-            scans.push((Store::Gog, gog.location(), gog.scan()));
-        }
-        if let Some(epic) = EpicSource::detect() {
-            scans.push((Store::Epic, epic.location(), epic.scan()));
-        }
-        if let Some(itch) = ItchSource::detect() {
-            scans.push((Store::Itch, itch.location(), itch.scan()));
-        }
-        scans
+        patina_importers::detect_other_stores()
+            .into_iter()
+            .map(|found| (found.source.store(), found.location, found.source.scan()))
+            .collect()
     })
     .await?)
 }

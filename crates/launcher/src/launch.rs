@@ -37,6 +37,12 @@ enum Tracking {
     Folder(PathBuf),
 }
 
+/// The game folder to follow when `executable` lives outside it.
+fn store_client_folder(executable: &Path, install_path: Option<&str>) -> Option<PathBuf> {
+    let folder = PathBuf::from(install_path?);
+    (!executable.starts_with(&folder)).then_some(folder)
+}
+
 /// Opens the store app that can install a game the user owns there.
 pub async fn install_from_store(app: &AppHandle, game_id: &str) -> CommandResult<()> {
     let state = app.state::<AppState>();
@@ -116,7 +122,12 @@ pub async fn launch_game(app: &AppHandle, game_id: &str) -> CommandResult<()> {
             let child = command
                 .spawn()
                 .map_err(|error| CommandError::new(ErrorCode::LaunchFailed, error.to_string()))?;
-            Tracking::Child(child)
+            // A store client (Battle.net, legendary) starts the game and may
+            // keep running, or exit at once: follow the game's own folder.
+            match store_client_folder(Path::new(&target), source.install_path.as_deref()) {
+                Some(folder) => Tracking::Folder(folder),
+                None => Tracking::Child(child),
+            }
         }
         "rom" => {
             let command =
@@ -396,4 +407,21 @@ pub fn stop_game(state: &AppState, game_id: &str) -> CommandResult<()> {
         .ok_or_else(|| CommandError::not_found("game process"))?;
     process.kill();
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn follows_the_game_folder_when_a_store_client_starts_the_game() {
+        let client = Path::new("/opt/Battle.net/Battle.net.exe");
+        assert_eq!(
+            store_client_folder(client, Some("/games/Diablo IV")),
+            Some(PathBuf::from("/games/Diablo IV"))
+        );
+        let own = Path::new("/games/Celeste/Celeste.exe");
+        assert_eq!(store_client_folder(own, Some("/games/Celeste")), None);
+        assert_eq!(store_client_folder(client, None), None);
+    }
 }

@@ -737,5 +737,6 @@ action-install-with-steam = Install with Steam
 action-install-with-gog = Install with Heroic
 action-install-with-epic = Install with Heroic
 action-install-with-itch = Install with itch
+action-install-with-amazon = Install with Heroic
 game-owned-not-installed = Owned, not installed
 game-install-opened = Finish the install there; the game shows up at the next scan.
