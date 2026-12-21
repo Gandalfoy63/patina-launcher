@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM depot_updates WHERE profile_id = ? AND depot_game_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "aa799522d02548476d349ace939e7f9db038400d3d447e161497ba9c0be46e3d"
+}

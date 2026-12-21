@@ -13,6 +13,7 @@ import {
   Link2,
   type LucideIcon,
   Play,
+  RefreshCw,
   SearchX,
   ShieldCheck,
   Square,
@@ -133,6 +134,9 @@ function GameView({ game }: { game: GameDetail }) {
         className="flex flex-wrap items-center gap-x-8 gap-y-4 border-border border-y bg-surface/80 px-8 py-4"
       >
         <PlayButton game={game} />
+        {game.depot_update && game.summary.is_installed && !game.is_running && (
+          <UpdateButton game={game} />
+        )}
         <BarStat
           icon={Clock}
           label={t("stat-last-played")}
@@ -317,7 +321,11 @@ function PlayButton({ game }: { game: GameDetail }) {
   const gameId = game.summary.id;
   const [stopError, setStopError] = useState<string | null>(null);
   const playRef = useRef<HTMLButtonElement>(null);
-  useFocusWhenLost(playRef, game.is_running ? "running" : "play");
+  // Play takes focus back when the Update button beside it goes away.
+  useFocusWhenLost(
+    playRef,
+    `${game.is_running ? "running" : "play"}:${game.depot_update ? "update" : "current"}`,
+  );
   const [isSetupOpen, setIsSetupOpen] = useState(false);
   // Asked at each Play: setup is needed once, before the first launch.
   const setup = useQuery({
@@ -449,6 +457,68 @@ function InstallButton({ depotGameId }: { depotGameId: string }) {
         </p>
       )}
     </>
+  );
+}
+
+/** A newer build on the Depot: the version change and download size, then **Update**. */
+function UpdateButton({ game }: { game: GameDetail }) {
+  const { t, locale } = useI18n();
+  const client = useQueryClient();
+  const downloads = useDownloads();
+  const actionRef = useRef<HTMLAnchorElement & HTMLButtonElement>(null);
+  const depotGameId = game.sources.find(
+    (source) => source.store === "depot" && source.is_installed,
+  )?.external_id;
+  const update = useMutation({
+    mutationFn: () => api.updateGame(game.summary.id),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.downloads }),
+  });
+  const active = downloads.data?.find(
+    (item) => item.depot_game_id === depotGameId && ACTIVE_DOWNLOAD.has(item.status),
+  );
+  useFocusWhenLost(actionRef, active?.status ?? "none");
+  const change = game.depot_update;
+  if (!change) return null;
+  const versions =
+    change.from_version && change.to_version
+      ? t("game-update-versions", { from: change.from_version, to: change.to_version })
+      : t("game-update-new-build");
+
+  return (
+    <div className="flex items-center gap-3">
+      {active ? (
+        <Link
+          ref={actionRef}
+          to="/downloads"
+          className="inline-flex h-12 items-center gap-3 rounded-md border border-border bg-surface-raised px-5 text-fg outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          <RefreshCw aria-hidden size={20} />
+          {active.status === "paused" ? t("download-paused") : t("game-updating")}
+        </Link>
+      ) : (
+        <Button
+          ref={actionRef}
+          variant="secondary"
+          size="lg"
+          icon={RefreshCw}
+          isLoading={update.isPending || downloads.isPending}
+          onClick={() => update.mutate()}
+        >
+          {t("action-update")}
+        </Button>
+      )}
+      <div className="flex flex-col">
+        <span className="text-fg text-sm">{versions}</span>
+        <span className="text-fg-muted text-xs tabular-nums">
+          {t("game-update-size", { size: formatBytes(locale, change.size_bytes) })}
+        </span>
+      </div>
+      {update.isError && (
+        <p role="alert" className="order-last flex basis-full items-center gap-3 text-danger">
+          {describeError(t, update.error)}
+        </p>
+      )}
+    </div>
   );
 }
 

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id!\", profile_id, is_background AS \"is_background: bool\", library_folder,\n                  target_folder, detail, total_bytes\n           FROM downloads WHERE status = 'queued' ORDER BY is_background, position",
+  "query": "SELECT id AS \"id!\", profile_id, is_background AS \"is_background: bool\", library_folder,\n                  target_folder, detail, total_bytes, is_update AS \"is_update: bool\"\n           FROM downloads WHERE status = 'queued' ORDER BY is_background, position",
   "describe": {
     "columns": [
       {
@@ -79,6 +79,17 @@
             "name": "total_bytes"
           }
         }
+      },
+      {
+        "name": "is_update: bool",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "downloads",
+            "name": "is_update"
+          }
+        }
       }
     ],
     "parameters": {
@@ -91,8 +102,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "16f3a480addd532083342ea1f451fee38890fa2ecaff7b173823f985c69aba79"
+  "hash": "004061a57f7e0bdf0bfeffcf037b13b35481c2b9afde0b22640a34bbecddcdff"
 }

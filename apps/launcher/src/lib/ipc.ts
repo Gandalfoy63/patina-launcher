@@ -156,6 +156,7 @@ export const api = {
   listDownloads: () => call<DownloadItem[]>("list_downloads"),
   startDownload: (depotGameId: string, isBackground = false) =>
     call<DownloadItem>("start_download", { depotGameId, libraryFolderId: null, isBackground }),
+  updateGame: (gameId: string) => call<DownloadItem>("update_game", { gameId }),
   pauseDownload: (downloadId: number) => call<void>("pause_download", { downloadId }),
   resumeDownload: (downloadId: number) => call<void>("resume_download", { downloadId }),
   cancelDownload: (downloadId: number) => call<void>("cancel_download", { downloadId }),

@@ -92,6 +92,8 @@ pub struct DownloadItem {
     pub platform: String,
     pub status: DownloadStatus,
     pub is_background: bool,
+    /// Replaces an installed game with a newer build.
+    pub is_update: bool,
     pub target_folder: String,
     #[ts(type = "number")]
     pub total_bytes: i64,
@@ -186,6 +188,7 @@ fn row_to_item(row: DownloadRow) -> DownloadItem {
         platform: row.platform,
         status: DownloadStatus::parse(&row.status),
         is_background: row.is_background,
+        is_update: row.is_update,
         target_folder: row.target_folder,
         total_bytes: row.total_bytes,
         downloaded_bytes: row.downloaded_bytes,
@@ -202,6 +205,7 @@ struct DownloadRow {
     platform: String,
     status: String,
     is_background: bool,
+    is_update: bool,
     target_folder: String,
     total_bytes: i64,
     downloaded_bytes: i64,
@@ -214,7 +218,7 @@ pub async fn list(pool: &SqlitePool, profile_id: &str) -> CommandResult<Vec<Down
     let rows = sqlx::query_as!(
         DownloadRow,
         r#"SELECT id AS "id!", depot_game_id, title, platform, status, is_background AS "is_background: bool",
-                  target_folder, total_bytes, downloaded_bytes, error, created_at, finished_at
+                  is_update AS "is_update: bool", target_folder, total_bytes, downloaded_bytes, error, created_at, finished_at
            FROM downloads WHERE profile_id = ?
            ORDER BY status IN ('completed', 'failed', 'cancelled'), position, finished_at DESC"#,
         profile_id
@@ -270,6 +274,46 @@ pub async fn enqueue(
     library_folder_id: Option<i64>,
     is_background: bool,
 ) -> CommandResult<DownloadItem> {
+    queue(
+        state,
+        depot_game_id,
+        Placement::New(library_folder_id),
+        is_background,
+    )
+    .await
+}
+
+/// Queues the newest build of an installed Depot game, to replace the
+/// copy in `installed`.
+pub async fn enqueue_update(
+    state: &AppState,
+    depot_game_id: &str,
+    installed: PathBuf,
+    is_background: bool,
+) -> CommandResult<DownloadItem> {
+    queue(
+        state,
+        depot_game_id,
+        Placement::Update(installed),
+        is_background,
+    )
+    .await
+}
+
+/// Where a download goes.
+enum Placement {
+    /// A new install, in this library folder or the one with the most room.
+    New(Option<i64>),
+    /// Over the installed copy in this folder.
+    Update(PathBuf),
+}
+
+async fn queue(
+    state: &AppState,
+    depot_game_id: &str,
+    placement: Placement,
+    is_background: bool,
+) -> CommandResult<DownloadItem> {
     let profile_id = state.profile_id();
     let active = sqlx::query_scalar!(
         r#"SELECT id AS "id!" FROM downloads
@@ -298,7 +342,10 @@ pub async fn enqueue(
             "the Depot listed an unsafe file",
         ));
     }
-    let library_folder = pick_library_folder(&state.pool, library_folder_id).await?;
+    let library_folder = match &placement {
+        Placement::New(folder_id) => pick_library_folder(&state.pool, *folder_id).await?,
+        Placement::Update(installed) => library_folder_holding(&state.pool, installed).await?,
+    };
     let total: u64 = detail
         .files
         .iter()
@@ -312,18 +359,25 @@ pub async fn enqueue(
             "not enough free space",
         ));
     }
-    let target = patina_importers::library_folder::game_folder(
-        &library_folder,
-        detail.game.platform,
-        &detail.game.format,
-        &patina_importers::library_folder::folder_name(&detail.game.title),
-    );
-    if target.join(MANIFEST_DIR).join(MANIFEST_FILE).exists() {
-        return Err(CommandError::new(
-            ErrorCode::InvalidInput,
-            "this game is already installed there",
-        ));
-    }
+    let is_update = matches!(placement, Placement::Update(_));
+    let target = match placement {
+        Placement::Update(installed) => installed,
+        Placement::New(_) => {
+            let target = patina_importers::library_folder::game_folder(
+                &library_folder,
+                detail.game.platform,
+                &detail.game.format,
+                &patina_importers::library_folder::folder_name(&detail.game.title),
+            );
+            if target.join(MANIFEST_DIR).join(MANIFEST_FILE).exists() {
+                return Err(CommandError::new(
+                    ErrorCode::InvalidInput,
+                    "this game is already installed there",
+                ));
+            }
+            target
+        }
+    };
 
     let detail_json = serde_json::to_string(&detail).expect("details serialize");
     let platform = detail.game.platform.info().folder;
@@ -332,14 +386,15 @@ pub async fn enqueue(
     let total = i64::try_from(total).unwrap_or(i64::MAX);
     let now = now_seconds();
     let inserted = sqlx::query!(
-        "INSERT INTO downloads (profile_id, depot_game_id, title, platform, status, is_background, position,
-             library_folder, target_folder, total_bytes, detail, created_at)
-         VALUES (?, ?, ?, ?, 'queued', ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM downloads), ?, ?, ?, ?, ?)",
+        "INSERT INTO downloads (profile_id, depot_game_id, title, platform, status, is_background, is_update,
+             position, library_folder, target_folder, total_bytes, detail, created_at)
+         VALUES (?, ?, ?, ?, 'queued', ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM downloads), ?, ?, ?, ?, ?)",
         profile_id,
         depot_game_id,
         detail.game.title,
         platform,
         is_background,
+        is_update,
         library_text,
         target_text,
         total,
@@ -356,7 +411,7 @@ async fn item(pool: &SqlitePool, download_id: i64) -> CommandResult<DownloadItem
     let row = sqlx::query_as!(
         DownloadRow,
         r#"SELECT id AS "id!", depot_game_id, title, platform, status, is_background AS "is_background: bool",
-                  target_folder, total_bytes, downloaded_bytes, error, created_at, finished_at
+                  is_update AS "is_update: bool", target_folder, total_bytes, downloaded_bytes, error, created_at, finished_at
            FROM downloads WHERE id = ?"#,
         download_id
     )
@@ -364,6 +419,25 @@ async fn item(pool: &SqlitePool, download_id: i64) -> CommandResult<DownloadItem
     .await?
     .ok_or_else(|| CommandError::not_found("download"))?;
     Ok(row_to_item(row))
+}
+
+/// The library folder an installed game lives in: its staging folder must
+/// be on the same disk, so the swap is a rename.
+async fn library_folder_holding(pool: &SqlitePool, installed: &Path) -> CommandResult<PathBuf> {
+    let folders = sqlx::query_scalar!("SELECT path FROM library_folders")
+        .fetch_all(pool)
+        .await?;
+    folders
+        .into_iter()
+        .map(PathBuf::from)
+        .filter(|folder| installed.starts_with(folder))
+        .max_by_key(|folder| folder.as_os_str().len())
+        .ok_or_else(|| {
+            CommandError::new(
+                ErrorCode::NotFound,
+                "the game's library folder is no longer in your library",
+            )
+        })
 }
 
 /// The chosen library folder, or the one with the most free space.
@@ -551,6 +625,7 @@ struct Job {
     target_folder: PathBuf,
     detail: DepotGameDetail,
     total_bytes: i64,
+    is_update: bool,
 }
 
 /// The next download allowed to run now, if any.
@@ -565,7 +640,7 @@ async fn next_job(state: &AppState) -> CommandResult<Option<Job>> {
         && !(settings.pause_downloads_while_playing && is_playing);
     let rows = sqlx::query!(
         r#"SELECT id AS "id!", profile_id, is_background AS "is_background: bool", library_folder,
-                  target_folder, detail, total_bytes
+                  target_folder, detail, total_bytes, is_update AS "is_update: bool"
            FROM downloads WHERE status = 'queued' ORDER BY is_background, position"#
     )
     .fetch_all(&state.pool)
@@ -591,6 +666,7 @@ async fn next_job(state: &AppState) -> CommandResult<Option<Job>> {
             target_folder: PathBuf::from(row.target_folder),
             detail,
             total_bytes: row.total_bytes,
+            is_update: row.is_update,
         }));
     }
     Ok(None)
@@ -711,7 +787,7 @@ enum FileOutcome {
 async fn download_file(
     client: &DepotClient,
     transfer: &mut Transfer<'_>,
-    game_id: &str,
+    game: &patina_core::api::DepotGame,
     file: &DepotGameFile,
     destination: &Path,
 ) -> CommandResult<FileOutcome> {
@@ -725,7 +801,8 @@ async fn download_file(
             if let Some(parent) = destination.parent() {
                 tokio::fs::create_dir_all(parent).await?;
             }
-            let response = client.file(game_id, &file.path, start).await?;
+            let build = Some(game.build_id.as_str()).filter(|build| !build.is_empty());
+            let response = client.file(&game.id, build, &file.path, start).await?;
             // A server that ignores the range sends the whole file again.
             let is_partial = response.status() == reqwest::StatusCode::PARTIAL_CONTENT;
             let start = if is_partial { start } else { 0 };
@@ -826,15 +903,7 @@ async fn run_job(
             ));
         }
         let destination = staging.join(&file.path);
-        match download_file(
-            &client,
-            &mut transfer,
-            &job.detail.game.id,
-            file,
-            &destination,
-        )
-        .await?
-        {
+        match download_file(&client, &mut transfer, &job.detail.game, file, &destination).await? {
             FileOutcome::Done => {
                 transfer.done_before += u64::try_from(file.size_bytes).unwrap_or(0);
             }
@@ -857,7 +926,18 @@ async fn run_job(
     let target = job.target_folder.clone();
     let detail = job.detail.clone();
     let staging_for_install = staging.clone();
-    tokio::task::spawn_blocking(move || install(&staging_for_install, &target, &detail)).await??;
+    let is_update = job.is_update;
+    tokio::task::spawn_blocking(move || {
+        if is_update {
+            install_update(&staging_for_install, &target, &detail)
+        } else {
+            install(&staging_for_install, &target, &detail)
+        }
+    })
+    .await??;
+    if job.is_update {
+        crate::updates::forget(&state.pool, &job.profile_id, &job.detail.game.id).await?;
+    }
     remove_staging(&job.library_folder, job.id).await;
     set_status(&state.pool, job.id, DownloadStatus::Completed, None).await?;
     let final_bytes = job.total_bytes;
@@ -882,8 +962,102 @@ pub fn install(staging: &Path, target: &Path, detail: &DepotGameDetail) -> Comma
             "the game folder already exists",
         ));
     }
+    prepare_staging(staging, detail)?;
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::rename(staging, target)?;
+    Ok(())
+}
+
+/// Blocking: puts a newer build in place of the installed one. The player's
+/// own files (saves, settings, art in `.patina`), anything the old build did
+/// not ship, move over to the new build first. The old folder goes last, so
+/// a failed swap puts it back.
+pub fn install_update(
+    staging: &Path,
+    target: &Path,
+    detail: &DepotGameDetail,
+) -> CommandResult<()> {
+    let old_manifest = std::fs::read_to_string(target.join(MANIFEST_DIR).join(MANIFEST_FILE))
+        .ok()
+        .and_then(|text| serde_json::from_str::<GameManifest>(&text).ok())
+        .ok_or_else(|| CommandError::not_found("installed game"))?;
+    let old_build_files: HashSet<String> = old_manifest
+        .checksums
+        .keys()
+        .map(|path| path.replace('\\', "/"))
+        .collect();
+    prepare_staging(staging, detail)?;
+    keep_player_files(target, staging, &old_build_files)?;
+
+    let name = target
+        .file_name()
+        .ok_or_else(|| CommandError::not_found("installed game"))?
+        .to_string_lossy()
+        .into_owned();
+    let previous = target.with_file_name(format!(".{name}.patina-previous"));
+    if previous.exists() {
+        std::fs::remove_dir_all(&previous)?;
+    }
+    std::fs::rename(target, &previous)?;
+    if let Err(error) = std::fs::rename(staging, target) {
+        std::fs::rename(&previous, target)?;
+        return Err(error.into());
+    }
+    if let Err(error) = std::fs::remove_dir_all(&previous) {
+        tracing::warn!(%error, "could not remove the previous build's folder");
+    }
+    Ok(())
+}
+
+/// Moves every file of `installed` that the old build did not ship, and the
+/// new build does not replace, into `staging`. Links move as links.
+fn keep_player_files(
+    installed: &Path,
+    staging: &Path,
+    old_build_files: &HashSet<String>,
+) -> std::io::Result<()> {
+    let manifest_path = format!("{MANIFEST_DIR}/{MANIFEST_FILE}");
+    let entries: Vec<walkdir::DirEntry> = walkdir::WalkDir::new(installed)
+        .min_depth(1)
+        .into_iter()
+        .collect::<Result<_, _>>()
+        .map_err(std::io::Error::other)?;
+    for entry in entries {
+        if entry.file_type().is_dir() {
+            continue;
+        }
+        let Ok(relative) = entry.path().strip_prefix(installed) else {
+            continue;
+        };
+        let relative_text = relative
+            .components()
+            .map(|part| part.as_os_str().to_string_lossy())
+            .collect::<Vec<_>>()
+            .join("/");
+        if relative_text == manifest_path || old_build_files.contains(&relative_text) {
+            continue;
+        }
+        let destination = staging.join(relative);
+        if std::fs::symlink_metadata(&destination).is_ok() {
+            continue;
+        }
+        if let Some(parent) = destination.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::rename(entry.path(), &destination)?;
+    }
+    Ok(())
+}
+
+/// Blocking: writes the build's `.patina/game.json` into the staged files and
+/// gives Linux programs back their executable bit.
+fn prepare_staging(staging: &Path, detail: &DepotGameDetail) -> CommandResult<()> {
     let manifest = GameManifest {
         schema_version: CURRENT_SCHEMA_VERSION,
+        // Older Depots send no build id.
+        build: Some(detail.game.build_id.clone()).filter(|build| !build.is_empty()),
         id: detail.game.id.clone(),
         title: detail.game.title.clone(),
         platform: detail.game.platform,
@@ -908,10 +1082,6 @@ pub fn install(staging: &Path, target: &Path, detail: &DepotGameDetail) -> Comma
     let metadata_dir = staging.join(MANIFEST_DIR);
     std::fs::create_dir_all(&metadata_dir)?;
     std::fs::write(metadata_dir.join(MANIFEST_FILE), manifest.to_json())?;
-    if let Some(parent) = target.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::rename(staging, target)?;
     Ok(())
 }
 
@@ -986,6 +1156,7 @@ mod tests {
         DepotGameDetail {
             game: DepotGame {
                 id: "6f0b6f8e-3f0c-4f53-9d0e-2a7c3b1d9e10".to_owned(),
+                build_id: "0c3d5f2a-8b1e-4c7d-9a6f-3e2b1d0c9f8a".to_owned(),
                 title: "Patina Quest".to_owned(),
                 platform: Platform::Pc,
                 format: "native".to_owned(),
@@ -1005,6 +1176,7 @@ mod tests {
                 ..LaunchManifest::default()
             },
             setup: None,
+            builds: Vec::new(),
         }
     }
 
@@ -1028,6 +1200,71 @@ mod tests {
         assert_eq!(games[0].store, Store::Depot);
         assert_eq!(games[0].external_id, detail().game.id);
         assert!(games[0].is_installed);
+    }
+
+    #[test]
+    fn an_update_replaces_the_build_and_keeps_the_players_files() {
+        let library = tempfile::tempdir().unwrap();
+        let target = library.path().join("pc/native/Patina Quest");
+        let first = library.path().join(STAGING_DIR).join("1");
+        std::fs::create_dir_all(first.join("data")).unwrap();
+        std::fs::write(first.join("quest.exe"), b"MZ").unwrap();
+        install(&first, &target, &detail()).unwrap();
+        // The player's own files, and art Patina saved for the game.
+        std::fs::create_dir_all(target.join("saves")).unwrap();
+        std::fs::write(target.join("saves/slot1.sav"), b"level 9").unwrap();
+        std::fs::create_dir_all(target.join(".patina/art")).unwrap();
+        std::fs::write(target.join(".patina/art/cover.jpg"), b"cover").unwrap();
+
+        let mut newer = detail();
+        newer.game.build_id = "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d".to_owned();
+        newer.game.version = Some("1.1".to_owned());
+        newer.files = vec![DepotGameFile {
+            path: "quest.exe".to_owned(),
+            size_bytes: 3,
+            blake3: blake3::hash(b"MZ2").to_hex().to_string(),
+        }];
+        let second = library.path().join(STAGING_DIR).join("2");
+        std::fs::create_dir_all(&second).unwrap();
+        std::fs::write(second.join("quest.exe"), b"MZ2").unwrap();
+        install_update(&second, &target, &newer).unwrap();
+
+        assert_eq!(std::fs::read(target.join("quest.exe")).unwrap(), b"MZ2");
+        assert_eq!(
+            std::fs::read(target.join("saves/slot1.sav")).unwrap(),
+            b"level 9"
+        );
+        assert_eq!(
+            std::fs::read(target.join(".patina/art/cover.jpg")).unwrap(),
+            b"cover"
+        );
+        let manifest: GameManifest = serde_json::from_str(
+            &std::fs::read_to_string(target.join(MANIFEST_DIR).join(MANIFEST_FILE)).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            manifest.build.as_deref(),
+            Some("9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d")
+        );
+        assert_eq!(manifest.version.as_deref(), Some("1.1"));
+        assert!(!second.exists());
+        let leftovers: Vec<_> = std::fs::read_dir(target.parent().unwrap())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(leftovers, vec![std::ffi::OsString::from("Patina Quest")]);
+    }
+
+    #[test]
+    fn an_update_needs_an_installed_game() {
+        let library = tempfile::tempdir().unwrap();
+        let staging = library.path().join("staging");
+        std::fs::create_dir_all(&staging).unwrap();
+        let target = library.path().join("pc/native/Patina Quest");
+        std::fs::create_dir_all(&target).unwrap();
+        std::fs::write(target.join("save.dat"), b"keep me").unwrap();
+        assert!(install_update(&staging, &target, &detail()).is_err());
+        assert_eq!(std::fs::read(target.join("save.dat")).unwrap(), b"keep me");
     }
 
     #[test]
@@ -1094,6 +1331,7 @@ mod tests {
         use crate::depot::{DepotClient, sha256_hex};
 
         const GAME_ID: &str = "6f0b6f8e-3f0c-4f53-9d0e-2a7c3b1d9e10";
+        const BUILD_ID: &str = "0c3d5f2a-8b1e-4c7d-9a6f-3e2b1d0c9f8a";
         const KEY: &str = "0b5f7b8e-9a4c-4b1e-8f3d-2c6a1e9d7f20";
         const FILE_SIZE: usize = 300_000;
 
@@ -1102,6 +1340,8 @@ mod tests {
             corrupt_answers: AtomicUsize,
             is_range_ignored: AtomicBool,
             ranges: Mutex<Vec<Option<String>>>,
+            /// The `build` each request asked for.
+            builds: Mutex<Vec<Option<String>>>,
         }
 
         struct Server {
@@ -1109,7 +1349,19 @@ mod tests {
             behaviour: Behaviour,
         }
 
-        async fn serve_file(State(server): State<Arc<Server>>, headers: HeaderMap) -> Response {
+        async fn serve_file(
+            State(server): State<Arc<Server>>,
+            axum::extract::Query(query): axum::extract::Query<
+                std::collections::HashMap<String, String>,
+            >,
+            headers: HeaderMap,
+        ) -> Response {
+            server
+                .behaviour
+                .builds
+                .lock()
+                .unwrap()
+                .push(query.get("build").cloned());
             let is_authorized = headers
                 .get(header::AUTHORIZATION)
                 .is_some_and(|value| value.as_bytes() == format!("Bearer {KEY}").as_bytes());
@@ -1214,10 +1466,13 @@ mod tests {
                 window_bytes: 0,
                 last_report: Instant::now(),
             };
+            let mut game = super::detail().game;
+            game.id = GAME_ID.to_owned();
+            game.build_id = BUILD_ID.to_owned();
             download_file(
                 &client,
                 &mut transfer,
-                GAME_ID,
+                &game,
                 &file(&running.server),
                 destination,
             )
@@ -1234,6 +1489,12 @@ mod tests {
                 .unwrap();
             assert!(matches!(outcome, FileOutcome::Done));
             assert_eq!(std::fs::read(&destination).unwrap(), running.server.content);
+            let builds = running.server.behaviour.builds.lock().unwrap().clone();
+            assert_eq!(
+                builds,
+                vec![Some(BUILD_ID.to_owned())],
+                "the download pins its build"
+            );
         }
 
         #[tokio::test]

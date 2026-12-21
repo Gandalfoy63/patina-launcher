@@ -315,6 +315,20 @@ pub async fn start_download(
     Ok(item)
 }
 
+/// Downloads the newest Depot build of an installed game over it.
+#[tauri::command]
+pub async fn update_game(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<crate::downloads::DownloadItem> {
+    let (depot_game_id, installed) =
+        crate::updates::installed_depot_copy(&state.pool, &game_id).await?;
+    let item = crate::downloads::enqueue_update(&state, &depot_game_id, installed, false).await?;
+    let _ = app.emit(crate::downloads::CHANGED_EVENT, ());
+    Ok(item)
+}
+
 #[tauri::command]
 pub async fn pause_download(
     app: AppHandle,

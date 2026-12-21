@@ -341,20 +341,27 @@ impl DepotClient {
     }
 
     /// Starts a file download at `from_byte`, to resume a partial file.
+    /// `build` pins the build the download started from, so a newer build
+    /// arriving meanwhile never mixes files; older Depots send none.
     pub async fn file(
         &self,
         game_id: &str,
+        build: Option<&str>,
         path: &str,
         from_byte: u64,
     ) -> CommandResult<reqwest::Response> {
-        let mut request = self
-            .downloads
-            .get(format!(
-                "{}/games/{game_id}/file?path={}",
-                self.base,
-                percent_encode(path)
-            ))
-            .bearer_auth(&self.key);
+        let mut url = format!(
+            "{}/games/{game_id}/file?path={}",
+            self.base,
+            percent_encode(path)
+        );
+        if let Some(build) = build {
+            if !is_canonical_key(build) {
+                return Err(CommandError::not_found("Depot build"));
+            }
+            url.push_str(&format!("&build={build}"));
+        }
+        let mut request = self.downloads.get(url).bearer_auth(&self.key);
         if from_byte > 0 {
             request = request.header(reqwest::header::RANGE, format!("bytes={from_byte}-"));
         }
@@ -563,6 +570,13 @@ pub async fn sync_catalog(state: &AppState) -> CommandResult<usize> {
     }
     remove_remote_games(&state.pool, &ids).await?;
     let profile_id = state.profile_id();
+    let fresh_updates = crate::updates::refresh(&state.pool, &profile_id, &games).await?;
+    let settings = crate::db::load_settings(&state.pool).await?;
+    if settings.predownload_updates {
+        for depot_game_id in fresh_updates {
+            predownload(state, &depot_game_id).await;
+        }
+    }
     let now = now_seconds();
     sqlx::query!(
         "UPDATE depot_links SET synced_at = ? WHERE profile_id = ?",
@@ -572,6 +586,33 @@ pub async fn sync_catalog(state: &AppState) -> CommandResult<usize> {
     .execute(&state.pool)
     .await?;
     Ok(games.len())
+}
+
+/// Queues a new build of an installed game as a background download. A
+/// failure is logged: the game page still offers **Update**.
+async fn predownload(state: &AppState, depot_game_id: &str) {
+    let store = Store::Depot.id();
+    let installed = sqlx::query_scalar!(
+        r#"SELECT install_path AS "install_path!" FROM game_sources
+           WHERE store = ? AND external_id = ? AND is_installed = 1 AND install_path IS NOT NULL"#,
+        store,
+        depot_game_id
+    )
+    .fetch_optional(&state.pool)
+    .await;
+    let installed = match installed {
+        Ok(Some(path)) => std::path::PathBuf::from(path),
+        Ok(None) => return,
+        Err(error) => {
+            tracing::warn!(%error, "could not look up an installed game to update");
+            return;
+        }
+    };
+    if let Err(error) =
+        crate::downloads::enqueue_update(state, depot_game_id, installed, true).await
+    {
+        tracing::warn!(?error, "could not queue an update");
+    }
 }
 
 /// Drops Depot games that are not installed and no longer offered.

@@ -247,6 +247,12 @@ function DownloadSchedule({ settings }: { settings: Settings }) {
       </div>
       {isAnyTime && <p className="text-fg-muted">{t("download-window-any-time")}</p>}
       <Switch
+        label={t("setting-predownload-updates")}
+        description={t("setting-predownload-updates-help")}
+        checked={settings.predownload_updates}
+        onChange={(checked) => update.mutate({ ...settings, predownload_updates: checked })}
+      />
+      <Switch
         label={t("setting-pause-while-playing")}
         description={t("setting-pause-while-playing-help")}
         checked={settings.pause_downloads_while_playing}

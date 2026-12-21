@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT build_id FROM depot_updates WHERE profile_id = ? AND depot_game_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "build_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "depot_updates",
+            "name": "build_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0846e884152090acef996118a0cce847ca983acefa817bfedb5a95fe5f068541"
+}

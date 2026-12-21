@@ -56,6 +56,8 @@ pub struct Settings {
     pub pause_downloads_while_playing: bool,
     /// KiB per second, 0 for no limit.
     pub download_speed_limit: u32,
+    /// Download new Depot builds of installed games in the background.
+    pub predownload_updates: bool,
 }
 
 impl Default for Settings {
@@ -76,6 +78,7 @@ impl Default for Settings {
             download_window_end: DEFAULT_WINDOW_END,
             pause_downloads_while_playing: true,
             download_speed_limit: 0,
+            predownload_updates: true,
         }
     }
 }

@@ -33,6 +33,7 @@ pub mod state;
 pub mod stats;
 pub mod system;
 pub mod tray;
+pub mod updates;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -101,6 +102,7 @@ pub fn run() -> anyhow::Result<()> {
             commands::sync_depot,
             commands::list_downloads,
             commands::start_download,
+            commands::update_game,
             commands::pause_download,
             commands::resume_download,
             commands::cancel_download,
@@ -206,6 +208,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
     register_deep_links(app);
     controller::start_quit_combo_watcher(app.clone());
     tauri::async_runtime::spawn(downloads::run_worker(app.clone()));
+    tauri::async_runtime::spawn(depot_sync_loop(app.clone()));
 
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -232,6 +235,35 @@ async fn allow_library_artwork(app: &AppHandle) -> error::CommandResult<()> {
         import::allow_artwork_folder(app, std::path::Path::new(&folder));
     }
     Ok(())
+}
+
+/// How often the linked Depot's catalog is synced, to find new games and
+/// new builds of installed ones.
+const DEPOT_SYNC_INTERVAL: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+/// Leaves startup work (scans, artwork) a head start.
+const DEPOT_SYNC_DELAY: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// Syncs the linked Depot shortly after startup, then every
+/// `DEPOT_SYNC_INTERVAL`. An unreachable Depot is logged and tried again.
+async fn depot_sync_loop(app: AppHandle) {
+    tokio::time::sleep(DEPOT_SYNC_DELAY).await;
+    loop {
+        let state = app.state::<AppState>();
+        match depot::status(&state.pool, &state.profile_id()).await {
+            Ok(status) if status.is_linked => match depot::sync_catalog(&state).await {
+                Ok(_) => {
+                    if let Err(error) = import::reindex(&state).await {
+                        tracing::warn!(?error, "could not update the search index");
+                    }
+                    let _ = app.emit(import::LIBRARY_CHANGED_EVENT, ());
+                }
+                Err(error) => tracing::warn!(?error, "the Depot sync failed"),
+            },
+            Ok(_) => {}
+            Err(error) => tracing::warn!(?error, "could not read the Depot link"),
+        }
+        tokio::time::sleep(DEPOT_SYNC_INTERVAL).await;
+    }
 }
 
 /// Imports at startup, then again every `auto_scan_minutes` while enabled.

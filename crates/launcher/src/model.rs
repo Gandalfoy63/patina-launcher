@@ -48,6 +48,8 @@ pub struct GameDetail {
     pub launch_options: LaunchOptions,
     pub stats: PlayStats,
     pub is_running: bool,
+    /// A newer build on the linked Depot, for a game installed from it.
+    pub depot_update: Option<crate::updates::GameUpdate>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]

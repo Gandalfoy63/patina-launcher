@@ -232,7 +232,11 @@ function Title({ item }: { item: DownloadItem }) {
       <PlatformIcon platform={platform} size={18} className="shrink-0 text-fg-subtle" />
       <div className="min-w-0">
         <p className="truncate font-semibold text-fg">{item.title}</p>
-        <p className="truncate text-fg-subtle text-xs">{platformLabel(t, platform)}</p>
+        <p className="truncate text-fg-subtle text-xs">
+          {item.is_update
+            ? t("download-update-of", { platform: platformLabel(t, platform) })
+            : platformLabel(t, platform)}
+        </p>
       </div>
     </div>
   );

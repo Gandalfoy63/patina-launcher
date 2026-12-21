@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT external_id, install_path AS \"install_path!\" FROM game_sources\n           WHERE game_id = ? AND store = ? AND is_installed = 1 AND install_path IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "name": "external_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "external_id"
+          }
+        }
+      },
+      {
+        "name": "install_path!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "install_path"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "752384160b20716fa17f27eeba8164ae02596be08de686260959e90a087b93f5"
+}

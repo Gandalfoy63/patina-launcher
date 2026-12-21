@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT u.from_version, u.to_version, u.size_bytes\n           FROM depot_updates u\n           JOIN game_sources s ON s.external_id = u.depot_game_id AND s.store = ? AND s.is_installed = 1\n           WHERE u.profile_id = ? AND s.game_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "from_version",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "depot_updates",
+            "name": "from_version"
+          }
+        }
+      },
+      {
+        "name": "to_version",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "depot_updates",
+            "name": "to_version"
+          }
+        }
+      },
+      {
+        "name": "size_bytes",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "depot_updates",
+            "name": "size_bytes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "1ff25e648640599bef04123c1a7b241e4606109cd93cccb53db6a7f511158a63"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO depot_updates (profile_id, depot_game_id, build_id, from_version, to_version, size_bytes, found_at)\n             VALUES (?, ?, ?, ?, ?, ?, ?)\n             ON CONFLICT (profile_id, depot_game_id) DO UPDATE SET build_id = excluded.build_id,\n                 from_version = excluded.from_version, to_version = excluded.to_version,\n                 size_bytes = excluded.size_bytes,\n                 found_at = CASE WHEN depot_updates.build_id = excluded.build_id\n                                 THEN depot_updates.found_at ELSE excluded.found_at END",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "367117829f2658c38d6be378fa96af7aa2f78f22d0c6ba10465ec865e84527dd"
+}

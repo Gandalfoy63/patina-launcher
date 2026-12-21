@@ -523,6 +523,7 @@ pub async fn get_detail(
         sources,
         launch_options: load_launch_options(pool, game_id).await?,
         is_running,
+        depot_update: crate::updates::for_game(pool, profile_id, game_id).await?,
     })
 }
 
