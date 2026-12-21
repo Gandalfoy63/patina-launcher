@@ -108,6 +108,8 @@ pub fn desktop_text(settings: &Settings, body: &NotificationBody) -> Option<(Str
                 AlertKind::ScanFailed => "notify-alert-scan-failed",
                 AlertKind::BackupFailed => "notify-alert-backup-failed",
                 AlertKind::ImportFailed => "notify-alert-import-failed",
+                AlertKind::SearchUnavailable => "notify-alert-search-unavailable",
+                AlertKind::DownloaderUnavailable => "notify-alert-downloader-unavailable",
             };
             settings
                 .notify_alerts

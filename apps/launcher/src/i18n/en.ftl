@@ -730,3 +730,5 @@ settings-notify-updates = Game updates
 settings-notify-updates-hint = When the Depot has a new version of an installed game.
 settings-notify-alerts = Depot alerts
 settings-notify-alerts-hint = When the Depot owner chose you to hear about disk space, storage, scans and backups.
+notification-alert-search_unavailable = A Depot search source is not answering.
+notification-alert-downloader_unavailable = The Depot cannot reach its download client.

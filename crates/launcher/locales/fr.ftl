@@ -15,3 +15,5 @@ notify-alert-storage-unavailable = Un dossier de stockage du Depot est inaccessi
 notify-alert-scan-failed = Le Depot n'a pas pu analyser sa bibliothèque.
 notify-alert-backup-failed = La sauvegarde du Depot a échoué.
 notify-alert-import-failed = Une importation du Depot a échoué.
+notify-alert-search-unavailable = Une source de recherche du Depot ne répond pas.
+notify-alert-downloader-unavailable = Le Depot ne joint pas son client de téléchargement.

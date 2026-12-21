@@ -727,3 +727,5 @@ settings-notify-updates = Mises à jour des jeux
 settings-notify-updates-hint = Quand le Depot a une nouvelle version d'un jeu installé.
 settings-notify-alerts = Alertes du Depot
 settings-notify-alerts-hint = Quand le propriétaire du Depot vous a choisi pour être prévenu de l'espace disque, du stockage, des analyses et des sauvegardes.
+notification-alert-search_unavailable = Une source de recherche du Depot ne répond pas.
+notification-alert-downloader_unavailable = Le Depot ne joint pas son client de téléchargement.

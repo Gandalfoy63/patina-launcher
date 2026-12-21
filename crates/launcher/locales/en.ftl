@@ -15,3 +15,5 @@ notify-alert-storage-unavailable = A Depot storage folder cannot be reached.
 notify-alert-scan-failed = The Depot could not scan its library.
 notify-alert-backup-failed = The Depot backup failed.
 notify-alert-import-failed = A Depot import failed.
+notify-alert-search-unavailable = A Depot search source is not answering.
+notify-alert-downloader-unavailable = The Depot cannot reach its download client.
