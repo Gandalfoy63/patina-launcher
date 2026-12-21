@@ -71,6 +71,12 @@ function DesktopNotifications({ settings }: { settings: Settings }) {
         onChange={(checked) => update.mutate({ ...settings, notify_updates: checked })}
       />
       <Switch
+        label={t("settings-sync-saves")}
+        description={t("settings-sync-saves-hint")}
+        checked={settings.sync_saves}
+        onChange={(checked) => update.mutate({ ...settings, sync_saves: checked })}
+      />
+      <Switch
         label={t("settings-notify-alerts")}
         description={t("settings-notify-alerts-hint")}
         checked={settings.notify_alerts}

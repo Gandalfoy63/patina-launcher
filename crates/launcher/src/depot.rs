@@ -11,6 +11,7 @@ use patina_core::api::{
 use patina_core::game::Store;
 use patina_core::manifest::SetupManifest;
 use patina_core::requests::{CreateRequest, DepotRequest, OpenRequest};
+use patina_core::saves::{SAVE_CHECKSUM_HEADER, SaveSnapshot, UploadSaveQuery};
 use rustls::DigitallySignedStruct;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::{CryptoProvider, verify_tls12_signature, verify_tls13_signature};
@@ -426,6 +427,65 @@ impl DepotClient {
             .send()
             .await?;
         Self::check(response).await.map(|_| ())
+    }
+
+    /// This person's snapshots of a game's saves, newest first.
+    pub async fn save_snapshots(&self, game_key: &str) -> CommandResult<Vec<SaveSnapshot>> {
+        self.get_json(&format!("/saves?game_key={}", percent_encode(game_key)))
+            .await
+    }
+
+    /// Uploads a snapshot archive with its details and SHA-256.
+    pub async fn upload_save(
+        &self,
+        archive: &std::path::Path,
+        details: &UploadSaveQuery,
+        checksum: &str,
+    ) -> CommandResult<SaveSnapshot> {
+        let body = tokio::fs::read(archive).await?;
+        let response = self
+            .downloads
+            .post(format!("{}/saves", self.base))
+            .query(details)
+            .bearer_auth(&self.key)
+            .header(SAVE_CHECKSUM_HEADER, checksum)
+            .body(body)
+            .send()
+            .await?;
+        Ok(Self::check(response).await?.json().await?)
+    }
+
+    /// A snapshot archive and the checksum the Depot recorded for it.
+    pub async fn save_archive(&self, snapshot_id: &str) -> CommandResult<(Vec<u8>, String)> {
+        if !is_canonical_key(snapshot_id) {
+            return Err(CommandError::not_found("save snapshot"));
+        }
+        let response = self
+            .downloads
+            .get(format!("{}/saves/{snapshot_id}/file", self.base))
+            .bearer_auth(&self.key)
+            .send()
+            .await?;
+        let response = Self::check(response).await?;
+        let checksum = response
+            .headers()
+            .get(SAVE_CHECKSUM_HEADER)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned)
+            .ok_or_else(|| {
+                CommandError::new(ErrorCode::ChecksumMismatch, "the snapshot has no checksum")
+            })?;
+        if response
+            .content_length()
+            .is_some_and(|length| length > patina_core::saves::MAX_SAVE_SNAPSHOT_BYTES)
+        {
+            return Err(CommandError::new(
+                ErrorCode::InvalidInput,
+                "the snapshot is too large",
+            ));
+        }
+        let bytes = response.bytes().await?;
+        Ok((bytes.to_vec(), checksum))
     }
 
     pub async fn submit_setup_report(

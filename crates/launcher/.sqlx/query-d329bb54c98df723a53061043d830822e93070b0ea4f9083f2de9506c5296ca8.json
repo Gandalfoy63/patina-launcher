@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE save_snapshots SET depot_snapshot_id = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "d329bb54c98df723a53061043d830822e93070b0ea4f9083f2de9506c5296ca8"
+}

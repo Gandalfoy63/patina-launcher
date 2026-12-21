@@ -63,6 +63,10 @@ pub struct Settings {
     pub notify_requests: bool,
     pub notify_updates: bool,
     pub notify_alerts: bool,
+    /// Snapshot a PC game's saves after each session.
+    pub back_up_saves: bool,
+    /// Send snapshots to the linked Depot and restore newer ones before a launch.
+    pub sync_saves: bool,
 }
 
 impl Default for Settings {
@@ -87,6 +91,8 @@ impl Default for Settings {
             notify_requests: true,
             notify_updates: true,
             notify_alerts: true,
+            back_up_saves: true,
+            sync_saves: true,
         }
     }
 }

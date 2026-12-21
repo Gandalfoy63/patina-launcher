@@ -88,6 +88,7 @@ pub struct AppState {
     pub depot_sync_lock: tokio::sync::Mutex<()>,
     /// A sync is waiting for the lock: later requests join it.
     pub depot_sync_queued: AtomicBool,
+    pub saves: crate::saves::SaveControl,
 }
 
 impl AppState {

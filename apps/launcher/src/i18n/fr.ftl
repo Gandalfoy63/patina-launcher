@@ -737,3 +737,38 @@ action-install-with-itch = Installer avec itch
 action-install-with-amazon = Installer avec Heroic
 game-owned-not-installed = Possédé, non installé
 game-install-opened = Terminez l'installation là-bas ; le jeu apparaît au prochain scan.
+
+# Sauvegardes
+section-saves = Sauvegardes
+action-back-up-saves = Sauvegarder maintenant
+action-restore = Restaurer
+saves-unsupported = Emplacement des sauvegardes inconnu
+saves-unsupported-hint = Patina trouve les sauvegardes grâce au manifeste Ludusavi, qui ne liste pas encore ce jeu.
+saves-files-here = { $count ->
+    [one] Un fichier de sauvegarde sur cet ordinateur.
+   *[other] { $count } fichiers de sauvegarde sur cet ordinateur.
+}
+saves-backed-up = Sauvegardes copiées.
+saves-nothing-to-back-up = Aucun fichier de sauvegarde pour l'instant. Jouez d'abord au jeu.
+saves-depot-unreachable = Le Depot n'a pas répondu : seules les copies sur cet ordinateur sont affichées.
+saves-empty = Aucune copie pour l'instant. Patina copie les sauvegardes après chaque session.
+saves-entry-detail = { $count ->
+    [one] Un fichier
+   *[other] { $count } fichiers
+}, { $size }, { $playtime } de jeu
+saves-on-this-computer = Sur cet ordinateur
+saves-on-depot = Sur le Depot
+saves-reason-session = Après une partie
+saves-reason-manual = Copie manuelle
+saves-reason-before_restore = Avant une restauration
+saves-reason-from_depot = Depuis le Depot
+saves-restore-title = Restaurer les sauvegardes
+saves-restore-body = Remplacer les sauvegardes de ce jeu par la copie du { $date } faite sur { $device } ? Les sauvegardes actuelles sont copiées avant, vous pourrez revenir en arrière.
+saves-restored = { $count ->
+    [one] Un fichier restauré.
+   *[other] { $count } fichiers restaurés.
+}
+setting-back-up-saves = Copier les sauvegardes PC
+setting-back-up-saves-help = Après chaque session, garder une copie des sauvegardes du jeu. Les 10 plus récentes restent sur cet ordinateur.
+settings-sync-saves = Synchroniser les sauvegardes avec le Depot
+settings-sync-saves-hint = Envoyer les copies au Depot et, avant de jouer, restaurer les sauvegardes plus récentes faites sur un autre ordinateur.

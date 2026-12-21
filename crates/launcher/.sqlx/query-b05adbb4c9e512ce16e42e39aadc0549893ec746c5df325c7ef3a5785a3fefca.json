@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO save_snapshots (id, game_id, created_at, saved_at, device_name, playtime_minutes,\n             file_count, size_bytes, checksum, reason, depot_snapshot_id)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 11
+    },
+    "nullable": []
+  },
+  "hash": "b05adbb4c9e512ce16e42e39aadc0549893ec746c5df325c7ef3a5785a3fefca"
+}

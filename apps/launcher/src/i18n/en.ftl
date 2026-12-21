@@ -740,3 +740,38 @@ action-install-with-itch = Install with itch
 action-install-with-amazon = Install with Heroic
 game-owned-not-installed = Owned, not installed
 game-install-opened = Finish the install there; the game shows up at the next scan.
+
+# Saves
+section-saves = Saves
+action-back-up-saves = Back up now
+action-restore = Restore
+saves-unsupported = Save location unknown
+saves-unsupported-hint = Patina finds saves through the Ludusavi manifest, which does not list this game yet.
+saves-files-here = { $count ->
+    [one] One save file on this computer.
+   *[other] { $count } save files on this computer.
+}
+saves-backed-up = Saves backed up.
+saves-nothing-to-back-up = No save files found yet. Play the game first.
+saves-depot-unreachable = The Depot did not answer, so only backups on this computer are listed.
+saves-empty = No backups yet. Patina backs up saves after each session.
+saves-entry-detail = { $count ->
+    [one] One file
+   *[other] { $count } files
+}, { $size }, { $playtime } played
+saves-on-this-computer = On this computer
+saves-on-depot = On the Depot
+saves-reason-session = After playing
+saves-reason-manual = Backed up by hand
+saves-reason-before_restore = Before a restore
+saves-reason-from_depot = From the Depot
+saves-restore-title = Restore saves
+saves-restore-body = Replace this game's saves with the backup from { $date } on { $device }? The current saves are backed up first, so you can go back.
+saves-restored = { $count ->
+    [one] Restored one file.
+   *[other] Restored { $count } files.
+}
+setting-back-up-saves = Back up PC saves
+setting-back-up-saves-help = After each session, keep a copy of the game's saves. The 10 newest stay on this computer.
+settings-sync-saves = Sync saves through the Depot
+settings-sync-saves-hint = Send save backups to the Depot, and before you play, restore newer saves made on another computer.

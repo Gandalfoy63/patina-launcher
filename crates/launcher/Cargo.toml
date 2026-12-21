@@ -21,6 +21,7 @@ patina-emulators.workspace = true
 patina-importers.workspace = true
 patina-metadata.workspace = true
 patina-recommend.workspace = true
+patina-saves.workspace = true
 patina-search.workspace = true
 
 anyhow.workspace = true

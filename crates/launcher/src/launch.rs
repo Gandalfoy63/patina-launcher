@@ -75,6 +75,12 @@ pub async fn launch_game(app: &AppHandle, game_id: &str) -> CommandResult<()> {
             "the game is already running",
         ));
     }
+    // Newest save wins: a newer snapshot from the Depot replaces the files
+    // here, which are snapshotted first. The game still starts when the
+    // Depot is away.
+    if let Err(error) = crate::saves::before_launch(app, game_id).await {
+        tracing::warn!(%error, "could not check the Depot for newer saves");
+    }
     let options = library::load_launch_options(&state.pool, game_id).await?;
     let source = pick_source(&state, game_id, &options).await?;
     let kind = source.launch_kind.as_deref().unwrap_or_default();
@@ -375,6 +381,11 @@ async fn finish_session(app: &AppHandle, game_id: &str, played_from: Option<i64>
     {
         tracing::error!(?error, "could not record a play session");
     }
+    let backup_app = app.clone();
+    let backup_game = game_id.to_owned();
+    tauri::async_runtime::spawn(async move {
+        crate::saves::after_session(&backup_app, &backup_game).await;
+    });
     let _ = app.emit(
         SESSION_EVENT,
         SessionEvent::Stopped {

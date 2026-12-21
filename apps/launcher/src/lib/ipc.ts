@@ -36,6 +36,8 @@ import type { ProtonDbSummary } from "@patina/bindings/ProtonDbSummary";
 import type { ReorganizePlan } from "@patina/bindings/ReorganizePlan";
 import type { ReorganizeReport } from "@patina/bindings/ReorganizeReport";
 import type { RunnerInfo } from "@patina/bindings/RunnerInfo";
+import type { SaveEntry } from "@patina/bindings/SaveEntry";
+import type { SavesOverview } from "@patina/bindings/SavesOverview";
 import type { Secret } from "@patina/bindings/Secret";
 import type { SecretStatus } from "@patina/bindings/SecretStatus";
 import type { Settings } from "@patina/bindings/Settings";
@@ -154,6 +156,10 @@ export const api = {
     call<LibraryStats>("get_library_stats", { utcOffsetMinutes: utcOffsetMinutes() }),
   getGameHistory: (gameId: string) =>
     call<MonthTime[]>("get_game_history", { gameId, utcOffsetMinutes: utcOffsetMinutes() }),
+  getSaves: (gameId: string) => call<SavesOverview>("get_saves", { gameId }),
+  backUpSaves: (gameId: string) => call<SaveEntry | null>("back_up_saves", { gameId }),
+  restoreSaves: (gameId: string, snapshotId: string, isLocal: boolean) =>
+    call<number>("restore_saves", { gameId, snapshotId, isLocal }),
   depotStatus: () => call<DepotStatus>("depot_status"),
   linkDepot: (link: string) => call<DepotStatus>("link_depot", { link }),
   unlinkDepot: () => call<void>("unlink_depot"),

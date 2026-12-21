@@ -228,6 +228,12 @@ function GeneralSettings({ settings }: { settings: SettingsValue }) {
         onChange={(checked) => change({ close_to_tray: checked })}
       />
       <Switch
+        label={t("setting-back-up-saves")}
+        description={t("setting-back-up-saves-help")}
+        checked={settings.back_up_saves}
+        onChange={(checked) => change({ back_up_saves: checked })}
+      />
+      <Switch
         label={t("setting-auto-scan")}
         checked={settings.auto_scan}
         onChange={(checked) => change({ auto_scan: checked })}

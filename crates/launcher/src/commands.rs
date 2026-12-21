@@ -1063,3 +1063,31 @@ pub async fn get_feedback(
 ) -> CommandResult<Option<Feedback>> {
     discover::feedback_of(&state.pool, &state.profile_id(), &item_key).await
 }
+
+#[tauri::command]
+pub async fn get_saves(
+    app: AppHandle,
+    game_id: String,
+) -> CommandResult<crate::saves::SavesOverview> {
+    crate::saves::overview(&app, &game_id).await
+}
+
+/// Snapshots the saves now. `None` when the game has no save files yet.
+#[tauri::command]
+pub async fn back_up_saves(
+    app: AppHandle,
+    game_id: String,
+) -> CommandResult<Option<crate::saves::SaveEntry>> {
+    crate::saves::back_up(&app, &game_id, crate::saves::Reason::Manual).await
+}
+
+/// Restores a snapshot and returns how many files it wrote.
+#[tauri::command]
+pub async fn restore_saves(
+    app: AppHandle,
+    game_id: String,
+    snapshot_id: String,
+    is_local: bool,
+) -> CommandResult<usize> {
+    crate::saves::restore(&app, &game_id, &snapshot_id, is_local).await
+}

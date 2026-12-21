@@ -32,6 +32,7 @@ import { platformLabel, storeLabel } from "../lib/labels";
 import { keys, useBootstrap, useDownloads, useGame, useLaunchGame } from "../lib/queries";
 import { useLandingFocus } from "../lib/useLandingFocus";
 import { EMULATOR_SETTINGS_PATH, GameDependencies } from "./GameDependencies";
+import { GameSaves } from "./GameSaves";
 import { GameSetup } from "./GameSetup";
 import { LaunchOptionsForm } from "./LaunchOptionsForm";
 
@@ -204,6 +205,15 @@ function GameView({ game }: { game: GameDetail }) {
                 {t("section-launch-options")}
               </h2>
               <LaunchOptionsForm game={game} isLinux={isLinux} isEmulated={isEmulated} />
+            </section>
+          )}
+
+          {summary.platform === "pc" && installedSource && (
+            <section aria-labelledby="saves-heading">
+              <h2 id="saves-heading" className="mb-4 font-semibold text-fg text-lg">
+                {t("section-saves")}
+              </h2>
+              <GameSaves gameId={summary.id} />
             </section>
           )}
 

@@ -27,6 +27,7 @@ pub mod profiles;
 pub mod protondb;
 pub mod reorganize;
 pub mod runners;
+pub mod saves;
 pub mod secrets;
 pub mod settings;
 pub mod setup;
@@ -173,6 +174,9 @@ pub fn run() -> anyhow::Result<()> {
             commands::apply_reorganization,
             commands::get_reorganization_undo,
             commands::undo_reorganization,
+            commands::get_saves,
+            commands::back_up_saves,
+            commands::restore_saves,
         ])
         .build(tauri::generate_context!())?;
 
@@ -210,6 +214,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
         live_restart: tokio::sync::Notify::new(),
         depot_sync_lock: tokio::sync::Mutex::new(()),
         depot_sync_queued: AtomicBool::new(false),
+        saves: saves::SaveControl::default(),
     });
 
     if std::env::args().any(|argument| argument == MINIMIZED_FLAG)

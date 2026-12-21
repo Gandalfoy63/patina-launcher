@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT saved_at FROM save_snapshots WHERE game_id = ? ORDER BY created_at DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "saved_at",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "save_snapshots",
+            "name": "saved_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "86919e8cefb69e394144b48538f242987e4cc333cccb589ad3dcd3dafbc319a8"
+}

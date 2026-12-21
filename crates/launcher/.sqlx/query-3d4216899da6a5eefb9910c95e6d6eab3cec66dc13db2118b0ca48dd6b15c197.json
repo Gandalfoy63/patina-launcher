@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COALESCE(SUM(duration_seconds), 0) AS \"seconds!: i64\" FROM play_sessions WHERE game_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "seconds!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3d4216899da6a5eefb9910c95e6d6eab3cec66dc13db2118b0ca48dd6b15c197"
+}
