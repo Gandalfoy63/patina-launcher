@@ -1,0 +1,36 @@
+//! Mods: unpacking a mod into its own staging folder, load order and
+//! conflicts between mods, and the overlay plan that shows the enabled mods
+//! to a game without touching its folder (`docs/decisions.md`).
+
+pub mod conflicts;
+#[cfg(target_os = "linux")]
+pub mod linux;
+pub mod plan;
+pub mod staging;
+
+use std::path::PathBuf;
+
+#[derive(Debug, thiserror::Error)]
+pub enum ModError {
+    #[error("could not read or write {path}")]
+    Io {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("{0}")]
+    Archive(#[from] patina_importers::archive::ArchiveError),
+    #[error("mods come as .zip or .7z archives")]
+    UnsupportedArchive,
+    #[error("the mod has no files")]
+    Empty,
+    #[error("the overlay plan is not valid: {0}")]
+    InvalidPlan(String),
+}
+
+pub type Result<T> = std::result::Result<T, ModError>;
+
+pub(crate) fn io_error(path: impl Into<PathBuf>) -> impl FnOnce(std::io::Error) -> ModError {
+    let path = path.into();
+    move |source| ModError::Io { path, source }
+}
