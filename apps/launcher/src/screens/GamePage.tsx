@@ -29,6 +29,7 @@ import { FeedbackButtons } from "../components/DiscoverCard";
 import { EditGameDialog } from "../components/EditGameDialog";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { GameCollectionsDialog } from "../components/GameCollectionsDialog";
+import { Leaderboard } from "../components/Leaderboard";
 import { useI18n } from "../i18n/I18nProvider";
 import { useBigPicture } from "../lib/bigPicture";
 import { platformFamily, setFeedbackFamily } from "../lib/feedback";
@@ -287,6 +288,18 @@ function GameView({ game }: { game: GameDetail }) {
                 {t("section-play-together")}
               </h2>
               <PlayTogether game={summary} isInitiallyOpen={params.get("together") === "1"} />
+            </section>
+          )}
+
+          {isDepotLinked && (
+            <section aria-labelledby="leaderboard-heading">
+              <h2 id="leaderboard-heading" className="mb-4 font-semibold text-fg text-lg">
+                {t("section-leaderboard")}
+              </h2>
+              <Leaderboard
+                queryKey={keys.gameLeaderboard(summary.id)}
+                load={(metric, period) => api.getGameLeaderboard(summary.id, metric, period)}
+              />
             </section>
           )}
 

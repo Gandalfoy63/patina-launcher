@@ -748,6 +748,44 @@ impl DepotClient {
         .await
     }
 
+    pub async fn report_progress(
+        &self,
+        report: &patina_core::progress::ProgressReport,
+    ) -> CommandResult<()> {
+        self.send(reqwest::Method::PUT, "/social/progress", Some(report))
+            .await
+            .map(|_| ())
+    }
+
+    pub async fn group_leaderboard(
+        &self,
+        group_id: i64,
+        metric: patina_core::progress::LeaderboardMetric,
+        period: patina_core::progress::LeaderboardPeriod,
+    ) -> CommandResult<patina_core::progress::Leaderboard> {
+        self.get_json(&format!(
+            "/social/groups/{group_id}/leaderboard?metric={}&period={}",
+            metric_name(metric),
+            period_name(period)
+        ))
+        .await
+    }
+
+    pub async fn game_leaderboard(
+        &self,
+        game_key: &str,
+        metric: patina_core::progress::LeaderboardMetric,
+        period: patina_core::progress::LeaderboardPeriod,
+    ) -> CommandResult<patina_core::progress::Leaderboard> {
+        self.get_json(&format!(
+            "/social/leaderboard?game_key={}&metric={}&period={}",
+            percent_encode(game_key),
+            metric_name(metric),
+            period_name(period)
+        ))
+        .await
+    }
+
     pub async fn upcoming_events(&self) -> CommandResult<Vec<GroupEvent>> {
         self.get_json("/social/events").await
     }
@@ -1218,6 +1256,24 @@ pub struct DepotStatus {
 pub struct LinkRow {
     pub url: String,
     pub fingerprint: Option<String>,
+}
+
+fn metric_name(metric: patina_core::progress::LeaderboardMetric) -> &'static str {
+    use patina_core::progress::LeaderboardMetric;
+    match metric {
+        LeaderboardMetric::Playtime => "playtime",
+        LeaderboardMetric::Achievements => "achievements",
+        LeaderboardMetric::RetroPoints => "retro_points",
+    }
+}
+
+fn period_name(period: patina_core::progress::LeaderboardPeriod) -> &'static str {
+    use patina_core::progress::LeaderboardPeriod;
+    match period {
+        LeaderboardPeriod::Week => "week",
+        LeaderboardPeriod::Month => "month",
+        LeaderboardPeriod::All => "all",
+    }
 }
 
 pub async fn status(pool: &SqlitePool, profile_id: &str) -> CommandResult<DepotStatus> {

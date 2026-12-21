@@ -48,6 +48,9 @@ import type { GroupUpdate } from "@patina/bindings/GroupUpdate";
 import type { ImportReport } from "@patina/bindings/ImportReport";
 import type { ImportSummary } from "@patina/bindings/ImportSummary";
 import type { LaunchOptions } from "@patina/bindings/LaunchOptions";
+import type { Leaderboard } from "@patina/bindings/Leaderboard";
+import type { LeaderboardMetric } from "@patina/bindings/LeaderboardMetric";
+import type { LeaderboardPeriod } from "@patina/bindings/LeaderboardPeriod";
 import type { LibraryFolder } from "@patina/bindings/LibraryFolder";
 import type { LibraryStats } from "@patina/bindings/LibraryStats";
 import type { MonthTime } from "@patina/bindings/MonthTime";
@@ -161,6 +164,10 @@ export const api = {
   deleteGroupEvent: (eventId: number) => call<void>("delete_group_event", { eventId }),
   answerGroupEvent: (eventId: number, rsvp: Rsvp | null) =>
     call<void>("answer_group_event", { eventId, rsvp }),
+  getGroupLeaderboard: (groupId: number, metric: LeaderboardMetric, period: LeaderboardPeriod) =>
+    call<Leaderboard>("get_group_leaderboard", { groupId, metric, period }),
+  getGameLeaderboard: (gameId: string, metric: LeaderboardMetric, period: LeaderboardPeriod) =>
+    call<Leaderboard>("get_game_leaderboard", { gameId, metric, period }),
   getGroups: () => call<GroupSummary[]>("get_groups"),
   getGroup: (groupId: number) => call<GroupDetail>("get_group", { groupId }),
   createGroup: (update: GroupUpdate) => call<GroupSummary>("create_group", { update }),

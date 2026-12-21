@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT game_id, source, list FROM achievement_lists ORDER BY game_id, source",
+  "describe": {
+    "columns": [
+      {
+        "name": "game_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "achievement_lists",
+            "name": "game_id"
+          }
+        }
+      },
+      {
+        "name": "source",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "achievement_lists",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "name": "list",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "achievement_lists",
+            "name": "list"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "8f7991f09c27e0099295cf16b513cbd81908c3ee38b3f7eb593b399fa3eb740a"
+}

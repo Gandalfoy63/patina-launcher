@@ -66,6 +66,8 @@ export const keys = {
   groupMessages: (groupId: number) => ["groups", "messages", groupId] as const,
   groupEvents: (groupId: number) => ["groups", "events", groupId] as const,
   upcomingEvents: ["groups", "upcoming-events"] as const,
+  groupLeaderboard: (groupId: number) => ["groups", "leaderboard", groupId] as const,
+  gameLeaderboard: (gameId: string) => ["leaderboard", gameId] as const,
 };
 
 /** Everything that depends on the catalog, taste or wishlist. */

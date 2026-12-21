@@ -29,6 +29,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from "react-router";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { toPresenceGame } from "../components/Feed";
+import { Leaderboard } from "../components/Leaderboard";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatRelativeTime } from "../lib/format";
 import { api, fileUrl } from "../lib/ipc";
@@ -39,7 +40,7 @@ import { GroupEvents } from "./GroupEvents";
 const SKELETON_ROWS = 4;
 const MAX_NAME_CHARACTERS = 60;
 const MAX_DESCRIPTION_CHARACTERS = 1000;
-const TABS = ["chat", "events", "members", "games", "settings"] as const;
+const TABS = ["chat", "events", "leaderboard", "members", "games", "settings"] as const;
 type Tab = (typeof TABS)[number];
 const ROLES: GroupRole[] = ["member", "moderator", "owner"];
 
@@ -262,6 +263,14 @@ function GroupView({ groupId }: { groupId: number }) {
       </div>
       {tab === "chat" && <GroupChat summary={group.summary} />}
       {tab === "events" && <GroupEvents group={group} />}
+      {tab === "leaderboard" && (
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          <Leaderboard
+            queryKey={keys.groupLeaderboard(group.summary.id)}
+            load={(metric, period) => api.getGroupLeaderboard(group.summary.id, metric, period)}
+          />
+        </div>
+      )}
       {tab === "members" && <GroupMembers group={group} />}
       {tab === "games" && <GroupGames group={group} />}
       {tab === "settings" && <GroupSettings group={group} />}

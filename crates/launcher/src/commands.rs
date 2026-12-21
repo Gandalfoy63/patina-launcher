@@ -2018,3 +2018,34 @@ pub async fn answer_group_event(
         .answer_event(event_id, rsvp)
         .await
 }
+
+#[tauri::command]
+pub async fn get_group_leaderboard(
+    state: State<'_, AppState>,
+    group_id: i64,
+    metric: patina_core::progress::LeaderboardMetric,
+    period: patina_core::progress::LeaderboardPeriod,
+) -> CommandResult<patina_core::progress::Leaderboard> {
+    crate::depot::client(&state)
+        .await?
+        .group_leaderboard(group_id, metric, period)
+        .await
+}
+
+/// One library game's board across the Depot.
+#[tauri::command]
+pub async fn get_game_leaderboard(
+    state: State<'_, AppState>,
+    game_id: String,
+    metric: patina_core::progress::LeaderboardMetric,
+    period: patina_core::progress::LeaderboardPeriod,
+) -> CommandResult<patina_core::progress::Leaderboard> {
+    let game_key = sqlx::query_scalar!("SELECT merge_key FROM games WHERE id = ?", game_id)
+        .fetch_optional(&state.pool)
+        .await?
+        .ok_or_else(|| CommandError::not_found("game"))?;
+    crate::depot::client(&state)
+        .await?
+        .game_leaderboard(&game_key, metric, period)
+        .await
+}

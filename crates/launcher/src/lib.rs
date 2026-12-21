@@ -36,6 +36,7 @@ pub mod netplay;
 pub mod notifications;
 pub mod platform_folders;
 pub mod profiles;
+pub mod progress;
 pub mod protondb;
 pub mod reorganize;
 pub mod runners;
@@ -274,6 +275,8 @@ pub fn run() -> anyhow::Result<()> {
             commands::update_group_event,
             commands::delete_group_event,
             commands::answer_group_event,
+            commands::get_group_leaderboard,
+            commands::get_game_leaderboard,
             commands::export_backup,
             commands::import_backup,
             commands::get_screenshots,
@@ -368,6 +371,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
     tauri::async_runtime::spawn(social::run(app.clone()));
     tauri::async_runtime::spawn(self_update::run(app.clone()));
     tauri::async_runtime::spawn(screenshots::run(app.clone()));
+    tauri::async_runtime::spawn(progress::run(app.clone()));
     tauri::async_runtime::spawn(forward_notifications(app.clone()));
 
     let handle = app.clone();
