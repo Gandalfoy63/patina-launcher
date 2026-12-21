@@ -294,6 +294,35 @@ pub async fn depot_requests(
     crate::depot::client(&state).await?.requests().await
 }
 
+/// The library game a Depot game became, and whether it is installed, so a
+/// ready request opens it in place of offering Install again.
+#[derive(Debug, Clone, serde::Serialize, ts_rs::TS)]
+#[ts(export)]
+pub struct DepotGameInLibrary {
+    pub game_id: String,
+    pub is_installed: bool,
+}
+
+#[tauri::command]
+pub async fn depot_game_in_library(
+    state: State<'_, AppState>,
+    depot_game_id: String,
+) -> CommandResult<Option<DepotGameInLibrary>> {
+    let store = patina_core::game::Store::Depot.id();
+    let row = sqlx::query!(
+        r#"SELECT game_id, is_installed AS "is_installed: bool" FROM game_sources
+           WHERE store = ? AND external_id = ? ORDER BY is_installed DESC LIMIT 1"#,
+        store,
+        depot_game_id
+    )
+    .fetch_optional(&state.pool)
+    .await?;
+    Ok(row.map(|row| DepotGameInLibrary {
+        game_id: row.game_id,
+        is_installed: row.is_installed,
+    }))
+}
+
 #[tauri::command]
 pub async fn create_depot_request(
     state: State<'_, AppState>,

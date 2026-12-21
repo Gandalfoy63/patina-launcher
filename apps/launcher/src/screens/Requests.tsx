@@ -1,8 +1,19 @@
 import type { DepotRequest } from "@patina/bindings/DepotRequest";
 import type { RequestStatus } from "@patina/bindings/RequestStatus";
 import { Badge, Button, buttonClasses, cx, EmptyState, Skeleton } from "@patina/ui";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, Circle, CircleCheck, CircleX, Download, Inbox, Server, Undo2 } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Check,
+  Circle,
+  CircleCheck,
+  CircleX,
+  Download,
+  Gamepad2,
+  Inbox,
+  Server,
+  Undo2,
+} from "lucide-react";
+import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { PlatformIcon } from "../components/BrandIcon";
 import { describeError, QueryError } from "../components/ErrorMessage";
@@ -30,6 +41,17 @@ export function Requests() {
   const { t } = useI18n();
   const depot = useDepotStatus();
   const requests = useDepotRequests(depot.data?.is_linked === true);
+  const pageRef = useRef<HTMLDivElement>(null);
+  // A withdrawn request leaves the list with its button: keep keyboard and
+  // controller focus in the page.
+  useEffect(() => {
+    if (!requests.data) return;
+    const isFocusLost = !document.activeElement || document.activeElement === document.body;
+    if (!isFocusLost) return;
+    pageRef.current
+      ?.querySelector<HTMLElement>("[data-request-id] :is(button, a):not([disabled])")
+      ?.focus();
+  }, [requests.data]);
 
   if (depot.isSuccess && !depot.data.is_linked) {
     return (
@@ -56,7 +78,7 @@ export function Requests() {
   const closed = requests.data?.filter((request) => !isOpen(request.status)) ?? [];
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-8 p-8">
+    <div ref={pageRef} className="mx-auto flex max-w-5xl flex-col gap-8 p-8">
       <div className="flex flex-col gap-1">
         <h1 className="font-semibold text-fg text-xl">{t("requests-title")}</h1>
         <p className="text-fg-muted">{t("requests-help")}</p>
@@ -250,10 +272,15 @@ function Timeline({ request }: { request: DepotRequest }) {
   );
 }
 
+/** Install a ready game, or open it once it is installed. */
 function InstallButton({ depotGameId }: { depotGameId: string }) {
   const { t } = useI18n();
   const client = useQueryClient();
   const downloads = useDownloads();
+  const inLibrary = useQuery({
+    queryKey: ["depot-game-in-library", depotGameId],
+    queryFn: () => api.depotGameInLibrary(depotGameId),
+  });
   const install = useMutation({
     mutationFn: () => api.startDownload(depotGameId),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.downloads }),
@@ -261,6 +288,20 @@ function InstallButton({ depotGameId }: { depotGameId: string }) {
   const active = downloads.data?.find(
     (item) => item.depot_game_id === depotGameId && ACTIVE_DOWNLOAD.has(item.status),
   );
+  if (inLibrary.data?.is_installed) {
+    return (
+      <Link
+        to={`/game/${inLibrary.data.game_id}`}
+        className={cx(
+          buttonClasses("secondary", "md"),
+          "outline-none focus-visible:ring-2 focus-visible:ring-focus",
+        )}
+      >
+        <Gamepad2 aria-hidden size={16} />
+        {t("action-open-game")}
+      </Link>
+    );
+  }
   if (active) {
     return (
       <Link

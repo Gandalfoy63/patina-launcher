@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT game_id, is_installed AS \"is_installed: bool\" FROM game_sources\n           WHERE store = ? AND external_id = ? ORDER BY is_installed DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "game_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "game_id"
+          }
+        }
+      },
+      {
+        "name": "is_installed: bool",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "is_installed"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "7797d591da72c233bf05c4b57a9b87f115f9bdcdaa39a358c3522823ad227798"
+}

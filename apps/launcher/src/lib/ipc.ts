@@ -5,6 +5,7 @@ import type { CommandError } from "@patina/bindings/CommandError";
 import type { Completion } from "@patina/bindings/Completion";
 import type { CreateRequest } from "@patina/bindings/CreateRequest";
 import type { DatFile } from "@patina/bindings/DatFile";
+import type { DepotGameInLibrary } from "@patina/bindings/DepotGameInLibrary";
 import type { DepotRequest } from "@patina/bindings/DepotRequest";
 import type { DepotStatus } from "@patina/bindings/DepotStatus";
 import type { DepotSystemFiles } from "@patina/bindings/DepotSystemFiles";
@@ -161,6 +162,8 @@ export const api = {
     call<DownloadItem>("start_download", { depotGameId, libraryFolderId: null, isBackground }),
   updateGame: (gameId: string) => call<DownloadItem>("update_game", { gameId }),
   depotRequests: () => call<DepotRequest[]>("depot_requests"),
+  depotGameInLibrary: (depotGameId: string) =>
+    call<DepotGameInLibrary | null>("depot_game_in_library", { depotGameId }),
   createDepotRequest: (request: CreateRequest) =>
     call<DepotRequest>("create_depot_request", { request }),
   depotOpenRequest: (catalogKey: string) =>

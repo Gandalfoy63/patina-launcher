@@ -104,6 +104,7 @@ pub fn run() -> anyhow::Result<()> {
             commands::start_download,
             commands::update_game,
             commands::depot_requests,
+            commands::depot_game_in_library,
             commands::create_depot_request,
             commands::depot_open_request,
             commands::withdraw_depot_request,

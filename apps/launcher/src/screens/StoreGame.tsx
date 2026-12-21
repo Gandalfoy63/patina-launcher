@@ -289,9 +289,7 @@ function RequestButton({ item }: { item: DiscoverItem }) {
         )}
       >
         <Inbox aria-hidden size={20} />
-        {followed.status === "ready"
-          ? t("request-status-ready")
-          : t("store-requested", { status: t(`request-status-${followed.status}`) })}
+        {t(`request-status-${followed.status}`)}
       </Link>
     );
   }
