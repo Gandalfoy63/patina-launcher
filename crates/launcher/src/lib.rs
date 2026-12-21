@@ -5,7 +5,9 @@ pub mod commands;
 pub mod content;
 pub mod controller;
 pub mod db;
+pub mod depot;
 pub mod discover;
+pub mod downloads;
 pub mod emulators;
 pub mod error;
 pub mod http;
@@ -34,7 +36,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, RwLock};
 use std::time::Duration;
 
-use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tracing_subscriber::EnvFilter;
 
@@ -90,6 +92,19 @@ pub fn run() -> anyhow::Result<()> {
             commands::remove_library_folder,
             commands::list_platform_folder_presets,
             commands::create_platform_folders,
+            commands::depot_status,
+            commands::link_depot,
+            commands::unlink_depot,
+            commands::sync_depot,
+            commands::list_downloads,
+            commands::start_download,
+            commands::pause_download,
+            commands::resume_download,
+            commands::cancel_download,
+            commands::move_download,
+            commands::clear_downloads,
+            commands::report_utc_offset,
+            commands::take_pending_depot_link,
             commands::launch_game,
             commands::stop_game,
             commands::save_launch_options,
@@ -167,6 +182,8 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
         background_lock: tokio::sync::Mutex::new(()),
         pin_attempts: Mutex::new(profiles::PinAttempts::default()),
         catalog_lock: tokio::sync::Mutex::new(()),
+        downloads: downloads::DownloadControl::default(),
+        pending_depot_link: Mutex::new(None),
     });
 
     if std::env::args().any(|argument| argument == MINIMIZED_FLAG)
@@ -180,6 +197,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
     }
     register_deep_links(app);
     controller::start_quit_combo_watcher(app.clone());
+    tauri::async_runtime::spawn(downloads::run_worker(app.clone()));
 
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -250,7 +268,23 @@ fn register_deep_links(app: &AppHandle) {
     }
 }
 
+/// Sent to the UI, which asks before linking: a link from a web page must
+/// never link a Depot silently.
+pub const DEPOT_LINK_EVENT: &str = "depot-link";
+
 fn open_launch_link(app: &AppHandle, url: &str) {
+    if url.starts_with("patina://depot/link?") {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+        *app.state::<AppState>()
+            .pending_depot_link
+            .lock()
+            .expect("link lock is never poisoned") = Some(url.to_owned());
+        let _ = app.emit(DEPOT_LINK_EVENT, url.to_owned());
+        return;
+    }
     let Some(game_id) = shortcuts::game_id_from_url(url) else {
         return;
     };

@@ -31,6 +31,12 @@ pub enum ErrorCode {
     /// Too many wrong PINs; try again shortly.
     TooManyAttempts,
     Network,
+    /// No Depot is linked to this profile.
+    NotLinked,
+    /// The Depot refused the address or asked to slow down.
+    DepotRefused,
+    /// Not enough free space in the library folder.
+    DiskFull,
     ChecksumMismatch,
     Storage,
     Internal,

@@ -1,0 +1,1275 @@
+//! Games downloaded from the linked Depot: a queue, one transfer at a time,
+//! resumable files checked against their BLAKE3, then installed into a
+//! library folder in the `<platform>/<format>/<game>/` layout.
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use futures_util::StreamExt;
+use patina_core::api::{DepotGameDetail, DepotGameFile};
+use patina_core::game::Store;
+use patina_core::manifest::{
+    CURRENT_SCHEMA_VERSION, GameManifest, MANIFEST_DIR, MANIFEST_FILE, is_contained_relative_path,
+};
+use serde::Serialize;
+use sqlx::SqlitePool;
+use tauri::{AppHandle, Emitter, Manager};
+use tokio::io::{AsyncSeekExt, AsyncWriteExt};
+use tokio::sync::Notify;
+use ts_rs::TS;
+
+use crate::db::now_seconds;
+use crate::depot::{self, DepotClient};
+use crate::error::{CommandError, CommandResult, ErrorCode};
+use crate::settings::MINUTES_PER_DAY;
+use crate::state::AppState;
+
+pub const PROGRESS_EVENT: &str = "download-progress";
+pub const CHANGED_EVENT: &str = "downloads-changed";
+/// Staging folder inside each library folder; same disk, so finishing is a rename.
+const STAGING_DIR: &str = ".patina-downloads";
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(500);
+/// The worker looks at the queue at least this often, for the schedule.
+const IDLE_CHECK: Duration = Duration::from_secs(30);
+/// A file whose checksum is wrong is downloaded once more before failing.
+const CHECKSUM_RETRIES: u32 = 1;
+/// Free space kept on top of the download, so the disk never fills up.
+const FREE_SPACE_MARGIN: u64 = 512 * 1024 * 1024;
+const SECONDS_PER_MINUTE: i64 = 60;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum DownloadStatus {
+    Queued,
+    Downloading,
+    Paused,
+    Verifying,
+    Installing,
+    Completed,
+    Failed,
+    Cancelled,
+}
+
+impl DownloadStatus {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Queued => "queued",
+            Self::Downloading => "downloading",
+            Self::Paused => "paused",
+            Self::Verifying => "verifying",
+            Self::Installing => "installing",
+            Self::Completed => "completed",
+            Self::Failed => "failed",
+            Self::Cancelled => "cancelled",
+        }
+    }
+
+    fn parse(text: &str) -> Self {
+        match text {
+            "downloading" => Self::Downloading,
+            "paused" => Self::Paused,
+            "verifying" => Self::Verifying,
+            "installing" => Self::Installing,
+            "completed" => Self::Completed,
+            "failed" => Self::Failed,
+            "cancelled" => Self::Cancelled,
+            _ => Self::Queued,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct DownloadItem {
+    #[ts(type = "number")]
+    pub id: i64,
+    pub depot_game_id: String,
+    pub title: String,
+    pub platform: String,
+    pub status: DownloadStatus,
+    pub is_background: bool,
+    pub target_folder: String,
+    #[ts(type = "number")]
+    pub total_bytes: i64,
+    #[ts(type = "number")]
+    pub downloaded_bytes: i64,
+    pub error: Option<String>,
+    #[ts(type = "number")]
+    pub created_at: i64,
+    #[ts(type = "number | null")]
+    pub finished_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct DownloadProgress {
+    #[ts(type = "number")]
+    pub id: i64,
+    #[ts(type = "number")]
+    pub downloaded_bytes: i64,
+    #[ts(type = "number")]
+    pub total_bytes: i64,
+    #[ts(type = "number")]
+    pub bytes_per_second: i64,
+    pub status: DownloadStatus,
+}
+
+/// Shared with commands: wakes the worker and stops the running download.
+#[derive(Debug, Default)]
+pub struct DownloadControl {
+    pub wake: Notify,
+    active: Mutex<Option<(i64, Arc<AtomicBool>)>>,
+    /// Minutes east of UTC, reported by the UI, for the download window.
+    pub utc_offset_minutes: AtomicI32,
+}
+
+impl DownloadControl {
+    /// Asks the running download to stop after its current chunk.
+    fn interrupt(&self, download_id: i64) -> bool {
+        let active = self.active.lock().expect("download lock is never poisoned");
+        match active.as_ref() {
+            Some((id, stop)) if *id == download_id => {
+                stop.store(true, Ordering::SeqCst);
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
+/// Depot file paths come from a server: they must stay inside the game
+/// folder and never touch the `.patina` folder Patina writes itself.
+pub fn is_safe_file_path(path: &str) -> bool {
+    let normalized = path.replace('\\', "/");
+    let first = normalized
+        .split('/')
+        .find(|part| !part.is_empty() && *part != ".");
+    is_contained_relative_path(path)
+        && !normalized.split('/').any(|part| part == "..")
+        && first.is_some_and(|first| !first.eq_ignore_ascii_case(MANIFEST_DIR))
+}
+
+/// Blocking: BLAKE3 of a whole file.
+pub fn blake3_file(path: &Path) -> std::io::Result<String> {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update_reader(std::fs::File::open(path)?)?;
+    Ok(hasher.finalize().to_hex().to_string())
+}
+
+/// What to do with a file already in the staging folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Resume {
+    /// Complete: only its checksum is left to check.
+    Verify,
+    /// Continue from this byte.
+    From(u64),
+}
+
+pub fn resume_point(existing: Option<u64>, expected: u64) -> Resume {
+    match existing {
+        Some(size) if size == expected => Resume::Verify,
+        Some(size) if size < expected => Resume::From(size),
+        // Larger than expected, or absent: start over.
+        _ => Resume::From(0),
+    }
+}
+
+fn row_to_item(row: DownloadRow) -> DownloadItem {
+    DownloadItem {
+        id: row.id,
+        depot_game_id: row.depot_game_id,
+        title: row.title,
+        platform: row.platform,
+        status: DownloadStatus::parse(&row.status),
+        is_background: row.is_background,
+        target_folder: row.target_folder,
+        total_bytes: row.total_bytes,
+        downloaded_bytes: row.downloaded_bytes,
+        error: row.error,
+        created_at: row.created_at,
+        finished_at: row.finished_at,
+    }
+}
+
+struct DownloadRow {
+    id: i64,
+    depot_game_id: String,
+    title: String,
+    platform: String,
+    status: String,
+    is_background: bool,
+    target_folder: String,
+    total_bytes: i64,
+    downloaded_bytes: i64,
+    error: Option<String>,
+    created_at: i64,
+    finished_at: Option<i64>,
+}
+
+pub async fn list(pool: &SqlitePool, profile_id: &str) -> CommandResult<Vec<DownloadItem>> {
+    let rows = sqlx::query_as!(
+        DownloadRow,
+        r#"SELECT id AS "id!", depot_game_id, title, platform, status, is_background AS "is_background: bool",
+                  target_folder, total_bytes, downloaded_bytes, error, created_at, finished_at
+           FROM downloads WHERE profile_id = ?
+           ORDER BY status IN ('completed', 'failed', 'cancelled'), position, finished_at DESC"#,
+        profile_id
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(row_to_item).collect())
+}
+
+fn set_status_sql(status: DownloadStatus) -> &'static str {
+    status.as_str()
+}
+
+async fn set_status(
+    pool: &SqlitePool,
+    download_id: i64,
+    status: DownloadStatus,
+    error: Option<&str>,
+) -> CommandResult<()> {
+    let text = set_status_sql(status);
+    let is_finished = matches!(
+        status,
+        DownloadStatus::Completed | DownloadStatus::Failed | DownloadStatus::Cancelled
+    );
+    let finished_at = is_finished.then(now_seconds);
+    sqlx::query!(
+        "UPDATE downloads SET status = ?, error = ?, finished_at = ? WHERE id = ?",
+        text,
+        error,
+        finished_at,
+        download_id
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Free bytes on the disk holding `path`, when known.
+fn free_bytes(path: &Path) -> Option<u64> {
+    let disks = sysinfo::Disks::new_with_refreshed_list().ok()?;
+    disks
+        .iter()
+        .filter(|disk| path.starts_with(disk.mount_point()))
+        .max_by_key(|disk| disk.mount_point().as_os_str().len())
+        .map(sysinfo::Disk::available_space)
+}
+
+/// Adds a Depot game to the queue. Downloads the user starts begin at once;
+/// background ones wait for the download window.
+pub async fn enqueue(
+    state: &AppState,
+    depot_game_id: &str,
+    library_folder_id: Option<i64>,
+    is_background: bool,
+) -> CommandResult<DownloadItem> {
+    let profile_id = state.profile_id();
+    let active = sqlx::query_scalar!(
+        r#"SELECT id AS "id!" FROM downloads
+           WHERE profile_id = ? AND depot_game_id = ?
+             AND status IN ('queued', 'downloading', 'paused', 'verifying', 'installing')"#,
+        profile_id,
+        depot_game_id
+    )
+    .fetch_optional(&state.pool)
+    .await?;
+    if let Some(existing) = active {
+        // A double click on Install never queues twice.
+        return item(&state.pool, existing).await;
+    }
+
+    let client = depot::client(state).await?;
+    let detail = client.game(depot_game_id).await?;
+    if let Some(unsafe_file) = detail
+        .files
+        .iter()
+        .find(|file| !is_safe_file_path(&file.path))
+    {
+        tracing::warn!(path = %unsafe_file.path, "the Depot listed an unsafe file path");
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "the Depot listed an unsafe file",
+        ));
+    }
+    let library_folder = pick_library_folder(&state.pool, library_folder_id).await?;
+    let total: u64 = detail
+        .files
+        .iter()
+        .map(|file| u64::try_from(file.size_bytes).unwrap_or(0))
+        .sum();
+    let folder = library_folder.clone();
+    let free = tokio::task::spawn_blocking(move || free_bytes(&folder)).await?;
+    if free.is_some_and(|free| free < total.saturating_add(FREE_SPACE_MARGIN)) {
+        return Err(CommandError::new(
+            ErrorCode::DiskFull,
+            "not enough free space",
+        ));
+    }
+    let target = patina_importers::library_folder::game_folder(
+        &library_folder,
+        detail.game.platform,
+        &detail.game.format,
+        &crate::reorganize::folder_name(&detail.game.title),
+    );
+    if target.join(MANIFEST_DIR).join(MANIFEST_FILE).exists() {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "this game is already installed there",
+        ));
+    }
+
+    let detail_json = serde_json::to_string(&detail).expect("details serialize");
+    let platform = detail.game.platform.info().folder;
+    let library_text = library_folder.display().to_string();
+    let target_text = target.display().to_string();
+    let total = i64::try_from(total).unwrap_or(i64::MAX);
+    let now = now_seconds();
+    let inserted = sqlx::query!(
+        "INSERT INTO downloads (profile_id, depot_game_id, title, platform, status, is_background, position,
+             library_folder, target_folder, total_bytes, detail, created_at)
+         VALUES (?, ?, ?, ?, 'queued', ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM downloads), ?, ?, ?, ?, ?)",
+        profile_id,
+        depot_game_id,
+        detail.game.title,
+        platform,
+        is_background,
+        library_text,
+        target_text,
+        total,
+        detail_json,
+        now
+    )
+    .execute(&state.pool)
+    .await?;
+    state.downloads.wake.notify_one();
+    item(&state.pool, inserted.last_insert_rowid()).await
+}
+
+async fn item(pool: &SqlitePool, download_id: i64) -> CommandResult<DownloadItem> {
+    let row = sqlx::query_as!(
+        DownloadRow,
+        r#"SELECT id AS "id!", depot_game_id, title, platform, status, is_background AS "is_background: bool",
+                  target_folder, total_bytes, downloaded_bytes, error, created_at, finished_at
+           FROM downloads WHERE id = ?"#,
+        download_id
+    )
+    .fetch_optional(pool)
+    .await?
+    .ok_or_else(|| CommandError::not_found("download"))?;
+    Ok(row_to_item(row))
+}
+
+/// The chosen library folder, or the one with the most free space.
+async fn pick_library_folder(pool: &SqlitePool, folder_id: Option<i64>) -> CommandResult<PathBuf> {
+    let folders = sqlx::query!(r#"SELECT id AS "id!", path FROM library_folders ORDER BY id"#)
+        .fetch_all(pool)
+        .await?;
+    if let Some(folder_id) = folder_id {
+        return folders
+            .into_iter()
+            .find(|folder| folder.id == folder_id)
+            .map(|folder| PathBuf::from(folder.path))
+            .filter(|path| path.is_dir())
+            .ok_or_else(|| CommandError::not_found("library folder"));
+    }
+    let paths: Vec<PathBuf> = folders
+        .into_iter()
+        .map(|folder| PathBuf::from(folder.path))
+        .filter(|path| path.is_dir())
+        .collect();
+    tokio::task::spawn_blocking(move || {
+        paths
+            .into_iter()
+            .max_by_key(|path| free_bytes(path).unwrap_or(0))
+    })
+    .await?
+    .ok_or_else(|| CommandError::new(ErrorCode::NotFound, "add a library folder first"))
+}
+
+pub async fn pause(state: &AppState, download_id: i64) -> CommandResult<()> {
+    let profile_id = state.profile_id();
+    sqlx::query!(
+        "UPDATE downloads SET status = 'paused' WHERE id = ? AND profile_id = ? AND status IN ('queued', 'downloading')",
+        download_id,
+        profile_id
+    )
+    .execute(&state.pool)
+    .await?;
+    state.downloads.interrupt(download_id);
+    Ok(())
+}
+
+pub async fn resume(state: &AppState, download_id: i64) -> CommandResult<()> {
+    let profile_id = state.profile_id();
+    sqlx::query!(
+        "UPDATE downloads SET status = 'queued', error = NULL, finished_at = NULL
+         WHERE id = ? AND profile_id = ? AND status IN ('paused', 'failed')",
+        download_id,
+        profile_id
+    )
+    .execute(&state.pool)
+    .await?;
+    state.downloads.wake.notify_one();
+    Ok(())
+}
+
+pub async fn cancel(state: &AppState, download_id: i64) -> CommandResult<()> {
+    let profile_id = state.profile_id();
+    let row = sqlx::query!(
+        "SELECT library_folder FROM downloads WHERE id = ? AND profile_id = ?
+           AND status IN ('queued', 'downloading', 'paused', 'failed')",
+        download_id,
+        profile_id
+    )
+    .fetch_optional(&state.pool)
+    .await?
+    .ok_or_else(|| CommandError::not_found("download"))?;
+    set_status(&state.pool, download_id, DownloadStatus::Cancelled, None).await?;
+    if !state.downloads.interrupt(download_id) {
+        remove_staging(&PathBuf::from(row.library_folder), download_id).await;
+    }
+    Ok(())
+}
+
+/// Moves a queued download one place earlier or later.
+pub async fn move_in_queue(
+    state: &AppState,
+    download_id: i64,
+    is_earlier: bool,
+) -> CommandResult<()> {
+    let profile_id = state.profile_id();
+    let mut transaction = state.pool.begin().await?;
+    let current = sqlx::query_scalar!(
+        "SELECT position FROM downloads WHERE id = ? AND profile_id = ? AND status IN ('queued', 'paused')",
+        download_id,
+        profile_id
+    )
+    .fetch_optional(&mut *transaction)
+    .await?
+    .ok_or_else(|| CommandError::not_found("download"))?;
+    let neighbour = if is_earlier {
+        sqlx::query!(
+            r#"SELECT id AS "id!", position FROM downloads
+               WHERE profile_id = ? AND status IN ('queued', 'paused') AND position < ?
+               ORDER BY position DESC LIMIT 1"#,
+            profile_id,
+            current
+        )
+        .fetch_optional(&mut *transaction)
+        .await?
+        .map(|row| (row.id, row.position))
+    } else {
+        sqlx::query!(
+            r#"SELECT id AS "id!", position FROM downloads
+               WHERE profile_id = ? AND status IN ('queued', 'paused') AND position > ?
+               ORDER BY position LIMIT 1"#,
+            profile_id,
+            current
+        )
+        .fetch_optional(&mut *transaction)
+        .await?
+        .map(|row| (row.id, row.position))
+    };
+    if let Some((neighbour_id, neighbour_position)) = neighbour {
+        sqlx::query!(
+            "UPDATE downloads SET position = ? WHERE id = ?",
+            neighbour_position,
+            download_id
+        )
+        .execute(&mut *transaction)
+        .await?;
+        sqlx::query!(
+            "UPDATE downloads SET position = ? WHERE id = ?",
+            current,
+            neighbour_id
+        )
+        .execute(&mut *transaction)
+        .await?;
+    }
+    transaction.commit().await?;
+    Ok(())
+}
+
+/// Removes finished, failed and cancelled downloads from the list.
+pub async fn clear_finished(state: &AppState) -> CommandResult<()> {
+    let profile_id = state.profile_id();
+    sqlx::query!(
+        "DELETE FROM downloads WHERE profile_id = ? AND status IN ('completed', 'cancelled')",
+        profile_id
+    )
+    .execute(&state.pool)
+    .await?;
+    Ok(())
+}
+
+fn staging_dir(library_folder: &Path, download_id: i64) -> PathBuf {
+    library_folder
+        .join(STAGING_DIR)
+        .join(download_id.to_string())
+}
+
+async fn remove_staging(library_folder: &Path, download_id: i64) {
+    let staging = staging_dir(library_folder, download_id);
+    if let Err(error) = tokio::fs::remove_dir_all(&staging).await
+        && error.kind() != std::io::ErrorKind::NotFound
+    {
+        tracing::warn!(%error, "could not remove a download's staging folder");
+    }
+    let _ = tokio::fs::remove_dir(library_folder.join(STAGING_DIR)).await;
+}
+
+/// Local minute of the day, from the offset the UI reported.
+fn local_minute(control: &DownloadControl) -> u32 {
+    let offset = i64::from(control.utc_offset_minutes.load(Ordering::Relaxed)) * SECONDS_PER_MINUTE;
+    let minute = (now_seconds() + offset)
+        .rem_euclid(i64::from(MINUTES_PER_DAY) * SECONDS_PER_MINUTE)
+        / SECONDS_PER_MINUTE;
+    u32::try_from(minute).unwrap_or(0)
+}
+
+/// Downloads in progress when Patina closed continue from where they were.
+pub async fn recover(pool: &SqlitePool) -> CommandResult<()> {
+    sqlx::query!(
+        "UPDATE downloads SET status = 'queued' WHERE status IN ('downloading', 'verifying', 'installing')"
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+struct Job {
+    id: i64,
+    profile_id: String,
+    library_folder: PathBuf,
+    target_folder: PathBuf,
+    detail: DepotGameDetail,
+    total_bytes: i64,
+}
+
+/// The next download allowed to run now, if any.
+async fn next_job(state: &AppState) -> CommandResult<Option<Job>> {
+    let settings = crate::db::load_settings(&state.pool).await?;
+    let is_playing = !state
+        .running
+        .lock()
+        .expect("running lock is never poisoned")
+        .is_empty();
+    let is_background_allowed = settings.is_in_download_window(local_minute(&state.downloads))
+        && !(settings.pause_downloads_while_playing && is_playing);
+    let rows = sqlx::query!(
+        r#"SELECT id AS "id!", profile_id, is_background AS "is_background: bool", library_folder,
+                  target_folder, detail, total_bytes
+           FROM downloads WHERE status = 'queued' ORDER BY is_background, position"#
+    )
+    .fetch_all(&state.pool)
+    .await?;
+    for row in rows {
+        if row.is_background && !is_background_allowed {
+            continue;
+        }
+        let Ok(detail) = serde_json::from_str::<DepotGameDetail>(&row.detail) else {
+            set_status(
+                &state.pool,
+                row.id,
+                DownloadStatus::Failed,
+                Some("damaged download record"),
+            )
+            .await?;
+            continue;
+        };
+        return Ok(Some(Job {
+            id: row.id,
+            profile_id: row.profile_id,
+            library_folder: PathBuf::from(row.library_folder),
+            target_folder: PathBuf::from(row.target_folder),
+            detail,
+            total_bytes: row.total_bytes,
+        }));
+    }
+    Ok(None)
+}
+
+/// Runs for the life of the app: one download at a time.
+pub async fn run_worker(app: AppHandle) {
+    let state = app.state::<AppState>();
+    if let Err(error) = recover(&state.pool).await {
+        tracing::error!(?error, "could not recover downloads");
+    }
+    loop {
+        let job = match next_job(&state).await {
+            Ok(job) => job,
+            Err(error) => {
+                tracing::error!(?error, "could not read the download queue");
+                None
+            }
+        };
+        let Some(job) = job else {
+            let _ = tokio::time::timeout(IDLE_CHECK, state.downloads.wake.notified()).await;
+            continue;
+        };
+        let stop = Arc::new(AtomicBool::new(false));
+        *state
+            .downloads
+            .active
+            .lock()
+            .expect("download lock is never poisoned") = Some((job.id, stop.clone()));
+        let job_id = job.id;
+        let result = run_job(&app, &state, job, &stop).await;
+        *state
+            .downloads
+            .active
+            .lock()
+            .expect("download lock is never poisoned") = None;
+        if let Err(error) = result {
+            tracing::warn!(?error, "download failed");
+            let message = error.detail.clone();
+            let _ = set_status(&state.pool, job_id, DownloadStatus::Failed, Some(&message)).await;
+        }
+        let _ = app.emit(CHANGED_EVENT, ());
+    }
+}
+
+/// Receives progress; the app sends it to the UI as an event.
+type ProgressSink<'a> = &'a (dyn Fn(DownloadProgress) + Send + Sync);
+
+struct Transfer<'a> {
+    on_progress: ProgressSink<'a>,
+    pool: &'a SqlitePool,
+    stop: &'a AtomicBool,
+    download_id: i64,
+    total_bytes: i64,
+    done_before: u64,
+    speed_limit: u32,
+    window_start: Instant,
+    window_bytes: u64,
+    last_report: Instant,
+}
+
+impl Transfer<'_> {
+    async fn report(&mut self, received_in_file: u64, status: DownloadStatus, force: bool) {
+        let elapsed = self.last_report.elapsed();
+        if !force && elapsed < PROGRESS_INTERVAL {
+            return;
+        }
+        let downloaded = i64::try_from(self.done_before + received_in_file).unwrap_or(i64::MAX);
+        let since = self.window_start.elapsed().as_secs_f64().max(0.001);
+        // The precision lost converting a byte count to f64 is irrelevant for a speed.
+        #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+        let bytes_per_second = (self.window_bytes as f64 / since) as i64;
+        (self.on_progress)(DownloadProgress {
+            id: self.download_id,
+            downloaded_bytes: downloaded,
+            total_bytes: self.total_bytes,
+            bytes_per_second,
+            status,
+        });
+        // Only progress shown after a restart: a failed write is not fatal.
+        if let Err(error) = sqlx::query!(
+            "UPDATE downloads SET downloaded_bytes = ? WHERE id = ?",
+            downloaded,
+            self.download_id
+        )
+        .execute(self.pool)
+        .await
+        {
+            tracing::warn!(%error, "could not save download progress");
+        }
+        self.last_report = Instant::now();
+        if self.window_start.elapsed() > Duration::from_secs(5) {
+            self.window_start = Instant::now();
+            self.window_bytes = 0;
+        }
+    }
+
+    /// Sleeps as needed to keep under the speed limit.
+    async fn throttle(&mut self) {
+        if self.speed_limit == 0 {
+            return;
+        }
+        let allowed_per_second = f64::from(self.speed_limit) * 1024.0;
+        #[allow(clippy::cast_precision_loss)]
+        let should_take = self.window_bytes as f64 / allowed_per_second;
+        let elapsed = self.window_start.elapsed().as_secs_f64();
+        if should_take > elapsed {
+            tokio::time::sleep(Duration::from_secs_f64(should_take - elapsed)).await;
+        }
+    }
+}
+
+enum FileOutcome {
+    Done,
+    Stopped,
+}
+
+async fn download_file(
+    client: &DepotClient,
+    transfer: &mut Transfer<'_>,
+    game_id: &str,
+    file: &DepotGameFile,
+    destination: &Path,
+) -> CommandResult<FileOutcome> {
+    let expected = u64::try_from(file.size_bytes).unwrap_or(0);
+    for attempt in 0..=CHECKSUM_RETRIES {
+        let existing = tokio::fs::metadata(destination)
+            .await
+            .ok()
+            .map(|meta| meta.len());
+        if let Resume::From(start) = resume_point(existing, expected) {
+            if let Some(parent) = destination.parent() {
+                tokio::fs::create_dir_all(parent).await?;
+            }
+            let response = client.file(game_id, &file.path, start).await?;
+            // A server that ignores the range sends the whole file again.
+            let is_partial = response.status() == reqwest::StatusCode::PARTIAL_CONTENT;
+            let start = if is_partial { start } else { 0 };
+            let mut output = tokio::fs::OpenOptions::new()
+                .create(true)
+                .write(true)
+                .truncate(false)
+                .open(destination)
+                .await?;
+            output.set_len(start).await?;
+            output.seek(std::io::SeekFrom::Start(start)).await?;
+            let mut received = start;
+            let mut stream = response.bytes_stream();
+            while let Some(chunk) = stream.next().await {
+                let chunk = chunk?;
+                received += chunk.len() as u64;
+                if received > expected {
+                    return Err(CommandError::new(
+                        ErrorCode::ChecksumMismatch,
+                        "the Depot sent more than the file size",
+                    ));
+                }
+                output.write_all(&chunk).await?;
+                transfer.window_bytes += chunk.len() as u64;
+                transfer
+                    .report(received, DownloadStatus::Downloading, false)
+                    .await;
+                transfer.throttle().await;
+                if transfer.stop.load(Ordering::SeqCst) {
+                    output.flush().await?;
+                    return Ok(FileOutcome::Stopped);
+                }
+            }
+            output.flush().await?;
+            drop(output);
+            if received != expected {
+                return Err(CommandError::new(
+                    ErrorCode::Network,
+                    "the download ended early",
+                ));
+            }
+        }
+        transfer
+            .report(expected, DownloadStatus::Verifying, true)
+            .await;
+        let path = destination.to_path_buf();
+        let actual = tokio::task::spawn_blocking(move || blake3_file(&path)).await??;
+        if actual == file.blake3.to_ascii_lowercase() {
+            return Ok(FileOutcome::Done);
+        }
+        tracing::warn!(path = %file.path, attempt, "checksum mismatch, downloading again");
+        tokio::fs::remove_file(destination).await?;
+    }
+    Err(CommandError::new(
+        ErrorCode::ChecksumMismatch,
+        format!("{} is damaged", file.path),
+    ))
+}
+
+async fn run_job(
+    app: &AppHandle,
+    state: &AppState,
+    job: Job,
+    stop: &AtomicBool,
+) -> CommandResult<()> {
+    set_status(&state.pool, job.id, DownloadStatus::Downloading, None).await?;
+    let _ = app.emit(CHANGED_EVENT, ());
+    let client = depot::client_for(&state.pool, &job.profile_id).await?;
+    let settings = crate::db::load_settings(&state.pool).await?;
+    let staging = staging_dir(&job.library_folder, job.id);
+    tokio::fs::create_dir_all(&staging).await?;
+
+    let emit_progress = |progress: DownloadProgress| {
+        let _ = app.emit(PROGRESS_EVENT, progress);
+    };
+    let mut transfer = Transfer {
+        on_progress: &emit_progress,
+        pool: &state.pool,
+        stop,
+        download_id: job.id,
+        total_bytes: job.total_bytes,
+        done_before: 0,
+        speed_limit: settings.download_speed_limit,
+        window_start: Instant::now(),
+        window_bytes: 0,
+        last_report: Instant::now(),
+    };
+    let mut seen = HashSet::new();
+    for file in &job.detail.files {
+        if !is_safe_file_path(&file.path) || !seen.insert(file.path.to_ascii_lowercase()) {
+            return Err(CommandError::new(
+                ErrorCode::InvalidInput,
+                "the Depot listed an unsafe file",
+            ));
+        }
+        let destination = staging.join(&file.path);
+        match download_file(
+            &client,
+            &mut transfer,
+            &job.detail.game.id,
+            file,
+            &destination,
+        )
+        .await?
+        {
+            FileOutcome::Done => {
+                transfer.done_before += u64::try_from(file.size_bytes).unwrap_or(0);
+            }
+            FileOutcome::Stopped => {
+                transfer.report(0, DownloadStatus::Paused, true).await;
+                // Paused or cancelled by a command, which already set the status.
+                let status =
+                    sqlx::query_scalar!("SELECT status FROM downloads WHERE id = ?", job.id)
+                        .fetch_one(&state.pool)
+                        .await?;
+                if status == DownloadStatus::Cancelled.as_str() {
+                    remove_staging(&job.library_folder, job.id).await;
+                }
+                return Ok(());
+            }
+        }
+    }
+
+    set_status(&state.pool, job.id, DownloadStatus::Installing, None).await?;
+    let _ = app.emit(CHANGED_EVENT, ());
+    let target = job.target_folder.clone();
+    let detail = job.detail.clone();
+    let staging_for_install = staging.clone();
+    tokio::task::spawn_blocking(move || install(&staging_for_install, &target, &detail)).await??;
+    remove_staging(&job.library_folder, job.id).await;
+    set_status(&state.pool, job.id, DownloadStatus::Completed, None).await?;
+    let final_bytes = job.total_bytes;
+    sqlx::query!(
+        "UPDATE downloads SET downloaded_bytes = ? WHERE id = ?",
+        final_bytes,
+        job.id
+    )
+    .execute(&state.pool)
+    .await?;
+    crate::import::import_all(app).await?;
+    tracing::info!(game = %job.detail.game.title, "download installed");
+    Ok(())
+}
+
+/// Blocking: writes `.patina/game.json` and moves the staged files into
+/// the game folder. Never overwrites an existing game.
+pub fn install(staging: &Path, target: &Path, detail: &DepotGameDetail) -> CommandResult<()> {
+    if target.exists() {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "the game folder already exists",
+        ));
+    }
+    let manifest = GameManifest {
+        schema_version: CURRENT_SCHEMA_VERSION,
+        id: detail.game.id.clone(),
+        title: detail.game.title.clone(),
+        platform: detail.game.platform,
+        format: detail.game.format.clone(),
+        store: Some(Store::Depot),
+        version: detail.game.version.clone(),
+        launch: detail.launch.clone(),
+        checksums: detail
+            .files
+            .iter()
+            .map(|file| (file.path.clone(), format!("blake3:{}", file.blake3)))
+            .collect(),
+        metadata: patina_core::game::GameMetadata::default(),
+        setup: detail.setup.clone(),
+    };
+    manifest
+        .validate()
+        .map_err(|error| CommandError::new(ErrorCode::InvalidInput, error.to_string()))?;
+    let metadata_dir = staging.join(MANIFEST_DIR);
+    std::fs::create_dir_all(&metadata_dir)?;
+    std::fs::write(metadata_dir.join(MANIFEST_FILE), manifest.to_json())?;
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::rename(staging, target)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use patina_core::api::DepotGame;
+    use patina_core::manifest::LaunchManifest;
+    use patina_core::platform::Platform;
+
+    use super::*;
+
+    #[test]
+    fn only_safe_file_paths_are_accepted() {
+        for safe in [
+            "game.exe",
+            "data/level1.pak",
+            "Engine/Binaries/Win64/x.exe",
+            "./a.bin",
+        ] {
+            assert!(is_safe_file_path(safe), "{safe}");
+        }
+        for unsafe_path in [
+            "../outside.exe",
+            "data/../../outside",
+            "/etc/passwd",
+            "C:/Windows/system32",
+            "..\\outside.exe",
+            ".patina/game.json",
+            ".PATINA/cover.jpg",
+            "",
+        ] {
+            assert!(!is_safe_file_path(unsafe_path), "{unsafe_path}");
+        }
+    }
+
+    #[test]
+    fn resumes_partial_files_and_restarts_odd_ones() {
+        assert_eq!(resume_point(None, 100), Resume::From(0));
+        assert_eq!(resume_point(Some(40), 100), Resume::From(40));
+        assert_eq!(resume_point(Some(100), 100), Resume::Verify);
+        assert_eq!(resume_point(Some(140), 100), Resume::From(0));
+        assert_eq!(resume_point(Some(0), 0), Resume::Verify);
+    }
+
+    fn detail() -> DepotGameDetail {
+        DepotGameDetail {
+            game: DepotGame {
+                id: "6f0b6f8e-3f0c-4f53-9d0e-2a7c3b1d9e10".to_owned(),
+                title: "Patina Quest".to_owned(),
+                platform: Platform::Pc,
+                format: "native".to_owned(),
+                version: Some("1.0".to_owned()),
+                size_bytes: 2,
+                file_count: 1,
+                has_setup: false,
+                updated_at: 0,
+            },
+            files: vec![DepotGameFile {
+                path: "quest.exe".to_owned(),
+                size_bytes: 2,
+                blake3: blake3::hash(b"MZ").to_hex().to_string(),
+            }],
+            launch: LaunchManifest {
+                executable: Some("quest.exe".to_owned()),
+                ..LaunchManifest::default()
+            },
+            setup: None,
+        }
+    }
+
+    #[test]
+    fn installs_with_a_manifest_the_library_reads() {
+        let library = tempfile::tempdir().unwrap();
+        let staging = library.path().join(STAGING_DIR).join("1");
+        std::fs::create_dir_all(&staging).unwrap();
+        std::fs::write(staging.join("quest.exe"), b"MZ").unwrap();
+        let target = library.path().join("pc/native/Patina Quest");
+
+        install(&staging, &target, &detail()).unwrap();
+        assert!(!staging.exists());
+        assert!(target.join("quest.exe").is_file());
+
+        use patina_importers::LibrarySource;
+        let games = patina_importers::library_folder::LibraryFolderSource::new(library.path())
+            .scan()
+            .unwrap();
+        assert_eq!(games.len(), 1);
+        assert_eq!(games[0].store, Store::Depot);
+        assert_eq!(games[0].external_id, detail().game.id);
+        assert!(games[0].is_installed);
+    }
+
+    #[test]
+    fn never_installs_over_an_existing_folder() {
+        let library = tempfile::tempdir().unwrap();
+        let staging = library.path().join("staging");
+        std::fs::create_dir_all(&staging).unwrap();
+        let target = library.path().join("pc/native/Patina Quest");
+        std::fs::create_dir_all(&target).unwrap();
+        std::fs::write(target.join("save.dat"), b"keep me").unwrap();
+        assert!(install(&staging, &target, &detail()).is_err());
+        assert_eq!(std::fs::read(target.join("save.dat")).unwrap(), b"keep me");
+    }
+
+    #[test]
+    fn checks_files_with_blake3() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("file.bin");
+        std::fs::write(&path, b"patina").unwrap();
+        assert_eq!(
+            blake3_file(&path).unwrap(),
+            blake3::hash(b"patina").to_hex().to_string()
+        );
+    }
+
+    /// A real HTTPS file server with a self-signed certificate, which can
+    /// ignore ranges or corrupt its first answers.
+    mod transfer {
+        use std::net::SocketAddr;
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+        use std::sync::{Arc, Mutex};
+        use std::time::Instant;
+
+        use axum::extract::State;
+        use axum::http::{HeaderMap, StatusCode, header};
+        use axum::response::{IntoResponse, Response};
+
+        use super::super::*;
+        use crate::depot::{DepotClient, sha256_hex};
+
+        const GAME_ID: &str = "6f0b6f8e-3f0c-4f53-9d0e-2a7c3b1d9e10";
+        const KEY: &str = "0b5f7b8e-9a4c-4b1e-8f3d-2c6a1e9d7f20";
+        const FILE_SIZE: usize = 300_000;
+
+        #[derive(Default)]
+        struct Behaviour {
+            corrupt_answers: AtomicUsize,
+            is_range_ignored: AtomicBool,
+            ranges: Mutex<Vec<Option<String>>>,
+        }
+
+        struct Server {
+            content: Vec<u8>,
+            behaviour: Behaviour,
+        }
+
+        async fn serve_file(State(server): State<Arc<Server>>, headers: HeaderMap) -> Response {
+            let is_authorized = headers
+                .get(header::AUTHORIZATION)
+                .is_some_and(|value| value.as_bytes() == format!("Bearer {KEY}").as_bytes());
+            if !is_authorized {
+                return StatusCode::UNAUTHORIZED.into_response();
+            }
+            let range = headers
+                .get(header::RANGE)
+                .and_then(|value| value.to_str().ok())
+                .map(str::to_owned);
+            server.behaviour.ranges.lock().unwrap().push(range.clone());
+            let mut body = server.content.clone();
+            if server.behaviour.corrupt_answers.load(Ordering::SeqCst) > 0 {
+                server
+                    .behaviour
+                    .corrupt_answers
+                    .fetch_sub(1, Ordering::SeqCst);
+                body[FILE_SIZE / 2] ^= 0xff;
+            }
+            let start = range
+                .filter(|_| !server.behaviour.is_range_ignored.load(Ordering::SeqCst))
+                .and_then(|range| {
+                    range
+                        .strip_prefix("bytes=")?
+                        .strip_suffix('-')?
+                        .parse::<usize>()
+                        .ok()
+                });
+            match start {
+                Some(start) => {
+                    (StatusCode::PARTIAL_CONTENT, body[start..].to_vec()).into_response()
+                }
+                None => (StatusCode::OK, body).into_response(),
+            }
+        }
+
+        struct Running {
+            url: String,
+            fingerprint: String,
+            server: Arc<Server>,
+        }
+
+        async fn start() -> Running {
+            let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+            let generated =
+                rcgen::generate_simple_self_signed(vec!["localhost".to_owned()]).unwrap();
+            let fingerprint = sha256_hex(generated.cert.der());
+            let config = axum_server::tls_rustls::RustlsConfig::from_pem(
+                generated.cert.pem().into_bytes(),
+                generated.signing_key.serialize_pem().into_bytes(),
+            )
+            .await
+            .unwrap();
+            let content: Vec<u8> = (0..FILE_SIZE).map(|index| (index % 251) as u8).collect();
+            let server = Arc::new(Server {
+                content,
+                behaviour: Behaviour::default(),
+            });
+            let router = axum::Router::new()
+                .route("/api/v1/games/{id}/file", axum::routing::get(serve_file))
+                .with_state(server.clone());
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            listener.set_nonblocking(true).unwrap();
+            let address: SocketAddr = listener.local_addr().unwrap();
+            let served = axum_server::from_tcp_rustls(listener, config).unwrap();
+            tokio::spawn(async move {
+                served.serve(router.into_make_service()).await.unwrap();
+            });
+            Running {
+                url: format!("https://localhost:{}", address.port()),
+                fingerprint,
+                server,
+            }
+        }
+
+        fn file(server: &Server) -> DepotGameFile {
+            DepotGameFile {
+                path: "data/game.bin".to_owned(),
+                size_bytes: FILE_SIZE as i64,
+                blake3: blake3::hash(&server.content).to_hex().to_string(),
+            }
+        }
+
+        async fn download(
+            running: &Running,
+            fingerprint: &str,
+            destination: &Path,
+        ) -> CommandResult<FileOutcome> {
+            let pool = crate::db::test_pool().await;
+            let client = DepotClient::new(&running.url, KEY, Some(fingerprint)).unwrap();
+            let stop = AtomicBool::new(false);
+            let ignore = |_: DownloadProgress| {};
+            let mut transfer = Transfer {
+                on_progress: &ignore,
+                pool: &pool,
+                stop: &stop,
+                download_id: 1,
+                total_bytes: FILE_SIZE as i64,
+                done_before: 0,
+                speed_limit: 0,
+                window_start: Instant::now(),
+                window_bytes: 0,
+                last_report: Instant::now(),
+            };
+            download_file(
+                &client,
+                &mut transfer,
+                GAME_ID,
+                &file(&running.server),
+                destination,
+            )
+            .await
+        }
+
+        #[tokio::test]
+        async fn downloads_and_verifies_a_file() {
+            let running = start().await;
+            let folder = tempfile::tempdir().unwrap();
+            let destination = folder.path().join("data/game.bin");
+            let outcome = download(&running, &running.fingerprint, &destination)
+                .await
+                .unwrap();
+            assert!(matches!(outcome, FileOutcome::Done));
+            assert_eq!(std::fs::read(&destination).unwrap(), running.server.content);
+        }
+
+        #[tokio::test]
+        async fn resumes_from_a_partial_file() {
+            let running = start().await;
+            let folder = tempfile::tempdir().unwrap();
+            let destination = folder.path().join("game.bin");
+            std::fs::write(&destination, &running.server.content[..1000]).unwrap();
+            download(&running, &running.fingerprint, &destination)
+                .await
+                .unwrap();
+            assert_eq!(std::fs::read(&destination).unwrap(), running.server.content);
+            let ranges = running.server.behaviour.ranges.lock().unwrap().clone();
+            assert_eq!(ranges, vec![Some("bytes=1000-".to_owned())]);
+        }
+
+        #[tokio::test]
+        async fn a_complete_file_is_only_verified() {
+            let running = start().await;
+            let folder = tempfile::tempdir().unwrap();
+            let destination = folder.path().join("game.bin");
+            std::fs::write(&destination, &running.server.content).unwrap();
+            download(&running, &running.fingerprint, &destination)
+                .await
+                .unwrap();
+            assert!(running.server.behaviour.ranges.lock().unwrap().is_empty());
+        }
+
+        #[tokio::test]
+        async fn restarts_when_the_server_ignores_the_range() {
+            let running = start().await;
+            running
+                .server
+                .behaviour
+                .is_range_ignored
+                .store(true, Ordering::SeqCst);
+            let folder = tempfile::tempdir().unwrap();
+            let destination = folder.path().join("game.bin");
+            std::fs::write(&destination, &running.server.content[..1000]).unwrap();
+            download(&running, &running.fingerprint, &destination)
+                .await
+                .unwrap();
+            assert_eq!(std::fs::read(&destination).unwrap(), running.server.content);
+        }
+
+        #[tokio::test]
+        async fn downloads_a_damaged_file_once_more() {
+            let running = start().await;
+            running
+                .server
+                .behaviour
+                .corrupt_answers
+                .store(1, Ordering::SeqCst);
+            let folder = tempfile::tempdir().unwrap();
+            let destination = folder.path().join("game.bin");
+            download(&running, &running.fingerprint, &destination)
+                .await
+                .unwrap();
+            assert_eq!(std::fs::read(&destination).unwrap(), running.server.content);
+            assert_eq!(running.server.behaviour.ranges.lock().unwrap().len(), 2);
+        }
+
+        #[tokio::test]
+        async fn fails_when_the_file_stays_damaged() {
+            let running = start().await;
+            running
+                .server
+                .behaviour
+                .corrupt_answers
+                .store(5, Ordering::SeqCst);
+            let folder = tempfile::tempdir().unwrap();
+            let destination = folder.path().join("game.bin");
+            let error = download(&running, &running.fingerprint, &destination)
+                .await
+                .err()
+                .unwrap();
+            assert_eq!(error.code, ErrorCode::ChecksumMismatch);
+            assert!(!destination.exists(), "a damaged file is never kept");
+        }
+
+        #[tokio::test]
+        async fn refuses_a_server_with_another_certificate() {
+            let running = start().await;
+            let folder = tempfile::tempdir().unwrap();
+            let destination = folder.path().join("game.bin");
+            let other = "0".repeat(64);
+            let error = download(&running, &other, &destination)
+                .await
+                .err()
+                .unwrap();
+            assert_eq!(error.code, ErrorCode::Network);
+            assert!(running.server.behaviour.ranges.lock().unwrap().is_empty());
+            assert!(!destination.exists());
+        }
+    }
+}

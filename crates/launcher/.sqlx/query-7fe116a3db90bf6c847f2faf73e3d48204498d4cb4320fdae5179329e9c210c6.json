@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\" FROM downloads\n           WHERE profile_id = ? AND depot_game_id = ?\n             AND status IN ('queued', 'downloading', 'paused', 'verifying', 'installing')",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "downloads",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7fe116a3db90bf6c847f2faf73e3d48204498d4cb4320fdae5179329e9c210c6"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE downloads SET downloaded_bytes = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "04d85a50ff5de7f4d48a9a7362fb73ec9e561c056ef489ee3758b90e52e94e89"
+}

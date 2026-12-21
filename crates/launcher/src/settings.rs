@@ -8,6 +8,10 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 pub const DEFAULT_AUTO_SCAN_MINUTES: u32 = 15;
+/// 01:00 to 07:00 local time.
+pub const DEFAULT_WINDOW_START: u32 = 60;
+pub const DEFAULT_WINDOW_END: u32 = 7 * 60;
+pub const MINUTES_PER_DAY: u32 = 24 * 60;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -44,6 +48,14 @@ pub struct Settings {
     pub fetch_metadata: bool,
     /// Start emulated games in full screen.
     pub emulators_fullscreen: bool,
+    /// Background downloads run only in this window, in minutes after local
+    /// midnight. Equal values mean any time.
+    pub download_window_start: u32,
+    pub download_window_end: u32,
+    /// Background downloads wait while a game runs.
+    pub pause_downloads_while_playing: bool,
+    /// KiB per second, 0 for no limit.
+    pub download_speed_limit: u32,
 }
 
 impl Default for Settings {
@@ -60,11 +72,29 @@ impl Default for Settings {
             emulators: BTreeMap::new(),
             fetch_metadata: true,
             emulators_fullscreen: true,
+            download_window_start: DEFAULT_WINDOW_START,
+            download_window_end: DEFAULT_WINDOW_END,
+            pause_downloads_while_playing: true,
+            download_speed_limit: 0,
         }
     }
 }
 
 impl Settings {
+    /// True when `minute` (after local midnight) is inside the download
+    /// window. A window may cross midnight.
+    pub fn is_in_download_window(&self, minute: u32) -> bool {
+        let (start, end) = (self.download_window_start, self.download_window_end);
+        if start == end {
+            return true;
+        }
+        if start < end {
+            (start..end).contains(&minute)
+        } else {
+            minute >= start || minute < end
+        }
+    }
+
     /// The language to show: the setting, or the OS language when it is
     /// French, else English.
     pub fn resolved_language(&self) -> Language {
@@ -98,5 +128,23 @@ mod tests {
     fn unknown_fields_are_ignored() {
         let settings: Settings = serde_json::from_str(r#"{"removed_option":1}"#).expect("valid");
         assert_eq!(settings, Settings::default());
+    }
+
+    #[test]
+    fn download_windows_may_cross_midnight() {
+        let mut settings = Settings::default();
+        assert!(settings.is_in_download_window(60));
+        assert!(settings.is_in_download_window(6 * 60 + 59));
+        assert!(!settings.is_in_download_window(7 * 60));
+        assert!(!settings.is_in_download_window(30));
+
+        settings.download_window_start = 23 * 60;
+        settings.download_window_end = 2 * 60;
+        assert!(settings.is_in_download_window(23 * 60 + 30));
+        assert!(settings.is_in_download_window(60));
+        assert!(!settings.is_in_download_window(12 * 60));
+
+        settings.download_window_end = settings.download_window_start;
+        assert!(settings.is_in_download_window(12 * 60));
     }
 }

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE game_sources SET size_bytes = coalesce(?, size_bytes), seen_at = ?\n                 WHERE store = ? AND external_id = ? AND is_installed = 0",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "5cc96629870622b34db832ce1c5745f3d752681b888681d3d5637fd6853488be"
+}

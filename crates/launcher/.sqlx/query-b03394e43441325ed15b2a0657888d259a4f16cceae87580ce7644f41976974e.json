@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO depot_links (profile_id, url, fingerprint, username, display_name, depot_name, linked_at)\n         VALUES (?, ?, ?, ?, ?, ?, ?)\n         ON CONFLICT (profile_id) DO UPDATE SET url = excluded.url, fingerprint = excluded.fingerprint,\n             username = excluded.username, display_name = excluded.display_name,\n             depot_name = excluded.depot_name, linked_at = excluded.linked_at, synced_at = NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "b03394e43441325ed15b2a0657888d259a4f16cceae87580ce7644f41976974e"
+}

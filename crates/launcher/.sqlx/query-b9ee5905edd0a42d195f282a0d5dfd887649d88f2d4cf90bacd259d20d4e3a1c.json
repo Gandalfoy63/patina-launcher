@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM games WHERE id = ?\n           AND NOT EXISTS (SELECT 1 FROM game_sources WHERE game_id = ?)\n           AND NOT EXISTS (SELECT 1 FROM play_sessions WHERE game_id = ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "b9ee5905edd0a42d195f282a0d5dfd887649d88f2d4cf90bacd259d20d4e3a1c"
+}

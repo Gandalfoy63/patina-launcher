@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT library_folder FROM downloads WHERE id = ? AND profile_id = ?\n           AND status IN ('queued', 'downloading', 'paused', 'failed')",
+  "describe": {
+    "columns": [
+      {
+        "name": "library_folder",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "downloads",
+            "name": "library_folder"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9e15697e32414c8e2cbe58c6053d91a86610a6b1e35d2caf1d517b90592c7f3f"
+}

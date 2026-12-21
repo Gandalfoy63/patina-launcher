@@ -58,6 +58,15 @@ pub async fn update_settings(
             "auto scan interval out of range",
         ));
     }
+    let minutes_per_day = crate::settings::MINUTES_PER_DAY;
+    if settings.download_window_start >= minutes_per_day
+        || settings.download_window_end >= minutes_per_day
+    {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "download window out of range",
+        ));
+    }
     for (platform, emulator_id) in &settings.emulators {
         let is_valid = patina_emulators::registry::find(emulator_id)
             .is_some_and(|emulator| emulator.platforms.contains(platform));
@@ -70,6 +79,8 @@ pub async fn update_settings(
     }
     let previous = db::load_settings(&state.pool).await?;
     db::save_settings(&state.pool, &settings).await?;
+    // The schedule or speed limit may have changed.
+    state.downloads.wake.notify_one();
     state
         .close_to_tray
         .store(settings.close_to_tray, Ordering::Relaxed);
@@ -242,6 +253,138 @@ pub async fn create_platform_folders(
         platform_folders::create(&root, &platforms, with_formats)
     })
     .await??)
+}
+
+#[tauri::command]
+pub async fn depot_status(state: State<'_, AppState>) -> CommandResult<crate::depot::DepotStatus> {
+    crate::depot::status(&state.pool, &state.profile_id()).await
+}
+
+#[tauri::command]
+pub async fn link_depot(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    link: String,
+) -> CommandResult<crate::depot::DepotStatus> {
+    profiles::ensure_not_child(&state).await?;
+    let status = crate::depot::link(&state, &link).await?;
+    if let Err(error) = crate::depot::sync_catalog(&state).await {
+        tracing::warn!(?error, "linked, but the first Depot sync failed");
+    }
+    import::reindex(&state).await?;
+    let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
+    Ok(status)
+}
+
+#[tauri::command]
+pub async fn unlink_depot(app: AppHandle, state: State<'_, AppState>) -> CommandResult<()> {
+    profiles::ensure_not_child(&state).await?;
+    crate::depot::unlink(&state).await?;
+    import::reindex(&state).await?;
+    let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn sync_depot(app: AppHandle, state: State<'_, AppState>) -> CommandResult<u32> {
+    let count = crate::depot::sync_catalog(&state).await?;
+    import::reindex(&state).await?;
+    let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
+    Ok(u32::try_from(count).unwrap_or(u32::MAX))
+}
+
+#[tauri::command]
+pub async fn list_downloads(
+    state: State<'_, AppState>,
+) -> CommandResult<Vec<crate::downloads::DownloadItem>> {
+    crate::downloads::list(&state.pool, &state.profile_id()).await
+}
+
+#[tauri::command]
+pub async fn start_download(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    depot_game_id: String,
+    library_folder_id: Option<i64>,
+    is_background: bool,
+) -> CommandResult<crate::downloads::DownloadItem> {
+    let item =
+        crate::downloads::enqueue(&state, &depot_game_id, library_folder_id, is_background).await?;
+    let _ = app.emit(crate::downloads::CHANGED_EVENT, ());
+    Ok(item)
+}
+
+#[tauri::command]
+pub async fn pause_download(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    download_id: i64,
+) -> CommandResult<()> {
+    crate::downloads::pause(&state, download_id).await?;
+    let _ = app.emit(crate::downloads::CHANGED_EVENT, ());
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn resume_download(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    download_id: i64,
+) -> CommandResult<()> {
+    crate::downloads::resume(&state, download_id).await?;
+    let _ = app.emit(crate::downloads::CHANGED_EVENT, ());
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn cancel_download(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    download_id: i64,
+) -> CommandResult<()> {
+    crate::downloads::cancel(&state, download_id).await?;
+    let _ = app.emit(crate::downloads::CHANGED_EVENT, ());
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn move_download(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    download_id: i64,
+    is_earlier: bool,
+) -> CommandResult<()> {
+    crate::downloads::move_in_queue(&state, download_id, is_earlier).await?;
+    let _ = app.emit(crate::downloads::CHANGED_EVENT, ());
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn clear_downloads(app: AppHandle, state: State<'_, AppState>) -> CommandResult<()> {
+    crate::downloads::clear_finished(&state).await?;
+    let _ = app.emit(crate::downloads::CHANGED_EVENT, ());
+    Ok(())
+}
+
+/// The Depot link that opened Patina, once: the UI asks to confirm it.
+#[tauri::command]
+pub fn take_pending_depot_link(state: State<'_, AppState>) -> Option<String> {
+    state
+        .pending_depot_link
+        .lock()
+        .expect("link lock is never poisoned")
+        .take()
+}
+
+/// The UI's time zone, for the download window.
+#[tauri::command]
+pub fn report_utc_offset(state: State<'_, AppState>, minutes: i32) {
+    const MAX_OFFSET_MINUTES: i32 = 14 * 60;
+    state.downloads.utc_offset_minutes.store(
+        minutes.clamp(-MAX_OFFSET_MINUTES, MAX_OFFSET_MINUTES),
+        Ordering::Relaxed,
+    );
+    state.downloads.wake.notify_one();
 }
 
 #[tauri::command]

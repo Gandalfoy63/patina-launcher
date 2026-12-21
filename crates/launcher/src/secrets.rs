@@ -112,3 +112,31 @@ pub fn metadata_keys() -> MetadataKeys {
         igdb: read(Secret::IgdbClientId).zip(read(Secret::IgdbClientSecret)),
     }
 }
+
+fn depot_entry(profile_id: &str) -> CommandResult<keyring::Entry> {
+    keyring::Entry::new(SERVICE, &format!("depot-key-{profile_id}")).map_err(unavailable)
+}
+
+/// The Depot client key of a profile. Blocking: call from `spawn_blocking`.
+pub fn depot_key(profile_id: &str) -> CommandResult<Option<String>> {
+    match depot_entry(profile_id)?.get_password() {
+        Ok(value) => Ok(Some(value)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(error) => Err(unavailable(error)),
+    }
+}
+
+/// Blocking: call from `spawn_blocking`.
+pub fn set_depot_key(profile_id: &str, key: &str) -> CommandResult<()> {
+    depot_entry(profile_id)?
+        .set_password(key)
+        .map_err(unavailable)
+}
+
+/// Blocking: call from `spawn_blocking`.
+pub fn delete_depot_key(profile_id: &str) -> CommandResult<()> {
+    match depot_entry(profile_id)?.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(error) => Err(unavailable(error)),
+    }
+}

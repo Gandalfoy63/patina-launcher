@@ -166,7 +166,7 @@ pub async fn plan(pool: &SqlitePool) -> CommandResult<ReorganizePlan> {
 }
 
 /// A folder name for a game title, safe on Windows and Linux.
-fn folder_name(title: &str) -> String {
+pub fn folder_name(title: &str) -> String {
     let replaced: String = title
         .chars()
         .map(|character| {

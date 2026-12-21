@@ -1,0 +1,604 @@
+//! The linked Depot: link URLs, the pinned HTTPS client, API calls, and the
+//! Depot's games in the library.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use patina_core::api::{
+    ApiErrorBody, ApiErrorCode, DepotGame, DepotGameDetail, MeResponse, SetupReportRequest,
+};
+use patina_core::game::Store;
+use patina_core::manifest::SetupManifest;
+use rustls::DigitallySignedStruct;
+use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
+use rustls::crypto::{CryptoProvider, verify_tls12_signature, verify_tls13_signature};
+use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use sha2::{Digest, Sha256};
+use sqlx::SqlitePool;
+use ts_rs::TS;
+
+use crate::db::now_seconds;
+use crate::error::{CommandError, CommandResult, ErrorCode};
+use crate::state::AppState;
+
+const LINK_PREFIX: &str = "patina://depot/link?";
+const API_PREFIX: &str = "/api/v1";
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+/// Downloads have no total limit, but a stalled stream fails after this.
+const READ_TIMEOUT: Duration = Duration::from_secs(60);
+const FINGERPRINT_HEX_LENGTH: usize = 64;
+
+/// What a `patina://depot/link` URL carries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DepotLink {
+    pub url: String,
+    pub key: String,
+    pub fingerprint: Option<String>,
+}
+
+fn invalid_link(reason: &str) -> CommandError {
+    CommandError::new(
+        ErrorCode::InvalidInput,
+        format!("not a Depot link: {reason}"),
+    )
+}
+
+fn percent_decode(value: &str) -> Option<String> {
+    let bytes = value.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'%' => {
+                let hex = value.get(index + 1..index + 3)?;
+                decoded.push(u8::from_str_radix(hex, 16).ok()?);
+                index += 3;
+            }
+            b'+' => {
+                decoded.push(b' ');
+                index += 1;
+            }
+            byte => {
+                decoded.push(byte);
+                index += 1;
+            }
+        }
+    }
+    String::from_utf8(decoded).ok()
+}
+
+fn is_canonical_key(key: &str) -> bool {
+    uuid::Uuid::try_parse(key)
+        .is_ok_and(|parsed| parsed.hyphenated().to_string() == key && parsed.get_version_num() == 4)
+}
+
+/// An `https://host[:port]` origin, without path, query or credentials.
+fn is_depot_origin(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://") else {
+        return false;
+    };
+    !rest.is_empty()
+        && !rest.contains(['/', '?', '#', '@', ' ', '\\'])
+        && rest.chars().all(|character| !character.is_control())
+}
+
+pub fn parse_link(text: &str) -> CommandResult<DepotLink> {
+    let query = text
+        .trim()
+        .strip_prefix(LINK_PREFIX)
+        .ok_or_else(|| invalid_link("it must start with patina://depot/link"))?;
+    let (mut url, mut key, mut fingerprint) = (None, None, None);
+    for pair in query.split('&') {
+        let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
+        let value = percent_decode(value).ok_or_else(|| invalid_link("bad encoding"))?;
+        match name {
+            "url" => url = Some(value.trim_end_matches('/').to_owned()),
+            "key" => key = Some(value.to_ascii_lowercase()),
+            "fingerprint" => fingerprint = Some(value.to_ascii_lowercase()),
+            _ => {}
+        }
+    }
+    let url = url
+        .filter(|url| is_depot_origin(url))
+        .ok_or_else(|| invalid_link("the address must be https://host:port"))?;
+    let key = key
+        .filter(|key| is_canonical_key(key))
+        .ok_or_else(|| invalid_link("the key is not valid"))?;
+    let fingerprint = match fingerprint {
+        None => None,
+        Some(fingerprint)
+            if fingerprint.len() == FINGERPRINT_HEX_LENGTH
+                && fingerprint.bytes().all(|byte| byte.is_ascii_hexdigit()) =>
+        {
+            Some(fingerprint)
+        }
+        Some(_) => return Err(invalid_link("the certificate fingerprint is not valid")),
+    };
+    Ok(DepotLink {
+        url,
+        key,
+        fingerprint,
+    })
+}
+
+/// Percent-encodes everything but RFC 3986 unreserved characters.
+fn percent_encode(value: &str) -> String {
+    value
+        .bytes()
+        .map(|byte| {
+            if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
+                char::from(byte).to_string()
+            } else {
+                format!("%{byte:02X}")
+            }
+        })
+        .collect()
+}
+
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// Trusts exactly one certificate: the Depot's self-signed one, by the
+/// fingerprint from its link. Signatures are still checked, so the server
+/// must hold the matching private key.
+#[derive(Debug)]
+struct PinnedCertificate {
+    fingerprint: String,
+    provider: Arc<CryptoProvider>,
+}
+
+impl ServerCertVerifier for PinnedCertificate {
+    fn verify_server_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        _intermediates: &[CertificateDer<'_>],
+        _server_name: &ServerName<'_>,
+        _ocsp_response: &[u8],
+        _now: UnixTime,
+    ) -> Result<ServerCertVerified, rustls::Error> {
+        if sha256_hex(end_entity.as_ref()) == self.fingerprint {
+            Ok(ServerCertVerified::assertion())
+        } else {
+            tracing::warn!("the Depot certificate does not match its link");
+            Err(rustls::Error::InvalidCertificate(
+                rustls::CertificateError::ApplicationVerificationFailure,
+            ))
+        }
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        signature: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        verify_tls12_signature(
+            message,
+            cert,
+            signature,
+            &self.provider.signature_verification_algorithms,
+        )
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        signature: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        verify_tls13_signature(
+            message,
+            cert,
+            signature,
+            &self.provider.signature_verification_algorithms,
+        )
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+        self.provider
+            .signature_verification_algorithms
+            .supported_schemes()
+    }
+}
+
+/// One client per use: API calls have a total timeout, downloads only a
+/// read timeout.
+fn http_client(fingerprint: Option<&str>, is_download: bool) -> CommandResult<reqwest::Client> {
+    let mut builder = reqwest::Client::builder()
+        .user_agent(concat!("Patina/", env!("CARGO_PKG_VERSION")))
+        .connect_timeout(CONNECT_TIMEOUT)
+        .https_only(true);
+    builder = if is_download {
+        builder.read_timeout(READ_TIMEOUT)
+    } else {
+        builder.timeout(REQUEST_TIMEOUT)
+    };
+    if let Some(fingerprint) = fingerprint {
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+        let config = rustls::ClientConfig::builder_with_provider(provider.clone())
+            .with_safe_default_protocol_versions()
+            .map_err(|error| CommandError::new(ErrorCode::Internal, error.to_string()))?
+            .dangerous()
+            .with_custom_certificate_verifier(Arc::new(PinnedCertificate {
+                fingerprint: fingerprint.to_owned(),
+                provider,
+            }))
+            .with_no_client_auth();
+        builder = builder.tls_backend_preconfigured(config);
+    }
+    builder
+        .build()
+        .map_err(|error| CommandError::new(ErrorCode::Internal, error.to_string()))
+}
+
+/// Maps a Depot error body to what the launcher can act on.
+fn depot_error(status: reqwest::StatusCode, body: Option<ApiErrorBody>) -> CommandError {
+    let code = match body.as_ref().map(|body| body.code) {
+        Some(ApiErrorCode::Unauthorized) => ErrorCode::Unauthorized,
+        Some(ApiErrorCode::NotFound) => ErrorCode::NotFound,
+        Some(ApiErrorCode::Forbidden | ApiErrorCode::RateLimited) => ErrorCode::DepotRefused,
+        Some(ApiErrorCode::InvalidInput | ApiErrorCode::Conflict) => ErrorCode::InvalidInput,
+        Some(ApiErrorCode::Internal) | None => ErrorCode::Network,
+    };
+    let detail = body.map_or_else(
+        || format!("the Depot answered {status}"),
+        |body| body.message,
+    );
+    CommandError::new(code, detail)
+}
+
+#[derive(Debug, Clone)]
+pub struct DepotClient {
+    api: reqwest::Client,
+    downloads: reqwest::Client,
+    base: String,
+    key: String,
+}
+
+impl DepotClient {
+    pub fn new(url: &str, key: &str, fingerprint: Option<&str>) -> CommandResult<Self> {
+        Ok(Self {
+            api: http_client(fingerprint, false)?,
+            downloads: http_client(fingerprint, true)?,
+            base: format!("{}{API_PREFIX}", url.trim_end_matches('/')),
+            key: key.to_owned(),
+        })
+    }
+
+    async fn check(response: reqwest::Response) -> CommandResult<reqwest::Response> {
+        let status = response.status();
+        if status.is_success() {
+            return Ok(response);
+        }
+        let body = response.json::<ApiErrorBody>().await.ok();
+        Err(depot_error(status, body))
+    }
+
+    async fn get_json<T: DeserializeOwned>(&self, path: &str) -> CommandResult<T> {
+        let response = self
+            .api
+            .get(format!("{}{path}", self.base))
+            .bearer_auth(&self.key)
+            .send()
+            .await?;
+        Ok(Self::check(response).await?.json().await?)
+    }
+
+    pub async fn me(&self) -> CommandResult<MeResponse> {
+        self.get_json("/me").await
+    }
+
+    pub async fn games(&self) -> CommandResult<Vec<DepotGame>> {
+        self.get_json("/games").await
+    }
+
+    pub async fn game(&self, game_id: &str) -> CommandResult<DepotGameDetail> {
+        if !is_canonical_key(game_id) {
+            return Err(CommandError::not_found("Depot game"));
+        }
+        self.get_json(&format!("/games/{game_id}")).await
+    }
+
+    /// Starts a file download at `from_byte`, to resume a partial file.
+    pub async fn file(
+        &self,
+        game_id: &str,
+        path: &str,
+        from_byte: u64,
+    ) -> CommandResult<reqwest::Response> {
+        let mut request = self
+            .downloads
+            .get(format!(
+                "{}/games/{game_id}/file?path={}",
+                self.base,
+                percent_encode(path)
+            ))
+            .bearer_auth(&self.key);
+        if from_byte > 0 {
+            request = request.header(reqwest::header::RANGE, format!("bytes={from_byte}-"));
+        }
+        Self::check(request.send().await?).await
+    }
+
+    pub async fn submit_setup_report(
+        &self,
+        game_id: &str,
+        setup: SetupManifest,
+    ) -> CommandResult<()> {
+        let response = self
+            .api
+            .post(format!("{}/games/{game_id}/setup-reports", self.base))
+            .bearer_auth(&self.key)
+            .json(&SetupReportRequest { setup })
+            .send()
+            .await?;
+        Self::check(response).await.map(|_| ())
+    }
+}
+
+/// What the UI shows about the profile's Depot.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct DepotStatus {
+    pub is_linked: bool,
+    pub url: Option<String>,
+    pub depot_name: Option<String>,
+    pub username: Option<String>,
+    pub display_name: Option<String>,
+    pub is_pinned: bool,
+    #[ts(type = "number | null")]
+    pub synced_at: Option<i64>,
+}
+
+pub struct LinkRow {
+    pub url: String,
+    pub fingerprint: Option<String>,
+}
+
+pub async fn status(pool: &SqlitePool, profile_id: &str) -> CommandResult<DepotStatus> {
+    let row = sqlx::query!(
+        "SELECT url, fingerprint, username, display_name, depot_name, synced_at FROM depot_links WHERE profile_id = ?",
+        profile_id
+    )
+    .fetch_optional(pool)
+    .await?;
+    Ok(match row {
+        Some(row) => DepotStatus {
+            is_linked: true,
+            is_pinned: row.fingerprint.is_some(),
+            url: Some(row.url),
+            depot_name: Some(row.depot_name),
+            username: Some(row.username),
+            display_name: Some(row.display_name),
+            synced_at: row.synced_at,
+        },
+        None => DepotStatus {
+            is_linked: false,
+            url: None,
+            depot_name: None,
+            username: None,
+            display_name: None,
+            is_pinned: false,
+            synced_at: None,
+        },
+    })
+}
+
+/// The active profile's Depot client, with its key from the keyring.
+pub async fn client(state: &AppState) -> CommandResult<DepotClient> {
+    client_for(&state.pool, &state.profile_id()).await
+}
+
+pub async fn client_for(pool: &SqlitePool, profile_id: &str) -> CommandResult<DepotClient> {
+    let row = sqlx::query_as!(
+        LinkRow,
+        "SELECT url, fingerprint FROM depot_links WHERE profile_id = ?",
+        profile_id
+    )
+    .fetch_optional(pool)
+    .await?
+    .ok_or_else(|| CommandError::new(ErrorCode::NotLinked, "no Depot linked"))?;
+    let profile = profile_id.to_owned();
+    let key = tokio::task::spawn_blocking(move || crate::secrets::depot_key(&profile))
+        .await??
+        .ok_or_else(|| CommandError::new(ErrorCode::NotLinked, "the Depot key is missing"))?;
+    DepotClient::new(&row.url, &key, row.fingerprint.as_deref())
+}
+
+/// Checks the link against the Depot, then saves it. The key goes to the
+/// keyring; nothing is saved when the Depot refuses it.
+pub async fn link(state: &AppState, text: &str) -> CommandResult<DepotStatus> {
+    let link = parse_link(text)?;
+    let client = DepotClient::new(&link.url, &link.key, link.fingerprint.as_deref())?;
+    let me = client.me().await?;
+    let profile_id = state.profile_id();
+    let profile = profile_id.clone();
+    let key = link.key.clone();
+    tokio::task::spawn_blocking(move || crate::secrets::set_depot_key(&profile, &key)).await??;
+    save_link(&state.pool, &profile_id, &link, &me).await?;
+    status(&state.pool, &profile_id).await
+}
+
+pub async fn save_link(
+    pool: &SqlitePool,
+    profile_id: &str,
+    link: &DepotLink,
+    me: &MeResponse,
+) -> CommandResult<()> {
+    let now = now_seconds();
+    sqlx::query!(
+        "INSERT INTO depot_links (profile_id, url, fingerprint, username, display_name, depot_name, linked_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (profile_id) DO UPDATE SET url = excluded.url, fingerprint = excluded.fingerprint,
+             username = excluded.username, display_name = excluded.display_name,
+             depot_name = excluded.depot_name, linked_at = excluded.linked_at, synced_at = NULL",
+        profile_id,
+        link.url,
+        link.fingerprint,
+        me.username,
+        me.display_name,
+        me.depot_name,
+        now
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub async fn unlink(state: &AppState) -> CommandResult<()> {
+    let profile_id = state.profile_id();
+    sqlx::query!("DELETE FROM depot_links WHERE profile_id = ?", profile_id)
+        .execute(&state.pool)
+        .await?;
+    let profile = profile_id.clone();
+    tokio::task::spawn_blocking(move || crate::secrets::delete_depot_key(&profile)).await??;
+    remove_remote_games(&state.pool, &[]).await?;
+    Ok(())
+}
+
+/// Fetches the Depot's games and lists those not installed in the library.
+pub async fn sync_catalog(state: &AppState) -> CommandResult<usize> {
+    let client = client(state).await?;
+    let games = client.games().await?;
+    let mut ids = Vec::with_capacity(games.len());
+    for game in &games {
+        crate::library::add_remote_game(
+            &state.pool,
+            Store::Depot,
+            &game.id,
+            &game.title,
+            game.platform,
+            Some(game.size_bytes),
+            game.version.as_deref(),
+        )
+        .await?;
+        ids.push(game.id.clone());
+    }
+    remove_remote_games(&state.pool, &ids).await?;
+    let profile_id = state.profile_id();
+    let now = now_seconds();
+    sqlx::query!(
+        "UPDATE depot_links SET synced_at = ? WHERE profile_id = ?",
+        now,
+        profile_id
+    )
+    .execute(&state.pool)
+    .await?;
+    Ok(games.len())
+}
+
+/// Drops Depot games that are not installed and no longer offered.
+async fn remove_remote_games(pool: &SqlitePool, keep: &[String]) -> CommandResult<()> {
+    let store = Store::Depot.id();
+    let rows = sqlx::query!(
+        r#"SELECT id AS "id!", game_id, external_id FROM game_sources WHERE store = ? AND is_installed = 0"#,
+        store
+    )
+    .fetch_all(pool)
+    .await?;
+    for row in rows
+        .into_iter()
+        .filter(|row| !keep.contains(&row.external_id))
+    {
+        crate::library::remove_source(pool, row.id, &row.game_id).await?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const KEY: &str = "0b5f7b8e-9a4c-4b1e-8f3d-2c6a1e9d7f20";
+    const FINGERPRINT: &str = "e4cabd3208d91b64d8e31593337f77fccbca3240bbe3adb31838615c3defa9ca";
+
+    #[test]
+    fn parses_a_depot_link() {
+        let link = parse_link(&format!(
+            "patina://depot/link?url=https%3A%2F%2F192.168.1.20%3A8787&key={KEY}&fingerprint={}",
+            FINGERPRINT.to_uppercase()
+        ))
+        .unwrap();
+        assert_eq!(link.url, "https://192.168.1.20:8787");
+        assert_eq!(link.key, KEY);
+        assert_eq!(link.fingerprint.as_deref(), Some(FINGERPRINT));
+
+        let without = parse_link(&format!(
+            "patina://depot/link?url=https%3A%2F%2Fdepot.example.org&key={KEY}"
+        ))
+        .unwrap();
+        assert_eq!(without.fingerprint, None);
+    }
+
+    #[test]
+    fn refuses_unsafe_links() {
+        for link in [
+            format!("https://depot.example.org/?key={KEY}"),
+            format!("patina://depot/link?url=http%3A%2F%2Fdepot.example.org&key={KEY}"),
+            format!("patina://depot/link?url=https%3A%2F%2Fuser%40evil.example&key={KEY}"),
+            format!("patina://depot/link?url=https%3A%2F%2Fdepot.example.org%2Fpath&key={KEY}"),
+            "patina://depot/link?url=https%3A%2F%2Fdepot.example.org&key=not-a-key".to_owned(),
+            format!(
+                "patina://depot/link?url=https%3A%2F%2Fdepot.example.org&key={KEY}&fingerprint=abc"
+            ),
+            format!("patina://depot/link?url=https%3A%2F%2Fdepot.example.org&key={KEY}%"),
+        ] {
+            assert!(parse_link(&link).is_err(), "{link}");
+        }
+    }
+
+    #[test]
+    fn encodes_file_paths_for_the_query() {
+        assert_eq!(percent_encode("data/level 1.pak"), "data%2Flevel%201.pak");
+        assert_eq!(percent_decode(&percent_encode("é & ?")).unwrap(), "é & ?");
+    }
+
+    #[test]
+    fn maps_depot_errors() {
+        let body = |code| {
+            Some(ApiErrorBody {
+                code,
+                message: "message".to_owned(),
+            })
+        };
+        let status = reqwest::StatusCode::UNAUTHORIZED;
+        assert_eq!(
+            depot_error(status, body(ApiErrorCode::Unauthorized)).code,
+            ErrorCode::Unauthorized
+        );
+        assert_eq!(
+            depot_error(status, body(ApiErrorCode::RateLimited)).code,
+            ErrorCode::DepotRefused
+        );
+        assert_eq!(depot_error(status, None).code, ErrorCode::Network);
+    }
+
+    #[test]
+    fn pins_only_the_linked_certificate() {
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+        let certificate = CertificateDer::from(b"a certificate".to_vec());
+        let verifier = PinnedCertificate {
+            fingerprint: sha256_hex(certificate.as_ref()),
+            provider,
+        };
+        let name = ServerName::try_from("depot.local").unwrap();
+        assert!(
+            verifier
+                .verify_server_cert(&certificate, &[], &name, &[], UnixTime::now())
+                .is_ok()
+        );
+        let other = CertificateDer::from(b"another certificate".to_vec());
+        assert!(
+            verifier
+                .verify_server_cert(&other, &[], &name, &[], UnixTime::now())
+                .is_err()
+        );
+    }
+}

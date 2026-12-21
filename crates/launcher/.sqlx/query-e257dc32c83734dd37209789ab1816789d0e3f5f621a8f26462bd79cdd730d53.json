@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE depot_links SET synced_at = ? WHERE profile_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "e257dc32c83734dd37209789ab1816789d0e3f5f621a8f26462bd79cdd730d53"
+}

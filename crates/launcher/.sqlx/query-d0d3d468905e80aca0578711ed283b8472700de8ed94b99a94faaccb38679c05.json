@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT url, fingerprint, username, display_name, depot_name, synced_at FROM depot_links WHERE profile_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "url",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "depot_links",
+            "name": "url"
+          }
+        }
+      },
+      {
+        "name": "fingerprint",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "depot_links",
+            "name": "fingerprint"
+          }
+        }
+      },
+      {
+        "name": "username",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "depot_links",
+            "name": "username"
+          }
+        }
+      },
+      {
+        "name": "display_name",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "depot_links",
+            "name": "display_name"
+          }
+        }
+      },
+      {
+        "name": "depot_name",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "depot_links",
+            "name": "depot_name"
+          }
+        }
+      },
+      {
+        "name": "synced_at",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "depot_links",
+            "name": "synced_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "d0d3d468905e80aca0578711ed283b8472700de8ed94b99a94faaccb38679c05"
+}

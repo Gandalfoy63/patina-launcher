@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, install_path FROM game_sources WHERE store = ? AND seen_at < ? AND is_installed = 1",
+  "query": "SELECT id, install_path FROM game_sources WHERE store IN (?, ?) AND seen_at < ? AND is_installed = 1",
   "describe": {
     "columns": [
       {
@@ -27,12 +27,12 @@
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 3
     },
     "nullable": [
       false,
       true
     ]
   },
-  "hash": "06ed7799359c3c9b848112d7aae60e656ac01bcc9d13727cfd6d3cf054c2188a"
+  "hash": "b2071a0a4b6220980fdaf099dc594c97aad8d4c67fb226e1b3e5dede4a5fe557"
 }

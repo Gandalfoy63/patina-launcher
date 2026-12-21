@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO game_sources (game_id, store, external_id, is_installed, size_bytes, version, seen_at)\n                 VALUES (?, ?, ?, 0, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "8eb1f45129f76f94c7b9e62ab55bf73fb8c76d4e0ed8f0efc2c3d6d2c6206434"
+}

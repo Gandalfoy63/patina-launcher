@@ -78,6 +78,9 @@ pub struct AppState {
     pub pin_attempts: Mutex<crate::profiles::PinAttempts>,
     /// Held while the Discover catalog refreshes.
     pub catalog_lock: tokio::sync::Mutex<()>,
+    pub downloads: crate::downloads::DownloadControl,
+    /// A Depot link opened before the UI was listening.
+    pub pending_depot_link: Mutex<Option<String>>,
 }
 
 impl AppState {

@@ -70,42 +70,21 @@ pub async fn merge_scan(
         .fetch_optional(&mut *transaction)
         .await?;
 
-        let key = merge_key(&game.title, game.platform);
         let game_id = match existing {
             Some(game_id) => {
                 outcome.updated += 1;
                 game_id
             }
             None => {
-                let by_key = sqlx::query_scalar!("SELECT id FROM games WHERE merge_key = ?", key)
-                    .fetch_optional(&mut *transaction)
-                    .await?;
-                match by_key {
-                    Some(game_id) => {
-                        outcome.updated += 1;
-                        game_id
-                    }
-                    None => {
-                        let game_id = uuid::Uuid::new_v4().to_string();
-                        let platform = game.platform.info().folder;
-                        let sort = sort_title(&game.title);
-                        sqlx::query!(
-                            "INSERT INTO games (id, title, sort_title, platform, merge_key, added_at, updated_at)
-                             VALUES (?, ?, ?, ?, ?, ?, ?)",
-                            game_id,
-                            game.title,
-                            sort,
-                            platform,
-                            key,
-                            scan_started,
-                            scan_started
-                        )
-                        .execute(&mut *transaction)
+                let (game_id, is_new) =
+                    find_or_create_game(&mut transaction, &game.title, game.platform, scan_started)
                         .await?;
-                        outcome.added += 1;
-                        game_id
-                    }
+                if is_new {
+                    outcome.added += 1;
+                } else {
+                    outcome.updated += 1;
                 }
+                game_id
             }
         };
 
@@ -192,16 +171,134 @@ pub async fn merge_scan(
     Ok(outcome)
 }
 
+/// The game with this title and platform, created when there is none.
+/// Returns its id and whether it is new.
+async fn find_or_create_game(
+    transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    title: &str,
+    platform: Platform,
+    now: i64,
+) -> CommandResult<(String, bool)> {
+    let key = merge_key(title, platform);
+    let by_key = sqlx::query_scalar!("SELECT id FROM games WHERE merge_key = ?", key)
+        .fetch_optional(&mut **transaction)
+        .await?;
+    if let Some(game_id) = by_key {
+        return Ok((game_id, false));
+    }
+    let game_id = uuid::Uuid::new_v4().to_string();
+    let platform = platform.info().folder;
+    let sort = sort_title(title);
+    sqlx::query!(
+        "INSERT INTO games (id, title, sort_title, platform, merge_key, added_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)",
+        game_id,
+        title,
+        sort,
+        platform,
+        key,
+        now,
+        now
+    )
+    .execute(&mut **transaction)
+    .await?;
+    Ok((game_id, true))
+}
+
+/// Lists a game a store or Depot offers but that is not installed. An
+/// existing source keeps its install state: a library scan owns that.
+pub async fn add_remote_game(
+    pool: &SqlitePool,
+    store: Store,
+    external_id: &str,
+    title: &str,
+    platform: Platform,
+    size_bytes: Option<i64>,
+    version: Option<&str>,
+) -> CommandResult<String> {
+    let store_id = store.id();
+    let now = now_seconds();
+    let mut transaction = pool.begin().await?;
+    let existing = sqlx::query_scalar!(
+        "SELECT game_id FROM game_sources WHERE store = ? AND external_id = ?",
+        store_id,
+        external_id
+    )
+    .fetch_optional(&mut *transaction)
+    .await?;
+    let game_id = match existing {
+        Some(game_id) => {
+            sqlx::query!(
+                "UPDATE game_sources SET size_bytes = coalesce(?, size_bytes), seen_at = ?
+                 WHERE store = ? AND external_id = ? AND is_installed = 0",
+                size_bytes,
+                now,
+                store_id,
+                external_id
+            )
+            .execute(&mut *transaction)
+            .await?;
+            game_id
+        }
+        None => {
+            let (game_id, _) = find_or_create_game(&mut transaction, title, platform, now).await?;
+            sqlx::query!(
+                "INSERT INTO game_sources (game_id, store, external_id, is_installed, size_bytes, version, seen_at)
+                 VALUES (?, ?, ?, 0, ?, ?, ?)",
+                game_id,
+                store_id,
+                external_id,
+                size_bytes,
+                version,
+                now
+            )
+            .execute(&mut *transaction)
+            .await?;
+            game_id
+        }
+    };
+    transaction.commit().await?;
+    Ok(game_id)
+}
+
+/// Removes one source. The game goes too when nothing else offers it and
+/// it was never played, so play history is never lost.
+pub async fn remove_source(pool: &SqlitePool, source_id: i64, game_id: &str) -> CommandResult<()> {
+    let mut transaction = pool.begin().await?;
+    sqlx::query!("DELETE FROM game_sources WHERE id = ?", source_id)
+        .execute(&mut *transaction)
+        .await?;
+    sqlx::query!(
+        "DELETE FROM games WHERE id = ?
+           AND NOT EXISTS (SELECT 1 FROM game_sources WHERE game_id = ?)
+           AND NOT EXISTS (SELECT 1 FROM play_sessions WHERE game_id = ?)",
+        game_id,
+        game_id,
+        game_id
+    )
+    .execute(&mut *transaction)
+    .await?;
+    transaction.commit().await?;
+    Ok(())
+}
+
 async fn mark_missing_as_uninstalled(
     transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     store: Store,
     scope: Option<&Path>,
     scan_started: i64,
 ) -> CommandResult<()> {
+    // Library folders also hold games downloaded from a Depot.
+    let also = if store == Store::Manual {
+        Store::Depot.id()
+    } else {
+        store.id()
+    };
     let store_id = store.id();
     let stale = sqlx::query!(
-        "SELECT id, install_path FROM game_sources WHERE store = ? AND seen_at < ? AND is_installed = 1",
+        "SELECT id, install_path FROM game_sources WHERE store IN (?, ?) AND seen_at < ? AND is_installed = 1",
         store_id,
+        also,
         scan_started
     )
     .fetch_all(&mut **transaction)
