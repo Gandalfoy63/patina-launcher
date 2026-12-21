@@ -1,0 +1,65 @@
+name: Release
+
+# Pushing a tag vX.Y.Z (scripts/release.sh creates it) builds the launcher for
+# Linux and Windows and attaches the installers to a draft GitHub release.
+# Publishing the draft stays a manual step.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  launcher:
+    name: Launcher (${{ matrix.name }})
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest supported Ubuntu runner: an AppImage built on an older
+          # glibc runs on newer systems, including SteamOS and Arch.
+          - name: Linux
+            platform: ubuntu-22.04
+            bundles: appimage
+          - name: Windows
+            platform: windows-latest
+            bundles: nsis
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Tauri system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libsoup-3.0-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: Install the toolchain from rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check the tag matches the workspace version
+        shell: bash
+        run: |
+          version=$(awk '/^\[workspace.package\]/ { inside = 1; next } /^\[/ { inside = 0 } inside && /^version = / { gsub(/"/, "", $3); print $3; exit }' Cargo.toml)
+          [[ "v$version" == "$GITHUB_REF_NAME" ]] || { echo "Tag $GITHUB_REF_NAME does not match version $version"; exit 1; }
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          # The root package.json holds the Tauri CLI; it finds crates/launcher/tauri.conf.json.
+          projectPath: .
+          tauriScript: pnpm tauri
+          tagName: v__VERSION__
+          releaseName: Patina v__VERSION__
+          releaseBody: Installers for Linux (AppImage) and Windows. Check the downloads against the SHA-256 sums shown by GitHub.
+          releaseDraft: true
+          prerelease: false
+          args: --bundles ${{ matrix.bundles }}
