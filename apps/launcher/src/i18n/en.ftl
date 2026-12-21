@@ -1062,3 +1062,22 @@ invite-decline = Decline
 notification-invite = { $name } invites you to play { $title }.
 privacy-discord = Show what I play on Discord
 privacy-discord-hint = Discord shows the game and how long you have played, while the Discord app is open. Invisible mode, Pause tracking and games hidden on the Depot stay off Discord.
+
+# Discord sign-in
+discord-sign-in-heading = Sign in with Discord
+discord-sign-in-help = When the Depot's owner set up Discord, sign in with your Discord account instead of a link. Patina opens the sign-in in your browser and comes back here.
+discord-sign-in-address = Depot address
+discord-sign-in-waiting = Finish signing in in your browser.
+action-sign-in-discord = Sign in with Discord
+discord-login-signed_in-title = Depot linked
+discord-login-signed_in = Discord signed you in, and this device has its own key now.
+discord-login-pending-title = Waiting for the owner
+discord-login-pending = The Depot's owner has not let your Discord account in yet. They have been asked; sign in again once they have.
+discord-login-refused-title = Sign-in refused
+discord-login-refused = Your account is turned off on this Depot. Ask its owner.
+discord-login-cancelled-title = Sign-in cancelled
+discord-login-cancelled = Discord did not sign you in. Try again when you are ready.
+discord-login-expired-title = Sign-in expired
+discord-login-expired = The sign-in took too long or was already used. Start it again from Patina.
+discord-login-failed-title = Sign-in failed
+discord-login-failed = Discord or the Depot did not answer as expected. Try again in a moment.

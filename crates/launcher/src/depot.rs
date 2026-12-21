@@ -62,7 +62,7 @@ fn invalid_link(reason: &str) -> CommandError {
     )
 }
 
-fn percent_decode(value: &str) -> Option<String> {
+pub(crate) fn percent_decode(value: &str) -> Option<String> {
     let bytes = value.as_bytes();
     let mut decoded = Vec::with_capacity(bytes.len());
     let mut index = 0;
@@ -92,7 +92,7 @@ fn is_canonical_key(key: &str) -> bool {
 }
 
 /// An `https://host[:port]` origin, without path, query or credentials.
-fn is_depot_origin(url: &str) -> bool {
+pub(crate) fn is_depot_origin(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("https://") else {
         return false;
     };
@@ -966,7 +966,11 @@ pub async fn reachable_client_for(
 /// Checks the link against the Depot, then saves it. The key goes to the
 /// keyring; nothing is saved when the Depot refuses it.
 pub async fn link(state: &AppState, text: &str) -> CommandResult<DepotStatus> {
-    let link = parse_link(text)?;
+    link_with(state, parse_link(text)?).await
+}
+
+/// Checks the key against the Depot, then keeps it in the OS keychain.
+pub async fn link_with(state: &AppState, link: DepotLink) -> CommandResult<DepotStatus> {
     let client = DepotClient::new(&link.url, &link.key, link.fingerprint.as_deref())?;
     let me = client.me().await?;
     let profile_id = state.profile_id();

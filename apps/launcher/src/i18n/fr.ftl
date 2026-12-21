@@ -1059,3 +1059,22 @@ invite-decline = Refuser
 notification-invite = { $name } vous invite à jouer à { $title }.
 privacy-discord = Afficher mon jeu sur Discord
 privacy-discord-hint = Discord affiche le jeu et depuis combien de temps vous jouez, quand l'application Discord est ouverte. Le mode invisible, la pause du suivi et les jeux masqués sur le Depot restent hors de Discord.
+
+# Connexion Discord
+discord-sign-in-heading = Se connecter avec Discord
+discord-sign-in-help = Si le propriétaire du Depot a configuré Discord, connectez-vous avec votre compte Discord au lieu d'un lien. Patina ouvre la connexion dans votre navigateur et revient ici.
+discord-sign-in-address = Adresse du Depot
+discord-sign-in-waiting = Terminez la connexion dans votre navigateur.
+action-sign-in-discord = Se connecter avec Discord
+discord-login-signed_in-title = Depot lié
+discord-login-signed_in = Discord a confirmé votre identité, et cet appareil a maintenant sa propre clé.
+discord-login-pending-title = En attente du propriétaire
+discord-login-pending = Le propriétaire du Depot n'a pas encore accepté votre compte Discord. Une demande lui a été envoyée ; reconnectez-vous une fois qu'elle est acceptée.
+discord-login-refused-title = Connexion refusée
+discord-login-refused = Votre compte est désactivé sur ce Depot. Demandez à son propriétaire.
+discord-login-cancelled-title = Connexion annulée
+discord-login-cancelled = Discord n'a pas confirmé la connexion. Réessayez quand vous le souhaitez.
+discord-login-expired-title = Connexion expirée
+discord-login-expired = La connexion a pris trop de temps ou a déjà servi. Recommencez depuis Patina.
+discord-login-failed-title = Échec de la connexion
+discord-login-failed = Discord ou le Depot n'a pas répondu comme prévu. Réessayez dans un moment.

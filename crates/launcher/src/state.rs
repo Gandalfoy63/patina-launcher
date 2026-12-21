@@ -83,6 +83,8 @@ pub struct AppState {
     pub downloads: crate::downloads::DownloadControl,
     /// A Depot link opened before the UI was listening.
     pub pending_depot_link: Mutex<Option<String>>,
+    /// A Discord sign-in this launcher started, waiting for the browser.
+    pub discord_login: crate::discord_login::PendingLogin,
     pub notifications: crate::notifications::Feed,
     /// Wakes the live connection when the link or the profile changes.
     pub live_restart: tokio::sync::Notify,

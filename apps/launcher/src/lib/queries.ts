@@ -82,6 +82,7 @@ const FEED_CHANGED_EVENT = "feed-changed";
 const CHAT_CHANGED_EVENT = "chat-changed";
 export const DOWNLOAD_PROGRESS_EVENT = "download-progress";
 export const DEPOT_LINK_EVENT = "depot-link";
+export const DISCORD_LOGIN_EVENT = "discord-login";
 
 export const useBootstrap = () => useQuery({ queryKey: keys.bootstrap, queryFn: api.getBootstrap });
 export const useGames = () => useQuery({ queryKey: keys.games, queryFn: api.listGames });

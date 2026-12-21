@@ -8,6 +8,7 @@ import { TEXT_ENTRY_EVENT } from "../lib/gamepad";
 import { useGamepadAction, useGamepadActionLabels } from "../lib/gamepadActions";
 import { Backdrop } from "./Backdrop";
 import { DepotLinkPrompt } from "./DepotLinkPrompt";
+import { DiscordLoginResult } from "./DiscordLoginResult";
 import { NotificationCenter } from "./NotificationCenter";
 import { OnScreenKeyboard } from "./OnScreenKeyboard";
 import { PowerMenu } from "./PowerMenu";
@@ -79,6 +80,7 @@ export function BigPictureShell({ items }: { items: NavItem[] }) {
     <div className="relative isolate flex h-full flex-col">
       <Backdrop />
       <DepotLinkPrompt />
+      <DiscordLoginResult />
       <header className="flex h-20 shrink-0 items-center gap-6 border-border border-b bg-surface/85 px-8">
         <Logo variant="mark" />
         <nav aria-label={t("nav-label")} className="flex items-center gap-2">

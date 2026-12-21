@@ -2,7 +2,7 @@ import type { DepotStatus } from "@patina/bindings/DepotStatus";
 import type { Settings } from "@patina/bindings/Settings";
 import { Badge, Button, Dialog, Field, Input, Select, Skeleton, Switch } from "@patina/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, Link2, Link2Off, LockKeyhole, RefreshCw, Server } from "lucide-react";
+import { CircleAlert, Link2, Link2Off, LockKeyhole, LogIn, RefreshCw, Server } from "lucide-react";
 import { useState } from "react";
 import { describeError, QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
@@ -37,7 +37,10 @@ export function Depot({ settings, isChild }: { settings: Settings; isChild: bool
           ) : isChild ? (
             <p className="text-fg-muted">{t("depot-child-not-allowed")}</p>
           ) : (
-            <LinkForm />
+            <div className="flex flex-col gap-8">
+              <LinkForm />
+              <DiscordSignIn />
+            </div>
           ))}
       </section>
       <DownloadSchedule settings={settings} />
@@ -198,6 +201,58 @@ export function LinkForm({ onLinked }: { onLinked?: () => void }) {
           <span role="alert" className="flex items-center gap-2 text-danger">
             <CircleAlert aria-hidden size={16} />
             {describeError(t, link.error)}
+          </span>
+        )}
+      </div>
+    </form>
+  );
+}
+
+/** Linking by signing in with Discord, on a Depot whose owner set it up. */
+function DiscordSignIn() {
+  const { t } = useI18n();
+  const [address, setAddress] = useState("https://");
+  const start = useMutation({ mutationFn: (url: string) => api.startDiscordLogin(url) });
+  const url = address.trim();
+  const canStart = url.startsWith("https://") && url.length > "https://".length;
+  return (
+    <form
+      aria-labelledby="discord-sign-in-heading"
+      className="flex flex-col gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canStart) start.mutate(url);
+      }}
+    >
+      <h4 id="discord-sign-in-heading" className="font-semibold text-fg">
+        {t("discord-sign-in-heading")}
+      </h4>
+      <p className="text-fg-muted">{t("discord-sign-in-help")}</p>
+      <Field label={t("discord-sign-in-address")}>
+        {(id) => (
+          <Input
+            id={id}
+            value={address}
+            inputMode="url"
+            autoComplete="url"
+            spellCheck={false}
+            placeholder="https://depot.example.org"
+            onChange={(event) => {
+              start.reset();
+              setAddress(event.target.value);
+            }}
+          />
+        )}
+      </Field>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" icon={LogIn} isLoading={start.isPending} disabled={!canStart}>
+          {t("action-sign-in-discord")}
+        </Button>
+        {start.isSuccess && <span className="text-fg-muted">{t("discord-sign-in-waiting")}</span>}
+        {start.isError && (
+          <span role="alert" className="flex items-center gap-2 text-danger">
+            <CircleAlert aria-hidden size={16} />
+            {describeError(t, start.error)}
           </span>
         )}
       </div>

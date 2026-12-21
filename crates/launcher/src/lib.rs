@@ -10,6 +10,7 @@ pub mod db;
 pub mod depot;
 pub mod depot_system;
 pub mod discord;
+pub mod discord_login;
 pub mod discover;
 pub mod downloads;
 pub mod emulators;
@@ -235,6 +236,8 @@ pub fn run() -> anyhow::Result<()> {
             commands::get_invites,
             commands::accept_invite,
             commands::decline_invite,
+            commands::get_discord_login,
+            commands::start_discord_login,
         ])
         .build(tauri::generate_context!())?;
 
@@ -268,6 +271,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
         catalog_lock: tokio::sync::Mutex::new(()),
         downloads: downloads::DownloadControl::default(),
         pending_depot_link: Mutex::new(None),
+        discord_login: discord_login::PendingLogin::default(),
         notifications: notifications::Feed::default(),
         live_restart: tokio::sync::Notify::new(),
         depot_sync_lock: tokio::sync::Mutex::new(()),
@@ -443,6 +447,16 @@ fn register_deep_links(app: &AppHandle) {
 pub const DEPOT_LINK_EVENT: &str = "depot-link";
 
 fn open_launch_link(app: &AppHandle, url: &str) {
+    if url.starts_with(patina_core::discord::LOGIN_LINK_PREFIX) {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+        let app = app.clone();
+        let url = url.to_owned();
+        tauri::async_runtime::spawn(async move { discord_login::finish(&app, &url).await });
+        return;
+    }
     if url.starts_with("patina://depot/link?") {
         if let Some(window) = app.get_webview_window("main") {
             let _ = window.show();

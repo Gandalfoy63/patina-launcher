@@ -146,6 +146,8 @@ export const api = {
   inviteFriends: (gameId: string, friendIds: number[]) =>
     call<void>("invite_friends", { gameId, friendIds }),
   getInvites: () => call<GameInvite[]>("get_invites"),
+  getDiscordLogin: (url: string) => call<boolean>("get_discord_login", { url }),
+  startDiscordLogin: (url: string) => call<void>("start_discord_login", { url }),
   acceptInvite: (inviteId: number) => call<void>("accept_invite", { inviteId }),
   declineInvite: (inviteId: number) => call<void>("decline_invite", { inviteId }),
   setBigPicture: (isOn: boolean) => call<BigPictureState>("set_big_picture", { isOn }),

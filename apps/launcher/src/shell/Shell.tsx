@@ -23,6 +23,7 @@ import { useTenFoot } from "../lib/useTenFoot";
 import { Backdrop } from "./Backdrop";
 import { BigPictureShell } from "./BigPictureShell";
 import { DepotLinkPrompt } from "./DepotLinkPrompt";
+import { DiscordLoginResult } from "./DiscordLoginResult";
 import { NotificationCenter } from "./NotificationCenter";
 import { ProfileMenu } from "./ProfileMenu";
 import { ScanButton } from "./ScanButton";
@@ -104,6 +105,7 @@ export function Shell() {
     <div className="relative isolate flex h-full">
       <Backdrop />
       <DepotLinkPrompt />
+      <DiscordLoginResult />
       <nav
         aria-label={t("nav-label")}
         className="flex w-16 shrink-0 flex-col border-border border-r bg-surface/85 lg:w-56"

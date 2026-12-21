@@ -1492,3 +1492,14 @@ pub async fn decline_invite(state: State<'_, AppState>, invite_id: i64) -> Comma
         .close_invite(invite_id)
         .await
 }
+
+/// Whether the Depot at `url` offers Discord sign-in, before any key.
+#[tauri::command]
+pub async fn get_discord_login(state: State<'_, AppState>, url: String) -> CommandResult<bool> {
+    crate::discord_login::is_available(&state, &url).await
+}
+
+#[tauri::command]
+pub async fn start_discord_login(app: AppHandle, url: String) -> CommandResult<()> {
+    crate::discord_login::start(&app, &url).await
+}
