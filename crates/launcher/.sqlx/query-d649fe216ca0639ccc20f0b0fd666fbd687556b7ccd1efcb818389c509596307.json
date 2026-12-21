@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO launch_options (game_id, overlay_injection) VALUES (?, ?)\n         ON CONFLICT (game_id) DO UPDATE SET overlay_injection = excluded.overlay_injection",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "d649fe216ca0639ccc20f0b0fd666fbd687556b7ccd1efcb818389c509596307"
+}

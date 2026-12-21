@@ -101,7 +101,7 @@ export function Settings() {
       : []),
     { id: "profiles", label: t("settings-profiles"), icon: Users },
     { id: "privacy", label: t("settings-privacy"), icon: Shield },
-    { id: "clips", label: t("settings-clips"), icon: Clapperboard },
+    { id: "clips", label: t("settings-overlay-clips"), icon: Clapperboard },
     ...(isChild
       ? []
       : [{ id: "backup" as const, label: t("settings-backup"), icon: ArchiveRestore }]),

@@ -6,6 +6,8 @@ import { RouteError } from "./components/RouteError";
 import { I18nProvider } from "./i18n/I18nProvider";
 import { useBigPicture } from "./lib/bigPicture";
 import { useBootstrap } from "./lib/queries";
+import { isOverlayWindow } from "./lib/window";
+import { Overlay } from "./overlay/Overlay";
 import { BigPictureHome } from "./screens/BigPictureHome";
 import { Chat } from "./screens/Chat";
 import { Discover } from "./screens/Discover";
@@ -83,6 +85,13 @@ function Root() {
         <div className="p-8">
           <QueryError error={bootstrap.error} onRetry={() => void bootstrap.refetch()} />
         </div>
+      </I18nProvider>
+    );
+  }
+  if (isOverlayWindow) {
+    return (
+      <I18nProvider language={bootstrap.data.settings.language}>
+        <Overlay settings={bootstrap.data.settings} />
       </I18nProvider>
     );
   }

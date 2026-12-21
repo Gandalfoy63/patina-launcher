@@ -128,7 +128,12 @@ fn watch(app: &AppHandle) {
             .gamepads()
             .any(|(_, pad)| pad.is_pressed(Button::Mode));
         if is_home_down && !was_home_down && triggers(app).home_button {
-            crate::big_picture::open_from_controller(app);
+            // Home opens Big Picture between games and the overlay during one.
+            if crate::big_picture::is_idle(app) {
+                crate::big_picture::open_from_controller(app);
+            } else {
+                crate::overlay::toggle(app);
+            }
         }
         was_home_down = is_home_down;
         let is_held = gilrs

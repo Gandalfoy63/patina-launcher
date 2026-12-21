@@ -11,14 +11,67 @@ import { keys, useUpdateSettings } from "../../lib/queries";
 
 const LENGTHS = [15, 30, 60, 120, 300];
 
-/** The replay buffer: off until turned on, with its recorder, length and triggers. */
+/** The in-game overlay, and the replay buffer: off until turned on, with its recorder, length and triggers. */
 export function ClipsSettings({ settings }: { settings: Settings }) {
+  return (
+    <div className="flex max-w-2xl flex-col gap-10">
+      <OverlaySettings settings={settings} />
+      <ClipSettings settings={settings} />
+    </div>
+  );
+}
+
+/** The overlay over a running game, opened by its shortcut or the Home button. */
+function OverlaySettings({ settings }: { settings: Settings }) {
+  const { t } = useI18n();
+  const update = useUpdateSettings();
+  const [hotkey, setHotkey] = useState(settings.overlay_hotkey);
+  return (
+    <section aria-labelledby="overlay-settings" className="flex flex-col gap-4">
+      <h2 id="overlay-settings" className="font-semibold text-fg text-lg">
+        {t("overlay-settings")}
+      </h2>
+      <p className="text-fg-muted">{t("overlay-settings-hint")}</p>
+      <Switch
+        label={t("overlay-enabled")}
+        checked={settings.overlay_enabled}
+        onChange={(checked) => update.mutate({ ...settings, overlay_enabled: checked })}
+      />
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          update.mutate({ ...settings, overlay_hotkey: hotkey.trim() });
+        }}
+      >
+        <Field label={t("overlay-hotkey")} description={t("overlay-hotkey-hint")}>
+          {(id) => (
+            <Input id={id} value={hotkey} onChange={(event) => setHotkey(event.target.value)} />
+          )}
+        </Field>
+        <Button type="submit" variant="secondary" className="self-start">
+          {t("action-save")}
+        </Button>
+      </form>
+      {update.isError && (
+        <p role="alert" className="text-danger">
+          {describeError(t, update.error)}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function ClipSettings({ settings }: { settings: Settings }) {
   const { t } = useI18n();
   const update = useUpdateSettings();
   const [hotkey, setHotkey] = useState(settings.clip_hotkey);
   const change = (patch: Partial<Settings>) => update.mutate({ ...settings, ...patch });
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
+    <section aria-labelledby="clip-settings" className="flex flex-col gap-6">
+      <h2 id="clip-settings" className="font-semibold text-fg text-lg">
+        {t("settings-clips")}
+      </h2>
       <p className="text-fg-muted">{t("clips-hint")}</p>
       <Recorder />
       <Switch
@@ -73,7 +126,7 @@ export function ClipsSettings({ settings }: { settings: Settings }) {
           {describeError(t, update.error)}
         </p>
       )}
-    </div>
+    </section>
   );
 }
 

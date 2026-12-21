@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT overlay_injection FROM launch_options WHERE game_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "overlay_injection",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "launch_options",
+            "name": "overlay_injection"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4bb52f48f5ec6bb475dc1a829e47b301088fcf505fe2fb0e325c01eb38b251de"
+}

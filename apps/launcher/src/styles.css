@@ -14,6 +14,10 @@ body {
   @apply bg-canvas font-sans text-sm text-fg antialiased;
 }
 
+:root[data-window="overlay"] body {
+  background: transparent;
+}
+
 /* Big Picture's slow pan on hero art: transform only, stopped by reduced motion, paused when idle. */
 .ten-foot-pan {
   animation: ten-foot-pan var(--ten-foot-pan-duration) var(--ease-standard) infinite alternate;

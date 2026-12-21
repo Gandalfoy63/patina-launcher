@@ -25,7 +25,7 @@ use crate::state::AppState;
 const CLIPS_DIR: &str = "clips";
 const BUFFER_DIR: &str = "clip-buffer";
 const CLIPS_EVENT: &str = "clips-changed";
-pub const SAVE_CLIP_FLAG: &str = "--save-clip";
+pub use patina_inject::snapshot::SAVE_CLIP_FLAG;
 const WATCH_INTERVAL: Duration = Duration::from_secs(2);
 const ACHIEVEMENT_POLL: Duration = Duration::from_secs(15);
 /// How long a recorder may take to write a saved clip.
@@ -121,6 +121,11 @@ pub struct ClipControl {
 }
 
 impl ClipControl {
+    /// A replay buffer is running, so a clip can be saved.
+    pub async fn is_recording(&self) -> bool {
+        self.recording.lock().await.is_some()
+    }
+
     pub fn restart(&self) {
         *self.restart.lock().expect("clip lock is never poisoned") = true;
     }
@@ -128,44 +133,6 @@ impl ClipControl {
     fn take_restart(&self) -> bool {
         std::mem::take(&mut *self.restart.lock().expect("clip lock is never poisoned"))
     }
-}
-
-/// Settings hotkeys must parse; empty means none.
-pub fn check_hotkey(hotkey: &str) -> CommandResult<()> {
-    if hotkey.is_empty() {
-        return Ok(());
-    }
-    hotkey
-        .parse::<tauri_plugin_global_shortcut::Shortcut>()
-        .map(|_| ())
-        .map_err(|_| CommandError::new(ErrorCode::InvalidInput, "unknown shortcut"))
-}
-
-/// Registers the clip shortcut. Global shortcuts do not reach apps on
-/// Wayland: there, a desktop shortcut runs `patina --save-clip`.
-pub fn apply_hotkey(app: &AppHandle, settings: &Settings) {
-    use tauri_plugin_global_shortcut::GlobalShortcutExt;
-    let shortcuts = app.global_shortcut();
-    if let Err(error) = shortcuts.unregister_all() {
-        tracing::warn!(%error, "could not clear the clip shortcut");
-    }
-    if !settings.clips_enabled || settings.clip_hotkey.is_empty() {
-        return;
-    }
-    if let Err(error) = shortcuts.register(settings.clip_hotkey.as_str()) {
-        tracing::warn!(%error, "could not register the clip shortcut");
-    }
-}
-
-/// The global shortcut plugin, which saves a clip on the shortcut.
-pub fn shortcut_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
-    tauri_plugin_global_shortcut::Builder::new()
-        .with_handler(|app, _shortcut, event| {
-            if event.state == tauri_plugin_global_shortcut::ShortcutState::Pressed {
-                request_save(app, ClipTrigger::Hotkey);
-            }
-        })
-        .build()
 }
 
 /// Saves a clip in the background; the gallery and a notification follow.
@@ -788,6 +755,82 @@ pub async fn delete(state: &AppState, clip_id: i64) -> CommandResult<()> {
     Ok(())
 }
 
+const SCREENSHOT_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// gpu-screen-recorder takes one picture when the output is an image
+/// (`man gpu-screen-recorder`: `-w screen -o screenshot.jpg`).
+fn gsr_screenshot_arguments(path: &Path) -> Vec<String> {
+    vec![
+        "-w".to_owned(),
+        "screen".to_owned(),
+        "-o".to_owned(),
+        path.to_string_lossy().into_owned(),
+    ]
+}
+
+/// One frame of the main display through `ddagrab`, copied off the graphics
+/// card for the PNG encoder (FFmpeg's `ddagrab` documentation).
+fn ffmpeg_screenshot_arguments(path: &Path) -> Vec<String> {
+    [
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-filter_complex",
+        "ddagrab=output_idx=0,hwdownload,format=bgra",
+        "-frames:v",
+        "1",
+        "-y",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .chain([path.to_string_lossy().into_owned()])
+    .collect()
+}
+
+/// A picture of the screen into the game's Patina gallery folder, taken
+/// with the clip recorder.
+pub async fn screenshot(state: &AppState, game_id: &str) -> CommandResult<PathBuf> {
+    let Some(tool) = find_tool(&state.paths.data_dir).await else {
+        return Err(CommandError::new(
+            ErrorCode::NotInstalled,
+            "screenshots need the clip recorder",
+        ));
+    };
+    let folder = crate::screenshots::patina_folder(state, game_id)?;
+    tokio::fs::create_dir_all(&folder).await?;
+    let path = folder.join(format!("patina-{}.png", now_seconds()));
+    let mut command = match &tool {
+        Tool::GpuScreenRecorder {
+            program,
+            is_flatpak,
+        } => {
+            let mut command = command(program);
+            if *is_flatpak {
+                command.args(["run", &format!("--command={GSR_PROGRAM}"), GSR_FLATPAK]);
+            }
+            command.args(gsr_screenshot_arguments(&path));
+            command
+        }
+        Tool::Ffmpeg { program, .. } => {
+            let mut command = command(program);
+            command.args(ffmpeg_screenshot_arguments(&path));
+            command
+        }
+    };
+    let status = tokio::time::timeout(SCREENSHOT_TIMEOUT, command.status())
+        .await
+        .map_err(|_| {
+            CommandError::new(ErrorCode::LaunchFailed, "the screenshot took too long")
+        })??;
+    if !status.success() || !path.is_file() {
+        return Err(CommandError::new(
+            ErrorCode::LaunchFailed,
+            "the recorder could not take a screenshot",
+        ));
+    }
+    Ok(path)
+}
+
 /// BtbN's FFmpeg builds: a GPL build of the 8.1 branch and the release's checksums.
 const FFMPEG_RELEASE: &str = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest";
 const FFMPEG_ASSET: &str = "ffmpeg-n8.1-latest-win64-gpl-8.1.zip";
@@ -957,6 +1000,18 @@ mod tests {
     }
 
     #[test]
+    fn screenshots_ask_for_one_picture() {
+        let path = Path::new("shot.png");
+        assert_eq!(
+            gsr_screenshot_arguments(path),
+            ["-w", "screen", "-o", "shot.png"]
+        );
+        let ffmpeg = ffmpeg_screenshot_arguments(path);
+        assert_eq!(ffmpeg.last().map(String::as_str), Some("shot.png"));
+        assert!(ffmpeg.windows(2).any(|pair| pair == ["-frames:v", "1"]));
+    }
+
+    #[test]
     fn finds_the_build_in_the_checksums() {
         let hash = "ab".repeat(32);
         let checksums = format!(
@@ -969,12 +1024,5 @@ mod tests {
             checksum_for(&format!("short  {FFMPEG_ASSET}"), FFMPEG_ASSET),
             None
         );
-    }
-
-    #[test]
-    fn hotkeys_must_parse() {
-        assert!(check_hotkey("Alt+F10").is_ok());
-        assert!(check_hotkey("").is_ok());
-        assert!(check_hotkey("Banana+Q").is_err());
     }
 }

@@ -58,6 +58,7 @@ export const keys = {
   screenshots: (gameId: string) => ["screenshots", gameId] as const,
   clips: (gameId: string) => ["clips", gameId] as const,
   recorder: ["clips", "recorder"] as const,
+  overlaySupport: (gameId: string) => ["overlay", "support", gameId] as const,
   community: (gameId: string) => ["community", gameId] as const,
   compatibility: (gameId: string) => ["compatibility", gameId] as const,
   // Under "chat", so one event refreshes the list, the thread and the count.
@@ -102,6 +103,7 @@ const FEED_CHANGED_EVENT = "feed-changed";
 const CHAT_CHANGED_EVENT = "chat-changed";
 const GROUPS_CHANGED_EVENT = "groups-changed";
 const CLIPS_CHANGED_EVENT = "clips-changed";
+const SCREENSHOTS_CHANGED_EVENT = "screenshots-changed";
 const CHALLENGES_CHANGED_EVENT = "challenges-changed";
 export const DOWNLOAD_PROGRESS_EVENT = "download-progress";
 export const DEPOT_LINK_EVENT = "depot-link";
@@ -186,6 +188,9 @@ export function useBackendEvents() {
     const clipsChanged = listen<string>(CLIPS_CHANGED_EVENT, (event) => {
       void client.invalidateQueries({ queryKey: keys.clips(event.payload) });
     });
+    const screenshotsChanged = listen<string>(SCREENSHOTS_CHANGED_EVENT, (event) => {
+      void client.invalidateQueries({ queryKey: keys.screenshots(event.payload) });
+    });
     const notificationAdded = listen(NOTIFICATION_EVENT, () => {
       void client.invalidateQueries({ queryKey: keys.notifications });
     });
@@ -196,6 +201,7 @@ export function useBackendEvents() {
     return () => {
       void notificationAdded.then((unlisten) => unlisten());
       void clipsChanged.then((unlisten) => unlisten());
+      void screenshotsChanged.then((unlisten) => unlisten());
       void socialChanged.then((unlisten) => unlisten());
       void feedChanged.then((unlisten) => unlisten());
       void chatChanged.then((unlisten) => unlisten());

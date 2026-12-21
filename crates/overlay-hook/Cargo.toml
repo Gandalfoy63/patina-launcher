@@ -1,0 +1,21 @@
+[package]
+name = "patina-overlay-hook"
+description = "Patina's overlay drawn inside a game on Windows, loaded only into games the person opted in and that have no anti-cheat"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "patina_overlay"
+crate-type = ["cdylib"]
+
+[target.'cfg(windows)'.dependencies]
+patina-inject.workspace = true
+serde_json.workspace = true
+# Hooks DirectX 9, 11, 12 and OpenGL and draws with Dear ImGui (MIT, as a licence file).
+hudhook = { workspace = true, default-features = false, features = ["dx9", "dx11", "dx12", "opengl3"] }
+
+[lints]
+workspace = true

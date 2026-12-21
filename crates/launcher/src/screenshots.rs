@@ -69,7 +69,7 @@ struct Found {
     size_bytes: u64,
 }
 
-fn patina_folder(state: &AppState, game_id: &str) -> CommandResult<PathBuf> {
+pub(crate) fn patina_folder(state: &AppState, game_id: &str) -> CommandResult<PathBuf> {
     if uuid::Uuid::try_parse(game_id).is_err() {
         return Err(CommandError::not_found("game"));
     }

@@ -1,7 +1,11 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { isOverlayWindow } from "./lib/window";
 import "./styles.css";
+
+// The overlay window is transparent: only its panel covers the game.
+if (isOverlayWindow) document.documentElement.dataset.window = "overlay";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {

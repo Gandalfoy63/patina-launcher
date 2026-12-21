@@ -31,6 +31,7 @@ import { describeError, QueryError } from "../components/ErrorMessage";
 import { GameClips } from "../components/GameClips";
 import { GameCollectionsDialog } from "../components/GameCollectionsDialog";
 import { Leaderboard } from "../components/Leaderboard";
+import { OverlayInjection } from "../components/OverlayInjection";
 import { useI18n } from "../i18n/I18nProvider";
 import { useBigPicture } from "../lib/bigPicture";
 import { platformFamily, setFeedbackFamily } from "../lib/feedback";
@@ -278,6 +279,11 @@ function GameView({ game }: { game: GameDetail }) {
                 {t("section-launch-options")}
               </h2>
               <LaunchOptionsForm game={game} isLinux={isLinux} isEmulated={isEmulated} />
+              {summary.platform === "pc" && (
+                <div className="mt-6">
+                  <OverlayInjection gameId={summary.id} />
+                </div>
+              )}
             </section>
           )}
 

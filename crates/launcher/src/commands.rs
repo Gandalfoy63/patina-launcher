@@ -84,7 +84,7 @@ pub async fn update_settings(
             "clip length out of range",
         ));
     }
-    crate::clips::check_hotkey(&settings.clip_hotkey)?;
+    crate::hotkeys::check(&settings)?;
     for (platform, emulator_id) in &settings.emulators {
         let is_valid = patina_emulators::registry::find(emulator_id)
             .is_some_and(|emulator| emulator.platforms.contains(platform));
@@ -114,8 +114,10 @@ pub async fn update_settings(
     state.big_picture.set_triggers(&settings);
     if previous.clip_hotkey != settings.clip_hotkey
         || previous.clips_enabled != settings.clips_enabled
+        || previous.overlay_hotkey != settings.overlay_hotkey
+        || previous.overlay_enabled != settings.overlay_enabled
     {
-        crate::clips::apply_hotkey(&app, &settings);
+        crate::hotkeys::apply(&app, &settings);
     }
     if previous.clips_enabled != settings.clips_enabled
         || previous.clip_seconds != settings.clip_seconds
@@ -2187,4 +2189,39 @@ pub async fn install_ffmpeg(
 ) -> CommandResult<crate::clips::RecorderStatus> {
     crate::clips::install_ffmpeg(&state).await?;
     Ok(crate::clips::recorder_status(&state).await)
+}
+
+#[tauri::command]
+pub async fn get_overlay_state(
+    state: State<'_, AppState>,
+) -> CommandResult<Option<crate::overlay::OverlayState>> {
+    crate::overlay::current(&state).await
+}
+
+#[tauri::command]
+pub fn hide_overlay(app: AppHandle) -> CommandResult<()> {
+    crate::overlay::hide(&app)
+}
+
+#[tauri::command]
+pub async fn take_screenshot(app: AppHandle) -> CommandResult<()> {
+    crate::overlay::screenshot(&app).await
+}
+
+#[tauri::command]
+pub async fn get_overlay_support(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<crate::overlay::OverlaySupport> {
+    crate::overlay::support(&app, &state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn set_overlay_injection(
+    state: State<'_, AppState>,
+    game_id: String,
+    is_opted_in: bool,
+) -> CommandResult<()> {
+    crate::injection::set_opted_in(&state, &game_id, is_opted_in).await
 }

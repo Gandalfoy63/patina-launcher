@@ -75,6 +75,7 @@ pub const MIN_CLIP_SECONDS: u32 = 10;
 pub const MAX_CLIP_SECONDS: u32 = 300;
 pub const DEFAULT_CLIP_SECONDS: u32 = 30;
 pub const DEFAULT_CLIP_HOTKEY: &str = "Alt+F10";
+pub const DEFAULT_OVERLAY_HOTKEY: &str = "Alt+F9";
 
 /// The largest menu sound volume and rumble strength.
 pub const MAX_FEEDBACK_LEVEL: u8 = 100;
@@ -159,6 +160,9 @@ pub struct Settings {
     pub clip_hotkey: String,
     /// Record the game's sound with the clip, where the recorder can.
     pub clip_audio: bool,
+    /// The in-game overlay opens on its shortcut or the Home button.
+    pub overlay_enabled: bool,
+    pub overlay_hotkey: String,
     pub notify_friends: bool,
     /// Desktop notifications for chat messages.
     pub notify_chat: bool,
@@ -214,6 +218,8 @@ impl Default for Settings {
             clip_on_achievement: true,
             clip_hotkey: DEFAULT_CLIP_HOTKEY.to_owned(),
             clip_audio: true,
+            overlay_enabled: true,
+            overlay_hotkey: DEFAULT_OVERLAY_HOTKEY.to_owned(),
             notify_friends: true,
             notify_chat: true,
             discord_presence: false,

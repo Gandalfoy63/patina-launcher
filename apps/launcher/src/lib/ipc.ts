@@ -66,6 +66,8 @@ import type { NewGroupEvent } from "@patina/bindings/NewGroupEvent";
 import type { NewPost } from "@patina/bindings/NewPost";
 import type { Notification } from "@patina/bindings/Notification";
 import type { OpenRequest } from "@patina/bindings/OpenRequest";
+import type { OverlayState } from "@patina/bindings/OverlayState";
+import type { OverlaySupport } from "@patina/bindings/OverlaySupport";
 import type { People } from "@patina/bindings/People";
 import type { PersonalRecap } from "@patina/bindings/PersonalRecap";
 import type { PersonProfile } from "@patina/bindings/PersonProfile";
@@ -248,6 +250,12 @@ export const api = {
   saveClip: () => call<Clip>("save_clip"),
   getRecorderStatus: () => call<RecorderStatus>("get_recorder_status"),
   installFfmpeg: () => call<RecorderStatus>("install_ffmpeg"),
+  getOverlayState: () => call<OverlayState | null>("get_overlay_state"),
+  hideOverlay: () => call<void>("hide_overlay"),
+  takeScreenshot: () => call<void>("take_screenshot"),
+  getOverlaySupport: (gameId: string) => call<OverlaySupport>("get_overlay_support", { gameId }),
+  setOverlayInjection: (gameId: string, isOptedIn: boolean) =>
+    call<void>("set_overlay_injection", { gameId, isOptedIn }),
   addScreenshots: (gameId: string, paths: string[]) =>
     call<void>("add_screenshots", { gameId, paths }),
   deleteScreenshot: (gameId: string, path: string) =>

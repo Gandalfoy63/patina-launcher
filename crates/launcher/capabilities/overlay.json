@@ -1,0 +1,6 @@
+{
+  "identifier": "overlay",
+  "description": "The in-game overlay window: Patina's own commands and events, nothing else",
+  "windows": ["overlay"],
+  "permissions": ["core:default"]
+}

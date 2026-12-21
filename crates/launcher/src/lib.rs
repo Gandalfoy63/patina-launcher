@@ -1,6 +1,7 @@
 //! Patina launcher backend.
 
 pub mod achievements;
+pub mod anticheat;
 pub mod backup;
 pub mod big_picture;
 pub mod catalog;
@@ -22,10 +23,12 @@ pub mod downloads;
 pub mod emulators;
 pub mod error;
 pub mod groups;
+pub mod hotkeys;
 pub mod http;
 pub mod i18n;
 pub mod identify;
 pub mod import;
+pub mod injection;
 pub mod lan;
 pub mod lan_share;
 pub mod launch;
@@ -35,6 +38,7 @@ pub mod metadata;
 pub mod model;
 pub mod netplay;
 pub mod notifications;
+pub mod overlay;
 pub mod platform_folders;
 pub mod profiles;
 pub mod progress;
@@ -97,6 +101,17 @@ pub fn run() -> anyhow::Result<()> {
                     clips::request_save(app, clips::ClipTrigger::Hotkey);
                 } else if arguments
                     .iter()
+                    .any(|argument| argument == overlay::SCREENSHOT_FLAG)
+                {
+                    // From the overlay drawn inside a game, or a desktop shortcut.
+                    overlay::request_screenshot(app);
+                } else if arguments
+                    .iter()
+                    .any(|argument| argument == overlay::OVERLAY_FLAG)
+                {
+                    overlay::toggle(app);
+                } else if arguments
+                    .iter()
                     .any(|argument| argument == big_picture::BIG_PICTURE_FLAG)
                 {
                     big_picture::set(app, true);
@@ -109,7 +124,7 @@ pub fn run() -> anyhow::Result<()> {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
-        .plugin(clips::shortcut_plugin())
+        .plugin(hotkeys::plugin())
         .plugin(
             tauri_plugin_autostart::Builder::new()
                 .args([MINIMIZED_FLAG])
@@ -294,6 +309,11 @@ pub fn run() -> anyhow::Result<()> {
             commands::save_clip,
             commands::get_recorder_status,
             commands::install_ffmpeg,
+            commands::get_overlay_state,
+            commands::hide_overlay,
+            commands::take_screenshot,
+            commands::get_overlay_support,
+            commands::set_overlay_injection,
             commands::get_year_in_review,
             commands::get_review_years,
             commands::get_personal_recap,
@@ -370,7 +390,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
         discord: discord::DiscordControl::start(),
         clips: clips::ClipControl::default(),
     });
-    clips::apply_hotkey(app, &settings);
+    hotkeys::apply(app, &settings);
     app.state::<AppState>().big_picture.set_triggers(&settings);
     let is_autostart = std::env::args().any(|argument| argument == MINIMIZED_FLAG);
     let is_big_picture_start = std::env::args()
