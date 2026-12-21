@@ -316,7 +316,7 @@ pub async fn enqueue(
         &library_folder,
         detail.game.platform,
         &detail.game.format,
-        &crate::reorganize::folder_name(&detail.game.title),
+        &patina_importers::library_folder::folder_name(&detail.game.title),
     );
     if target.join(MANIFEST_DIR).join(MANIFEST_FILE).exists() {
         return Err(CommandError::new(

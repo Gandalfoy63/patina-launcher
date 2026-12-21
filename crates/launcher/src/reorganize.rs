@@ -20,8 +20,6 @@ use crate::error::{CommandError, CommandResult, ErrorCode};
 
 const UNDO_FOLDER: &str = "reorganize";
 const PARTIAL_SUFFIX: &str = ".patina-partial";
-/// Characters Windows refuses in file names, replaced so a plan works on both systems.
-const UNSAFE_NAME_CHARACTERS: &[char] = &['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, TS)]
 #[ts(export)]
@@ -165,27 +163,6 @@ pub async fn plan(pool: &SqlitePool) -> CommandResult<ReorganizePlan> {
     Ok(tokio::task::spawn_blocking(move || compute_plan(&sources, &roots)).await?)
 }
 
-/// A folder name for a game title, safe on Windows and Linux.
-pub fn folder_name(title: &str) -> String {
-    let replaced: String = title
-        .chars()
-        .map(|character| {
-            if UNSAFE_NAME_CHARACTERS.contains(&character) || character.is_control() {
-                ' '
-            } else {
-                character
-            }
-        })
-        .collect();
-    let trimmed = replaced.split_whitespace().collect::<Vec<_>>().join(" ");
-    let trimmed = trimmed.trim_end_matches('.').trim();
-    if trimmed.is_empty() {
-        "Game".to_owned()
-    } else {
-        trimmed.to_owned()
-    }
-}
-
 /// The library folder holding `path`: the deepest one, when folders nest.
 fn root_of<'a>(path: &Path, roots: &'a [PathBuf]) -> Option<&'a PathBuf> {
     roots
@@ -208,7 +185,7 @@ pub fn compute_plan(sources: &[RomSource], roots: &[PathBuf]) -> ReorganizePlan 
         let target = root
             .join(source.platform.info().folder)
             .join(&source.file_format)
-            .join(folder_name(&source.title));
+            .join(patina_importers::library_folder::folder_name(&source.title));
         if folder == target {
             continue;
         }
@@ -620,13 +597,6 @@ mod tests {
             plan.skipped.first().map(|skipped| skipped.reason),
             Some(SkipReason::TargetExists)
         );
-    }
-
-    #[test]
-    fn folder_names_are_safe_on_windows() {
-        assert_eq!(folder_name("Halo: Combat Evolved?"), "Halo Combat Evolved");
-        assert_eq!(folder_name("Dots..."), "Dots");
-        assert_eq!(folder_name("///"), "Game");
     }
 
     async fn library_with_rom(root: &Path) -> SqlitePool {
