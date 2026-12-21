@@ -33,6 +33,7 @@ import type { RunnerInfo } from "@patina/bindings/RunnerInfo";
 import type { Secret } from "@patina/bindings/Secret";
 import type { SecretStatus } from "@patina/bindings/SecretStatus";
 import type { Settings } from "@patina/bindings/Settings";
+import type { SetupPlan } from "@patina/bindings/SetupPlan";
 import type { SystemFileKind } from "@patina/bindings/SystemFileKind";
 import type { SystemScan } from "@patina/bindings/SystemScan";
 import type { TasteView } from "@patina/bindings/TasteView";
@@ -158,6 +159,11 @@ export const api = {
     call<void>("move_download", { downloadId, isEarlier }),
   clearDownloads: () => call<void>("clear_downloads"),
   reportUtcOffset: () => call<void>("report_utc_offset", { minutes: utcOffsetMinutes() }),
+  getSetupPlan: (gameId: string) => call<SetupPlan | null>("get_setup_plan", { gameId }),
+  runSetupStep: (gameId: string, stepIndex: number) =>
+    call<void>("run_setup_step", { gameId, stepIndex }),
+  finishSetup: (gameId: string, completed: number[], report: boolean) =>
+    call<void>("finish_setup", { gameId, completed, report }),
 };
 
 /** Minutes to add to UTC for local time; JavaScript gives the opposite sign. */

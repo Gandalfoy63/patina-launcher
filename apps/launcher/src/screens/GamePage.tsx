@@ -30,6 +30,7 @@ import { platformLabel, storeLabel } from "../lib/labels";
 import { keys, useBootstrap, useDownloads, useGame, useLaunchGame } from "../lib/queries";
 import { useLandingFocus } from "../lib/useLandingFocus";
 import { EMULATOR_SETTINGS_PATH, GameDependencies } from "./GameDependencies";
+import { GameSetup } from "./GameSetup";
 import { LaunchOptionsForm } from "./LaunchOptionsForm";
 
 export function GamePage() {
@@ -313,10 +314,25 @@ const NEEDS_EMULATOR_SETUP = new Set<string>(["emulator_missing", "system_files_
 function PlayButton({ game }: { game: GameDetail }) {
   const { t } = useI18n();
   const launch = useLaunchGame();
+  const gameId = game.summary.id;
   const [stopError, setStopError] = useState<string | null>(null);
   const playRef = useRef<HTMLButtonElement>(null);
   useFocusWhenLost(playRef, game.is_running ? "running" : "play");
-  const gameId = game.summary.id;
+  const [isSetupOpen, setIsSetupOpen] = useState(false);
+  // Asked at each Play: setup is needed once, before the first launch.
+  const setup = useQuery({
+    queryKey: keys.setupPlan(gameId),
+    queryFn: () => api.getSetupPlan(gameId),
+    enabled: game.summary.is_installed,
+  });
+  const client = useQueryClient();
+  const play = () => {
+    if (setup.data) {
+      setIsSetupOpen(true);
+      return;
+    }
+    launch.mutate(gameId);
+  };
 
   if (!game.summary.is_installed) {
     const depotSource = game.sources.find((source) => source.store === "depot");
@@ -355,11 +371,24 @@ function PlayButton({ game }: { game: GameDetail }) {
         variant="primary"
         size="lg"
         icon={Play}
-        isLoading={launch.isPending}
-        onClick={() => launch.mutate(gameId)}
+        isLoading={launch.isPending || setup.isPending}
+        onClick={play}
       >
         {t("action-play")}
       </Button>
+      {setup.data && (
+        <GameSetup
+          gameId={gameId}
+          plan={setup.data}
+          isOpen={isSetupOpen}
+          onClose={() => setIsSetupOpen(false)}
+          onFinished={() => {
+            setIsSetupOpen(false);
+            void client.invalidateQueries({ queryKey: keys.setupPlan(gameId) });
+            launch.mutate(gameId);
+          }}
+        />
+      )}
       {launch.isError && (
         <p role="alert" className="order-last flex basis-full items-center gap-3 text-danger">
           {describeError(t, launch.error)}

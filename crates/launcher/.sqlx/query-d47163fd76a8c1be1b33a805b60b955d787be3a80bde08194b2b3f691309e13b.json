@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT 1 AS done FROM setup_runs WHERE game_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "done",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d47163fd76a8c1be1b33a805b60b955d787be3a80bde08194b2b3f691309e13b"
+}

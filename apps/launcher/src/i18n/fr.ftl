@@ -625,3 +625,18 @@ setting-pause-while-playing-help = Les téléchargements en arrière-plan attend
 download-speed-limit = Limite de débit
 download-speed-limit-help = S'applique à tous les téléchargements.
 download-no-limit = Aucune limite
+
+## Configuration du jeu
+setup-title = À configurer avant de jouer
+setup-from-depot = Le propriétaire du Depot a listé ce dont ce jeu a besoin. Patina lance ces étapes une fois, avant le premier lancement.
+setup-detected = Patina a trouvé des installeurs dont ce jeu peut avoir besoin. Lancez ceux que vous voulez, puis jouez.
+setup-winetricks = Composants Windows
+setup-manual-done = Fait
+setup-linux-only = Linux seulement
+setup-step-done = Fait
+setup-report = Envoyer ces étapes au propriétaire du Depot
+setup-report-help = Le propriétaire peut faire des étapes réalisées la configuration de ce jeu pour tous les joueurs.
+action-run-step = Lancer
+action-setup-and-play = Configurer et jouer
+action-skip-setup = Passer la configuration
+action-finish-and-play = Jouer

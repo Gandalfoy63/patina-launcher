@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO setup_runs (game_id, ran_at) VALUES (?, ?) ON CONFLICT (game_id) DO UPDATE SET ran_at = excluded.ran_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "48f8b6ec19750b90ebd8c289fc34396aabd1b82429ed4a78c0b47c035bb838c3"
+}

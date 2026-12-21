@@ -366,6 +366,52 @@ pub async fn clear_downloads(app: AppHandle, state: State<'_, AppState>) -> Comm
     Ok(())
 }
 
+/// What a PC game needs before its first launch, if anything.
+#[tauri::command]
+pub async fn get_setup_plan(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<Option<crate::setup::SetupPlan>> {
+    crate::setup::plan(&state, &game_id).await
+}
+
+/// Runs one step of the game's current plan, chosen by its position, so the
+/// UI can never run a program that is not in the plan.
+#[tauri::command]
+pub async fn run_setup_step(
+    state: State<'_, AppState>,
+    game_id: String,
+    step_index: usize,
+) -> CommandResult<()> {
+    let plan = crate::setup::plan(&state, &game_id)
+        .await?
+        .ok_or_else(|| CommandError::new(ErrorCode::InvalidInput, "nothing to set up"))?;
+    let step = plan
+        .steps
+        .get(step_index)
+        .ok_or_else(|| CommandError::not_found("setup step"))?;
+    crate::setup::run_step(&state, &game_id, step).await
+}
+
+/// Ends setup. `completed` lists step positions; with `report`, those steps
+/// go to the Depot owner.
+#[tauri::command]
+pub async fn finish_setup(
+    state: State<'_, AppState>,
+    game_id: String,
+    completed: Vec<usize>,
+    report: bool,
+) -> CommandResult<()> {
+    let steps = match crate::setup::plan(&state, &game_id).await? {
+        Some(plan) if plan.can_report => completed
+            .iter()
+            .filter_map(|index| plan.steps.get(*index).cloned())
+            .collect(),
+        _ => Vec::new(),
+    };
+    crate::setup::finish(&state, &game_id, steps, report).await
+}
+
 /// The Depot link that opened Patina, once: the UI asks to confirm it.
 #[tauri::command]
 pub fn take_pending_depot_link(state: State<'_, AppState>) -> Option<String> {

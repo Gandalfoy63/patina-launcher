@@ -80,16 +80,20 @@ fn natural_key(name: &str) -> Vec<(u64, String)> {
     key
 }
 
-pub fn find_wine() -> Option<RunnerInfo> {
+/// The first `name` in a PATH folder.
+pub fn find_on_path(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     std::env::split_paths(&path)
-        .map(|dir| dir.join("wine"))
+        .map(|dir| dir.join(name))
         .find(|candidate| candidate.is_file())
-        .map(|wine| RunnerInfo {
-            runner: Runner::Wine,
-            name: "Wine".to_owned(),
-            path: wine.display().to_string(),
-        })
+}
+
+pub fn find_wine() -> Option<RunnerInfo> {
+    find_on_path("wine").map(|wine| RunnerInfo {
+        runner: Runner::Wine,
+        name: "Wine".to_owned(),
+        path: wine.display().to_string(),
+    })
 }
 
 /// What the launcher needs to start a Windows executable on Linux.

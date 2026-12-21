@@ -223,7 +223,7 @@ async fn build_emulator_command(
     Ok(command)
 }
 
-fn build_executable_command(
+pub(crate) fn build_executable_command(
     state: &AppState,
     game_id: &str,
     executable: &Path,
@@ -240,6 +240,24 @@ fn build_executable_command(
     }
 
     let steam = patina_importers::steam::SteamSource::detect();
+    let runner = resolve_windows_runner(state, options)?;
+    runners::windows_command(
+        &runner,
+        &WindowsLaunch {
+            executable,
+            arguments,
+            prefix: &state.paths.prefixes_dir.join(game_id),
+            steam_root: steam.as_ref().map(|steam| steam.root()),
+        },
+    )
+}
+
+/// The Proton build or Wine a Windows game runs with on Linux.
+pub(crate) fn resolve_windows_runner(
+    state: &AppState,
+    options: &LaunchOptions,
+) -> CommandResult<crate::model::RunnerInfo> {
+    let steam = patina_importers::steam::SteamSource::detect();
     let libraries = steam
         .as_ref()
         .and_then(|steam| steam.library_paths().ok())
@@ -249,7 +267,7 @@ fn build_executable_command(
         &libraries,
         &state.paths.runners_dir,
     );
-    let runner = match &options.runner {
+    match &options.runner {
         Some(Runner::Proton { version }) => {
             protons.into_iter().find(|build| &build.name == version)
         }
@@ -262,17 +280,7 @@ fn build_executable_command(
             ErrorCode::RunnerMissing,
             "install Proton or Wine to run Windows games",
         )
-    })?;
-
-    runners::windows_command(
-        &runner,
-        &WindowsLaunch {
-            executable,
-            arguments,
-            prefix: &state.paths.prefixes_dir.join(game_id),
-            steam_root: steam.as_ref().map(|steam| steam.root()),
-        },
-    )
+    })
 }
 
 /// Waits for a process from `folder` to appear, then for all of them to end.

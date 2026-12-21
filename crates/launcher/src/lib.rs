@@ -25,6 +25,7 @@ pub mod reorganize;
 pub mod runners;
 pub mod secrets;
 pub mod settings;
+pub mod setup;
 pub mod shortcuts;
 pub mod state;
 pub mod stats;
@@ -105,6 +106,9 @@ pub fn run() -> anyhow::Result<()> {
             commands::clear_downloads,
             commands::report_utc_offset,
             commands::take_pending_depot_link,
+            commands::get_setup_plan,
+            commands::run_setup_step,
+            commands::finish_setup,
             commands::launch_game,
             commands::stop_game,
             commands::save_launch_options,

@@ -628,3 +628,18 @@ setting-pause-while-playing-help = Background downloads wait until you stop play
 download-speed-limit = Speed limit
 download-speed-limit-help = Applies to every download.
 download-no-limit = No limit
+
+## Game setup
+setup-title = Set up before playing
+setup-from-depot = The Depot owner listed what this game needs. Patina runs these steps once, before the first launch.
+setup-detected = Patina found installers this game may need. Run the ones you want, then play.
+setup-winetricks = Windows components
+setup-manual-done = Done
+setup-linux-only = Linux only
+setup-step-done = Done
+setup-report = Send these steps to the Depot owner
+setup-report-help = The owner can make the steps you completed this game's setup for every player.
+action-run-step = Run
+action-setup-and-play = Set up and play
+action-skip-setup = Skip setup
+action-finish-and-play = Play

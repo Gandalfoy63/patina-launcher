@@ -32,6 +32,7 @@ export const keys = {
   gameHistory: (gameId: string) => ["game-history", gameId] as const,
   depot: ["depot"] as const,
   downloads: ["downloads"] as const,
+  setupPlan: (gameId: string) => ["setup-plan", gameId] as const,
 };
 
 /** Everything that depends on the catalog, taste or wishlist. */
