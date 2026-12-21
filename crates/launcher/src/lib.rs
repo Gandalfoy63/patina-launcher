@@ -14,6 +14,7 @@ pub mod http;
 pub mod i18n;
 pub mod identify;
 pub mod import;
+pub mod lan;
 pub mod launch;
 pub mod library;
 pub mod metadata;

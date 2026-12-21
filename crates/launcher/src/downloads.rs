@@ -285,7 +285,7 @@ pub async fn enqueue(
         return item(&state.pool, existing).await;
     }
 
-    let client = depot::client(state).await?;
+    let client = depot::reachable_client_for(&state.pool, &state.profile_id()).await?;
     let detail = client.game(depot_game_id).await?;
     if let Some(unsafe_file) = detail
         .files
@@ -797,7 +797,7 @@ async fn run_job(
 ) -> CommandResult<()> {
     set_status(&state.pool, job.id, DownloadStatus::Downloading, None).await?;
     let _ = app.emit(CHANGED_EVENT, ());
-    let client = depot::client_for(&state.pool, &job.profile_id).await?;
+    let client = depot::reachable_client_for(&state.pool, &job.profile_id).await?;
     let settings = crate::db::load_settings(&state.pool).await?;
     let staging = staging_dir(&job.library_folder, job.id);
     tokio::fs::create_dir_all(&staging).await?;

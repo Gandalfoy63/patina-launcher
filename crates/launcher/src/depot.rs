@@ -412,6 +412,52 @@ pub async fn client_for(pool: &SqlitePool, profile_id: &str) -> CommandResult<De
     DepotClient::new(&row.url, &key, row.fingerprint.as_deref())
 }
 
+/// A client for the linked Depot that answered. When the Depot does not
+/// answer and its certificate is pinned, looks for it on the local network
+/// (it may have a new address) and saves the address that answers. The
+/// pinned certificate still decides whether that machine is the Depot.
+pub async fn reachable_client_for(
+    pool: &SqlitePool,
+    profile_id: &str,
+) -> CommandResult<DepotClient> {
+    let client = client_for(pool, profile_id).await?;
+    let error = match client.me().await {
+        Ok(_) => return Ok(client),
+        Err(error) if error.code == ErrorCode::Network => error,
+        Err(error) => return Err(error),
+    };
+    let fingerprint = sqlx::query_scalar!(
+        "SELECT fingerprint FROM depot_links WHERE profile_id = ?",
+        profile_id
+    )
+    .fetch_optional(pool)
+    .await?
+    .flatten();
+    let Some(fingerprint) = fingerprint else {
+        return Err(error);
+    };
+    let wanted = fingerprint.clone();
+    let Some(url) = tokio::task::spawn_blocking(move || crate::lan::find_depot(&wanted)).await?
+    else {
+        return Err(error);
+    };
+    let profile = profile_id.to_owned();
+    let key = tokio::task::spawn_blocking(move || crate::secrets::depot_key(&profile))
+        .await??
+        .ok_or_else(|| CommandError::new(ErrorCode::NotLinked, "the Depot key is missing"))?;
+    let moved = DepotClient::new(&url, &key, Some(&fingerprint))?;
+    moved.me().await?;
+    sqlx::query!(
+        "UPDATE depot_links SET url = ? WHERE profile_id = ?",
+        url,
+        profile_id
+    )
+    .execute(pool)
+    .await?;
+    tracing::info!(%url, "found the Depot at a new address");
+    Ok(moved)
+}
+
 /// Checks the link against the Depot, then saves it. The key goes to the
 /// keyring; nothing is saved when the Depot refuses it.
 pub async fn link(state: &AppState, text: &str) -> CommandResult<DepotStatus> {
@@ -465,7 +511,7 @@ pub async fn unlink(state: &AppState) -> CommandResult<()> {
 
 /// Fetches the Depot's games and lists those not installed in the library.
 pub async fn sync_catalog(state: &AppState) -> CommandResult<usize> {
-    let client = client(state).await?;
+    let client = reachable_client_for(&state.pool, &state.profile_id()).await?;
     let games = client.games().await?;
     let mut ids = Vec::with_capacity(games.len());
     for game in &games {
