@@ -18,6 +18,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import {
   ArchiveRestore,
   CircleAlert,
+  Clapperboard,
   Download,
   FolderPlus,
   FolderTree,
@@ -50,6 +51,7 @@ import { Appearance } from "./settings/Appearance";
 import { AppUpdates } from "./settings/AppUpdates";
 import { Backup } from "./settings/Backup";
 import { BigPictureSettings } from "./settings/BigPicture";
+import { ClipsSettings } from "./settings/Clips";
 import { DatFiles } from "./settings/DatFiles";
 import { Depot } from "./settings/Depot";
 import { Emulators } from "./settings/Emulators";
@@ -69,7 +71,8 @@ type Tab =
   | "privacy"
   | "about"
   | "appearance"
-  | "backup";
+  | "backup"
+  | "clips";
 
 const SCAN_INTERVALS = [5, 15, 30, 60];
 const PROTON_PROGRESS_EVENT = "proton-install-progress";
@@ -98,6 +101,7 @@ export function Settings() {
       : []),
     { id: "profiles", label: t("settings-profiles"), icon: Users },
     { id: "privacy", label: t("settings-privacy"), icon: Shield },
+    { id: "clips", label: t("settings-clips"), icon: Clapperboard },
     ...(isChild
       ? []
       : [{ id: "backup" as const, label: t("settings-backup"), icon: ArchiveRestore }]),
@@ -157,6 +161,9 @@ export function Settings() {
           )}
           {bootstrap.data && selected.id === "privacy" && (
             <PrivacySettingsSection settings={bootstrap.data.settings} />
+          )}
+          {bootstrap.data && selected.id === "clips" && (
+            <ClipsSettings settings={bootstrap.data.settings} />
           )}
           {bootstrap.data && selected.id === "big-picture" && (
             <BigPictureSettings settings={bootstrap.data.settings} />

@@ -9,6 +9,7 @@ import type { Challenge } from "@patina/bindings/Challenge";
 import type { ChatMessage } from "@patina/bindings/ChatMessage";
 import type { ChatPage } from "@patina/bindings/ChatPage";
 import type { ChatStatus } from "@patina/bindings/ChatStatus";
+import type { Clip } from "@patina/bindings/Clip";
 import type { Collection } from "@patina/bindings/Collection";
 import type { CommandError } from "@patina/bindings/CommandError";
 import type { Comment } from "@patina/bindings/Comment";
@@ -82,6 +83,7 @@ import type { ProtonDbSummary } from "@patina/bindings/ProtonDbSummary";
 import type { PublicLinkStatus } from "@patina/bindings/PublicLinkStatus";
 import type { QuotaUsage } from "@patina/bindings/QuotaUsage";
 import type { ReactionUpdate } from "@patina/bindings/ReactionUpdate";
+import type { RecorderStatus } from "@patina/bindings/RecorderStatus";
 import type { ReorganizePlan } from "@patina/bindings/ReorganizePlan";
 import type { ReorganizeReport } from "@patina/bindings/ReorganizeReport";
 import type { ReviewUpdate } from "@patina/bindings/ReviewUpdate";
@@ -241,6 +243,11 @@ export const api = {
   exportBackup: (path: string) => call<void>("export_backup", { path }),
   importBackup: (path: string) => call<ImportSummary>("import_backup", { path }),
   getScreenshots: (gameId: string) => call<ScreenshotGallery>("get_screenshots", { gameId }),
+  getClips: (gameId: string) => call<Clip[]>("get_clips", { gameId }),
+  deleteClip: (clipId: number) => call<void>("delete_clip", { clipId }),
+  saveClip: () => call<Clip>("save_clip"),
+  getRecorderStatus: () => call<RecorderStatus>("get_recorder_status"),
+  installFfmpeg: () => call<RecorderStatus>("install_ffmpeg"),
   addScreenshots: (gameId: string, paths: string[]) =>
     call<void>("add_screenshots", { gameId, paths }),
   deleteScreenshot: (gameId: string, path: string) =>

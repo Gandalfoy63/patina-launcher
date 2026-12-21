@@ -28,6 +28,7 @@ import { MonthlyChart } from "../components/Charts";
 import { FeedbackButtons } from "../components/DiscoverCard";
 import { EditGameDialog } from "../components/EditGameDialog";
 import { describeError, QueryError } from "../components/ErrorMessage";
+import { GameClips } from "../components/GameClips";
 import { GameCollectionsDialog } from "../components/GameCollectionsDialog";
 import { Leaderboard } from "../components/Leaderboard";
 import { useI18n } from "../i18n/I18nProvider";
@@ -262,6 +263,13 @@ function GameView({ game }: { game: GameDetail }) {
               {t("section-screenshots")}
             </h2>
             <GameScreenshots gameId={summary.id} />
+          </section>
+
+          <section aria-labelledby="clips-heading">
+            <h2 id="clips-heading" className="mb-4 font-semibold text-fg text-lg">
+              {t("section-clips")}
+            </h2>
+            <GameClips gameId={summary.id} />
           </section>
 
           {isLaunchedByPatina && (

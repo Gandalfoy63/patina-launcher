@@ -50,6 +50,7 @@ tauri = { workspace = true, features = ["tray-icon", "protocol-asset", "image-pn
 tauri-plugin-autostart.workspace = true
 tauri-plugin-deep-link.workspace = true
 tauri-plugin-dialog.workspace = true
+tauri-plugin-global-shortcut.workspace = true
 tauri-plugin-notification.workspace = true
 tauri-plugin-opener.workspace = true
 tauri-plugin-updater.workspace = true
@@ -67,6 +68,10 @@ tower-http.workspace = true
 uuid.workspace = true
 walkdir.workspace = true
 zip.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+# Signals the clip recorder (gpu-screen-recorder saves on SIGUSR1).
+rustix.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

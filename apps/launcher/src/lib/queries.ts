@@ -56,6 +56,8 @@ export const keys = {
   collections: ["collections"] as const,
   themes: ["themes"] as const,
   screenshots: (gameId: string) => ["screenshots", gameId] as const,
+  clips: (gameId: string) => ["clips", gameId] as const,
+  recorder: ["clips", "recorder"] as const,
   community: (gameId: string) => ["community", gameId] as const,
   compatibility: (gameId: string) => ["compatibility", gameId] as const,
   // Under "chat", so one event refreshes the list, the thread and the count.
@@ -99,6 +101,7 @@ const SOCIAL_CHANGED_EVENT = "social-changed";
 const FEED_CHANGED_EVENT = "feed-changed";
 const CHAT_CHANGED_EVENT = "chat-changed";
 const GROUPS_CHANGED_EVENT = "groups-changed";
+const CLIPS_CHANGED_EVENT = "clips-changed";
 const CHALLENGES_CHANGED_EVENT = "challenges-changed";
 export const DOWNLOAD_PROGRESS_EVENT = "download-progress";
 export const DEPOT_LINK_EVENT = "depot-link";
@@ -180,6 +183,9 @@ export function useBackendEvents() {
     const challengesChanged = listen(CHALLENGES_CHANGED_EVENT, () => {
       void client.invalidateQueries({ queryKey: keys.challenges });
     });
+    const clipsChanged = listen<string>(CLIPS_CHANGED_EVENT, (event) => {
+      void client.invalidateQueries({ queryKey: keys.clips(event.payload) });
+    });
     const notificationAdded = listen(NOTIFICATION_EVENT, () => {
       void client.invalidateQueries({ queryKey: keys.notifications });
     });
@@ -189,6 +195,7 @@ export function useBackendEvents() {
     });
     return () => {
       void notificationAdded.then((unlisten) => unlisten());
+      void clipsChanged.then((unlisten) => unlisten());
       void socialChanged.then((unlisten) => unlisten());
       void feedChanged.then((unlisten) => unlisten());
       void chatChanged.then((unlisten) => unlisten());

@@ -4,6 +4,7 @@ pub mod achievements;
 pub mod backup;
 pub mod big_picture;
 pub mod catalog;
+pub mod clips;
 pub mod collections;
 pub mod commands;
 pub mod community;
@@ -90,6 +91,12 @@ pub fn run() -> anyhow::Result<()> {
             |app, arguments, _cwd| {
                 if arguments
                     .iter()
+                    .any(|argument| argument == clips::SAVE_CLIP_FLAG)
+                {
+                    // A desktop shortcut for Wayland, where global shortcuts do not reach apps.
+                    clips::request_save(app, clips::ClipTrigger::Hotkey);
+                } else if arguments
+                    .iter()
                     .any(|argument| argument == big_picture::BIG_PICTURE_FLAG)
                 {
                     big_picture::set(app, true);
@@ -102,6 +109,7 @@ pub fn run() -> anyhow::Result<()> {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(clips::shortcut_plugin())
         .plugin(
             tauri_plugin_autostart::Builder::new()
                 .args([MINIMIZED_FLAG])
@@ -281,6 +289,11 @@ pub fn run() -> anyhow::Result<()> {
             commands::get_challenges,
             commands::create_challenge,
             commands::delete_challenge,
+            commands::get_clips,
+            commands::delete_clip,
+            commands::save_clip,
+            commands::get_recorder_status,
+            commands::install_ffmpeg,
             commands::get_year_in_review,
             commands::get_review_years,
             commands::get_personal_recap,
@@ -355,7 +368,9 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
         big_picture: big_picture::BigPictureControl::default(),
         social: social::SocialControl::default(),
         discord: discord::DiscordControl::start(),
+        clips: clips::ClipControl::default(),
     });
+    clips::apply_hotkey(app, &settings);
     app.state::<AppState>().big_picture.set_triggers(&settings);
     let is_autostart = std::env::args().any(|argument| argument == MINIMIZED_FLAG);
     let is_big_picture_start = std::env::args()
@@ -384,6 +399,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
     tauri::async_runtime::spawn(screenshots::run(app.clone()));
     tauri::async_runtime::spawn(progress::run(app.clone()));
     tauri::async_runtime::spawn(recap::run(app.clone()));
+    tauri::async_runtime::spawn(clips::run(app.clone()));
     tauri::async_runtime::spawn(forward_notifications(app.clone()));
 
     let handle = app.clone();

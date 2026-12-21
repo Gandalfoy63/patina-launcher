@@ -71,6 +71,11 @@ pub enum ViewingDistance {
     Far,
 }
 
+pub const MIN_CLIP_SECONDS: u32 = 10;
+pub const MAX_CLIP_SECONDS: u32 = 300;
+pub const DEFAULT_CLIP_SECONDS: u32 = 30;
+pub const DEFAULT_CLIP_HOTKEY: &str = "Alt+F10";
+
 /// The largest menu sound volume and rumble strength.
 pub const MAX_FEEDBACK_LEVEL: u8 = 100;
 
@@ -144,6 +149,16 @@ pub struct Settings {
     pub rumble_strength: u8,
     /// Play without recording playtime, presence or activity.
     pub pause_tracking: bool,
+    /// Keep a replay buffer while a game runs. Off until the user turns it on.
+    pub clips_enabled: bool,
+    /// Seconds the replay buffer holds, `MIN_CLIP_SECONDS` to `MAX_CLIP_SECONDS`.
+    pub clip_seconds: u32,
+    /// Save a clip when a tracked achievement unlocks.
+    pub clip_on_achievement: bool,
+    /// Global shortcut that saves a clip, such as `Alt+F10`; empty for none.
+    pub clip_hotkey: String,
+    /// Record the game's sound with the clip, where the recorder can.
+    pub clip_audio: bool,
     pub notify_friends: bool,
     /// Desktop notifications for chat messages.
     pub notify_chat: bool,
@@ -194,6 +209,11 @@ impl Default for Settings {
             menu_sound_volume: 40,
             rumble_strength: 40,
             pause_tracking: false,
+            clips_enabled: false,
+            clip_seconds: DEFAULT_CLIP_SECONDS,
+            clip_on_achievement: true,
+            clip_hotkey: DEFAULT_CLIP_HOTKEY.to_owned(),
+            clip_audio: true,
             notify_friends: true,
             notify_chat: true,
             discord_presence: false,

@@ -77,6 +77,14 @@ pub async fn update_settings(
             "sound or rumble level out of range",
         ));
     }
+    let clip_range = crate::settings::MIN_CLIP_SECONDS..=crate::settings::MAX_CLIP_SECONDS;
+    if !clip_range.contains(&settings.clip_seconds) {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "clip length out of range",
+        ));
+    }
+    crate::clips::check_hotkey(&settings.clip_hotkey)?;
     for (platform, emulator_id) in &settings.emulators {
         let is_valid = patina_emulators::registry::find(emulator_id)
             .is_some_and(|emulator| emulator.platforms.contains(platform));
@@ -104,6 +112,17 @@ pub async fn update_settings(
         .close_to_tray
         .store(settings.close_to_tray, Ordering::Relaxed);
     state.big_picture.set_triggers(&settings);
+    if previous.clip_hotkey != settings.clip_hotkey
+        || previous.clips_enabled != settings.clips_enabled
+    {
+        crate::clips::apply_hotkey(&app, &settings);
+    }
+    if previous.clips_enabled != settings.clips_enabled
+        || previous.clip_seconds != settings.clip_seconds
+        || previous.clip_audio != settings.clip_audio
+    {
+        state.clips.restart();
+    }
     if previous.start_with_os != settings.start_with_os {
         apply_autostart(&app, settings.start_with_os);
     }
@@ -2133,4 +2152,39 @@ pub async fn get_depot_recap(
     year: i32,
 ) -> CommandResult<patina_core::recap::DepotRecap> {
     crate::depot::client(&state).await?.depot_recap(year).await
+}
+
+#[tauri::command]
+pub async fn get_clips(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<Vec<crate::clips::Clip>> {
+    crate::clips::list(&state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn delete_clip(state: State<'_, AppState>, clip_id: i64) -> CommandResult<()> {
+    crate::clips::delete(&state, clip_id).await
+}
+
+/// Saves the replay buffer now, as the overlay's button does.
+#[tauri::command]
+pub async fn save_clip(app: AppHandle) -> CommandResult<crate::clips::Clip> {
+    crate::clips::save(&app, crate::clips::ClipTrigger::Overlay).await
+}
+
+#[tauri::command]
+pub async fn get_recorder_status(
+    state: State<'_, AppState>,
+) -> CommandResult<crate::clips::RecorderStatus> {
+    Ok(crate::clips::recorder_status(&state).await)
+}
+
+/// Windows only: downloads FFmpeg for clips after checking its checksum.
+#[tauri::command]
+pub async fn install_ffmpeg(
+    state: State<'_, AppState>,
+) -> CommandResult<crate::clips::RecorderStatus> {
+    crate::clips::install_ffmpeg(&state).await?;
+    Ok(crate::clips::recorder_status(&state).await)
 }

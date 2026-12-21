@@ -1401,3 +1401,33 @@ recap-share-hint = Post this to your friends' feed. Nothing is shared unless you
 recap-post-top = My { $year } in games: { $playtime } played, most of it in { $title }.
 recap-post = My { $year } in games: { $playtime } played.
 recap-shared = Posted to your friends' feed.
+settings-clips = Clips
+section-clips = Clips
+clips-hint = Patina keeps the last moments of play in a replay buffer while a game runs, and saves them as a clip when you ask or when you unlock an achievement. Clips stay on this computer.
+clips-recorder = Recorder
+clips-gsr-system = gpu-screen-recorder is installed. It encodes on your graphics card.
+clips-gsr-flatpak = gpu-screen-recorder from Flatpak is installed. It encodes on your graphics card.
+clips-ffmpeg-patina = FFmpeg is installed for Patina. It encodes on NVIDIA or AMD graphics cards.
+clips-ffmpeg-system = FFmpeg from this computer is used. It encodes on NVIDIA or AMD graphics cards.
+clips-missing-linux = Install gpu-screen-recorder (pacman -S gpu-screen-recorder, or com.dec05eba.gpu_screen_recorder from Flathub), then come back.
+clips-missing-windows = Clips need FFmpeg. Patina can download it and check it before use.
+clips-install-ffmpeg = Download FFmpeg
+clips-enabled = Keep a replay buffer while playing
+clips-enabled-hint = Records the screen while a game runs, and keeps only the last seconds until you save them.
+clips-length = Clip length
+clips-seconds = { $count ->
+    [one] { $count } second
+   *[other] { $count } seconds
+}
+clips-on-achievement = Save a clip on achievement unlocks
+clips-on-achievement-hint = For Steam games, with your Steam Web API key set in Metadata.
+clips-audio = Record game sound
+clips-audio-hint = On Linux. Clips on Windows have no sound yet.
+clips-hotkey = Save clip shortcut
+clips-hotkey-hint = Such as Alt+F10. On Wayland, add a shortcut in your desktop settings that starts Patina (its program or AppImage) with --save-clip.
+clips-empty-title = No clips yet
+clips-empty-description = Turn on the replay buffer in Settings, Clips, then save a clip while you play.
+clips-trigger-hotkey = Shortcut
+clips-trigger-achievement = Achievement
+clips-trigger-overlay = Overlay
+clips-delete = Delete clip

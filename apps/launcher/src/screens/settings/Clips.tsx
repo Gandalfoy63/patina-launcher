@@ -1,0 +1,141 @@
+import type { RecorderStatus } from "@patina/bindings/RecorderStatus";
+import type { Settings } from "@patina/bindings/Settings";
+import { Button, Field, Input, Select, Skeleton, Switch } from "@patina/ui";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CircleCheck, Download, TriangleAlert } from "lucide-react";
+import { useState } from "react";
+import { describeError, QueryError } from "../../components/ErrorMessage";
+import { useI18n } from "../../i18n/I18nProvider";
+import { api } from "../../lib/ipc";
+import { keys, useUpdateSettings } from "../../lib/queries";
+
+const LENGTHS = [15, 30, 60, 120, 300];
+
+/** The replay buffer: off until turned on, with its recorder, length and triggers. */
+export function ClipsSettings({ settings }: { settings: Settings }) {
+  const { t } = useI18n();
+  const update = useUpdateSettings();
+  const [hotkey, setHotkey] = useState(settings.clip_hotkey);
+  const change = (patch: Partial<Settings>) => update.mutate({ ...settings, ...patch });
+  return (
+    <div className="flex max-w-2xl flex-col gap-6">
+      <p className="text-fg-muted">{t("clips-hint")}</p>
+      <Recorder />
+      <Switch
+        label={t("clips-enabled")}
+        description={t("clips-enabled-hint")}
+        checked={settings.clips_enabled}
+        onChange={(checked) => change({ clips_enabled: checked })}
+      />
+      <Field label={t("clips-length")}>
+        {(id) => (
+          <Select
+            id={id}
+            value={String(settings.clip_seconds)}
+            onChange={(value) => change({ clip_seconds: Number(value) })}
+            options={LENGTHS.map((seconds) => ({
+              value: String(seconds),
+              label: t("clips-seconds", { count: seconds }),
+            }))}
+          />
+        )}
+      </Field>
+      <Switch
+        label={t("clips-on-achievement")}
+        description={t("clips-on-achievement-hint")}
+        checked={settings.clip_on_achievement}
+        onChange={(checked) => change({ clip_on_achievement: checked })}
+      />
+      <Switch
+        label={t("clips-audio")}
+        description={t("clips-audio-hint")}
+        checked={settings.clip_audio}
+        onChange={(checked) => change({ clip_audio: checked })}
+      />
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          change({ clip_hotkey: hotkey.trim() });
+        }}
+      >
+        <Field label={t("clips-hotkey")} description={t("clips-hotkey-hint")}>
+          {(id) => (
+            <Input id={id} value={hotkey} onChange={(event) => setHotkey(event.target.value)} />
+          )}
+        </Field>
+        <Button type="submit" variant="secondary" className="self-start">
+          {t("action-save")}
+        </Button>
+      </form>
+      {update.isError && (
+        <p role="alert" className="text-danger">
+          {describeError(t, update.error)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Recorder() {
+  const { t } = useI18n();
+  const client = useQueryClient();
+  const status = useQuery({ queryKey: keys.recorder, queryFn: api.getRecorderStatus });
+  const install = useMutation({
+    mutationFn: api.installFfmpeg,
+    onSuccess: (next) => client.setQueryData(keys.recorder, next),
+  });
+  if (status.isPending) return <Skeleton className="h-16" />;
+  if (status.isError) {
+    return <QueryError error={status.error} onRetry={() => void status.refetch()} />;
+  }
+  return (
+    <section
+      aria-labelledby="clips-recorder"
+      className="flex flex-col gap-2 rounded-md border border-border bg-surface p-4"
+    >
+      <h3 id="clips-recorder" className="font-semibold text-fg">
+        {t("clips-recorder")}
+      </h3>
+      <RecorderLine status={status.data} />
+      {status.data.kind === "missing" && status.data.can_install && (
+        <Button
+          variant="secondary"
+          icon={Download}
+          className="self-start"
+          isLoading={install.isPending}
+          onClick={() => install.mutate()}
+        >
+          {t("clips-install-ffmpeg")}
+        </Button>
+      )}
+      {install.isError && (
+        <p role="alert" className="text-danger">
+          {describeError(t, install.error)}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function RecorderLine({ status }: { status: RecorderStatus }) {
+  const { t } = useI18n();
+  if (status.kind === "missing") {
+    return (
+      <p className="flex items-start gap-2 text-fg-muted">
+        <TriangleAlert aria-hidden size={16} className="mt-0.5 shrink-0 text-warning" />
+        {t(status.can_install ? "clips-missing-windows" : "clips-missing-linux")}
+      </p>
+    );
+  }
+  const label =
+    status.kind === "ffmpeg"
+      ? t(status.is_patina ? "clips-ffmpeg-patina" : "clips-ffmpeg-system")
+      : t(status.is_flatpak ? "clips-gsr-flatpak" : "clips-gsr-system");
+  return (
+    <p className="flex items-center gap-2 text-fg">
+      <CircleCheck aria-hidden size={16} className="shrink-0 text-success" />
+      {label}
+    </p>
+  );
+}

@@ -1398,3 +1398,33 @@ recap-share-hint = Publiez ceci dans le fil de vos amis. Rien n'est partagé tan
 recap-post-top = Mon année { $year } en jeux : { $playtime } de jeu, surtout sur { $title }.
 recap-post = Mon année { $year } en jeux : { $playtime } de jeu.
 recap-shared = Publié dans le fil de vos amis.
+settings-clips = Clips
+section-clips = Clips
+clips-hint = Pendant une partie, Patina garde les derniers instants dans une mémoire tampon et les enregistre en clip à votre demande ou quand vous débloquez un succès. Les clips restent sur cet ordinateur.
+clips-recorder = Enregistreur
+clips-gsr-system = gpu-screen-recorder est installé. Il encode avec votre carte graphique.
+clips-gsr-flatpak = gpu-screen-recorder est installé depuis Flatpak. Il encode avec votre carte graphique.
+clips-ffmpeg-patina = FFmpeg est installé pour Patina. Il encode avec les cartes graphiques NVIDIA ou AMD.
+clips-ffmpeg-system = Le FFmpeg de cet ordinateur est utilisé. Il encode avec les cartes graphiques NVIDIA ou AMD.
+clips-missing-linux = Installez gpu-screen-recorder (pacman -S gpu-screen-recorder, ou com.dec05eba.gpu_screen_recorder depuis Flathub), puis revenez ici.
+clips-missing-windows = Les clips ont besoin de FFmpeg. Patina peut le télécharger et le vérifier avant usage.
+clips-install-ffmpeg = Télécharger FFmpeg
+clips-enabled = Garder une mémoire tampon pendant les parties
+clips-enabled-hint = Enregistre l'écran pendant qu'un jeu tourne et ne garde que les dernières secondes, jusqu'à ce que vous les enregistriez.
+clips-length = Durée des clips
+clips-seconds = { $count ->
+    [one] { $count } seconde
+   *[other] { $count } secondes
+}
+clips-on-achievement = Enregistrer un clip à chaque succès
+clips-on-achievement-hint = Pour les jeux Steam, avec votre clé Steam Web API définie dans Métadonnées.
+clips-audio = Enregistrer le son du jeu
+clips-audio-hint = Sous Linux. Les clips sous Windows n'ont pas encore de son.
+clips-hotkey = Raccourci pour enregistrer un clip
+clips-hotkey-hint = Par exemple Alt+F10. Sous Wayland, ajoutez dans les réglages de votre bureau un raccourci qui lance Patina (son programme ou son AppImage) avec --save-clip.
+clips-empty-title = Aucun clip pour l'instant
+clips-empty-description = Activez la mémoire tampon dans Paramètres, Clips, puis enregistrez un clip pendant une partie.
+clips-trigger-hotkey = Raccourci
+clips-trigger-achievement = Succès
+clips-trigger-overlay = Superposition
+clips-delete = Supprimer le clip
