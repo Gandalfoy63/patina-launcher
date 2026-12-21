@@ -218,12 +218,16 @@ async fn pick_source(
 /// The emulator command for a ROM: the game's own emulator choice, else the
 /// platform's. Refuses early, with a reason the UI can show, when the
 /// emulator or its system files are missing.
-async fn build_emulator_command(
+/// The emulator a console game runs in: its own choice, else the
+/// platform's, and the copy that runs it.
+pub(crate) async fn game_emulator(
     state: &AppState,
     game_id: &str,
-    rom: &Path,
     options: &LaunchOptions,
-) -> CommandResult<std::process::Command> {
+) -> CommandResult<(
+    &'static patina_emulators::registry::EmulatorInfo,
+    patina_emulators::launch::Installation,
+)> {
     let platform_folder = sqlx::query_scalar!("SELECT platform FROM games WHERE id = ?", game_id)
         .fetch_one(&state.pool)
         .await?;
@@ -241,6 +245,17 @@ async fn build_emulator_command(
         })?;
     let installation = emulators::installation(&state.paths, emulator)
         .ok_or_else(|| CommandError::new(ErrorCode::EmulatorMissing, emulator.id))?;
+    Ok((emulator, installation))
+}
+
+async fn build_emulator_command(
+    state: &AppState,
+    game_id: &str,
+    rom: &Path,
+    options: &LaunchOptions,
+) -> CommandResult<std::process::Command> {
+    let settings = crate::db::load_settings(&state.pool).await?;
+    let (emulator, installation) = game_emulator(state, game_id, options).await?;
     let missing = emulators::missing_system_files(&installation, emulator);
     if !missing.is_empty() {
         let names: Vec<String> = missing.iter().map(|kind| format!("{kind:?}")).collect();

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT g.merge_key AS game_key, g.title, g.platform, s.store, s.external_id,\n                  s.install_path, s.launch_kind, s.launch_target\n           FROM games g JOIN game_sources s ON s.game_id = g.id\n           WHERE g.id = ? AND s.is_installed = 1\n           ORDER BY s.store = 'manual', s.id\n           LIMIT 1",
+  "query": "SELECT g.merge_key AS game_key, g.title, g.platform, s.store, s.external_id,\n                  s.install_path, s.launch_kind, s.launch_target, s.serial\n           FROM games g JOIN game_sources s ON s.game_id = g.id\n           WHERE g.id = ? AND s.is_installed = 1\n           ORDER BY s.store = 'manual', s.id\n           LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -90,6 +90,17 @@
             "name": "launch_target"
           }
         }
+      },
+      {
+        "name": "serial",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "serial"
+          }
+        }
       }
     ],
     "parameters": {
@@ -103,8 +114,9 @@
       false,
       true,
       true,
+      true,
       true
     ]
   },
-  "hash": "ac8116f66958fb023d17986b1174113afc031a2ef7c4bf57aadd8267bcb7c8a1"
+  "hash": "676d8c97c9893f05f951d3cf96ba4ab5177b27803a8a3ae3b3e6dbce1d35997d"
 }

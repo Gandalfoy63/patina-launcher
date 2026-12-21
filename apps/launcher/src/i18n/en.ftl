@@ -775,3 +775,4 @@ setting-back-up-saves = Back up PC saves
 setting-back-up-saves-help = After each session, keep a copy of the game's saves. The 10 newest stay on this computer.
 settings-sync-saves = Sync saves through the Depot
 settings-sync-saves-hint = Send save backups to the Depot, and before you play, restore newer saves made on another computer.
+saves-unsupported-emulator-hint = Patina backs up console saves for games run in the Eden, Citron or PCSX2 that Patina installed, once the game's title id or serial is known.

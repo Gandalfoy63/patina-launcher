@@ -208,7 +208,7 @@ function GameView({ game }: { game: GameDetail }) {
             </section>
           )}
 
-          {summary.platform === "pc" && installedSource && (
+          {((summary.platform === "pc" && installedSource) || isEmulated) && (
             <section aria-labelledby="saves-heading">
               <h2 id="saves-heading" className="mb-4 font-semibold text-fg text-lg">
                 {t("section-saves")}

@@ -11,7 +11,8 @@ use std::time::Duration;
 use patina_core::game::Store;
 use patina_core::platform::Platform;
 use patina_core::saves::{SaveSnapshot, UploadSaveQuery};
-use patina_saves::{Manifest, Os, SaveContext, WindowsFolders};
+use patina_emulators::launch::Installation;
+use patina_saves::{Manifest, ManifestGame, Os, SaveContext, WindowsFolders};
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use ts_rs::TS;
@@ -98,6 +99,8 @@ pub struct SavesOverview {
     pub entries: Vec<SaveEntry>,
     /// The Depot is linked but did not answer.
     pub is_depot_unreachable: bool,
+    /// A console game: its saves come from the emulator's folder.
+    pub is_emulated: bool,
 }
 
 /// The installed copy a save context is built from.
@@ -110,15 +113,29 @@ struct GameCopy {
     install_path: Option<String>,
     launch_kind: Option<String>,
     launch_target: Option<String>,
+    serial: Option<String>,
+}
+
+/// Where a game's saves are described.
+enum SaveRules {
+    /// A PC game, looked up in Ludusavi's manifest.
+    Manifest {
+        manifest: Arc<Manifest>,
+        title: String,
+        steam_id: Option<u64>,
+        gog_id: Option<u64>,
+    },
+    /// A console game in an emulator whose save folders Patina knows.
+    Emulator(ManifestGame),
+    /// Saves Patina cannot find, such as an emulator the user installed.
+    Unknown,
 }
 
 struct Prepared {
     game_key: String,
-    manifest: Arc<Manifest>,
-    title: String,
+    rules: SaveRules,
     context: SaveContext,
-    steam_id: Option<u64>,
-    gog_id: Option<u64>,
+    is_emulated: bool,
 }
 
 fn saves_dir(paths: &AppPaths) -> PathBuf {
@@ -212,7 +229,7 @@ async fn game_copy(state: &AppState, game_id: &str) -> CommandResult<GameCopy> {
     sqlx::query_as!(
         GameCopy,
         r#"SELECT g.merge_key AS game_key, g.title, g.platform, s.store, s.external_id,
-                  s.install_path, s.launch_kind, s.launch_target
+                  s.install_path, s.launch_kind, s.launch_target, s.serial
            FROM games g JOIN game_sources s ON s.game_id = g.id
            WHERE g.id = ? AND s.is_installed = 1
            ORDER BY s.store = 'manual', s.id
@@ -330,6 +347,7 @@ fn save_context(paths: &AppPaths, game_id: &str, copy: &GameCopy) -> SaveContext
         home,
         windows,
         user_name,
+        emulator_data: None,
     }
 }
 
@@ -345,10 +363,13 @@ fn system_windows_folders() -> Option<WindowsFolders> {
 
 async fn prepare(state: &AppState, game_id: &str) -> CommandResult<Prepared> {
     let copy = game_copy(state, game_id).await?;
+    if copy.launch_kind.as_deref() == Some("rom") {
+        return prepare_emulated(state, game_id, copy).await;
+    }
     if copy.platform != Platform::Pc.info().folder {
         return Err(CommandError::new(
             ErrorCode::InvalidInput,
-            "save backup covers PC games",
+            "this game has no save backup",
         ));
     }
     let manifest = manifest(state).await?;
@@ -368,21 +389,84 @@ async fn prepare(state: &AppState, game_id: &str) -> CommandResult<Prepared> {
     .await?;
     Ok(Prepared {
         game_key: copy.game_key,
-        manifest,
-        title: copy.title,
+        rules: SaveRules::Manifest {
+            manifest,
+            title: copy.title,
+            steam_id,
+            gog_id,
+        },
         context,
-        steam_id,
-        gog_id,
+        is_emulated: false,
     })
 }
 
-/// Blocking: the save files of a prepared game.
+/// A console game: rules on the data folder of Patina's copy of its
+/// emulator. An emulator the user installed keeps its saves where its own
+/// settings say, which Patina does not read.
+async fn prepare_emulated(
+    state: &AppState,
+    game_id: &str,
+    copy: GameCopy,
+) -> CommandResult<Prepared> {
+    let options = crate::library::load_launch_options(&state.pool, game_id).await?;
+    let found = match crate::launch::game_emulator(state, game_id, &options).await {
+        Ok(found) => Some(found),
+        // No emulator yet: nothing to back up.
+        Err(error) if error.code == ErrorCode::EmulatorMissing => None,
+        Err(error) => return Err(error),
+    };
+    let managed = found.and_then(|(emulator, installation)| match installation {
+        Installation::Managed { data_dir, .. } => Some((emulator, data_dir)),
+        Installation::System { .. } => None,
+    });
+    let rules = managed
+        .as_ref()
+        .zip(copy.serial.as_deref())
+        .and_then(|((emulator, _), serial)| {
+            patina_saves::emulator::game_rules(emulator.id, &copy.title, serial)
+        });
+    let (rules, emulator_data) = match (rules, managed) {
+        (Some(rules), Some((_, data_dir))) => (SaveRules::Emulator(rules), Some(data_dir)),
+        _ => (SaveRules::Unknown, None),
+    };
+    let context = SaveContext {
+        os: if cfg!(windows) {
+            Os::Windows
+        } else {
+            Os::Linux
+        },
+        store: None,
+        install_dir: None,
+        home: dirs::home_dir().unwrap_or_default(),
+        xdg_data: None,
+        xdg_config: None,
+        windows: None,
+        user_name: String::new(),
+        emulator_data,
+    };
+    Ok(Prepared {
+        game_key: copy.game_key,
+        rules,
+        context,
+        is_emulated: true,
+    })
+}
+
+/// Blocking: the save files of a prepared game, or `None` when Patina does
+/// not know where they are.
 fn find_files(prepared: &Prepared) -> CommandResult<Option<Vec<patina_saves::SaveFile>>> {
-    let Some(game) = prepared
-        .manifest
-        .find(&prepared.title, prepared.steam_id, prepared.gog_id)
-    else {
-        return Ok(None);
+    let game = match &prepared.rules {
+        SaveRules::Manifest {
+            manifest,
+            title,
+            steam_id,
+            gog_id,
+        } => match manifest.find(title, *steam_id, *gog_id) {
+            Some(game) => game,
+            None => return Ok(None),
+        },
+        SaveRules::Emulator(game) => game,
+        SaveRules::Unknown => return Ok(None),
     };
     prepared
         .context
@@ -648,6 +732,7 @@ pub async fn overview(app: &AppHandle, game_id: &str) -> CommandResult<SavesOver
         file_count: files.map_or(0, |files| i64::try_from(files.len()).unwrap_or(i64::MAX)),
         entries,
         is_depot_unreachable,
+        is_emulated: prepared.is_emulated,
     })
 }
 
@@ -782,7 +867,9 @@ pub async fn after_session(app: &AppHandle, game_id: &str) {
 pub async fn before_launch(app: &AppHandle, game_id: &str) -> CommandResult<bool> {
     let state = app.state::<AppState>();
     let copy = game_copy(&state, game_id).await?;
-    if copy.platform != Platform::Pc.info().folder {
+    let has_saves =
+        copy.platform == Platform::Pc.info().folder || copy.launch_kind.as_deref() == Some("rom");
+    if !has_saves {
         return Ok(false);
     }
     let listed = tokio::time::timeout(DEPOT_CHECK_TIMEOUT, depot_snapshots(&state, &copy.game_key))
@@ -833,6 +920,7 @@ mod tests {
             install_path: Some(install_path.display().to_string()),
             launch_kind: Some(launch_kind.to_owned()),
             launch_target: Some(target.to_owned()),
+            serial: None,
         }
     }
 

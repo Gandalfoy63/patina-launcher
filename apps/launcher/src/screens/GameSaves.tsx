@@ -33,7 +33,9 @@ export function GameSaves({ gameId }: { gameId: string }) {
       <EmptyState
         icon={Save}
         title={t("saves-unsupported")}
-        description={t("saves-unsupported-hint")}
+        description={t(
+          overview.is_emulated ? "saves-unsupported-emulator-hint" : "saves-unsupported-hint",
+        )}
         className="rounded-md border border-border py-8"
       />
     );

@@ -772,3 +772,4 @@ setting-back-up-saves = Copier les sauvegardes PC
 setting-back-up-saves-help = Après chaque session, garder une copie des sauvegardes du jeu. Les 10 plus récentes restent sur cet ordinateur.
 settings-sync-saves = Synchroniser les sauvegardes avec le Depot
 settings-sync-saves-hint = Envoyer les copies au Depot et, avant de jouer, restaurer les sauvegardes plus récentes faites sur un autre ordinateur.
+saves-unsupported-emulator-hint = Patina copie les sauvegardes des jeux console lancés dans l'Eden, le Citron ou le PCSX2 installé par Patina, une fois l'identifiant ou le numéro de série du jeu connu.
