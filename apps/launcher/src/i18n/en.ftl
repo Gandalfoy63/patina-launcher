@@ -1002,3 +1002,38 @@ review-save = Save review
 review-delete = Delete review
 review-none = No reviews on this Depot yet.
 review-summary = { $positive } recommend it, { $negative } do not
+
+# Chat
+nav-chat = Chat
+nav-unread = { $count ->
+    [one] 1 unread
+   *[other] { $count } unread
+}
+friends-message = Message
+chat-title = Chat
+chat-conversations = Conversations
+chat-no-friends = Add friends to message them.
+chat-pick = Choose a conversation
+chat-pick-description = Friends on the Depot are on the left. Messages stay on the Depot; its owner reads only messages someone reports.
+chat-missing = This person is not on the Depot
+chat-say-hello = No messages yet
+chat-deleted = Message deleted
+chat-delete = Delete message
+chat-report = Report to the Depot owner
+chat-reported = Reported
+chat-block = Block
+chat-unblock = Unblock
+chat-older = Show older messages
+chat-empty = Say hello to { $name }.
+chat-messages = Messages
+chat-you-blocked = You blocked this person. Unblock them to send messages.
+chat-cannot-send = You can message friends only, and not someone who blocked you.
+chat-message = Message
+chat-placeholder = Write a message
+chat-link-game = Game
+chat-enter-hint = Enter sends, Shift+Enter adds a line
+chat-key-disabled = The Depot owner turned chat off for this device.
+chat-muted = The Depot owner muted your chat until { $date }.
+notification-chat-message = { $name } sent you a message.
+settings-notify-chat = Chat messages
+settings-notify-chat-hint = When a friend sends you a message, once until you read it.

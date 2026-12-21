@@ -16,6 +16,7 @@ use crate::state::AppState;
 /// Tells the Friends screen and profiles to refetch.
 pub const SOCIAL_CHANGED_EVENT: &str = "social-changed";
 pub const FEED_CHANGED_EVENT: &str = "feed-changed";
+pub const CHAT_CHANGED_EVENT: &str = "chat-changed";
 /// No input in Patina for this long, and no game: away.
 const AWAY_AFTER_SECONDS: i64 = 10 * 60;
 const REPORT_INTERVAL: Duration = Duration::from_secs(PRESENCE_REPORT_SECONDS);
@@ -121,6 +122,59 @@ async fn report_once(state: &AppState) -> CommandResult<()> {
 pub fn feed_changed(app: &AppHandle) {
     if let Err(error) = app.emit(FEED_CHANGED_EVENT, ()) {
         tracing::warn!(%error, "could not tell the window the feed changed");
+    }
+}
+
+/// A conversation changed on the Depot; a new message from someone gets one
+/// notification until their conversation is read.
+pub async fn handle_chat_event(
+    app: &AppHandle,
+    profile_id: &str,
+    user_id: i64,
+    is_new_message: bool,
+) {
+    if let Err(error) = app.emit(CHAT_CHANGED_EVENT, user_id) {
+        tracing::warn!(%error, "could not tell the window a conversation changed");
+    }
+    if !is_new_message {
+        return;
+    }
+    let state = app.state::<AppState>();
+    match notifications::has_unread_chat_from(&state.pool, profile_id, user_id).await {
+        Ok(false) => {}
+        Ok(true) => return,
+        Err(error) => {
+            tracing::warn!(?error, "could not read chat notifications");
+            return;
+        }
+    }
+    let display_name = match crate::depot::client(&state).await {
+        Ok(client) => match client.conversations().await {
+            Ok(conversations) => conversations
+                .into_iter()
+                .find(|conversation| conversation.person.id == user_id)
+                .map(|conversation| conversation.person.display_name),
+            Err(error) => {
+                tracing::debug!(?error, "could not read who sent a message");
+                None
+            }
+        },
+        Err(error) => {
+            tracing::debug!(?error, "no Depot for a chat message");
+            None
+        }
+    };
+    let Some(display_name) = display_name else {
+        return;
+    };
+    let body = NotificationBody::ChatMessage {
+        user_id,
+        display_name,
+    };
+    if let Err(error) =
+        notifications::add(&state.pool, &state.notifications, profile_id, body).await
+    {
+        tracing::warn!(?error, "could not record a chat notification");
     }
 }
 

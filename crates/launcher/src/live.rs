@@ -164,6 +164,13 @@ async fn handle(app: &AppHandle, profile_id: &str, event: LiveEvent) {
             request_sync(app);
             return;
         }
+        LiveEvent::ChatChanged {
+            user_id,
+            is_new_message,
+        } => {
+            crate::social::handle_chat_event(app, profile_id, user_id, is_new_message).await;
+            return;
+        }
         LiveEvent::FeedChanged => {
             crate::social::feed_changed(app);
             return;

@@ -396,22 +396,27 @@ function EveningCard({ author, activities }: { author: PersonRef; activities: Ac
   );
 }
 
-function toPresenceGame(game: GameSummary): PresenceGame {
+export function toPresenceGame(game: GameSummary): PresenceGame {
   return { game_key: game.game_key, title: game.title, platform: game.platform };
+}
+
+/** The most recently played games, to tag a post or a message with. */
+export function useRecentGames(): GameSummary[] {
+  const games = useGames();
+  return (games.data ?? [])
+    .filter((game) => game.last_played !== null)
+    .sort((first, second) => (second.last_played ?? 0) - (first.last_played ?? 0))
+    .slice(0, TAGGABLE_GAMES);
 }
 
 function Composer() {
   const { t } = useI18n();
   const client = useQueryClient();
   const bodyId = useId();
-  const games = useGames();
+  const recent = useRecentGames();
   const [body, setBody] = useState("");
   const [gameId, setGameId] = useState("");
   const [visibility, setVisibility] = useState<Visibility>("friends");
-  const recent = (games.data ?? [])
-    .filter((game) => game.last_played !== null)
-    .sort((first, second) => (second.last_played ?? 0) - (first.last_played ?? 0))
-    .slice(0, TAGGABLE_GAMES);
   const tagged = recent.find((game) => game.id === gameId);
   const post = useMutation({
     mutationFn: () =>

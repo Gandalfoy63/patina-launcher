@@ -219,6 +219,14 @@ pub fn run() -> anyhow::Result<()> {
             commands::get_reviews,
             commands::save_review,
             commands::delete_review,
+            commands::get_chat_status,
+            commands::get_conversations,
+            commands::get_conversation,
+            commands::send_chat_message,
+            commands::mark_conversation_read,
+            commands::delete_chat_message,
+            commands::report_chat_message,
+            commands::set_chat_blocked,
         ])
         .build(tauri::generate_context!())?;
 

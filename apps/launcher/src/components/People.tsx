@@ -1,9 +1,9 @@
 import type { Friendship } from "@patina/bindings/Friendship";
 import type { Person } from "@patina/bindings/Person";
 import type { Presence } from "@patina/bindings/Presence";
-import { Button, cx } from "@patina/ui";
+import { Button, buttonClasses, cx } from "@patina/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, UserMinus, UserPlus, X } from "lucide-react";
+import { Check, MessageSquare, UserMinus, UserPlus, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { type Translate, useI18n } from "../i18n/I18nProvider";
@@ -88,15 +88,27 @@ export function FriendActions({ person }: { person: Person }) {
       </>
     ),
     friends: (
-      <Button
-        size="sm"
-        variant="ghost"
-        icon={UserMinus}
-        isLoading={remove.isPending}
-        onClick={() => remove.mutate()}
-      >
-        {t("friends-remove")}
-      </Button>
+      <>
+        <Link
+          to={`/chat/${person.id}`}
+          className={cx(
+            buttonClasses("secondary", "sm"),
+            "outline-none focus-visible:ring-2 focus-visible:ring-focus",
+          )}
+        >
+          <MessageSquare aria-hidden size={14} />
+          {t("friends-message")}
+        </Link>
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={UserMinus}
+          isLoading={remove.isPending}
+          onClick={() => remove.mutate()}
+        >
+          {t("friends-remove")}
+        </Button>
+      </>
     ),
   };
   return (

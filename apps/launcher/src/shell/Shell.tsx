@@ -6,6 +6,7 @@ import {
   Inbox,
   Library,
   type LucideIcon,
+  MessageSquare,
   Settings,
   Tv,
   Users,
@@ -15,7 +16,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useT } from "../i18n/I18nProvider";
 import { useBigPicture, useBigPictureEvents, useSetBigPicture } from "../lib/bigPicture";
 import { installGamepadNavigation } from "../lib/gamepad";
-import { useBackendEvents, useBootstrap, useDepotStatus } from "../lib/queries";
+import { useBackendEvents, useBootstrap, useChatStatus, useDepotStatus } from "../lib/queries";
 import { installKeyboardNavigation } from "../lib/spatialNavigation";
 import { useActivityReport } from "../lib/useActivityReport";
 import { useTenFoot } from "../lib/useTenFoot";
@@ -28,7 +29,16 @@ import { ScanButton } from "./ScanButton";
 import { SearchBox } from "./SearchBox";
 import { TrackingPaused } from "./TrackingPaused";
 
-export type NavItem = { to: string; label: string; icon: LucideIcon };
+/** Above this, a sidebar count shows "9+". */
+const MAX_NAV_COUNT = 9;
+
+export type NavItem = {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  /** Unread or waiting items, shown beside the label. */
+  count?: number;
+};
 
 /** The tab a path belongs to: the longest matching prefix, Home only for "/". */
 function tabIndex(items: NavItem[], path: string): number {
@@ -54,6 +64,7 @@ export function Shell() {
   const isBigPicture = bigPicture.data?.is_on ?? false;
   useTenFoot(isBigPicture, settings);
 
+  const unreadChat = useChatStatus(depot.data?.is_linked ?? false).data?.unread ?? 0;
   const items: NavItem[] = [
     { to: "/", label: t("nav-home"), icon: House },
     { to: "/discover", label: t("nav-discover"), icon: Compass },
@@ -64,6 +75,7 @@ export function Shell() {
       ? [
           { to: "/requests", label: t("nav-requests"), icon: Inbox },
           { to: "/friends", label: t("nav-friends"), icon: Users },
+          { to: "/chat", label: t("nav-chat"), icon: MessageSquare, count: unreadChat },
         ]
       : []),
     { to: "/settings", label: t("nav-settings"), icon: Settings },
@@ -101,7 +113,7 @@ export function Shell() {
           <Logo variant="mark" className="lg:hidden" />
         </div>
         <ul className="flex flex-1 flex-col gap-1 px-2 py-2">
-          {items.map(({ to, label, icon: Icon }) => (
+          {items.map(({ to, label, icon: Icon, count }) => (
             <li key={to}>
               <NavLink
                 to={to}
@@ -120,6 +132,14 @@ export function Shell() {
                   <>
                     <Icon aria-hidden size={18} className={isActive ? "text-accent" : undefined} />
                     <span className="hidden truncate lg:inline">{label}</span>
+                    {count ? (
+                      <span className="ml-auto rounded-sm bg-accent px-1.5 text-on-accent text-xs tabular-nums">
+                        <span className="sr-only">{t("nav-unread", { count })}</span>
+                        <span aria-hidden>
+                          {count > MAX_NAV_COUNT ? `${MAX_NAV_COUNT}+` : count}
+                        </span>
+                      </span>
+                    ) : null}
                   </>
                 )}
               </NavLink>

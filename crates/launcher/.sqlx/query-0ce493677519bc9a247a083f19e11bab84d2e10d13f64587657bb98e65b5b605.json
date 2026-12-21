@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS (SELECT 1 FROM notifications\n             WHERE profile_id = ? AND read_at IS NULL\n               AND json_extract(payload, '$.kind') = 'chat_message'\n               AND json_extract(payload, '$.user_id') = ?) AS \"exists!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "exists!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0ce493677519bc9a247a083f19e11bab84d2e10d13f64587657bb98e65b5b605"
+}

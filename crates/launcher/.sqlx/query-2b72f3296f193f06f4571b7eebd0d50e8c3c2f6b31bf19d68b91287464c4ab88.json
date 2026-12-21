@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE notifications SET read_at = ? WHERE profile_id = ? AND read_at IS NULL\n           AND json_extract(payload, '$.kind') = 'chat_message'\n           AND json_extract(payload, '$.user_id') = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "2b72f3296f193f06f4571b7eebd0d50e8c3c2f6b31bf19d68b91287464c4ab88"
+}

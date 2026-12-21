@@ -108,6 +108,8 @@ pub struct Settings {
     /// Play without recording playtime, presence or activity.
     pub pause_tracking: bool,
     pub notify_friends: bool,
+    /// Desktop notifications for chat messages.
+    pub notify_chat: bool,
 }
 
 impl Default for Settings {
@@ -147,6 +149,7 @@ impl Default for Settings {
             rumble_strength: 40,
             pause_tracking: false,
             notify_friends: true,
+            notify_chat: true,
         }
     }
 }

@@ -19,3 +19,5 @@ notify-alert-search-unavailable = Une source de recherche du Depot ne répond pa
 notify-alert-downloader-unavailable = Le Depot ne joint pas son client de téléchargement.
 notify-friend-title = Amis
 notify-friend-request = { $name } vous a envoyé une demande d'ami.
+notify-chat-title = Nouveau message
+notify-chat-message = { $name } vous a envoyé un message.

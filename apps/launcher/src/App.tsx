@@ -7,6 +7,7 @@ import { I18nProvider } from "./i18n/I18nProvider";
 import { useBigPicture } from "./lib/bigPicture";
 import { useBootstrap } from "./lib/queries";
 import { BigPictureHome } from "./screens/BigPictureHome";
+import { Chat } from "./screens/Chat";
 import { Discover } from "./screens/Discover";
 import { Downloads } from "./screens/Downloads";
 import { Friends } from "./screens/Friends";
@@ -55,6 +56,8 @@ const router = createHashRouter([
       { path: "requests", element: <Requests /> },
       { path: "friends", element: <Friends /> },
       { path: "people/:userId", element: <PersonPage /> },
+      { path: "chat", element: <Chat /> },
+      { path: "chat/:userId", element: <Chat /> },
       { path: "settings", element: <Settings /> },
     ],
   },

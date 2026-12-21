@@ -1352,3 +1352,80 @@ pub async fn delete_review(state: State<'_, AppState>, game_key: String) -> Comm
         .delete_review(&game_key)
         .await
 }
+
+#[tauri::command]
+pub async fn get_chat_status(
+    state: State<'_, AppState>,
+) -> CommandResult<patina_core::chat::ChatStatus> {
+    crate::depot::client(&state).await?.chat_status().await
+}
+
+#[tauri::command]
+pub async fn get_conversations(
+    state: State<'_, AppState>,
+) -> CommandResult<Vec<patina_core::chat::Conversation>> {
+    crate::depot::client(&state).await?.conversations().await
+}
+
+#[tauri::command]
+pub async fn get_conversation(
+    state: State<'_, AppState>,
+    user_id: i64,
+    before_id: Option<i64>,
+) -> CommandResult<patina_core::chat::ChatPage> {
+    crate::depot::client(&state)
+        .await?
+        .conversation(user_id, before_id)
+        .await
+}
+
+#[tauri::command]
+pub async fn send_chat_message(
+    state: State<'_, AppState>,
+    user_id: i64,
+    message: patina_core::chat::NewChatMessage,
+) -> CommandResult<patina_core::chat::ChatMessage> {
+    crate::depot::client(&state)
+        .await?
+        .send_message(user_id, &message)
+        .await
+}
+
+/// Marks the conversation read on the Depot and its notification here.
+#[tauri::command]
+pub async fn mark_conversation_read(state: State<'_, AppState>, user_id: i64) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .mark_conversation_read(user_id)
+        .await?;
+    let profile_id = state.profile_id();
+    crate::notifications::mark_chat_read(&state.pool, &profile_id, user_id).await
+}
+
+#[tauri::command]
+pub async fn delete_chat_message(state: State<'_, AppState>, message_id: i64) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .delete_message(message_id)
+        .await
+}
+
+#[tauri::command]
+pub async fn report_chat_message(state: State<'_, AppState>, message_id: i64) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .report_message(message_id)
+        .await
+}
+
+#[tauri::command]
+pub async fn set_chat_blocked(
+    state: State<'_, AppState>,
+    user_id: i64,
+    is_blocked: bool,
+) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .set_blocked(user_id, is_blocked)
+        .await
+}

@@ -43,6 +43,12 @@ pub enum NotificationBody {
         user_id: i64,
         display_name: String,
     },
+    /// Unread messages from a friend; one entry until the conversation is read.
+    ChatMessage {
+        #[ts(type = "number")]
+        user_id: i64,
+        display_name: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -120,6 +126,12 @@ pub fn desktop_text(settings: &Settings, body: &NotificationBody) -> Option<(Str
                 .notify_alerts
                 .then(|| (text("notify-alert-title", &[]), text(id, &[])))
         }
+        NotificationBody::ChatMessage { display_name, .. } => settings.notify_chat.then(|| {
+            (
+                text("notify-chat-title", &[]),
+                text("notify-chat-message", &[("name", display_name)]),
+            )
+        }),
         NotificationBody::FriendRequest { display_name, .. } => {
             settings.notify_friends.then(|| {
                 (
@@ -168,6 +180,44 @@ pub async fn add(
     // Nobody listening yet is fine: the center reads the table.
     let _ = feed.0.send(notification.clone());
     Ok(notification)
+}
+
+/// Whether an unread chat notification for this person is already in the center.
+pub async fn has_unread_chat_from(
+    pool: &SqlitePool,
+    profile_id: &str,
+    user_id: i64,
+) -> CommandResult<bool> {
+    Ok(sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM notifications
+             WHERE profile_id = ? AND read_at IS NULL
+               AND json_extract(payload, '$.kind') = 'chat_message'
+               AND json_extract(payload, '$.user_id') = ?) AS "exists!: bool""#,
+        profile_id,
+        user_id
+    )
+    .fetch_one(pool)
+    .await?)
+}
+
+/// Marks the chat notification for this person read, once their messages are.
+pub async fn mark_chat_read(
+    pool: &SqlitePool,
+    profile_id: &str,
+    user_id: i64,
+) -> CommandResult<()> {
+    let now = now_seconds();
+    sqlx::query!(
+        "UPDATE notifications SET read_at = ? WHERE profile_id = ? AND read_at IS NULL
+           AND json_extract(payload, '$.kind') = 'chat_message'
+           AND json_extract(payload, '$.user_id') = ?",
+        now,
+        profile_id,
+        user_id
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
 }
 
 pub async fn list(pool: &SqlitePool, profile_id: &str) -> CommandResult<Vec<Notification>> {

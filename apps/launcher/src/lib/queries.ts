@@ -48,6 +48,10 @@ export const keys = {
   feed: ["feed", "entries"] as const,
   comments: (activityId: number) => ["feed", "comments", activityId] as const,
   reviews: (gameKey: string) => ["feed", "reviews", gameKey] as const,
+  // Under "chat", so one event refreshes the list, the thread and the count.
+  chatStatus: ["chat", "status"] as const,
+  conversations: ["chat", "conversations"] as const,
+  conversation: (userId: number) => ["chat", "conversation", userId] as const,
 };
 
 /** Everything that depends on the catalog, taste or wishlist. */
@@ -74,6 +78,7 @@ const NOTIFICATION_EVENT = "notification-added";
 const REQUESTS_CHANGED_EVENT = "depot-requests-changed";
 const SOCIAL_CHANGED_EVENT = "social-changed";
 const FEED_CHANGED_EVENT = "feed-changed";
+const CHAT_CHANGED_EVENT = "chat-changed";
 export const DOWNLOAD_PROGRESS_EVENT = "download-progress";
 export const DEPOT_LINK_EVENT = "depot-link";
 
@@ -144,6 +149,9 @@ export function useBackendEvents() {
     const feedChanged = listen(FEED_CHANGED_EVENT, () => {
       void client.invalidateQueries({ queryKey: ["feed"] });
     });
+    const chatChanged = listen(CHAT_CHANGED_EVENT, () => {
+      void client.invalidateQueries({ queryKey: ["chat"] });
+    });
     const notificationAdded = listen(NOTIFICATION_EVENT, () => {
       void client.invalidateQueries({ queryKey: keys.notifications });
     });
@@ -155,6 +163,7 @@ export function useBackendEvents() {
       void notificationAdded.then((unlisten) => unlisten());
       void socialChanged.then((unlisten) => unlisten());
       void feedChanged.then((unlisten) => unlisten());
+      void chatChanged.then((unlisten) => unlisten());
       void requestsChanged.then((unlisten) => unlisten());
       void downloadsChanged.then((unlisten) => unlisten());
       void catalogChanged.then((unlisten) => unlisten());
@@ -164,6 +173,8 @@ export function useBackendEvents() {
   }, [client]);
 }
 
+export const useChatStatus = (isLinked: boolean) =>
+  useQuery({ queryKey: keys.chatStatus, queryFn: api.getChatStatus, enabled: isLinked });
 export const useDepotStatus = () => useQuery({ queryKey: keys.depot, queryFn: api.depotStatus });
 /** Refreshed every minute while shown: the owner answers from elsewhere. */
 export const useDepotRequests = (isLinked: boolean) =>

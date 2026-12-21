@@ -999,3 +999,38 @@ review-save = Enregistrer l'avis
 review-delete = Supprimer l'avis
 review-none = Aucun avis sur ce Depot pour l'instant.
 review-summary = { $positive } le recommandent, { $negative } non
+
+# Discussion
+nav-chat = Discussion
+nav-unread = { $count ->
+    [one] 1 non lu
+   *[other] { $count } non lus
+}
+friends-message = Écrire
+chat-title = Discussion
+chat-conversations = Conversations
+chat-no-friends = Ajoutez des amis pour leur écrire.
+chat-pick = Choisissez une conversation
+chat-pick-description = Vos amis sur le Depot sont à gauche. Les messages restent sur le Depot ; son propriétaire ne lit que les messages signalés.
+chat-missing = Cette personne n'est pas sur le Depot
+chat-say-hello = Aucun message pour l'instant
+chat-deleted = Message supprimé
+chat-delete = Supprimer le message
+chat-report = Signaler au propriétaire du Depot
+chat-reported = Signalé
+chat-block = Bloquer
+chat-unblock = Débloquer
+chat-older = Voir les messages plus anciens
+chat-empty = Dites bonjour à { $name }.
+chat-messages = Messages
+chat-you-blocked = Vous avez bloqué cette personne. Débloquez-la pour lui écrire.
+chat-cannot-send = Vous ne pouvez écrire qu'à vos amis, et pas à quelqu'un qui vous a bloqué.
+chat-message = Message
+chat-placeholder = Écrire un message
+chat-link-game = Jeu
+chat-enter-hint = Entrée envoie, Maj+Entrée ajoute une ligne
+chat-key-disabled = Le propriétaire du Depot a désactivé la discussion pour cet appareil.
+chat-muted = Le propriétaire du Depot a coupé votre discussion jusqu'au { $date }.
+notification-chat-message = { $name } vous a envoyé un message.
+settings-notify-chat = Messages
+settings-notify-chat-hint = Quand un ami vous écrit, une fois jusqu'à ce que vous lisiez.

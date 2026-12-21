@@ -4,9 +4,13 @@ import type { BigPictureState } from "@patina/bindings/BigPictureState";
 import type { Bootstrap } from "@patina/bindings/Bootstrap";
 import type { CalendarEntry } from "@patina/bindings/CalendarEntry";
 import type { CatalogGameDetail } from "@patina/bindings/CatalogGameDetail";
+import type { ChatMessage } from "@patina/bindings/ChatMessage";
+import type { ChatPage } from "@patina/bindings/ChatPage";
+import type { ChatStatus } from "@patina/bindings/ChatStatus";
 import type { CommandError } from "@patina/bindings/CommandError";
 import type { Comment } from "@patina/bindings/Comment";
 import type { Completion } from "@patina/bindings/Completion";
+import type { Conversation } from "@patina/bindings/Conversation";
 import type { CreateRequest } from "@patina/bindings/CreateRequest";
 import type { DatFile } from "@patina/bindings/DatFile";
 import type { DepotGameInLibrary } from "@patina/bindings/DepotGameInLibrary";
@@ -33,6 +37,7 @@ import type { LibraryFolder } from "@patina/bindings/LibraryFolder";
 import type { LibraryStats } from "@patina/bindings/LibraryStats";
 import type { MonthTime } from "@patina/bindings/MonthTime";
 import type { MyProfile } from "@patina/bindings/MyProfile";
+import type { NewChatMessage } from "@patina/bindings/NewChatMessage";
 import type { NewPost } from "@patina/bindings/NewPost";
 import type { Notification } from "@patina/bindings/Notification";
 import type { OpenRequest } from "@patina/bindings/OpenRequest";
@@ -121,6 +126,17 @@ export const api = {
   getReviews: (gameKey: string) => call<GameReviews>("get_reviews", { gameKey }),
   saveReview: (review: ReviewUpdate) => call<void>("save_review", { review }),
   deleteReview: (gameKey: string) => call<void>("delete_review", { gameKey }),
+  getChatStatus: () => call<ChatStatus>("get_chat_status"),
+  getConversations: () => call<Conversation[]>("get_conversations"),
+  getConversation: (userId: number, beforeId: number | null) =>
+    call<ChatPage>("get_conversation", { userId, beforeId }),
+  sendChatMessage: (userId: number, message: NewChatMessage) =>
+    call<ChatMessage>("send_chat_message", { userId, message }),
+  markConversationRead: (userId: number) => call<void>("mark_conversation_read", { userId }),
+  deleteChatMessage: (messageId: number) => call<void>("delete_chat_message", { messageId }),
+  reportChatMessage: (messageId: number) => call<void>("report_chat_message", { messageId }),
+  setChatBlocked: (userId: number, isBlocked: boolean) =>
+    call<void>("set_chat_blocked", { userId, isBlocked }),
   setBigPicture: (isOn: boolean) => call<BigPictureState>("set_big_picture", { isOn }),
   getSystemInfo: () => call<SystemInfo>("get_system_info"),
   powerAction: (action: PowerAction) => call<void>("power_action", { action }),

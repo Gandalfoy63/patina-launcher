@@ -8,6 +8,9 @@ use patina_core::api::{
     ApiErrorBody, ApiErrorCode, DepotGame, DepotGameDetail, DepotSystemFile, DepotSystemFileDetail,
     MeResponse, SetupReportRequest,
 };
+use patina_core::chat::{
+    BlockUpdate, ChatMessage, ChatPage, ChatStatus, Conversation, NewChatMessage,
+};
 use patina_core::feed::{
     Activity, Comment, FeedCursor, FeedPage, GameReviews, NewComment, NewPost, ReactionUpdate,
     ReviewUpdate,
@@ -484,6 +487,81 @@ impl DepotClient {
             reqwest::Method::DELETE,
             &format!("/social/reviews?game_key={}", percent_encode(game_key)),
             None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn chat_status(&self) -> CommandResult<ChatStatus> {
+        self.get_json("/chat/status").await
+    }
+
+    pub async fn conversations(&self) -> CommandResult<Vec<Conversation>> {
+        self.get_json("/chat/conversations").await
+    }
+
+    pub async fn conversation(
+        &self,
+        user_id: i64,
+        before_id: Option<i64>,
+    ) -> CommandResult<ChatPage> {
+        let path = match before_id {
+            Some(before_id) => format!("/chat/conversations/{user_id}?before_id={before_id}"),
+            None => format!("/chat/conversations/{user_id}"),
+        };
+        self.get_json(&path).await
+    }
+
+    pub async fn send_message(
+        &self,
+        user_id: i64,
+        message: &NewChatMessage,
+    ) -> CommandResult<ChatMessage> {
+        let response = self
+            .send(
+                reqwest::Method::POST,
+                &format!("/chat/conversations/{user_id}"),
+                Some(message),
+            )
+            .await?;
+        Ok(response.json().await?)
+    }
+
+    pub async fn mark_conversation_read(&self, user_id: i64) -> CommandResult<()> {
+        self.send::<()>(
+            reqwest::Method::PUT,
+            &format!("/chat/conversations/{user_id}/read"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn delete_message(&self, message_id: i64) -> CommandResult<()> {
+        self.send::<()>(
+            reqwest::Method::DELETE,
+            &format!("/chat/messages/{message_id}"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn report_message(&self, message_id: i64) -> CommandResult<()> {
+        self.send::<()>(
+            reqwest::Method::POST,
+            &format!("/chat/messages/{message_id}/report"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn set_blocked(&self, user_id: i64, is_blocked: bool) -> CommandResult<()> {
+        self.send(
+            reqwest::Method::PUT,
+            &format!("/chat/blocks/{user_id}"),
+            Some(&BlockUpdate { is_blocked }),
         )
         .await
         .map(|_| ())
