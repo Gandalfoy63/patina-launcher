@@ -110,6 +110,8 @@ pub struct Settings {
     pub notify_friends: bool,
     /// Desktop notifications for chat messages.
     pub notify_chat: bool,
+    /// Show the game being played on Discord. Off until turned on.
+    pub discord_presence: bool,
 }
 
 impl Default for Settings {
@@ -150,6 +152,7 @@ impl Default for Settings {
             pause_tracking: false,
             notify_friends: true,
             notify_chat: true,
+            discord_presence: false,
         }
     }
 }

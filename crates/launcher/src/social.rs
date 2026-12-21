@@ -97,6 +97,9 @@ pub async fn run(app: AppHandle) {
         if let Err(error) = report_once(&state).await {
             tracing::debug!(?error, "could not report presence");
         }
+        if let Err(error) = crate::discord::update(&state).await {
+            tracing::debug!(?error, "could not update Discord presence");
+        }
         tokio::select! {
             () = tokio::time::sleep(REPORT_INTERVAL) => {}
             () = state.social.wake.notified() => {}

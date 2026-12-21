@@ -1060,3 +1060,5 @@ invite-join = Join
 invite-play = Play
 invite-decline = Decline
 notification-invite = { $name } invites you to play { $title }.
+privacy-discord = Show what I play on Discord
+privacy-discord-hint = Discord shows the game and how long you have played, while the Discord app is open. Invisible mode, Pause tracking and games hidden on the Depot stay off Discord.

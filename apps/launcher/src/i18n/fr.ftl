@@ -1057,3 +1057,5 @@ invite-join = Rejoindre
 invite-play = Jouer
 invite-decline = Refuser
 notification-invite = { $name } vous invite à jouer à { $title }.
+privacy-discord = Afficher mon jeu sur Discord
+privacy-discord-hint = Discord affiche le jeu et depuis combien de temps vous jouez, quand l'application Discord est ouverte. Le mode invisible, la pause du suivi et les jeux masqués sur le Depot restent hors de Discord.

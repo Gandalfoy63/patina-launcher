@@ -44,6 +44,7 @@ pub async fn get_bootstrap(state: State<'_, AppState>) -> CommandResult<Bootstra
         settings: db::load_settings(&state.pool).await?,
         version: env!("CARGO_PKG_VERSION").to_owned(),
         platform: std::env::consts::OS.to_owned(),
+        has_discord: crate::discord::is_available(),
     })
 }
 
@@ -91,6 +92,11 @@ pub async fn update_settings(
     state.downloads.wake.notify_one();
     if previous.lan_sharing != settings.lan_sharing || previous.lan_scope != settings.lan_scope {
         state.lan.wake.notify_one();
+        state.social.wake.notify_one();
+    }
+    if previous.discord_presence != settings.discord_presence
+        || previous.pause_tracking != settings.pause_tracking
+    {
         state.social.wake.notify_one();
     }
     state
@@ -1209,7 +1215,10 @@ pub async fn update_privacy(
     crate::depot::client(&state)
         .await?
         .update_privacy(&privacy)
-        .await
+        .await?;
+    crate::discord::forget_checks(&state);
+    state.social.wake.notify_one();
+    Ok(())
 }
 
 /// Keeps a library game out of presence, the feed and stats on the Depot.
@@ -1230,6 +1239,7 @@ pub async fn set_game_hidden(
             is_hidden,
         })
         .await?;
+    crate::discord::forget_checks(&state);
     state.social.wake.notify_one();
     Ok(())
 }

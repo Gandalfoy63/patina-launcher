@@ -94,6 +94,7 @@ pub struct AppState {
     pub lan: crate::lan_share::LanControl,
     pub big_picture: crate::big_picture::BigPictureControl,
     pub social: crate::social::SocialControl,
+    pub discord: crate::discord::DiscordControl,
 }
 
 impl AppState {

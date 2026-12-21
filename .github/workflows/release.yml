@@ -53,6 +53,9 @@ jobs:
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Public Discord application id for Rich Presence (a repository variable, not a secret).
+          # Unset, the build offers no Discord switch.
+          PATINA_DISCORD_APPLICATION_ID: ${{ vars.PATINA_DISCORD_APPLICATION_ID }}
         with:
           # The root package.json holds the Tauri CLI; it finds crates/launcher/tauri.conf.json.
           projectPath: .

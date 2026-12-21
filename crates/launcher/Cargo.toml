@@ -15,6 +15,7 @@ path = "src/main.rs"
 tauri-build.workspace = true
 
 [dependencies]
+discord-rich-presence.workspace = true
 mdns-sd.workspace = true
 axum.workspace = true
 axum-server.workspace = true

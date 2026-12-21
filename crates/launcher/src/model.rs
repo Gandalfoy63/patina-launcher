@@ -128,6 +128,8 @@ pub struct Bootstrap {
     pub settings: Settings,
     pub version: String,
     pub platform: String,
+    /// This build can show the game being played on Discord.
+    pub has_discord: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, TS)]

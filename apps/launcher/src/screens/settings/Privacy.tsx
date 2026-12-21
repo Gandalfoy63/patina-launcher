@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { describeError, QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
 import { api } from "../../lib/ipc";
-import { keys, useDepotStatus, useUpdateSettings } from "../../lib/queries";
+import { keys, useBootstrap, useDepotStatus, useUpdateSettings } from "../../lib/queries";
 
 const SECTIONS = ["profile", "stats", "activity", "played_together"] as const;
 const VISIBILITIES: Visibility[] = ["community", "friends", "me"];
@@ -25,6 +25,10 @@ export function PrivacySettingsSection({ settings }: { settings: Settings }) {
           checked={settings.pause_tracking}
           onChange={(checked) => update.mutate({ ...settings, pause_tracking: checked })}
         />
+        <DiscordSwitch
+          settings={settings}
+          onChange={(checked) => update.mutate({ ...settings, discord_presence: checked })}
+        />
         {update.isError && (
           <p role="alert" className="text-danger">
             {describeError(t, update.error)}
@@ -37,6 +41,26 @@ export function PrivacySettingsSection({ settings }: { settings: Settings }) {
         <p className="text-fg-muted">{t("privacy-needs-depot")}</p>
       )}
     </div>
+  );
+}
+
+function DiscordSwitch({
+  settings,
+  onChange,
+}: {
+  settings: Settings;
+  onChange: (checked: boolean) => void;
+}) {
+  const { t } = useI18n();
+  const hasDiscord = useBootstrap().data?.has_discord ?? false;
+  if (!hasDiscord) return null;
+  return (
+    <Switch
+      label={t("privacy-discord")}
+      description={t("privacy-discord-hint")}
+      checked={settings.discord_presence}
+      onChange={onChange}
+    />
   );
 }
 

@@ -9,6 +9,7 @@ pub mod controller;
 pub mod db;
 pub mod depot;
 pub mod depot_system;
+pub mod discord;
 pub mod discover;
 pub mod downloads;
 pub mod emulators;
@@ -275,6 +276,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
         lan: lan_share::LanControl::default(),
         big_picture: big_picture::BigPictureControl::default(),
         social: social::SocialControl::default(),
+        discord: discord::DiscordControl::start(),
     });
     app.state::<AppState>().big_picture.set_triggers(&settings);
     let is_autostart = std::env::args().any(|argument| argument == MINIMIZED_FLAG);
