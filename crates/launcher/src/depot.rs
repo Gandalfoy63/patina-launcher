@@ -496,6 +496,44 @@ impl DepotClient {
         .map(|_| ())
     }
 
+    pub async fn compatibility(
+        &self,
+        game_key: &str,
+    ) -> CommandResult<patina_core::compat::GameCompatibility> {
+        self.get_json(&format!(
+            "/social/compatibility?game_key={}",
+            percent_encode(game_key)
+        ))
+        .await
+    }
+
+    pub async fn save_compat_report(
+        &self,
+        report: &patina_core::compat::CompatReportUpdate,
+    ) -> CommandResult<()> {
+        self.send(reqwest::Method::PUT, "/social/compatibility", Some(report))
+            .await
+            .map(|_| ())
+    }
+
+    pub async fn delete_compat_report(
+        &self,
+        game_key: &str,
+        emulator_id: &str,
+    ) -> CommandResult<()> {
+        self.send::<()>(
+            reqwest::Method::DELETE,
+            &format!(
+                "/social/compatibility?game_key={}&emulator_id={}",
+                percent_encode(game_key),
+                percent_encode(emulator_id)
+            ),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
     pub async fn chat_status(&self) -> CommandResult<ChatStatus> {
         self.get_json("/chat/status").await
     }

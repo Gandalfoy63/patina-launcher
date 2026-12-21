@@ -10,6 +10,7 @@ pub mod igdb;
 pub mod libretro;
 pub mod retroachievements;
 pub mod steam_achievements;
+pub mod steam_news;
 pub mod steam_store;
 pub mod steamgriddb;
 

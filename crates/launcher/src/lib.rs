@@ -5,6 +5,7 @@ pub mod big_picture;
 pub mod catalog;
 pub mod collections;
 pub mod commands;
+pub mod community;
 pub mod content;
 pub mod controller;
 pub mod customize;
@@ -249,6 +250,10 @@ pub fn run() -> anyhow::Result<()> {
             commands::start_discord_login,
             commands::get_depot_quota,
             commands::check_app_update,
+            commands::get_game_community,
+            commands::get_game_compatibility,
+            commands::save_compat_report,
+            commands::delete_compat_report,
             commands::list_themes,
             commands::import_theme,
             commands::delete_theme,

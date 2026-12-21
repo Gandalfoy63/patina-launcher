@@ -11,6 +11,7 @@ import type { ChatStatus } from "@patina/bindings/ChatStatus";
 import type { Collection } from "@patina/bindings/Collection";
 import type { CommandError } from "@patina/bindings/CommandError";
 import type { Comment } from "@patina/bindings/Comment";
+import type { CompatRating } from "@patina/bindings/CompatRating";
 import type { Completion } from "@patina/bindings/Completion";
 import type { Conversation } from "@patina/bindings/Conversation";
 import type { CreateRequest } from "@patina/bindings/CreateRequest";
@@ -24,6 +25,7 @@ import type { DiscoverFilters } from "@patina/bindings/DiscoverFilters";
 import type { DiscoverItem } from "@patina/bindings/DiscoverItem";
 import type { DownloadItem } from "@patina/bindings/DownloadItem";
 import type { EditedField } from "@patina/bindings/EditedField";
+import type { EmulatorCompatibility } from "@patina/bindings/EmulatorCompatibility";
 import type { EmulatorStatus } from "@patina/bindings/EmulatorStatus";
 import type { FavouriteChange } from "@patina/bindings/FavouriteChange";
 import type { Feature } from "@patina/bindings/Feature";
@@ -31,6 +33,7 @@ import type { Feedback } from "@patina/bindings/Feedback";
 import type { FeedCursor } from "@patina/bindings/FeedCursor";
 import type { FeedPage } from "@patina/bindings/FeedPage";
 import type { Friendship } from "@patina/bindings/Friendship";
+import type { GameCommunity } from "@patina/bindings/GameCommunity";
 import type { GameDetail } from "@patina/bindings/GameDetail";
 import type { GameInvite } from "@patina/bindings/GameInvite";
 import type { GameReviews } from "@patina/bindings/GameReviews";
@@ -164,6 +167,13 @@ export const api = {
     call<GameDetail>("reset_game_edit", { gameId, field }),
   listCollections: () => call<Collection[]>("list_collections"),
   listThemes: () => call<Theme[]>("list_themes"),
+  getGameCommunity: (gameId: string) => call<GameCommunity>("get_game_community", { gameId }),
+  getGameCompatibility: (gameId: string) =>
+    call<EmulatorCompatibility>("get_game_compatibility", { gameId }),
+  saveCompatReport: (gameId: string, rating: CompatRating, note: string) =>
+    call<void>("save_compat_report", { gameId, rating, note }),
+  deleteCompatReport: (gameId: string, emulatorId: string) =>
+    call<void>("delete_compat_report", { gameId, emulatorId }),
   importTheme: (path: string) => call<Theme>("import_theme", { path }),
   deleteTheme: (themeId: string) => call<void>("delete_theme", { themeId }),
   createCollection: (name: string, filter: SmartFilter | null) =>

@@ -45,6 +45,7 @@ import {
 } from "../lib/queries";
 import { useLandingFocus } from "../lib/useLandingFocus";
 import { GameAchievements } from "./GameAchievements";
+import { GameCommunity, GameCompatibility } from "./GameCommunity";
 import { EMULATOR_SETTINGS_PATH, GameDependencies } from "./GameDependencies";
 import { GamePrivacy } from "./GamePrivacy";
 import { GameReviews } from "./GameReviews";
@@ -296,6 +297,22 @@ function GameView({ game }: { game: GameDetail }) {
               <GamePrivacy gameId={summary.id} gameKey={summary.game_key} />
             </section>
           )}
+
+          {isEmulated && (
+            <section aria-labelledby="compatibility-heading">
+              <h2 id="compatibility-heading" className="mb-4 font-semibold text-fg text-lg">
+                {t("section-compatibility")}
+              </h2>
+              <GameCompatibility game={summary} />
+            </section>
+          )}
+
+          <section aria-labelledby="community-heading">
+            <h2 id="community-heading" className="mb-4 font-semibold text-fg text-lg">
+              {t("section-community")}
+            </h2>
+            <GameCommunity game={summary} />
+          </section>
 
           {isEmulated && (
             <section aria-labelledby="dependencies-heading">

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO community_cache (game_id, website, news, fetched_at) VALUES (?, ?, ?, ?)\n         ON CONFLICT (game_id) DO UPDATE SET website = excluded.website, news = excluded.news,\n             fetched_at = excluded.fetched_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "5470a717896bd1ba35d7bea2ab3cff4f1c9008a0c59ecca887f13451df71f748"
+}

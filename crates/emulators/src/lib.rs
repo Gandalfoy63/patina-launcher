@@ -5,6 +5,7 @@
 //! Network access stays in the launcher; this crate is pure and testable.
 
 pub mod archive;
+pub mod compat_list;
 pub mod install;
 pub mod launch;
 pub mod pcsx2;

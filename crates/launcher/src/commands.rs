@@ -1681,3 +1681,38 @@ pub async fn import_theme(
 pub async fn delete_theme(state: State<'_, AppState>, theme_id: String) -> CommandResult<()> {
     crate::themes::delete(&state.pool, &theme_id).await
 }
+
+#[tauri::command]
+pub async fn get_game_community(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<crate::community::GameCommunity> {
+    crate::community::community(&state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn get_game_compatibility(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<crate::community::EmulatorCompatibility> {
+    crate::community::compatibility(&state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn save_compat_report(
+    state: State<'_, AppState>,
+    game_id: String,
+    rating: patina_core::compat::CompatRating,
+    note: String,
+) -> CommandResult<()> {
+    crate::community::save_report(&state, &game_id, rating, note).await
+}
+
+#[tauri::command]
+pub async fn delete_compat_report(
+    state: State<'_, AppState>,
+    game_id: String,
+    emulator_id: String,
+) -> CommandResult<()> {
+    crate::community::delete_report(&state, &game_id, &emulator_id).await
+}
