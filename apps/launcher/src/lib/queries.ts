@@ -67,6 +67,7 @@ export const keys = {
   groupEvents: (groupId: number) => ["groups", "events", groupId] as const,
   upcomingEvents: ["groups", "upcoming-events"] as const,
   groupLeaderboard: (groupId: number) => ["groups", "leaderboard", groupId] as const,
+  challenges: ["groups", "challenges"] as const,
   gameLeaderboard: (gameId: string) => ["leaderboard", gameId] as const,
 };
 
@@ -96,6 +97,7 @@ const SOCIAL_CHANGED_EVENT = "social-changed";
 const FEED_CHANGED_EVENT = "feed-changed";
 const CHAT_CHANGED_EVENT = "chat-changed";
 const GROUPS_CHANGED_EVENT = "groups-changed";
+const CHALLENGES_CHANGED_EVENT = "challenges-changed";
 export const DOWNLOAD_PROGRESS_EVENT = "download-progress";
 export const DEPOT_LINK_EVENT = "depot-link";
 export const DISCORD_LOGIN_EVENT = "discord-login";
@@ -173,6 +175,9 @@ export function useBackendEvents() {
     const groupsChanged = listen(GROUPS_CHANGED_EVENT, () => {
       void client.invalidateQueries({ queryKey: ["groups"] });
     });
+    const challengesChanged = listen(CHALLENGES_CHANGED_EVENT, () => {
+      void client.invalidateQueries({ queryKey: keys.challenges });
+    });
     const notificationAdded = listen(NOTIFICATION_EVENT, () => {
       void client.invalidateQueries({ queryKey: keys.notifications });
     });
@@ -186,6 +191,7 @@ export function useBackendEvents() {
       void feedChanged.then((unlisten) => unlisten());
       void chatChanged.then((unlisten) => unlisten());
       void groupsChanged.then((unlisten) => unlisten());
+      void challengesChanged.then((unlisten) => unlisten());
       void requestsChanged.then((unlisten) => unlisten());
       void downloadsChanged.then((unlisten) => unlisten());
       void catalogChanged.then((unlisten) => unlisten());

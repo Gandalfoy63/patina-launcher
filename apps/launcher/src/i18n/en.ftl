@@ -1290,3 +1290,41 @@ leaderboard-period-month = Last 30 days
 leaderboard-period-all = All time
 leaderboard-empty = Nobody to rank yet for this period.
 leaderboard-help = Playtime counts what the Depot saw while Patina ran. Achievements count store-tracked unlocks, never ticked ones. People whose stats are hidden from you, and hidden games, are left out.
+groups-tab-challenges = Challenges
+friends-tab-challenges = Challenges
+challenges-title = Challenges
+challenges-none = No challenges right now.
+challenges-set-title = Set a challenge
+challenge-goal-beat = Beat { $title }
+challenge-goal-playtime = Play the most, any game
+challenge-goal-playtime-game = Play { $title } the most
+challenge-goal-unlock = Unlock { $achievement } in { $title }
+challenge-ended = Ended { $date }
+challenge-ends = Ends { $date }
+challenge-starts = Starts { $date }
+challenge-depot-wide = Everyone on the Depot
+challenge-by = Set by { $name }
+challenge-no-results = Nobody has made it yet.
+challenge-not-started = Results show once it starts.
+challenge-results = Results
+challenge-more = { $count ->
+    [one] and { $count } more
+   *[other] and { $count } more
+}
+challenge-title = Title
+challenge-goal = Goal
+challenge-kind-beat_game = Beat a game
+challenge-kind-most_playtime = Most playtime
+challenge-kind-unlock_achievement = Unlock an achievement
+challenge-game = Game
+challenge-any-game = Any game
+challenge-achievement = Achievement
+challenge-pick-achievement = Pick an achievement
+challenge-no-achievements = This game has no store-tracked achievements on this computer. Open its achievements on the game page first.
+challenge-length = Length
+challenge-days = { $count ->
+    [one] { $count } day
+   *[other] { $count } days
+}
+challenge-help = It starts now. Beating a game counts when it is marked beaten, achievements when the store tracks them, and playtime is what the Depot sees. Results update as launchers report.
+action-set-challenge = Set challenge

@@ -786,6 +786,34 @@ impl DepotClient {
         .await
     }
 
+    pub async fn challenges(&self) -> CommandResult<Vec<patina_core::challenges::Challenge>> {
+        self.get_json("/social/challenges").await
+    }
+
+    pub async fn create_challenge(
+        &self,
+        group_id: i64,
+        challenge: &patina_core::challenges::NewChallenge,
+    ) -> CommandResult<()> {
+        self.send(
+            reqwest::Method::POST,
+            &format!("/social/groups/{group_id}/challenges"),
+            Some(challenge),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn delete_challenge(&self, challenge_id: i64) -> CommandResult<()> {
+        self.send::<()>(
+            reqwest::Method::DELETE,
+            &format!("/social/challenges/{challenge_id}"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
     pub async fn upcoming_events(&self) -> CommandResult<Vec<GroupEvent>> {
         self.get_json("/social/events").await
     }

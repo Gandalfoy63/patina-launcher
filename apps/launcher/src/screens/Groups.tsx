@@ -24,9 +24,20 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Check, ImageIcon, LogOut, Plus, Trash2, UserMinus, UsersRound, X } from "lucide-react";
+import {
+  Check,
+  Flag,
+  ImageIcon,
+  LogOut,
+  Plus,
+  Trash2,
+  UserMinus,
+  UsersRound,
+  X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from "react-router";
+import { ChallengeDialog, ChallengeList } from "../components/Challenges";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { toPresenceGame } from "../components/Feed";
 import { Leaderboard } from "../components/Leaderboard";
@@ -40,7 +51,15 @@ import { GroupEvents } from "./GroupEvents";
 const SKELETON_ROWS = 4;
 const MAX_NAME_CHARACTERS = 60;
 const MAX_DESCRIPTION_CHARACTERS = 1000;
-const TABS = ["chat", "events", "leaderboard", "members", "games", "settings"] as const;
+const TABS = [
+  "chat",
+  "events",
+  "challenges",
+  "leaderboard",
+  "members",
+  "games",
+  "settings",
+] as const;
 type Tab = (typeof TABS)[number];
 const ROLES: GroupRole[] = ["member", "moderator", "owner"];
 
@@ -271,6 +290,7 @@ function GroupView({ groupId }: { groupId: number }) {
           />
         </div>
       )}
+      {tab === "challenges" && <GroupChallenges group={group} />}
       {tab === "members" && <GroupMembers group={group} />}
       {tab === "games" && <GroupGames group={group} />}
       {tab === "settings" && <GroupSettings group={group} />}
@@ -894,6 +914,30 @@ function GroupSettings({ group }: { group: GroupDetail }) {
         isOpen={isEditing}
         onClose={() => setIsEditing(false)}
       />
+    </div>
+  );
+}
+
+function GroupChallenges({ group }: { group: GroupDetail }) {
+  const { t } = useI18n();
+  const [isSetting, setIsSetting] = useState(false);
+  const canModerate = group.summary.my_role !== "member";
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+      {canModerate && (
+        <Button
+          variant="secondary"
+          icon={Flag}
+          className="self-start"
+          onClick={() => setIsSetting(true)}
+        >
+          {t("action-set-challenge")}
+        </Button>
+      )}
+      <ChallengeList groupId={group.summary.id} />
+      {isSetting && (
+        <ChallengeDialog groupId={group.summary.id} onClose={() => setIsSetting(false)} />
+      )}
     </div>
   );
 }

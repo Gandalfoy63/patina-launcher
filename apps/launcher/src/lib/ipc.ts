@@ -5,6 +5,7 @@ import type { BigPictureState } from "@patina/bindings/BigPictureState";
 import type { Bootstrap } from "@patina/bindings/Bootstrap";
 import type { CalendarEntry } from "@patina/bindings/CalendarEntry";
 import type { CatalogGameDetail } from "@patina/bindings/CatalogGameDetail";
+import type { Challenge } from "@patina/bindings/Challenge";
 import type { ChatMessage } from "@patina/bindings/ChatMessage";
 import type { ChatPage } from "@patina/bindings/ChatPage";
 import type { ChatStatus } from "@patina/bindings/ChatStatus";
@@ -57,6 +58,7 @@ import type { MonthTime } from "@patina/bindings/MonthTime";
 import type { MyProfile } from "@patina/bindings/MyProfile";
 import type { NetplayHost } from "@patina/bindings/NetplayHost";
 import type { NetplayInfo } from "@patina/bindings/NetplayInfo";
+import type { NewChallenge } from "@patina/bindings/NewChallenge";
 import type { NewChatMessage } from "@patina/bindings/NewChatMessage";
 import type { NewGroupEvent } from "@patina/bindings/NewGroupEvent";
 import type { NewPost } from "@patina/bindings/NewPost";
@@ -168,6 +170,10 @@ export const api = {
     call<Leaderboard>("get_group_leaderboard", { groupId, metric, period }),
   getGameLeaderboard: (gameId: string, metric: LeaderboardMetric, period: LeaderboardPeriod) =>
     call<Leaderboard>("get_game_leaderboard", { gameId, metric, period }),
+  getChallenges: () => call<Challenge[]>("get_challenges"),
+  createChallenge: (groupId: number, challenge: NewChallenge) =>
+    call<void>("create_challenge", { groupId, challenge }),
+  deleteChallenge: (challengeId: number) => call<void>("delete_challenge", { challengeId }),
   getGroups: () => call<GroupSummary[]>("get_groups"),
   getGroup: (groupId: number) => call<GroupDetail>("get_group", { groupId }),
   createGroup: (update: GroupUpdate) => call<GroupSummary>("create_group", { update }),

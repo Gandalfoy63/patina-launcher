@@ -18,18 +18,7 @@ const SECONDS_PER_MINUTE: i64 = 60;
 /// Leading articles ignored when sorting by title.
 const SORT_ARTICLES: &[&str] = &["the ", "a ", "an "];
 
-/// Copies of the same game from different stores share this key.
-///
-/// Case, punctuation, trademark signs and spacing are ignored:
-/// `"DOOM™ Eternal"` and `"Doom Eternal"` on PC are one game.
-pub fn merge_key(title: &str, platform: Platform) -> String {
-    let words: Vec<String> = title
-        .split(|character: char| !character.is_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .map(str::to_lowercase)
-        .collect();
-    format!("{}:{}", platform.info().folder, words.join(" "))
-}
+pub use patina_core::platform::merge_key;
 
 pub fn sort_title(title: &str) -> String {
     let lower = title.trim().to_lowercase();
@@ -665,22 +654,6 @@ mod tests {
             file_format: None,
             serial: None,
         }
-    }
-
-    #[test]
-    fn merge_key_ignores_case_punctuation_and_trademarks() {
-        assert_eq!(
-            merge_key("DOOM™ Eternal", Platform::Pc),
-            merge_key("Doom  Eternal", Platform::Pc)
-        );
-        assert_eq!(
-            merge_key("Hades II: Early Access", Platform::Pc),
-            "pc:hades ii early access"
-        );
-        assert_ne!(
-            merge_key("Tetris", Platform::Gb),
-            merge_key("Tetris", Platform::Nes)
-        );
     }
 
     #[test]

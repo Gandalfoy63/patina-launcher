@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Inbox, Save, Users } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
+import { ChallengeList } from "../components/Challenges";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { ActivityFeed } from "../components/Feed";
 import { PersonRow } from "../components/People";
@@ -12,7 +13,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { api } from "../lib/ipc";
 import { keys } from "../lib/queries";
 
-const TABS = ["activity", "friends", "requests", "community"] as const;
+const TABS = ["activity", "friends", "requests", "community", "challenges"] as const;
 type Tab = (typeof TABS)[number];
 const SKELETON_ROWS = 4;
 
@@ -45,7 +46,8 @@ export function Friends() {
           <Badge tone="accent">{t("friends-waiting", { count: requestCount })}</Badge>
         )}
       </div>
-      {tab !== "activity" && people.isPending && (
+      {tab === "challenges" && <ChallengeList />}
+      {tab !== "activity" && tab !== "challenges" && people.isPending && (
         <div className="flex flex-col gap-2" aria-busy="true">
           {Array.from({ length: SKELETON_ROWS }, (_, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size skeleton list
@@ -53,7 +55,7 @@ export function Friends() {
           ))}
         </div>
       )}
-      {tab !== "activity" && people.isError && (
+      {tab !== "activity" && tab !== "challenges" && people.isError && (
         <QueryError error={people.error} onRetry={() => void people.refetch()} />
       )}
       {tab === "activity" && <ActivityFeed />}

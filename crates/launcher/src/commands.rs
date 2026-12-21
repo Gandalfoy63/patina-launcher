@@ -2049,3 +2049,30 @@ pub async fn get_game_leaderboard(
         .game_leaderboard(&game_key, metric, period)
         .await
 }
+
+#[tauri::command]
+pub async fn get_challenges(
+    state: State<'_, AppState>,
+) -> CommandResult<Vec<patina_core::challenges::Challenge>> {
+    crate::depot::client(&state).await?.challenges().await
+}
+
+#[tauri::command]
+pub async fn create_challenge(
+    state: State<'_, AppState>,
+    group_id: i64,
+    challenge: patina_core::challenges::NewChallenge,
+) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .create_challenge(group_id, &challenge)
+        .await
+}
+
+#[tauri::command]
+pub async fn delete_challenge(state: State<'_, AppState>, challenge_id: i64) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .delete_challenge(challenge_id)
+        .await
+}

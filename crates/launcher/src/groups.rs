@@ -7,6 +7,13 @@ use crate::notifications::{self, NotificationBody};
 use crate::state::AppState;
 
 pub const GROUPS_CHANGED_EVENT: &str = "groups-changed";
+pub const CHALLENGES_CHANGED_EVENT: &str = "challenges-changed";
+
+pub fn challenges_changed(app: &AppHandle) {
+    if let Err(error) = app.emit(CHALLENGES_CHANGED_EVENT, ()) {
+        tracing::warn!(%error, "could not tell the window challenges changed");
+    }
+}
 
 /// A group changed on the Depot; a new message gets one notification until
 /// the group is read.

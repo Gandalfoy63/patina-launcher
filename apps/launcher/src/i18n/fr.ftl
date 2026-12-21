@@ -1287,3 +1287,41 @@ leaderboard-period-month = 30 derniers jours
 leaderboard-period-all = Depuis le début
 leaderboard-empty = Personne à classer pour cette période.
 leaderboard-help = Le temps de jeu compte ce que le Depot a vu pendant que Patina tournait. Les succès comptent ceux suivis par le magasin, jamais ceux cochés à la main. Les personnes dont les statistiques vous sont cachées, et les jeux masqués, ne figurent pas.
+groups-tab-challenges = Défis
+friends-tab-challenges = Défis
+challenges-title = Défis
+challenges-none = Aucun défi pour l'instant.
+challenges-set-title = Lancer un défi
+challenge-goal-beat = Terminer { $title }
+challenge-goal-playtime = Jouer le plus, tous jeux confondus
+challenge-goal-playtime-game = Jouer le plus à { $title }
+challenge-goal-unlock = Débloquer { $achievement } dans { $title }
+challenge-ended = Terminé le { $date }
+challenge-ends = Se termine { $date }
+challenge-starts = Commence { $date }
+challenge-depot-wide = Tout le Depot
+challenge-by = Lancé par { $name }
+challenge-no-results = Personne n'a encore réussi.
+challenge-not-started = Les résultats apparaissent au début du défi.
+challenge-results = Résultats
+challenge-more = { $count ->
+    [one] et { $count } autre
+   *[other] et { $count } autres
+}
+challenge-title = Titre
+challenge-goal = Objectif
+challenge-kind-beat_game = Terminer un jeu
+challenge-kind-most_playtime = Le plus de temps de jeu
+challenge-kind-unlock_achievement = Débloquer un succès
+challenge-game = Jeu
+challenge-any-game = Tous les jeux
+challenge-achievement = Succès
+challenge-pick-achievement = Choisissez un succès
+challenge-no-achievements = Ce jeu n'a pas de succès suivis par le magasin sur cet ordinateur. Ouvrez d'abord ses succès sur la page du jeu.
+challenge-length = Durée
+challenge-days = { $count ->
+    [one] { $count } jour
+   *[other] { $count } jours
+}
+challenge-help = Il commence maintenant. Un jeu compte comme terminé quand il est marqué terminé, les succès quand le magasin les suit, et le temps de jeu est celui que voit le Depot. Les résultats se mettent à jour quand les lanceurs les envoient.
+action-set-challenge = Lancer le défi
