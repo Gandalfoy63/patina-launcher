@@ -322,6 +322,15 @@ pub async fn list_summaries(
         .collect())
 }
 
+/// Stored tags without Steam's store-service categories ("Steam Cloud",
+/// "Family Sharing"), which older metadata kept and which say nothing about a game.
+pub fn parse_tags(text: &str) -> Vec<String> {
+    let tags: Vec<String> = serde_json::from_str(text).unwrap_or_default();
+    tags.into_iter()
+        .filter(|tag| !patina_metadata::steam_store::is_service_category(tag))
+        .collect()
+}
+
 /// Store playtime already counts sessions launched through Patina, so the
 /// larger of the two is the honest total.
 fn combined_minutes(store_minutes: Option<i64>, session_seconds: Option<i64>) -> i32 {
@@ -412,7 +421,7 @@ pub async fn get_detail(
         description: game.description,
         developer: game.developer,
         publisher: game.publisher,
-        tags: serde_json::from_str(&game.tags).unwrap_or_default(),
+        tags: parse_tags(&game.tags),
         logo_path: game.logo_path,
         sources,
         launch_options: load_launch_options(pool, game_id).await?,
@@ -507,7 +516,7 @@ pub async fn search_documents(pool: &SqlitePool) -> CommandResult<Vec<SearchDocu
         .map(|row| {
             let platform = Platform::from_folder(&row.platform).map(|platform| platform.info());
             let genres: Vec<String> = serde_json::from_str(&row.genres).unwrap_or_default();
-            let tags: Vec<String> = serde_json::from_str(&row.tags).unwrap_or_default();
+            let tags = parse_tags(&row.tags);
             let keywords = [
                 platform
                     .map(|info| format!("{} {}", info.name, info.short_name))

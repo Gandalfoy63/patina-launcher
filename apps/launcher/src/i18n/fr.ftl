@@ -373,3 +373,159 @@ reorganize-result = { $failed ->
    *[other] { $done } rangés, { $failed } n'ont pas pu être déplacés et sont restés en place.
 }
 action-done = Terminé
+
+## Discover
+nav-discover = Découvrir
+nav-stats = Statistiques
+nav-manage-profiles = Gérer les profils
+discover-tab-for-you = Pour vous
+discover-tab-wishlist = Liste de souhaits
+discover-tab-calendar = Calendrier
+discover-tab-taste = Profil de goûts
+discover-row-recommended = Recommandés pour vous
+discover-row-free_now = Gratuits à garder maintenant
+discover-row-because_you_played = Parce que vous avez joué à { $subject }
+discover-row-new_releases = Nouveautés
+discover-row-top_sellers = Meilleures ventes
+discover-row-upcoming = Bientôt disponibles
+discover-row-top_in_genre = Le meilleur en { $subject }
+discover-row-on_sale = En promotion
+discover-row-something_different = Quelque chose de différent
+discover-row-try_next = Dans votre bibliothèque, à essayer
+discover-empty-title = Découvrir se prépare
+discover-empty-description = Patina lit les pages d'accueil des boutiques en arrière-plan. Il faut une connexion à internet, et la première fois prend une minute.
+discover-limited-title = Aucun jeu de la boutique ne convient à ce profil
+discover-limited-description = Les jeux de la boutique s'affichent ici dès qu'ils ont une classification d'âge dans la limite de ce profil.
+discover-filtered-empty = Aucun jeu ne correspond à ces filtres
+discover-taste-prompt-title = Obtenez des recommandations
+discover-taste-prompt-body = Choisissez quelques jeux que vous aimez, ou jouez un peu, et Patina classera les jeux pour vous.
+discover-owned = Dans votre bibliothèque
+discover-free = Gratuit
+discover-free-until = Gratuit jusqu'au { $date }
+discover-coming-soon = Bientôt disponible
+discover-wishlisted = Dans votre liste de souhaits
+match-percent = { $percent } % de correspondance
+match-played = Vous avez joué { $hours } h à { $title }
+match-likes = aime { $reasons }
+feedback-label = Notez ce jeu
+action-thumbs-up = Plus de jeux comme celui-ci
+action-thumbs-down = Moins de jeux comme celui-ci
+action-not-interested = Pas intéressé
+action-pick-favourites = Choisir des favoris
+action-refresh = Actualiser
+action-skip = Passer
+action-close = Fermer
+action-edit = Modifier
+action-like = Aimer
+action-mute = Ne jamais afficher
+action-reset = Réinitialiser
+filter-genre-label = Genre
+filter-all-genres = Tous les genres
+filter-era-label = Décennie de sortie
+filter-all-eras = Toutes les décennies
+filter-price-label = Prix
+filter-any-price = Tous les prix
+filter-under-price = Moins de { $price }
+filter-owned-label = Possession
+filter-ownership-all = Possédés ou non
+filter-ownership-owned = Possédés
+filter-ownership-not_owned = Non possédés
+
+## Store game page
+store-game-missing = Ce jeu de la boutique n'est plus dans Découvrir.
+action-back-to-discover = Retour à Découvrir
+action-open-in-library = Ouvrir dans la bibliothèque
+action-view-on-store = Voir sur la boutique
+action-add-to-wishlist = Ajouter à la liste de souhaits
+action-wishlisted = Dans la liste de souhaits
+store-price = Prix
+store-releases = Sortie
+store-score = Note Metacritic
+store-reviews = Avis sur la boutique
+store-age-rating = Classification
+store-age = { $age } ans et plus
+
+## Wishlist and calendar
+wishlist-empty-title = Votre liste de souhaits est vide
+wishlist-empty-description = Ajoutez des jeux depuis leur page dans Découvrir pour suivre leur prix et leur date de sortie.
+calendar-empty-title = Rien au calendrier
+calendar-empty-description = Les dates de sortie des jeux à venir et de votre liste de souhaits, et la fin des jeux offerts, s'affichent ici.
+calendar-release = Sortie
+calendar-wishlisted-release = Sortie d'un souhait
+calendar-free-until = Fin de l'offre gratuite
+
+## Taste profile
+taste-favourites = Favoris
+taste-favourites-description = Les jeux que vous aimez comptent beaucoup dans vos recommandations.
+taste-favourites-empty = Aucun favori pour l'instant
+taste-learned = Ce que Patina pense que vous aimez
+taste-learned-description = Appris du temps de jeu, des parties récentes, de la progression, des avis et des favoris. Aimez ou masquez un élément pour corriger.
+taste-empty-title = Rien d'appris pour l'instant
+taste-empty-description = Jouez à quelques jeux ou choisissez des favoris, et vos goûts s'afficheront ici.
+taste-kind-genre = Genres
+taste-kind-tag = Étiquettes
+taste-kind-platform = Plateformes
+taste-kind-era = Décennies
+favourites-help = Sélectionnez les jeux que vous aimez. Chaque choix est enregistré aussitôt.
+favourites-none-title = Aucun jeu à choisir pour l'instant
+favourites-none-description = Importez votre bibliothèque ou attendez que Découvrir lise la boutique, puis réessayez.
+onboarding-taste-title = Choisissez quelques jeux que vous aimez
+onboarding-taste-body = Ils servent de base à vos recommandations dans Découvrir. Vous pourrez les changer plus tard dans votre profil de goûts.
+
+## Completion and stats
+completion-label = Progression
+completion-none = Aucun statut
+completion-backlog = À jouer
+completion-playing = En cours
+completion-beaten = Terminé
+completion-abandoned = Abandonné
+game-history = Temps de jeu par mois
+game-history-empty = Les sessions lancées depuis Patina s'affichent ici, par mois.
+chart-show-table = Afficher le tableau
+chart-show-chart = Afficher le graphique
+chart-month = Mois
+days = { $count ->
+    [one] { $count } jour
+   *[other] { $count } jours
+}
+stats-title = Vos statistiques
+stats-total-playtime = Temps de jeu total
+stats-games-played = Jeux lancés
+stats-of-total = { $count } sur { $total }
+stats-current-streak = Série en cours
+stats-longest-streak = Plus longue série
+stats-history = Joué depuis Patina
+stats-history-empty = Les sessions lancées depuis Patina s'affichent ici, par mois.
+stats-top-games = Les plus joués
+stats-platforms = Plateformes
+stats-genres = Genres
+stats-none-played = Rien de joué pour l'instant.
+stats-no-genres = Aucun genre connu pour l'instant. Ils arrivent avec les métadonnées des jeux.
+stats-completion = Progression
+stats-completion-help = Choisissez un statut sur la page d'un jeu
+stats-empty-title = Pas encore de statistiques
+stats-empty-description = Importez votre bibliothèque, puis jouez à un jeu pour voir vos statistiques ici.
+
+## Profiles with limits
+setting-hide-adult = Masquer les jeux pour adultes
+setting-hide-adult-help = Masque les jeux pour adultes et érotiques dans la bibliothèque, la recherche et Découvrir. Les profils enfants les masquent toujours.
+profiles-locked = Un profil enfant est actif : les profils et les limites ne peuvent pas changer. Passez à un autre profil pour les gérer.
+profile-child = Profil enfant
+profile-child-help = Un profil enfant ne peut pas changer les profils, les limites ni le filtre de contenu, et masque les jeux de la boutique sans classification.
+profile-child-active-help = Passez à un autre profil avant de faire de celui-ci un profil enfant.
+profile-age-limit = Limite d'âge
+profile-age-limit-help = Masque les jeux classés au-dessus de cet âge (PEGI, USK ou ESRB).
+profile-no-age-limit = Aucune limite
+profile-age-limit-badge = PEGI { $age }
+profile-has-pin = Code
+profile-edit-title = Modifier { $name }
+profile-set-pin = Définir un code
+profile-change-pin = Changer le code
+profile-pin-help = Demandé quand quelqu'un sur un profil enfant passe à ce profil. 4 à 8 chiffres.
+profile-pin-length = Un code a 4 à 8 chiffres.
+profile-remove-pin = Supprimer le code
+pin-title = Saisissez le code de { $name }
+pin-label = Code
+error-profile_locked = Un profil enfant ne peut pas changer les profils ni les limites.
+error-wrong_pin = Ce code n'est pas le bon. Réessayez.
+error-too_many_attempts = Trop de codes erronés. Attendez 30 secondes et réessayez.

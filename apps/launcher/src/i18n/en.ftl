@@ -376,3 +376,159 @@ reorganize-result = { $failed ->
    *[other] { $done } organized, { $failed } could not be moved and were left in place.
 }
 action-done = Done
+
+## Discover
+nav-discover = Discover
+nav-stats = Stats
+nav-manage-profiles = Manage profiles
+discover-tab-for-you = For you
+discover-tab-wishlist = Wishlist
+discover-tab-calendar = Calendar
+discover-tab-taste = Taste profile
+discover-row-recommended = Recommended for you
+discover-row-free_now = Free to keep now
+discover-row-because_you_played = Because you played { $subject }
+discover-row-new_releases = New releases
+discover-row-top_sellers = Top sellers
+discover-row-upcoming = Coming soon
+discover-row-top_in_genre = Top in { $subject }
+discover-row-on_sale = On sale
+discover-row-something_different = Something different
+discover-row-try_next = From your library, try next
+discover-empty-title = Discover is getting ready
+discover-empty-description = Patina reads the store front pages in the background. This needs an internet connection and takes a minute the first time.
+discover-limited-title = No store games fit this profile
+discover-limited-description = Store games show here once they have an age rating within this profile's limit.
+discover-filtered-empty = No games match these filters
+discover-taste-prompt-title = Get recommendations
+discover-taste-prompt-body = Pick a few games you love, or play a little, and Patina will rank games for you.
+discover-owned = In your library
+discover-free = Free
+discover-free-until = Free until { $date }
+discover-coming-soon = Coming soon
+discover-wishlisted = On your wishlist
+match-percent = { $percent }% match
+match-played = You played { $title } { $hours } h
+match-likes = likes { $reasons }
+feedback-label = Rate this game
+action-thumbs-up = More like this
+action-thumbs-down = Less like this
+action-not-interested = Not interested
+action-pick-favourites = Pick favourites
+action-refresh = Refresh
+action-skip = Skip
+action-close = Close
+action-edit = Edit
+action-like = Like
+action-mute = Never show
+action-reset = Reset
+filter-genre-label = Genre
+filter-all-genres = All genres
+filter-era-label = Release decade
+filter-all-eras = All decades
+filter-price-label = Price
+filter-any-price = Any price
+filter-under-price = Under { $price }
+filter-owned-label = Ownership
+filter-ownership-all = Owned or not
+filter-ownership-owned = Owned
+filter-ownership-not_owned = Not owned
+
+## Store game page
+store-game-missing = This store game is no longer in Discover.
+action-back-to-discover = Back to Discover
+action-open-in-library = Open in library
+action-view-on-store = View on store
+action-add-to-wishlist = Add to wishlist
+action-wishlisted = On wishlist
+store-price = Price
+store-releases = Releases
+store-score = Metacritic score
+store-reviews = Store reviews
+store-age-rating = Age rating
+store-age = { $age }+
+
+## Wishlist and calendar
+wishlist-empty-title = Your wishlist is empty
+wishlist-empty-description = Add games from their page in Discover to follow their price and release date.
+calendar-empty-title = Nothing on the calendar
+calendar-empty-description = Release dates of upcoming and wishlisted games, and the end of free giveaways, show here.
+calendar-release = Release
+calendar-wishlisted-release = Wishlist release
+calendar-free-until = Free giveaway ends
+
+## Taste profile
+taste-favourites = Favourites
+taste-favourites-description = Games you love count strongly towards your recommendations.
+taste-favourites-empty = No favourites yet
+taste-learned = What Patina thinks you like
+taste-learned-description = Learned from playtime, recent play, completion, thumbs and favourites. Like or never show anything to correct it.
+taste-empty-title = Nothing learned yet
+taste-empty-description = Play a few games or pick favourites, and your tastes appear here.
+taste-kind-genre = Genres
+taste-kind-tag = Tags
+taste-kind-platform = Platforms
+taste-kind-era = Decades
+favourites-help = Select games you love. Each choice saves at once.
+favourites-none-title = No games to pick from yet
+favourites-none-description = Import your library or wait for Discover to read the store, then try again.
+onboarding-taste-title = Pick a few games you love
+onboarding-taste-body = They seed your recommendations in Discover. You can change them later in your taste profile.
+
+## Completion and stats
+completion-label = Completion
+completion-none = No status
+completion-backlog = Backlog
+completion-playing = Playing
+completion-beaten = Beaten
+completion-abandoned = Abandoned
+game-history = Playtime by month
+game-history-empty = Sessions you play through Patina show here by month.
+chart-show-table = Show table
+chart-show-chart = Show chart
+chart-month = Month
+days = { $count ->
+    [one] 1 day
+   *[other] { $count } days
+}
+stats-title = Your stats
+stats-total-playtime = Total playtime
+stats-games-played = Games played
+stats-of-total = { $count } of { $total }
+stats-current-streak = Current streak
+stats-longest-streak = Longest streak
+stats-history = Played through Patina
+stats-history-empty = Sessions you play through Patina show here by month.
+stats-top-games = Most played
+stats-platforms = Platforms
+stats-genres = Genres
+stats-none-played = Nothing played yet.
+stats-no-genres = No genres known yet. They arrive with game metadata.
+stats-completion = Completion
+stats-completion-help = Set a status on any game page
+stats-empty-title = No stats yet
+stats-empty-description = Import your library, then play a game to see your stats here.
+
+## Profiles with limits
+setting-hide-adult = Hide adult games
+setting-hide-adult-help = Hides adult and erotic games in the library, search and Discover. Child profiles always hide them.
+profiles-locked = A child profile is active, so profiles and limits cannot change. Switch to another profile to manage them.
+profile-child = Child profile
+profile-child-help = A child profile cannot change profiles, limits or the content filter, and hides store games without an age rating.
+profile-child-active-help = Switch to another profile before making this one a child profile.
+profile-age-limit = Age limit
+profile-age-limit-help = Hides games rated above this age (PEGI, USK or ESRB).
+profile-no-age-limit = No limit
+profile-age-limit-badge = PEGI { $age }
+profile-has-pin = PIN
+profile-edit-title = Edit { $name }
+profile-set-pin = Set a PIN
+profile-change-pin = Change the PIN
+profile-pin-help = Asked when someone on a child profile switches to this profile. 4 to 8 digits.
+profile-pin-length = A PIN has 4 to 8 digits.
+profile-remove-pin = Remove the PIN
+pin-title = Enter the PIN for { $name }
+pin-label = PIN
+error-profile_locked = A child profile cannot change profiles or limits.
+error-wrong_pin = That PIN is not right. Try again.
+error-too_many_attempts = Too many wrong PINs. Wait 30 seconds and try again.

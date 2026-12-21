@@ -1,5 +1,5 @@
 import { cx, Logo } from "@patina/ui";
-import { Download, House, Library, type LucideIcon, Settings } from "lucide-react";
+import { Compass, Download, House, Library, type LucideIcon, Settings } from "lucide-react";
 import { useEffect } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router";
 import { useT } from "../i18n/I18nProvider";
@@ -7,6 +7,7 @@ import { installGamepadNavigation } from "../lib/gamepad";
 import { useBackendEvents } from "../lib/queries";
 import { installKeyboardNavigation } from "../lib/spatialNavigation";
 import { Backdrop } from "./Backdrop";
+import { ProfileMenu } from "./ProfileMenu";
 import { ScanButton } from "./ScanButton";
 import { SearchBox } from "./SearchBox";
 
@@ -21,6 +22,7 @@ export function Shell() {
 
   const items: NavItem[] = [
     { to: "/", label: t("nav-home"), icon: House },
+    { to: "/discover", label: t("nav-discover"), icon: Compass },
     { to: "/library", label: t("nav-library"), icon: Library },
     { to: "/downloads", label: t("nav-downloads"), icon: Download },
     { to: "/settings", label: t("nav-settings"), icon: Settings },
@@ -37,7 +39,7 @@ export function Shell() {
           <Logo className="hidden lg:inline-flex" />
           <Logo variant="mark" className="lg:hidden" />
         </div>
-        <ul className="flex flex-col gap-1 px-2 py-2">
+        <ul className="flex flex-1 flex-col gap-1 px-2 py-2">
           {items.map(({ to, label, icon: Icon }) => (
             <li key={to}>
               <NavLink
@@ -63,6 +65,7 @@ export function Shell() {
             </li>
           ))}
         </ul>
+        <ProfileMenu />
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-border border-b bg-surface/60 px-6">

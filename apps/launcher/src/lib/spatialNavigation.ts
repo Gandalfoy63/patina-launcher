@@ -61,14 +61,66 @@ function score(from: DOMRect, to: DOMRect, direction: Direction): number | null 
   return (across > 0 ? OFF_LINE_PENALTY : 0) + Math.max(gap, 0) + across * OFF_AXIS_WEIGHT;
 }
 
-/** Focus scope: the open dialog when there is one, otherwise the document. */
-function scope(): ParentNode {
-  return document.querySelector("dialog[open]") ?? document;
+/**
+ * Focus scope: the open dialog when there is one, then an open menu or other
+ * element marked `data-focus-scope` that holds focus, otherwise the document.
+ */
+function scope(current: HTMLElement | null): ParentNode {
+  return (
+    document.querySelector("dialog[open]") ?? current?.closest("[data-focus-scope]") ?? document
+  );
+}
+
+/**
+ * Landmarks focus stays inside while it can: the sidebar, the top bar, the
+ * main region, a library list, a settings section. Up from the last button of
+ * a section goes to the row above it, not to the search field far above that.
+ */
+const REGION = "nav, header, main, aside, [data-nav-region]";
+
+/** Controls whose near edges are this close count as one row for Up and Down. */
+const ROW_BAND = 16;
+
+/**
+ * Up and Down go to the nearest row first, then to the closest control in it,
+ * so Down from a tab reaches the button just below it even when another
+ * control further down sits exactly in line. Left and Right keep the in-line
+ * scoring, so a card row moves card by card.
+ */
+function nearest(
+  from: DOMRect,
+  candidates: HTMLElement[],
+  direction: Direction,
+): HTMLElement | null {
+  const ahead = candidates
+    .map((element) => ({ element, rect: element.getBoundingClientRect() }))
+    .filter(({ rect }) => gapAlong(from, rect, direction) >= -OVERLAP_TOLERANCE);
+  const isVertical = direction === "up" || direction === "down";
+  const pool = isVertical ? nearestRow(from, ahead, direction) : ahead;
+
+  let best: HTMLElement | null = null;
+  let bestScore = Number.POSITIVE_INFINITY;
+  for (const { element, rect } of pool) {
+    const candidateScore = score(from, rect, direction);
+    if (candidateScore !== null && candidateScore < bestScore) {
+      bestScore = candidateScore;
+      best = element;
+    }
+  }
+  return best;
+}
+
+type Placed = { element: HTMLElement; rect: DOMRect };
+
+function nearestRow(from: DOMRect, ahead: Placed[], direction: Direction): Placed[] {
+  const gap = ({ rect }: Placed) => Math.max(gapAlong(from, rect, direction), 0);
+  const closest = Math.min(...ahead.map(gap));
+  return ahead.filter((placed) => gap(placed) <= closest + ROW_BAND);
 }
 
 export function moveFocus(direction: Direction): boolean {
   const current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const candidates = [...scope().querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+  const candidates = [...scope(current).querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
     (element) => element !== current && isVisible(element),
   );
   if (!current || current === document.body) {
@@ -77,15 +129,9 @@ export function moveFocus(direction: Direction): boolean {
   }
 
   const from = current.getBoundingClientRect();
-  let best: HTMLElement | null = null;
-  let bestScore = Number.POSITIVE_INFINITY;
-  for (const candidate of candidates) {
-    const candidateScore = score(from, candidate.getBoundingClientRect(), direction);
-    if (candidateScore !== null && candidateScore < bestScore) {
-      bestScore = candidateScore;
-      best = candidate;
-    }
-  }
+  const region = current.closest(REGION);
+  const inRegion = region ? candidates.filter((element) => region.contains(element)) : [];
+  const best = nearest(from, inRegion, direction) ?? nearest(from, candidates, direction);
   if (!best) return false;
   best.focus();
   best.scrollIntoView({ block: "nearest", inline: "nearest" });

@@ -1,6 +1,7 @@
+import type { Completion } from "@patina/bindings/Completion";
 import type { GameDetail } from "@patina/bindings/GameDetail";
-import { Badge, Button, cx, EmptyState, Skeleton } from "@patina/ui";
-import { useQuery } from "@tanstack/react-query";
+import { Badge, Button, cx, EmptyState, Select, Skeleton } from "@patina/ui";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import {
   ArrowLeft,
@@ -15,15 +16,18 @@ import {
   ShieldCheck,
   Square,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { BrandMark, PlatformIcon, RUNNER_MARKS, StoreIcon } from "../components/BrandIcon";
+import { MonthlyChart } from "../components/Charts";
+import { FeedbackButtons } from "../components/DiscoverCard";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes, formatDate, formatPlaytime, formatRelativeTime } from "../lib/format";
 import { api, fileUrl, PatinaError } from "../lib/ipc";
 import { platformLabel, storeLabel } from "../lib/labels";
 import { keys, useBootstrap, useGame, useLaunchGame } from "../lib/queries";
+import { useLandingFocus } from "../lib/useLandingFocus";
 import { EMULATOR_SETTINGS_PATH, GameDependencies } from "./GameDependencies";
 import { LaunchOptionsForm } from "./LaunchOptionsForm";
 
@@ -63,6 +67,8 @@ function GameView({ game }: { game: GameDetail }) {
   const navigate = useNavigate();
   const bootstrap = useBootstrap();
   const { summary, stats } = game;
+  const actionBarRef = useRef<HTMLDivElement>(null);
+  useLandingFocus(actionBarRef, summary.id);
   const hero = fileUrl(summary.hero_path ?? summary.header_path);
   const logo = fileUrl(game.logo_path);
   const isLinux = bootstrap.data?.platform === "linux";
@@ -120,7 +126,10 @@ function GameView({ game }: { game: GameDetail }) {
       </header>
 
       {/* Steam's action bar: the primary action, then the numbers that matter at a glance. */}
-      <div className="flex flex-wrap items-center gap-x-8 gap-y-4 border-border border-y bg-surface/80 px-8 py-4">
+      <div
+        ref={actionBarRef}
+        className="flex flex-wrap items-center gap-x-8 gap-y-4 border-border border-y bg-surface/80 px-8 py-4"
+      >
         <PlayButton game={game} />
         <BarStat
           icon={Clock}
@@ -136,6 +145,7 @@ function GameView({ game }: { game: GameDetail }) {
           label={t("stat-playtime")}
           value={formatPlaytime(locale, summary.playtime_minutes)}
         />
+        <GameTasteControls gameId={summary.id} />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <Badge leading={<PlatformIcon platform={summary.platform} size={12} />}>
             {platformLabel(t, summary.platform)}
@@ -178,6 +188,8 @@ function GameView({ game }: { game: GameDetail }) {
               </ul>
             )}
           </section>
+
+          <GameHistory gameId={summary.id} />
 
           {isLaunchedByPatina && (
             <section aria-labelledby="launch-heading">
@@ -403,7 +415,15 @@ function ShortcutButton({ gameId }: { gameId: string }) {
   );
 }
 
-function BarStat({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
+export function BarStat({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+}) {
   return (
     <div className="flex items-center gap-3">
       <Icon aria-hidden size={20} className="text-fg-subtle" />
@@ -415,16 +435,16 @@ function BarStat({ icon: Icon, label, value }: { icon: LucideIcon; label: string
   );
 }
 
-function Detail({ label, value }: { label: string; value: string }) {
+export function Detail({ label, value }: { label: string; value: string }) {
   return (
     <>
       <dt className="text-fg-subtle">{label}</dt>
-      <dd className="truncate text-fg">{value}</dd>
+      <dd className="break-words text-fg">{value}</dd>
     </>
   );
 }
 
-function GamePageSkeleton() {
+export function GamePageSkeleton() {
   return (
     <div aria-busy="true">
       <Skeleton className="h-80 w-full rounded-none" />
@@ -435,5 +455,81 @@ function GamePageSkeleton() {
         <Skeleton className="h-20" />
       </div>
     </div>
+  );
+}
+
+const COMPLETIONS: Completion[] = ["backlog", "playing", "beaten", "abandoned"];
+
+/** Completion status and thumbs, which feed the taste profile. */
+function GameTasteControls({ gameId }: { gameId: string }) {
+  const { t } = useI18n();
+  const client = useQueryClient();
+  const itemKey = `game:${gameId}`;
+  const completion = useQuery({
+    queryKey: keys.completion(gameId),
+    queryFn: () => api.getCompletion(gameId),
+  });
+  const feedback = useQuery({
+    queryKey: keys.feedback(itemKey),
+    queryFn: () => api.getFeedback(itemKey),
+  });
+  const setCompletion = useMutation({
+    mutationFn: (value: Completion | null) => api.setCompletion(gameId, value),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: keys.completion(gameId) });
+      void client.invalidateQueries({ queryKey: keys.stats });
+    },
+  });
+  if (completion.isPending || feedback.isPending) {
+    return <Skeleton className="h-10 w-48" />;
+  }
+  if (completion.isError || feedback.isError) {
+    return (
+      <p role="alert" className="text-danger text-sm">
+        {describeError(t, completion.error ?? feedback.error)}
+      </p>
+    );
+  }
+  return (
+    <div className="flex items-center gap-3">
+      <Select
+        aria-label={t("completion-label")}
+        value={completion.data ?? ""}
+        onChange={(value) => {
+          // Not disabled while saving: that would take focus away from the menu.
+          if (setCompletion.isPending) return;
+          setCompletion.mutate(value === "" ? null : (value as Completion));
+        }}
+        options={[
+          { value: "", label: t("completion-none") },
+          ...COMPLETIONS.map((value) => ({ value, label: t(`completion-${value}`) })),
+        ]}
+      />
+      <FeedbackButtons itemKey={itemKey} current={feedback.data} />
+      {setCompletion.isError && (
+        <p role="alert" className="text-danger text-sm">
+          {describeError(t, setCompletion.error)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function GameHistory({ gameId }: { gameId: string }) {
+  const { t } = useI18n();
+  const history = useQuery({
+    queryKey: keys.gameHistory(gameId),
+    queryFn: () => api.getGameHistory(gameId),
+  });
+  if (history.isPending) return <Skeleton className="h-56 w-full" />;
+  if (history.isError) {
+    return <QueryError error={history.error} onRetry={() => void history.refetch()} />;
+  }
+  return (
+    <MonthlyChart
+      title={t("game-history")}
+      months={history.data}
+      emptyText={t("game-history-empty")}
+    />
   );
 }

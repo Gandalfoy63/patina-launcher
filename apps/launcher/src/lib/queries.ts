@@ -19,11 +19,37 @@ export const keys = {
   secrets: ["secrets"] as const,
   reorganizePlan: ["reorganize-plan"] as const,
   reorganizeUndo: ["reorganize-undo"] as const,
+  discover: (filters: object) => ["discover", filters] as const,
+  catalogGame: (catalogId: string) => ["catalog-game", catalogId] as const,
+  wishlist: ["wishlist"] as const,
+  calendar: ["calendar"] as const,
+  taste: ["taste"] as const,
+  favouriteCandidates: ["favourite-candidates"] as const,
+  stats: ["stats"] as const,
+  completion: (gameId: string) => ["completion", gameId] as const,
+  feedback: (itemKey: string) => ["feedback", itemKey] as const,
+  gameHistory: (gameId: string) => ["game-history", gameId] as const,
 };
+
+/** Everything that depends on the catalog, taste or wishlist. */
+const DISCOVER_KEYS = [
+  ["discover"],
+  ["catalog-game"],
+  ["wishlist"],
+  ["calendar"],
+  ["taste"],
+  ["favourite-candidates"],
+  ["feedback"],
+] as const;
+
+export function invalidateDiscover(client: ReturnType<typeof useQueryClient>) {
+  for (const queryKey of DISCOVER_KEYS) void client.invalidateQueries({ queryKey });
+}
 
 // Names of the events the backend emits; they match the Rust constants.
 const LIBRARY_CHANGED_EVENT = "library-changed";
 const SESSION_EVENT = "session";
+const CATALOG_CHANGED_EVENT = "catalog-changed";
 
 export const useBootstrap = () => useQuery({ queryKey: keys.bootstrap, queryFn: api.getBootstrap });
 export const useGames = () => useQuery({ queryKey: keys.games, queryFn: api.listGames });
@@ -68,7 +94,10 @@ export function useLaunchGame() {
 export function useBackendEvents() {
   const client = useQueryClient();
   useEffect(() => {
+    const catalogChanged = listen(CATALOG_CHANGED_EVENT, () => invalidateDiscover(client));
     const libraryChanged = listen(LIBRARY_CHANGED_EVENT, () => {
+      invalidateDiscover(client);
+      void client.invalidateQueries({ queryKey: keys.stats });
       void client.invalidateQueries({ queryKey: keys.games });
       void client.invalidateQueries({ queryKey: ["game"] });
       void client.invalidateQueries({ queryKey: ["search"] });
@@ -80,6 +109,7 @@ export function useBackendEvents() {
       }
     });
     return () => {
+      void catalogChanged.then((unlisten) => unlisten());
       void libraryChanged.then((unlisten) => unlisten());
       void session.then((unlisten) => unlisten());
     };

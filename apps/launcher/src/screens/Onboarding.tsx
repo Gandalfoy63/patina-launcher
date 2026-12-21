@@ -1,9 +1,10 @@
 import type { SystemScan } from "@patina/bindings/SystemScan";
 import { Badge, Button, ErrorState, Logo, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { ArrowLeft, CircleCheck, FolderOpen, HardDrive, RotateCw } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StoreIcon } from "../components/BrandIcon";
 import { describeError } from "../components/ErrorMessage";
 import { ReorganizeDialog } from "../components/ReorganizeRoms";
@@ -11,9 +12,12 @@ import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes } from "../lib/format";
 import { api } from "../lib/ipc";
 import { storeLabel } from "../lib/labels";
-import { keys } from "../lib/queries";
+import { invalidateDiscover, keys } from "../lib/queries";
+import { FavouriteGrid } from "./discover/FavouritePicker";
 
-type Step = "welcome" | "stores" | "folder";
+type Step = "welcome" | "stores" | "folder" | "taste";
+
+const CATALOG_CHANGED_EVENT = "catalog-changed";
 
 export function Onboarding() {
   const { t } = useI18n();
@@ -36,7 +40,7 @@ export function Onboarding() {
         setIsOrganizing(true);
         return;
       }
-      await enterLibrary();
+      setStep("taste");
     },
   });
   const chosenPath = libraryPath ?? scan.data?.suggested_library_path ?? null;
@@ -72,6 +76,19 @@ export function Onboarding() {
               onNext={() => setStep("folder")}
               nextLabel={t("action-continue")}
             />
+          </>
+        )}
+        {step === "taste" && (
+          <>
+            <h1 className="font-semibold text-2xl text-fg">{t("onboarding-taste-title")}</h1>
+            <p className="mt-3 text-fg-muted">{t("onboarding-taste-body")}</p>
+            <TasteStep />
+            <div className="mt-8 flex justify-between">
+              <Button variant="ghost" onClick={() => void enterLibrary()}>
+                {t("action-skip")}
+              </Button>
+              <Button onClick={() => void enterLibrary()}>{t("action-finish-setup")}</Button>
+            </div>
           </>
         )}
         {step === "folder" && (
@@ -126,7 +143,13 @@ export function Onboarding() {
           </>
         )}
       </div>
-      <ReorganizeDialog isOpen={isOrganizing} onClose={() => void enterLibrary()} />
+      <ReorganizeDialog
+        isOpen={isOrganizing}
+        onClose={() => {
+          setIsOrganizing(false);
+          setStep("taste");
+        }}
+      />
     </div>
   );
 }
@@ -225,6 +248,26 @@ function Footer({ onBack, onNext, nextLabel, isNextLoading, isNextDisabled }: Fo
       <Button onClick={onNext} isLoading={isNextLoading} disabled={isNextDisabled} autoFocus>
         {nextLabel}
       </Button>
+    </div>
+  );
+}
+
+/**
+ * Favourites to seed recommendations. Store games arrive while the first
+ * catalog refresh runs, so the grid refreshes when the catalog changes.
+ */
+function TasteStep() {
+  const client = useQueryClient();
+  useEffect(() => {
+    void api.refreshCatalog();
+    const unlisten = listen(CATALOG_CHANGED_EVENT, () => invalidateDiscover(client));
+    return () => {
+      void unlisten.then((stop) => stop());
+    };
+  }, [client]);
+  return (
+    <div className="mt-6 max-h-[50vh] overflow-y-auto p-1">
+      <FavouriteGrid />
     </div>
   );
 }

@@ -1,0 +1,258 @@
+import type { CatalogGameDetail } from "@patina/bindings/CatalogGameDetail";
+import { Badge, Button, buttonClasses, cx, EmptyState } from "@patina/ui";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import {
+  ArrowLeft,
+  CalendarDays,
+  ExternalLink,
+  Heart,
+  Library,
+  SearchX,
+  Sparkles,
+  Tag,
+} from "lucide-react";
+import { useRef } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { PlatformIcon } from "../components/BrandIcon";
+import { FeedbackButtons, matchExplanation } from "../components/DiscoverCard";
+import { describeError, QueryError } from "../components/ErrorMessage";
+import { useI18n } from "../i18n/I18nProvider";
+import { formatDate, formatPrice } from "../lib/format";
+import { api, fileUrl, PatinaError } from "../lib/ipc";
+import { platformLabel } from "../lib/labels";
+import { invalidateDiscover, keys } from "../lib/queries";
+import { useLandingFocus } from "../lib/useLandingFocus";
+import { BarStat, Detail, GamePageSkeleton } from "./GamePage";
+
+/** A store game from Discover: art, price, why it matches, and a link to buy it. */
+export function StoreGame() {
+  const { catalogId = "" } = useParams();
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const game = useQuery({
+    queryKey: keys.catalogGame(catalogId),
+    queryFn: () => api.getCatalogGame(catalogId),
+  });
+
+  if (game.isPending) return <GamePageSkeleton />;
+  if (game.isError) {
+    if (game.error instanceof PatinaError && game.error.code === "not_found") {
+      return (
+        <EmptyState
+          className="mt-24"
+          icon={SearchX}
+          title={t("store-game-missing")}
+          action={
+            <Button variant="secondary" icon={ArrowLeft} onClick={() => navigate("/discover")}>
+              {t("action-back-to-discover")}
+            </Button>
+          }
+        />
+      );
+    }
+    return (
+      <div className="p-8">
+        <QueryError error={game.error} onRetry={() => void game.refetch()} />
+      </div>
+    );
+  }
+  return <StoreGameView game={game.data} />;
+}
+
+function StoreGameView({ game }: { game: CatalogGameDetail }) {
+  const { locale, t } = useI18n();
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const { item } = game;
+  const actionBarRef = useRef<HTMLDivElement>(null);
+  useLandingFocus(actionBarRef, item.key);
+  const hero = fileUrl(game.hero_path ?? item.header_path);
+  const explanation = matchExplanation(item, t);
+  const wishlist = useMutation({
+    mutationFn: () => api.setWishlisted(item.catalog_id ?? item.key, !item.is_wishlisted),
+    onSuccess: () => invalidateDiscover(client),
+  });
+
+  return (
+    <article>
+      <header
+        className={cx(
+          "relative flex items-end overflow-hidden bg-surface",
+          hero ? "min-h-96" : "min-h-40",
+        )}
+      >
+        {hero && (
+          <img
+            src={hero}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+            draggable={false}
+          />
+        )}
+        {/* The only gradient allowed: a scrim so text stays readable over art. */}
+        {hero && (
+          <div
+            className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/40 to-transparent"
+            aria-hidden
+          />
+        )}
+        <div className="relative flex w-full flex-col gap-4 px-8 pt-6 pb-6">
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={ArrowLeft}
+            className="absolute top-4 left-6"
+            onClick={() => navigate(-1)}
+          >
+            {t("action-back")}
+          </Button>
+          <h1 className="mt-12 font-semibold text-4xl text-fg">{item.title}</h1>
+        </div>
+      </header>
+
+      <div
+        ref={actionBarRef}
+        className="flex flex-wrap items-center gap-x-8 gap-y-4 border-border border-y bg-surface/80 px-8 py-4"
+      >
+        {item.game_id ? (
+          <Link
+            to={`/game/${item.game_id}`}
+            className={cx(
+              buttonClasses("secondary", "lg"),
+              "outline-none focus-visible:ring-2 focus-visible:ring-focus",
+            )}
+          >
+            <Library aria-hidden size={20} />
+            {t("action-open-in-library")}
+          </Link>
+        ) : (
+          item.store_url && (
+            <Button
+              size="lg"
+              icon={ExternalLink}
+              onClick={() => item.store_url && void openUrl(item.store_url)}
+            >
+              {t("action-view-on-store")}
+            </Button>
+          )
+        )}
+        {!item.game_id && (
+          <Button
+            variant={item.is_wishlisted ? "secondary" : "ghost"}
+            icon={Heart}
+            aria-pressed={item.is_wishlisted}
+            isLoading={wishlist.isPending}
+            onClick={() => wishlist.mutate()}
+          >
+            {item.is_wishlisted ? t("action-wishlisted") : t("action-add-to-wishlist")}
+          </Button>
+        )}
+        <PriceStat game={game} />
+        {item.release_date !== null && (
+          <BarStat
+            icon={CalendarDays}
+            label={item.is_coming_soon ? t("store-releases") : t("game-released")}
+            value={formatDate(locale, item.release_date)}
+          />
+        )}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {item.platforms.map((platform) => (
+            <Badge key={platform} leading={<PlatformIcon platform={platform} size={12} />}>
+              {platformLabel(t, platform)}
+            </Badge>
+          ))}
+          <FeedbackButtons itemKey={item.key} current={item.feedback} />
+        </div>
+      </div>
+      {wishlist.isError && (
+        <p role="alert" className="px-8 pt-4 text-danger">
+          {describeError(t, wishlist.error)}
+        </p>
+      )}
+
+      <div className="grid gap-10 px-8 py-8 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-10">
+          {item.match && (
+            <section
+              aria-labelledby="match-heading"
+              className="flex items-start gap-4 rounded-lg border border-border bg-surface/85 p-4"
+            >
+              <Sparkles aria-hidden size={20} className="mt-0.5 text-accent" />
+              <div>
+                <h2 id="match-heading" className="font-semibold text-fg">
+                  {t("match-percent", { percent: item.match.percent })}
+                </h2>
+                {explanation && <p className="text-fg-muted">{explanation}</p>}
+              </div>
+            </section>
+          )}
+          <section aria-labelledby="about-heading">
+            <h2 id="about-heading" className="mb-4 font-semibold text-fg text-lg">
+              {t("section-about")}
+            </h2>
+            <p className="max-w-prose whitespace-pre-line text-fg-muted">
+              {game.description ?? t("game-no-description")}
+            </p>
+            {item.genres.length + game.tags.length > 0 && (
+              <ul className="mt-4 flex flex-wrap gap-2" aria-label={t("game-tags")}>
+                {[...new Set([...item.genres, ...game.tags])].map((tag) => (
+                  <li key={tag}>
+                    <Badge>{tag}</Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+        <aside>
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-3">
+            {game.developer && <Detail label={t("game-developer")} value={game.developer} />}
+            {item.release_year !== null && (
+              <Detail label={t("game-released")} value={String(item.release_year)} />
+            )}
+            {game.score !== null && <Detail label={t("store-score")} value={String(game.score)} />}
+            {game.review_count !== null && (
+              <Detail
+                label={t("store-reviews")}
+                value={new Intl.NumberFormat(locale).format(game.review_count)}
+              />
+            )}
+            {game.age_rating !== null && (
+              <Detail
+                label={t("store-age-rating")}
+                value={t("store-age", { age: game.age_rating })}
+              />
+            )}
+          </dl>
+        </aside>
+      </div>
+    </article>
+  );
+}
+
+function PriceStat({ game }: { game: CatalogGameDetail }) {
+  const { locale, t } = useI18n();
+  const { item } = game;
+  if (item.is_free) {
+    return <BarStat icon={Tag} label={t("store-price")} value={t("discover-free")} />;
+  }
+  if (!item.price) return null;
+  const price = formatPrice(locale, item.price.final_cents, item.price.currency);
+  if (item.price.discount_percent <= 0) {
+    return <BarStat icon={Tag} label={t("store-price")} value={price} />;
+  }
+  return (
+    <div className="flex items-center gap-3">
+      <span className="rounded-sm bg-success px-2 py-1 font-semibold text-canvas tabular-nums">
+        -{item.price.discount_percent}%
+      </span>
+      <div className="flex flex-col">
+        <span className="text-fg-subtle text-xs tabular-nums line-through">
+          {formatPrice(locale, item.price.original_cents, item.price.currency)}
+        </span>
+        <span className="font-semibold text-fg tabular-nums">{price}</span>
+      </div>
+    </div>
+  );
+}

@@ -1,13 +1,10 @@
-import type { Bootstrap } from "@patina/bindings/Bootstrap";
 import type { Settings as SettingsValue } from "@patina/bindings/Settings";
 import {
   Badge,
   Button,
   cx,
-  Dialog,
   EmptyState,
   Field,
-  Input,
   Logo,
   Progress,
   Select,
@@ -29,7 +26,6 @@ import {
   type LucideIcon,
   SlidersHorizontal,
   Trash2,
-  UserPlus,
   Users,
   Wine,
 } from "lucide-react";
@@ -45,6 +41,7 @@ import { keys, useBootstrap, useUpdateSettings } from "../lib/queries";
 import { DatFiles } from "./settings/DatFiles";
 import { Emulators } from "./settings/Emulators";
 import { Metadata } from "./settings/Metadata";
+import { Profiles } from "./settings/Profiles";
 
 type Tab =
   "general" | "library" | "emulators" | "metadata" | "compatibility" | "profiles" | "about";
@@ -107,6 +104,7 @@ export function Settings() {
         </ul>
       </nav>
       <section
+        data-nav-region
         aria-labelledby="settings-section-title"
         className="min-w-0 flex-1 overflow-y-auto px-10 py-8"
       >
@@ -400,147 +398,6 @@ function Compatibility() {
           </p>
         )}
       </div>
-    </div>
-  );
-}
-
-function Profiles({ bootstrap }: { bootstrap: Bootstrap }) {
-  const { t } = useI18n();
-  const client = useQueryClient();
-  const [isCreating, setIsCreating] = useState(false);
-  const [name, setName] = useState("");
-  const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null);
-  const refresh = () => client.invalidateQueries();
-  const create = useMutation({
-    mutationFn: api.createProfile,
-    onSuccess: () => {
-      setIsCreating(false);
-      setName("");
-      void refresh();
-    },
-  });
-  const switchTo = useMutation({ mutationFn: api.switchProfile, onSuccess: () => void refresh() });
-  const remove = useMutation({
-    mutationFn: api.deleteProfile,
-    onSuccess: () => {
-      setPendingDelete(null);
-      void refresh();
-    },
-  });
-  const error = create.error ?? switchTo.error ?? remove.error;
-
-  return (
-    <div className="flex flex-col gap-4">
-      <ul className="flex flex-col gap-2">
-        {bootstrap.profiles.map((profile) => {
-          const isActive = profile.id === bootstrap.active_profile_id;
-          return (
-            <li
-              key={profile.id}
-              className="flex items-center gap-3 rounded-md border border-border bg-surface p-3"
-            >
-              <span className="flex-1 truncate text-fg">{profile.name}</span>
-              {isActive ? (
-                <Badge tone="accent">{t("profile-active")}</Badge>
-              ) : (
-                <>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    isLoading={switchTo.isPending && switchTo.variables === profile.id}
-                    onClick={() => switchTo.mutate(profile.id)}
-                  >
-                    {t("action-switch")}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon={Trash2}
-                    onClick={() => setPendingDelete({ id: profile.id, name: profile.name })}
-                  >
-                    {t("action-delete")}
-                  </Button>
-                </>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <Button
-        variant="secondary"
-        icon={UserPlus}
-        className="self-start"
-        onClick={() => setIsCreating(true)}
-      >
-        {t("action-add-profile")}
-      </Button>
-      {error && (
-        <p role="alert" className="text-danger">
-          {describeError(t, error)}
-        </p>
-      )}
-
-      <Dialog
-        isOpen={isCreating}
-        title={t("action-add-profile")}
-        closeLabel={t("action-cancel")}
-        onClose={() => setIsCreating(false)}
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setIsCreating(false)}>
-              {t("action-cancel")}
-            </Button>
-            <Button
-              isLoading={create.isPending}
-              disabled={name.trim().length === 0}
-              onClick={() => create.mutate(name)}
-            >
-              {t("action-create")}
-            </Button>
-          </>
-        }
-      >
-        <Field label={t("profile-name")}>
-          {(id) => (
-            <Input
-              id={id}
-              value={name}
-              maxLength={40}
-              autoFocus
-              onChange={(event) => setName(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && name.trim()) create.mutate(name);
-              }}
-            />
-          )}
-        </Field>
-      </Dialog>
-
-      <Dialog
-        isOpen={pendingDelete !== null}
-        title={t("profile-delete-title")}
-        closeLabel={t("action-cancel")}
-        onClose={() => setPendingDelete(null)}
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setPendingDelete(null)}>
-              {t("action-cancel")}
-            </Button>
-            <Button
-              variant="danger"
-              icon={Trash2}
-              isLoading={remove.isPending}
-              onClick={() => pendingDelete && remove.mutate(pendingDelete.id)}
-            >
-              {t("action-delete")}
-            </Button>
-          </>
-        }
-      >
-        <p className="text-fg-muted">
-          {t("profile-delete-body", { name: pendingDelete?.name ?? "" })}
-        </p>
-      </Dialog>
     </div>
   );
 }

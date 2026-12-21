@@ -1,14 +1,26 @@
 import type { Bootstrap } from "@patina/bindings/Bootstrap";
+import type { CalendarEntry } from "@patina/bindings/CalendarEntry";
+import type { CatalogGameDetail } from "@patina/bindings/CatalogGameDetail";
 import type { CommandError } from "@patina/bindings/CommandError";
+import type { Completion } from "@patina/bindings/Completion";
 import type { DatFile } from "@patina/bindings/DatFile";
+import type { DiscoverFeed } from "@patina/bindings/DiscoverFeed";
+import type { DiscoverFilters } from "@patina/bindings/DiscoverFilters";
+import type { DiscoverItem } from "@patina/bindings/DiscoverItem";
 import type { EmulatorStatus } from "@patina/bindings/EmulatorStatus";
+import type { FavouriteChange } from "@patina/bindings/FavouriteChange";
+import type { Feature } from "@patina/bindings/Feature";
+import type { Feedback } from "@patina/bindings/Feedback";
 import type { GameDetail } from "@patina/bindings/GameDetail";
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import type { ImportReport } from "@patina/bindings/ImportReport";
 import type { LaunchOptions } from "@patina/bindings/LaunchOptions";
 import type { LibraryFolder } from "@patina/bindings/LibraryFolder";
+import type { LibraryStats } from "@patina/bindings/LibraryStats";
+import type { MonthTime } from "@patina/bindings/MonthTime";
 import type { PlatformEmulators } from "@patina/bindings/PlatformEmulators";
 import type { Profile } from "@patina/bindings/Profile";
+import type { ProfileLimits } from "@patina/bindings/ProfileLimits";
 import type { ProtonDbSummary } from "@patina/bindings/ProtonDbSummary";
 import type { ReorganizePlan } from "@patina/bindings/ReorganizePlan";
 import type { ReorganizeReport } from "@patina/bindings/ReorganizeReport";
@@ -18,6 +30,7 @@ import type { SecretStatus } from "@patina/bindings/SecretStatus";
 import type { Settings } from "@patina/bindings/Settings";
 import type { SystemFileKind } from "@patina/bindings/SystemFileKind";
 import type { SystemScan } from "@patina/bindings/SystemScan";
+import type { TasteView } from "@patina/bindings/TasteView";
 import type { TransferMode } from "@patina/bindings/TransferMode";
 import type { UndoSummary } from "@patina/bindings/UndoSummary";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
@@ -75,7 +88,12 @@ export const api = {
   createProfile: (name: string) => call<Profile>("create_profile", { name }),
   renameProfile: (profileId: string, name: string) =>
     call<void>("rename_profile", { profileId, name }),
-  switchProfile: (profileId: string) => call<void>("switch_profile", { profileId }),
+  switchProfile: (profileId: string, pin?: string) =>
+    call<void>("switch_profile", { profileId, pin: pin ?? null }),
+  setProfileLimits: (profileId: string, limits: ProfileLimits) =>
+    call<void>("set_profile_limits", { profileId, limits }),
+  setProfilePin: (profileId: string, pin: string | null) =>
+    call<void>("set_profile_pin", { profileId, pin }),
   deleteProfile: (profileId: string) => call<void>("delete_profile", { profileId }),
   listEmulators: () => call<PlatformEmulators[]>("list_emulators"),
   installEmulator: (emulatorId: string) => call<EmulatorStatus>("install_emulator", { emulatorId }),
@@ -95,4 +113,31 @@ export const api = {
     call<ReorganizeReport>("apply_reorganization", { sourceIds, mode }),
   getReorganizationUndo: () => call<UndoSummary | null>("get_reorganization_undo"),
   undoReorganization: () => call<ReorganizeReport>("undo_reorganization"),
+  getDiscover: (filters: DiscoverFilters) => call<DiscoverFeed>("get_discover", { filters }),
+  refreshCatalog: () => call<void>("refresh_catalog"),
+  getCatalogGame: (catalogId: string) => call<CatalogGameDetail>("get_catalog_game", { catalogId }),
+  setWishlisted: (catalogId: string, isWishlisted: boolean) =>
+    call<void>("set_wishlisted", { catalogId, isWishlisted }),
+  getWishlist: () => call<DiscoverItem[]>("get_wishlist"),
+  getCalendar: () => call<CalendarEntry[]>("get_calendar"),
+  getTaste: () => call<TasteView>("get_taste"),
+  setTasteWeight: (feature: Feature, weight: number | null) =>
+    call<void>("set_taste_weight", { feature, weight }),
+  setFavourite: (change: FavouriteChange) => call<void>("set_favourite", { change }),
+  getFavouriteCandidates: () => call<DiscoverItem[]>("get_favourite_candidates"),
+  setCompletion: (gameId: string, completion: Completion | null) =>
+    call<void>("set_completion", { gameId, completion }),
+  getCompletion: (gameId: string) => call<Completion | null>("get_completion", { gameId }),
+  setFeedback: (itemKey: string, feedback: Feedback | null) =>
+    call<void>("set_feedback", { itemKey, feedback }),
+  getFeedback: (itemKey: string) => call<Feedback | null>("get_feedback", { itemKey }),
+  getLibraryStats: () =>
+    call<LibraryStats>("get_library_stats", { utcOffsetMinutes: utcOffsetMinutes() }),
+  getGameHistory: (gameId: string) =>
+    call<MonthTime[]>("get_game_history", { gameId, utcOffsetMinutes: utcOffsetMinutes() }),
 };
+
+/** Minutes to add to UTC for local time; JavaScript gives the opposite sign. */
+function utcOffsetMinutes(): number {
+  return -new Date().getTimezoneOffset();
+}

@@ -1,0 +1,203 @@
+import type { DiscoverItem } from "@patina/bindings/DiscoverItem";
+import type { Feedback } from "@patina/bindings/Feedback";
+import { cx } from "@patina/ui";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { EyeOff, Heart, ThumbsDown, ThumbsUp } from "lucide-react";
+import { useState } from "react";
+import { Link } from "react-router";
+import { type Translate, useI18n } from "../i18n/I18nProvider";
+import { formatDate, formatPrice } from "../lib/format";
+import { api, fileUrl } from "../lib/ipc";
+import { invalidateDiscover } from "../lib/queries";
+
+/** Where a card leads: the store game page, the owned game, or the giveaway page. */
+export function itemHref(item: DiscoverItem): string | null {
+  if (item.catalog_id) return `/store/${encodeURIComponent(item.catalog_id)}`;
+  if (item.game_id) return `/game/${item.game_id}`;
+  return null;
+}
+
+/** The short line under a card title: price, discount, free until, release date or match. */
+export function itemCaption(item: DiscoverItem, locale: string, t: Translate): string {
+  if (item.game_id) return t("discover-owned");
+  if (item.free_until !== null) {
+    return t("discover-free-until", { date: formatDate(locale, item.free_until) });
+  }
+  if (item.is_coming_soon) {
+    return item.release_date !== null
+      ? formatDate(locale, item.release_date)
+      : t("discover-coming-soon");
+  }
+  if (item.is_free) return t("discover-free");
+  if (item.price) return formatPrice(locale, item.price.final_cents, item.price.currency);
+  return item.release_year !== null ? String(item.release_year) : "";
+}
+
+/** "You played Hades 40 h, likes roguelike and action", for hover and the store page. */
+export function matchExplanation(item: DiscoverItem, t: Translate): string | null {
+  if (!item.match) return null;
+  const reasons = item.match.reasons
+    .filter((reason) => reason.kind === "genre" || reason.kind === "tag")
+    .map((reason) => reason.value)
+    .join(", ");
+  const played = item.similar_to
+    ? t("match-played", {
+        title: item.similar_to.title,
+        hours: Math.max(1, Math.round(item.similar_to.minutes / 60)),
+      })
+    : null;
+  const likes = reasons ? t("match-likes", { reasons }) : null;
+  const parts = [played, likes].filter((part) => part !== null);
+  return parts.length > 0 ? parts.join(", ") : t("match-percent", { percent: item.match.percent });
+}
+
+export function useFeedback(itemKey: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (feedback: Feedback | null) => api.setFeedback(itemKey, feedback),
+    onSuccess: () => invalidateDiscover(client),
+  });
+}
+
+const FEEDBACK_ACTIONS = [
+  { value: "up", icon: ThumbsUp, label: "action-thumbs-up" },
+  { value: "down", icon: ThumbsDown, label: "action-thumbs-down" },
+  { value: "not_interested", icon: EyeOff, label: "action-not-interested" },
+] as const;
+
+/** Thumbs up, thumbs down and Not interested; pressing the active one clears it. */
+export function FeedbackButtons({
+  itemKey,
+  current,
+  className,
+}: {
+  itemKey: string;
+  current: Feedback | null;
+  className?: string;
+}) {
+  const { t } = useI18n();
+  const feedback = useFeedback(itemKey);
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a toolbar of toggles, not a form group
+    <div role="group" aria-label={t("feedback-label")} className={cx("flex gap-1", className)}>
+      {FEEDBACK_ACTIONS.map(({ value, icon: Icon, label }) => {
+        const isActive = current === value;
+        return (
+          <button
+            key={value}
+            type="button"
+            title={t(label)}
+            aria-label={t(label)}
+            aria-pressed={isActive}
+            // aria-disabled, not disabled: a disabled button drops keyboard focus.
+            aria-disabled={feedback.isPending || undefined}
+            onClick={(event) => {
+              event.preventDefault();
+              if (feedback.isPending) return;
+              feedback.mutate(isActive ? null : value);
+            }}
+            className={cx(
+              "flex size-7 items-center justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-focus",
+              isActive
+                ? "bg-accent text-on-accent"
+                : "bg-surface-raised/90 text-fg-muted hover:bg-surface-hover hover:text-fg",
+            )}
+          >
+            <Icon aria-hidden size={14} />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function DiscoverCard({ item }: { item: DiscoverItem }) {
+  const { locale, t } = useI18n();
+  const [hasFailed, setHasFailed] = useState(false);
+  const source = hasFailed ? null : fileUrl(item.cover_path);
+  const href = itemHref(item);
+  const explanation = matchExplanation(item, t);
+  const discount = item.price?.discount_percent ?? 0;
+
+  const cover = (
+    <div className="relative aspect-[2/3] overflow-hidden rounded-md border border-border bg-surface-raised transition-colors duration-(--duration-fast) ease-standard group-hover:border-border-strong">
+      {source ? (
+        <img
+          src={source}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          onError={() => setHasFailed(true)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <div className="flex h-full items-end p-3">
+          <span className="line-clamp-4 font-semibold text-fg-muted text-lg">{item.title}</span>
+        </div>
+      )}
+      <div className="absolute top-2 left-2 flex flex-col items-start gap-1">
+        {item.match && (
+          <span className="rounded-sm bg-canvas/85 px-1.5 py-0.5 font-semibold text-accent text-xs tabular-nums">
+            {t("match-percent", { percent: item.match.percent })}
+          </span>
+        )}
+        {discount > 0 && (
+          <span className="rounded-sm bg-success px-1.5 py-0.5 font-semibold text-canvas text-xs tabular-nums">
+            -{discount}%
+          </span>
+        )}
+      </div>
+      {item.is_wishlisted && (
+        <Heart
+          aria-label={t("discover-wishlisted")}
+          size={16}
+          className="absolute top-2 right-2 fill-accent text-accent"
+        />
+      )}
+    </div>
+  );
+
+  const body = (
+    <>
+      {cover}
+      <div className="mt-2 min-w-0">
+        <p className="truncate text-fg">{item.title}</p>
+        <p className="truncate text-fg-subtle text-xs tabular-nums">
+          {itemCaption(item, locale, t)}
+        </p>
+      </div>
+    </>
+  );
+
+  const linkClasses =
+    "group block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas";
+
+  return (
+    <div className="group/card relative">
+      {href ? (
+        <Link to={href} title={explanation ?? undefined} className={linkClasses}>
+          {body}
+        </Link>
+      ) : (
+        <a
+          href={item.store_url ?? "#"}
+          title={explanation ?? undefined}
+          className={linkClasses}
+          onClick={(event) => {
+            event.preventDefault();
+            if (item.store_url) void openUrl(item.store_url);
+          }}
+        >
+          {body}
+        </a>
+      )}
+      <FeedbackButtons
+        itemKey={item.key}
+        current={item.feedback}
+        className="absolute right-2 bottom-14 opacity-0 transition-opacity duration-(--duration-fast) ease-standard focus-within:opacity-100 group-hover/card:opacity-100"
+      />
+    </div>
+  );
+}

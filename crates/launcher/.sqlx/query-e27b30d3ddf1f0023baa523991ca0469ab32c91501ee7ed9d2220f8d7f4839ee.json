@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id!\", title, platforms, genres, tags, description, developer,\n                  release_year AS \"release_year: i32\", release_date, is_coming_soon AS \"is_coming_soon: bool\",\n                  is_adult AS \"is_adult: bool\", age_rating, score, review_count, store_url, currency,\n                  price_cents, original_price_cents, discount_percent, is_free AS \"is_free: bool\",\n                  lists, steam_app_id, cover_path, hero_path, header_path\n           FROM catalog_games",
+  "query": "SELECT id AS \"id!\", title, platforms, genres, tags, description, developer,\n                  release_year AS \"release_year: i32\", release_date, is_coming_soon AS \"is_coming_soon: bool\",\n                  is_adult AS \"is_adult: bool\", age_rating, score, review_count, store_url, currency,\n                  price_cents, original_price_cents, discount_percent, is_free AS \"is_free: bool\",\n                  lists, steam_app_id, cover_path, hero_path, header_path\n           FROM catalog_games WHERE is_game = 1",
   "describe": {
     "columns": [
       {
@@ -310,5 +310,5 @@
       true
     ]
   },
-  "hash": "ef9862e5f0ec177a641f33d557021373e5865e7e21df96bba32835c926c73722"
+  "hash": "e27b30d3ddf1f0023baa523991ca0469ab32c91501ee7ed9d2220f8d7f4839ee"
 }

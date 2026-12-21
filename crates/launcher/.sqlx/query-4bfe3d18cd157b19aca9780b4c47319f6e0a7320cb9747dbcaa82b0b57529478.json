@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS(SELECT 1 FROM catalog_games WHERE is_game = 1) AS \"is_stored!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "is_stored!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4bfe3d18cd157b19aca9780b4c47319f6e0a7320cb9747dbcaa82b0b57529478"
+}

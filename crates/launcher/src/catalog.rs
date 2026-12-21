@@ -7,12 +7,11 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use patina_metadata::epic;
-use patina_metadata::steam_store::{self, FeaturedList, StoreListing};
+use patina_metadata::steam_store::{self, FeaturedList, StoreAssets, StoreListing};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::db::now_seconds;
 use crate::error::CommandResult;
-use crate::import::LIBRARY_CHANGED_EVENT;
 use crate::state::AppState;
 
 pub const CATALOG_CHANGED_EVENT: &str = "catalog-changed";
@@ -68,29 +67,37 @@ pub async fn refresh(app: &AppHandle, is_forced: bool) -> CommandResult<()> {
     .await?
     .and_then(|value| value.parse::<i64>().ok());
     let is_fresh = checked_at.is_some_and(|at| now_seconds() - at < LISTS_FRESH_FOR_SECONDS);
-    if is_fresh && !is_forced {
-        return Ok(());
+    if !is_fresh || is_forced {
+        refresh_lists(app, &state).await?;
     }
+    // Store pages left over from an interrupted run are read even while the
+    // lists are fresh; with nothing pending this is one query.
+    if refresh_details(app).await? > 0 {
+        let _ = app.emit(CATALOG_CHANGED_EVENT, ());
+    }
+    Ok(())
+}
 
-    if let Err(error) = refresh_steam_lists(&state).await {
+async fn refresh_lists(app: &AppHandle, state: &AppState) -> CommandResult<()> {
+    let steam = refresh_steam_lists(state).await;
+    if let Err(error) = &steam {
         tracing::warn!(?error, "could not read the Steam store front");
     }
-    if let Err(error) = refresh_free_games(&state).await {
+    if let Err(error) = refresh_free_games(state).await {
         tracing::warn!(?error, "could not read Epic free games");
     }
-    let now = now_seconds().to_string();
-    sqlx::query!(
-        "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-        LISTS_CHECKED_KEY,
-        now
-    )
-    .execute(&state.pool)
-    .await?;
+    // Offline, the next open tries again instead of waiting for the lists to age.
+    if steam.is_ok() {
+        let now = now_seconds().to_string();
+        sqlx::query!(
+            "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            LISTS_CHECKED_KEY,
+            now
+        )
+        .execute(&state.pool)
+        .await?;
+    }
     let _ = app.emit(CATALOG_CHANGED_EVENT, ());
-
-    refresh_details(app).await?;
-    let _ = app.emit(CATALOG_CHANGED_EVENT, ());
-    let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
     Ok(())
 }
 
@@ -161,7 +168,8 @@ async fn refresh_steam_lists(state: &AppState) -> CommandResult<()> {
 
 /// Reads full store pages for catalog games that have none or an old one,
 /// wishlisted games first so price drops and release dates stay current.
-async fn refresh_details(app: &AppHandle) -> CommandResult<()> {
+/// Returns how many store pages it went through.
+async fn refresh_details(app: &AppHandle) -> CommandResult<usize> {
     let state = app.state::<AppState>();
     let stale_before = now_seconds() - DETAILS_FRESH_FOR_SECONDS;
     let pending = sqlx::query!(
@@ -175,9 +183,17 @@ async fn refresh_details(app: &AppHandle) -> CommandResult<()> {
     )
     .fetch_all(&state.pool)
     .await?;
+    let app_ids: Vec<&str> = pending
+        .iter()
+        .map(|row| row.steam_app_id.as_str())
+        .collect();
+    let assets = fetch_assets(&state, &app_ids).await;
     for (index, row) in pending.iter().enumerate() {
         match fetch_listing(&state, &row.steam_app_id).await {
-            Ok(Some(listing)) => save_listing(&state, &row.id, &row.steam_app_id, &listing).await?,
+            Ok(Some(listing)) => {
+                let art = assets.get(&row.steam_app_id);
+                save_listing(&state, &row.id, &row.steam_app_id, &listing, art).await?;
+            }
             Ok(None) => mark_checked(&state, &row.id).await?,
             Err(error) => tracing::debug!(?error, "could not read a store page"),
         }
@@ -186,7 +202,24 @@ async fn refresh_details(app: &AppHandle) -> CommandResult<()> {
         }
         tokio::time::sleep(PAUSE_BETWEEN_PAGES).await;
     }
-    Ok(())
+    Ok(pending.len())
+}
+
+/// Art paths for every pending app, a batch per call. A failed batch only
+/// costs its covers: the fixed paths are tried instead.
+async fn fetch_assets(state: &AppState, app_ids: &[&str]) -> HashMap<String, StoreAssets> {
+    let mut assets = HashMap::new();
+    for batch in app_ids.chunks(steam_store::ASSETS_BATCH) {
+        let parsed = match steam_store::fetch_assets(&state.http, batch).await {
+            Ok(body) => steam_store::parse_assets(&body),
+            Err(error) => Err(error),
+        };
+        match parsed {
+            Ok(found) => assets.extend(found),
+            Err(error) => tracing::debug!(?error, "could not read store art paths"),
+        }
+    }
+    assets
 }
 
 async fn fetch_listing(state: &AppState, app_id: &str) -> CommandResult<Option<StoreListing>> {
@@ -211,11 +244,22 @@ async fn save_listing(
     id: &str,
     app_id: &str,
     listing: &StoreListing,
+    art: Option<&StoreAssets>,
 ) -> CommandResult<()> {
     let folder = image_folder(&state.paths.data_dir, id);
-    let cover = download_image(state, &steam_store::cover_url(app_id), &folder, "cover.jpg").await;
-    let hero = download_image(state, &steam_store::hero_url(app_id), &folder, "hero.jpg").await;
-    let header = match &listing.header_url {
+    let cover_url = art
+        .and_then(|art| art.cover_url.clone())
+        .unwrap_or_else(|| steam_store::cover_url(app_id));
+    let hero_url = art
+        .and_then(|art| art.hero_url.clone())
+        .unwrap_or_else(|| steam_store::hero_url(app_id));
+    let header_url = listing
+        .header_url
+        .clone()
+        .or_else(|| art.and_then(|art| art.header_url.clone()));
+    let cover = download_image(state, &cover_url, &folder, "cover.jpg").await;
+    let hero = download_image(state, &hero_url, &folder, "hero.jpg").await;
+    let header = match &header_url {
         Some(url) => download_image(state, url, &folder, "header.jpg").await,
         None => None,
     };
@@ -246,6 +290,7 @@ async fn save_listing(
              discount_percent = coalesce(?, discount_percent),
              cover_path = coalesce(?, cover_path), hero_path = coalesce(?, hero_path),
              header_path = coalesce(?, header_path),
+             is_game = ?,
              details_at = ?
          WHERE id = ?",
         listing.title,
@@ -269,6 +314,7 @@ async fn save_listing(
         cover,
         hero,
         header,
+        listing.is_game,
         now,
         id
     )

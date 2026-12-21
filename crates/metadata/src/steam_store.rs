@@ -61,6 +61,92 @@ pub struct StoreListing {
     /// Metacritic score, 0 to 100.
     pub score: Option<u8>,
     pub review_count: Option<u32>,
+    /// False for DLC, soundtracks, demos, videos and hardware.
+    pub is_game: bool,
+}
+
+/// Steam categories that say how a game is played, and so something about
+/// taste. Every other category is a store service or an accessibility option
+/// ("Steam Cloud", "Adjustable Text Size"); "Single-player" is left out too,
+/// because nearly every game has it.
+const PLAY_MODE_CATEGORIES: &[&str] = &[
+    "Multi-player",
+    "PvP",
+    "Online PvP",
+    "LAN PvP",
+    "Shared/Split Screen PvP",
+    "Co-op",
+    "Online Co-op",
+    "LAN Co-op",
+    "Shared/Split Screen Co-op",
+    "Shared/Split Screen",
+    "Cross-Platform Multiplayer",
+    "MMO",
+    "VR Only",
+    "VR Supported",
+    "Includes level editor",
+];
+
+/// Steam categories that describe the store, not the game. Tags saved before
+/// the parser dropped them are filtered with this list when read.
+const SERVICE_CATEGORIES: &[&str] = &[
+    "Single-player",
+    "Steam Achievements",
+    "Steam Cloud",
+    "Steam Trading Cards",
+    "Steam Workshop",
+    "Steam Leaderboards",
+    "Steam Timeline",
+    "Steam Input API Support",
+    "Stats",
+    "Family Sharing",
+    "In-App Purchases",
+    "Downloadable Content",
+    "Game demo",
+    "Valve Anti-Cheat enabled",
+    "HDR available",
+    "Captions available",
+    "Commentary available",
+    "Remote Play Together",
+    "Remote Play on TV",
+    "Remote Play on Phone",
+    "Remote Play on Tablet",
+    "Full controller support",
+    "Partial Controller Support",
+    "Tracked Controller Support",
+    "DualSense Controller Support",
+    "DualShock Controller Support",
+    "Gamepad Recommended",
+    "Keyboard Only Option",
+    "Mouse Only Option",
+    "Touch Only Option",
+    "Adjustable Difficulty",
+    "Adjustable Text Size",
+    "Camera Comfort",
+    "Chat Speech-to-text",
+    "Chat Text-to-speech",
+    "Color Alternatives",
+    "Custom Volume Controls",
+    "Playable without Timed Input",
+    "Save Anytime",
+    "Stereo Sound",
+    "Surround Sound",
+    "Subtitle Options",
+];
+
+fn is_play_mode(category: &str) -> bool {
+    PLAY_MODE_CATEGORIES
+        .iter()
+        .any(|mode| mode.eq_ignore_ascii_case(category))
+}
+
+/// True for a Steam store service or accessibility category, or one of
+/// Steam's untranslated `#category_` keys.
+pub fn is_service_category(tag: &str) -> bool {
+    tag.starts_with("#category_")
+        || SERVICE_CATEGORIES
+            .iter()
+            .any(|service| service.eq_ignore_ascii_case(tag))
 }
 
 #[derive(Debug, Deserialize)]
@@ -71,6 +157,9 @@ struct Envelope {
 
 #[derive(Debug, Deserialize)]
 struct Details {
+    /// "game", "dlc", "music", "demo", "video", "hardware" and others.
+    #[serde(rename = "type")]
+    app_type: Option<String>,
     #[serde(default)]
     name: String,
     #[serde(default)]
@@ -210,6 +299,7 @@ pub fn parse_listing(app_id: &str, body: &str) -> Result<Option<StoreListing>> {
             .categories
             .into_iter()
             .map(|category| category.description)
+            .filter(|category| is_play_mode(category))
             .collect(),
         release_year: details
             .release_date
@@ -235,6 +325,10 @@ pub fn parse_listing(app_id: &str, body: &str) -> Result<Option<StoreListing>> {
             discount_percent: price.discount_percent,
         }),
         is_free: details.is_free,
+        is_game: details
+            .app_type
+            .as_deref()
+            .is_none_or(|kind| kind == "game"),
         is_coming_soon,
         score: details.metacritic.map(|metacritic| metacritic.score),
         review_count: details
@@ -336,13 +430,113 @@ pub async fn fetch_details(http: &reqwest::Client, app_id: &str, language: &str)
     Ok(response.text().await?)
 }
 
+/// Steam's store image host; asset paths from `GetItems` are relative to it.
+const ASSET_HOST: &str = "https://shared.akamai.steamstatic.com/store_item_assets";
+const ITEMS_URL: &str = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/";
+/// Apps per `GetItems` call; the request stays a short URL.
+pub const ASSETS_BATCH: usize = 40;
+
+/// Full URLs of an app's store art. Newer apps keep their art in hashed
+/// folders, so the fixed paths of `cover_url` and `hero_url` 404 for them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StoreAssets {
+    pub cover_url: Option<String>,
+    pub hero_url: Option<String>,
+    pub header_url: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ItemsBody {
+    response: ItemsResponse,
+}
+
+#[derive(Deserialize)]
+struct ItemsResponse {
+    #[serde(default)]
+    store_items: Vec<StoreItem>,
+}
+
+#[derive(Deserialize)]
+struct StoreItem {
+    appid: Option<u64>,
+    assets: Option<ItemAssets>,
+}
+
+#[derive(Deserialize)]
+struct ItemAssets {
+    asset_url_format: Option<String>,
+    library_capsule: Option<String>,
+    library_hero: Option<String>,
+    header: Option<String>,
+}
+
+impl ItemAssets {
+    /// `asset_url_format` is `steam/apps/<id>/${FILENAME}?t=<version>`.
+    fn url(&self, file: Option<&String>) -> Option<String> {
+        let format = self.asset_url_format.as_ref()?;
+        let file = file?;
+        if file.is_empty() || file.contains("..") {
+            return None;
+        }
+        Some(format!(
+            "{ASSET_HOST}/{}",
+            format.replace("${FILENAME}", file)
+        ))
+    }
+}
+
+/// Asset URLs by app id, from a `GetItems` answer.
+pub fn parse_assets(body: &str) -> Result<HashMap<String, StoreAssets>> {
+    let body: ItemsBody = serde_json::from_str(body)
+        .map_err(|error| crate::MetadataError::Format(error.to_string()))?;
+    Ok(body
+        .response
+        .store_items
+        .into_iter()
+        .filter_map(|item| {
+            let app_id = item.appid?.to_string();
+            let assets = item.assets?;
+            Some((
+                app_id,
+                StoreAssets {
+                    cover_url: assets.url(assets.library_capsule.as_ref()),
+                    hero_url: assets.url(assets.library_hero.as_ref()),
+                    header_url: assets.url(assets.header.as_ref()),
+                },
+            ))
+        })
+        .collect())
+}
+
+fn items_request(app_ids: &[&str]) -> String {
+    let ids: Vec<serde_json::Value> = app_ids
+        .iter()
+        .filter_map(|id| id.parse::<u64>().ok())
+        .map(|appid| serde_json::json!({ "appid": appid }))
+        .collect();
+    serde_json::json!({
+        "ids": ids,
+        "context": { "language": "english", "country_code": PRICE_COUNTRY },
+        "data_request": { "include_assets": true },
+    })
+    .to_string()
+}
+
+/// Store art paths for up to `ASSETS_BATCH` apps in one keyless call.
+pub async fn fetch_assets(http: &reqwest::Client, app_ids: &[&str]) -> Result<String> {
+    let url = reqwest::Url::parse_with_params(ITEMS_URL, &[("input_json", items_request(app_ids))])
+        .map_err(|error| crate::MetadataError::Format(error.to_string()))?;
+    let response = check_status(http.get(url).send().await?)?;
+    Ok(response.text().await?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn parses_a_store_page() {
-        let body = r#"{"620":{"success":true,"data":{"type":"game","name":"Portal 2","short_description":"The &quot;Perpetual Testing Initiative&quot; has been expanded.","developers":["Valve"],"publishers":["Valve"],"genres":[{"id":"1","description":"Action"},{"id":"25","description":"Adventure"}],"categories":[{"id":2,"description":"Single-player"}],"release_date":{"coming_soon":false,"date":"18 Apr, 2011"},"content_descriptors":{"ids":[],"notes":null}}}}"#;
+        let body = r#"{"620":{"success":true,"data":{"type":"game","name":"Portal 2","short_description":"The &quot;Perpetual Testing Initiative&quot; has been expanded.","developers":["Valve"],"publishers":["Valve"],"genres":[{"id":"1","description":"Action"},{"id":"25","description":"Adventure"}],"categories":[{"id":2,"description":"Single-player"},{"id":9,"description":"Co-op"}],"release_date":{"coming_soon":false,"date":"18 Apr, 2011"},"content_descriptors":{"ids":[],"notes":null}}}}"#;
         let found = parse_details("620", body).unwrap().unwrap();
         assert_eq!(
             found.description.as_deref(),
@@ -350,7 +544,8 @@ mod tests {
         );
         assert_eq!(found.developer.as_deref(), Some("Valve"));
         assert_eq!(found.genres, ["Action", "Adventure"]);
-        assert_eq!(found.tags, ["Single-player"]);
+        // Single-player is on nearly every game, so it says nothing about taste.
+        assert_eq!(found.tags, ["Co-op"]);
         assert_eq!(found.release_year, Some(2011));
         assert!(!found.is_adult);
     }
@@ -421,5 +616,67 @@ mod tests {
         );
         assert_eq!(games[1].list, FeaturedList::ComingSoon);
         assert!(games[1].price.is_none());
+    }
+
+    #[test]
+    fn reads_hashed_and_plain_asset_paths() {
+        let body = r#"{"response":{"store_items":[
+            {"appid":3764200,"assets":{"asset_url_format":"steam/apps/3764200/${FILENAME}?t=1797557257",
+              "library_capsule":"ed3b/library_capsule.jpg","library_hero":"90d7/library_hero.jpg","header":"ce54/header.jpg"}},
+            {"appid":620,"assets":{"asset_url_format":"steam/apps/620/${FILENAME}?t=1",
+              "library_capsule":"library_600x900.jpg"}},
+            {"appid":7,"assets":{"asset_url_format":"steam/apps/7/${FILENAME}","library_capsule":"../../evil.jpg"}},
+            {"appid":8}
+        ]}}"#;
+        let assets = parse_assets(body).expect("parses");
+        let requiem = &assets["3764200"];
+        assert_eq!(
+            requiem.cover_url.as_deref(),
+            Some(
+                "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3764200/ed3b/library_capsule.jpg?t=1797557257"
+            )
+        );
+        assert!(
+            requiem
+                .hero_url
+                .as_deref()
+                .is_some_and(|url| url.contains("90d7/library_hero.jpg"))
+        );
+        assert_eq!(assets["620"].hero_url, None);
+        assert_eq!(
+            assets["7"].cover_url, None,
+            "paths that climb out are refused"
+        );
+        assert!(!assets.contains_key("8"));
+        assert!(items_request(&["620", "not a number"]).contains(r#""ids":[{"appid":620}]"#));
+    }
+
+    #[test]
+    fn keeps_play_modes_and_drops_store_services() {
+        let body = r#"{"10":{"success":true,"data":{"type":"game","name":"Co-op game",
+            "categories":[{"id":2,"description":"Single-player"},{"id":9,"description":"Co-op"},
+                          {"id":29,"description":"Steam Trading Cards"},{"id":1,"description":"Multi-player"}]}}}"#;
+        let listing = parse_listing("10", body).expect("parses").expect("listing");
+        assert_eq!(listing.metadata.tags, vec!["Co-op", "Multi-player"]);
+        assert!(listing.is_game);
+        assert!(is_service_category("Steam Cloud"));
+        assert!(is_service_category("#category_playable_at_your_own_pace"));
+        assert!(
+            !is_service_category("Roguelike"),
+            "tags from other sources stay"
+        );
+    }
+
+    #[test]
+    fn marks_soundtracks_and_hardware_as_not_games() {
+        for kind in ["music", "hardware", "dlc", "demo"] {
+            let body = format!(
+                r#"{{"11":{{"success":true,"data":{{"type":"{kind}","name":"Not a game"}}}}}}"#
+            );
+            let listing = parse_listing("11", &body)
+                .expect("parses")
+                .expect("listing");
+            assert!(!listing.is_game, "{kind}");
+        }
     }
 }

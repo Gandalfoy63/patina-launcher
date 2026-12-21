@@ -168,8 +168,12 @@ pub struct DiscoverFeed {
     pub rows: Vec<DiscoverRow>,
     /// False until the user plays something or picks favourites.
     pub has_taste: bool,
-    /// False until the first store refresh has finished.
+    /// False until the first store refresh has finished, or when this
+    /// profile's limits hide every store game.
     pub has_catalog: bool,
+    /// The store has been read, but this profile's age limit or content
+    /// filter hides all of it.
+    pub is_hidden_by_limits: bool,
     /// Genres and decades present in the catalog, for the filter menus.
     pub genres: Vec<String>,
     pub eras: Vec<String>,
@@ -250,7 +254,7 @@ async fn load_catalog(pool: &SqlitePool, filter: &ContentFilter) -> CommandResul
                   is_adult AS "is_adult: bool", age_rating, score, review_count, store_url, currency,
                   price_cents, original_price_cents, discount_percent, is_free AS "is_free: bool",
                   lists, steam_app_id, cover_path, hero_path, header_path
-           FROM catalog_games"#
+           FROM catalog_games WHERE is_game = 1"#
     )
     .fetch_all(pool)
     .await?;
@@ -272,7 +276,7 @@ async fn load_catalog(pool: &SqlitePool, filter: &ContentFilter) -> CommandResul
                 .filter_map(|folder| Platform::from_folder(folder))
                 .collect(),
             genres: json_list(&row.genres),
-            tags: json_list(&row.tags),
+            tags: library::parse_tags(&row.tags),
             lists: json_list(&row.lists),
             id: row.id,
             title: row.title,
@@ -339,7 +343,7 @@ async fn load_owned(pool: &SqlitePool, profile_id: &str) -> CommandResult<Vec<Ow
                 record: PlayRecord {
                     features: GameFeatures {
                         genres: summary.genres.clone(),
-                        tags: json_list(&row.tags),
+                        tags: library::parse_tags(&row.tags),
                         platforms: vec![summary.platform],
                         release_year: summary.release_year,
                     },
@@ -673,7 +677,6 @@ impl Context {
         self.catalog
             .iter()
             .filter(|row| row.is_in(list))
-            .filter(|row| self.taste.is_empty() || self.taste.score(&row.features()).is_some())
             .map(|row| self.item(row))
             .take(ROW_LENGTH)
             .collect()
@@ -743,13 +746,25 @@ pub async fn feed(
     eras.sort();
     eras.dedup();
     eras.reverse();
+    let has_catalog = all_catalog.clone().next().is_some();
+    let is_hidden_by_limits = !has_catalog && is_catalog_stored(pool).await?;
     Ok(DiscoverFeed {
         rows: rows.into_iter().flatten().collect(),
         has_taste: !context.taste.is_empty(),
-        has_catalog: all_catalog.clone().next().is_some(),
+        has_catalog,
+        is_hidden_by_limits,
         genres,
         eras,
     })
+}
+
+/// Whether any store game has been read, before profile limits apply.
+async fn is_catalog_stored(pool: &SqlitePool) -> CommandResult<bool> {
+    Ok(sqlx::query_scalar!(
+        r#"SELECT EXISTS(SELECT 1 FROM catalog_games WHERE is_game = 1) AS "is_stored!: bool""#
+    )
+    .fetch_one(pool)
+    .await?)
 }
 
 /// Giveaways live now, and Steam games discounted to nothing.
@@ -1445,6 +1460,30 @@ mod tests {
             .find(|item| item.key == "steam:620")
             .expect("owned in list");
         assert!(owned.game_id.is_some(), "store rows link to the owned copy");
+    }
+
+    #[tokio::test]
+    async fn says_when_profile_limits_hide_the_whole_store() {
+        let pool = test_pool().await;
+        let profile = ensure_active_profile(&pool).await.expect("profile");
+        let empty = feed(&pool, &profile, DiscoverFilters::default())
+            .await
+            .expect("feed");
+        assert!(!empty.has_catalog);
+        assert!(!empty.is_hidden_by_limits, "an unread store is not a limit");
+
+        // Every catalog game here is rated 12, above this profile's limit of 7.
+        add_catalog(&pool, "1", r#"["Action"]"#, false, false).await;
+        sqlx::query("UPDATE profiles SET age_limit = 7, is_child = 1 WHERE id = ?")
+            .bind(&profile)
+            .execute(&pool)
+            .await
+            .expect("limits");
+        let limited = feed(&pool, &profile, DiscoverFilters::default())
+            .await
+            .expect("feed");
+        assert!(!limited.has_catalog);
+        assert!(limited.is_hidden_by_limits);
     }
 
     #[tokio::test]

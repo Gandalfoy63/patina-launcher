@@ -5,12 +5,15 @@ import { QueryError } from "./components/ErrorMessage";
 import { RouteError } from "./components/RouteError";
 import { I18nProvider } from "./i18n/I18nProvider";
 import { useBootstrap } from "./lib/queries";
+import { Discover } from "./screens/Discover";
 import { Downloads } from "./screens/Downloads";
 import { GamePage } from "./screens/GamePage";
 import { Home } from "./screens/Home";
 import { Library } from "./screens/Library";
 import { Onboarding } from "./screens/Onboarding";
 import { Settings } from "./screens/Settings";
+import { Stats } from "./screens/Stats";
+import { StoreGame } from "./screens/StoreGame";
 import { LibraryLayout } from "./shell/LibraryLayout";
 import { Shell } from "./shell/Shell";
 
@@ -27,6 +30,9 @@ const router = createHashRouter([
     errorElement: <RouteError />,
     children: [
       { index: true, element: <Home /> },
+      { path: "discover", element: <Discover /> },
+      { path: "store/:catalogId", element: <StoreGame /> },
+      { path: "stats", element: <Stats /> },
       {
         element: <LibraryLayout />,
         children: [

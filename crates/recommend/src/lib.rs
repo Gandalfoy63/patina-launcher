@@ -294,6 +294,13 @@ impl TasteProfile {
             return None;
         }
         let features = game.features();
+        let is_described = features
+            .iter()
+            .any(|feature| matches!(feature.kind, FeatureKind::Genre | FeatureKind::Tag));
+        if !is_described {
+            // A platform and a year say too little: every PC game would match.
+            return None;
+        }
         let mut by_kind: BTreeMap<FeatureKind, Vec<f64>> = BTreeMap::new();
         for feature in &features {
             by_kind
@@ -302,16 +309,17 @@ impl TasteProfile {
                 .push(self.weight(feature));
         }
         let mut total = 0.0;
-        let mut importance = 0.0;
+        // Genres and tags always count, so a game without tags is not judged on
+        // its genres alone; platform and era count only when known.
+        let mut importance = FeatureKind::Genre.importance() + FeatureKind::Tag.importance();
         for (kind, weights) in &by_kind {
             let best = weights.iter().copied().fold(NEGATIVE_WEIGHT, f64::max);
             let mean = weights.iter().sum::<f64>() / weights.len() as f64;
             // The best match matters most; the rest keep a mixed game honest.
             total += kind.importance() * (0.6 * best + 0.4 * mean);
-            importance += kind.importance();
-        }
-        if importance == 0.0 {
-            return None;
+            if matches!(kind, FeatureKind::Platform | FeatureKind::Era) {
+                importance += kind.importance();
+            }
         }
         let fit = (total / importance).clamp(0.0, 1.0);
         // A square root spreads typical fits (0.2 to 0.6) over a readable range.
@@ -490,6 +498,25 @@ mod tests {
                 .iter()
                 .all(|reason| reason.kind == FeatureKind::Platform)
         );
+    }
+
+    #[test]
+    fn a_game_known_only_by_platform_has_no_match() {
+        let taste = TasteProfile::build(
+            &[played(
+                game(&["Action"], &["Roguelike"], Some(2020)),
+                900,
+                Some(3),
+            )],
+            &[],
+        );
+        assert_eq!(taste.score(&game(&[], &[], Some(2021))), None);
+        let genre_only = taste.score(&game(&["Action"], &[], None)).unwrap();
+        let genre_and_tag = taste
+            .score(&game(&["Action"], &["Roguelike"], None))
+            .unwrap();
+        assert!(genre_and_tag.percent > genre_only.percent);
+        assert!(genre_only.percent < 100);
     }
 
     #[test]
