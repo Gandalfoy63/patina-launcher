@@ -543,6 +543,11 @@ pub async fn launch_game(app: AppHandle, game_id: String) -> CommandResult<()> {
 }
 
 #[tauri::command]
+pub async fn install_from_store(app: AppHandle, game_id: String) -> CommandResult<()> {
+    crate::launch::install_from_store(&app, &game_id).await
+}
+
+#[tauri::command]
 pub fn stop_game(state: State<'_, AppState>, game_id: String) -> CommandResult<()> {
     crate::launch::stop_game(&state, &game_id)
 }

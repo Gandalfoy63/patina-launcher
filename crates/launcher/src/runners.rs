@@ -80,13 +80,7 @@ fn natural_key(name: &str) -> Vec<(u64, String)> {
     key
 }
 
-/// The first `name` in a PATH folder.
-pub fn find_on_path(name: &str) -> Option<PathBuf> {
-    let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path)
-        .map(|dir| dir.join(name))
-        .find(|candidate| candidate.is_file())
-}
+pub use patina_importers::find_on_path;
 
 pub fn find_wine() -> Option<RunnerInfo> {
     find_on_path("wine").map(|wine| RunnerInfo {

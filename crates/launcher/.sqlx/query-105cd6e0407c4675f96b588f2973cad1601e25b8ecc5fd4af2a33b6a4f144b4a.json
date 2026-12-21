@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT store, external_id FROM game_sources WHERE game_id = ? AND is_installed = 0 ORDER BY store",
+  "describe": {
+    "columns": [
+      {
+        "name": "store",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "store"
+          }
+        }
+      },
+      {
+        "name": "external_id",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "external_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "105cd6e0407c4675f96b588f2973cad1601e25b8ecc5fd4af2a33b6a4f144b4a"
+}

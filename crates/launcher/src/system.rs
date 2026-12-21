@@ -4,8 +4,11 @@
 use std::path::{Path, PathBuf};
 
 use patina_core::game::Store;
-use patina_importers::LibrarySource;
+use patina_importers::epic::EpicSource;
+use patina_importers::gog::GogSource;
+use patina_importers::itch::ItchSource;
 use patina_importers::steam::SteamSource;
+use patina_importers::{ImportError, ImportedGame, LibrarySource};
 use sysinfo::Disks;
 
 use crate::model::{DetectedStore, Drive, SystemScan};
@@ -89,39 +92,31 @@ fn is_on_drive(path: &Path, mount_point: &str, drives: &[Drive]) -> bool {
 
 fn detect_stores() -> Vec<DetectedStore> {
     let mut stores = Vec::new();
-    if let Some(steam) = SteamSource::detect() {
-        let game_count = steam
-            .scan()
+    let mut add = |store: Store, location: String, scan: Result<Vec<ImportedGame>, ImportError>| {
+        let game_count = scan
             .ok()
             .map(|games| i32::try_from(games.len()).unwrap_or(i32::MAX));
         stores.push(DetectedStore {
-            store: Store::Steam,
-            location: steam.root().display().to_string(),
+            store,
+            location,
             game_count,
         });
-    }
-    let Some(home) = dirs::home_dir() else {
-        return stores;
     };
-    let config = dirs::config_dir().unwrap_or_else(|| home.join(".config"));
-    let candidates: [(Store, PathBuf); 4] = [
-        (Store::Gog, config.join("heroic/gog_store")),
-        (Store::Epic, config.join("legendary")),
-        (Store::Epic, config.join("heroic/legendaryConfig")),
-        (Store::Itch, config.join("itch")),
-    ];
-    for (store, path) in candidates {
-        if path.exists()
-            && !stores
-                .iter()
-                .any(|known: &DetectedStore| known.store == store)
-        {
-            stores.push(DetectedStore {
-                store,
-                location: path.display().to_string(),
-                game_count: None,
-            });
-        }
+    if let Some(steam) = SteamSource::detect() {
+        add(
+            Store::Steam,
+            steam.root().display().to_string(),
+            steam.scan(),
+        );
+    }
+    if let Some(gog) = GogSource::detect() {
+        add(Store::Gog, gog.location(), gog.scan());
+    }
+    if let Some(epic) = EpicSource::detect() {
+        add(Store::Epic, epic.location(), epic.scan());
+    }
+    if let Some(itch) = ItchSource::detect() {
+        add(Store::Itch, itch.location(), itch.scan());
     }
     stores
 }

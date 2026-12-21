@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use patina_core::game::Runner;
+use patina_core::game::{Runner, Store};
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System, UpdateKind};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_opener::OpenerExt;
@@ -35,6 +35,30 @@ struct SourceRow {
 enum Tracking {
     Child(tokio::process::Child),
     Folder(PathBuf),
+}
+
+/// Opens the store app that can install a game the user owns there.
+pub async fn install_from_store(app: &AppHandle, game_id: &str) -> CommandResult<()> {
+    let state = app.state::<AppState>();
+    let sources = sqlx::query!(
+        "SELECT store, external_id FROM game_sources WHERE game_id = ? AND is_installed = 0 ORDER BY store",
+        game_id
+    )
+    .fetch_all(&state.pool)
+    .await?;
+    let uri = sources
+        .iter()
+        .filter_map(|source| {
+            let store = Store::from_id(&source.store)?;
+            patina_importers::store_install_uri(store, &source.external_id)
+        })
+        .next()
+        .ok_or_else(|| {
+            CommandError::new(ErrorCode::NotInstalled, "no store can install this game")
+        })?;
+    app.opener()
+        .open_url(&uri, None::<&str>)
+        .map_err(|error| CommandError::new(ErrorCode::LaunchFailed, error.to_string()))
 }
 
 pub async fn launch_game(app: &AppHandle, game_id: &str) -> CommandResult<()> {

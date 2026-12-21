@@ -732,3 +732,10 @@ settings-notify-alerts = Depot alerts
 settings-notify-alerts-hint = When the Depot owner chose you to hear about disk space, storage, scans and backups.
 notification-alert-search_unavailable = A Depot search source is not answering.
 notification-alert-downloader_unavailable = The Depot cannot reach its download client.
+
+action-install-with-steam = Install with Steam
+action-install-with-gog = Install with Heroic
+action-install-with-epic = Install with Heroic
+action-install-with-itch = Install with itch
+game-owned-not-installed = Owned, not installed
+game-install-opened = Finish the install there; the game shows up at the next scan.

@@ -125,6 +125,7 @@ pub fn run() -> anyhow::Result<()> {
             commands::run_setup_step,
             commands::finish_setup,
             commands::launch_game,
+            commands::install_from_store,
             commands::stop_game,
             commands::save_launch_options,
             commands::list_runners,

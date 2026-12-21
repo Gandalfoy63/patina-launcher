@@ -90,6 +90,7 @@ export const api = {
   createPlatformFolders: (folderId: number, platforms: Platform[], withFormats: boolean) =>
     call<PlatformFoldersReport>("create_platform_folders", { folderId, platforms, withFormats }),
   launchGame: (gameId: string) => call<void>("launch_game", { gameId }),
+  installFromStore: (gameId: string) => call<void>("install_from_store", { gameId }),
   stopGame: (gameId: string) => call<void>("stop_game", { gameId }),
   saveLaunchOptions: (gameId: string, options: LaunchOptions) =>
     call<void>("save_launch_options", { gameId, options }),

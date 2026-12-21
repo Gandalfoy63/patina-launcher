@@ -1,5 +1,6 @@
 import type { Completion } from "@patina/bindings/Completion";
 import type { GameDetail } from "@patina/bindings/GameDetail";
+import type { Store } from "@patina/bindings/Store";
 import { Badge, Button, cx, EmptyState, Select, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -345,6 +346,8 @@ function PlayButton({ game }: { game: GameDetail }) {
   if (!game.summary.is_installed) {
     const depotSource = game.sources.find((source) => source.store === "depot");
     if (depotSource) return <InstallButton depotGameId={depotSource.external_id} />;
+    const storeSource = game.sources.find((source) => STORE_INSTALLS.has(source.store));
+    if (storeSource) return <StoreInstallButton gameId={gameId} store={storeSource.store} />;
     return (
       <Button size="lg" icon={Play} disabled>
         {t("game-not-installed")}
@@ -412,6 +415,36 @@ function PlayButton({ game }: { game: GameDetail }) {
 }
 
 const ACTIVE_DOWNLOAD = new Set(["queued", "downloading", "paused", "verifying", "installing"]);
+/** Stores whose own app can install a game the user owns there. */
+const STORE_INSTALLS = new Set<Store>(["steam", "gog", "epic", "itch"]);
+
+/** Hands the install to the store's app (Steam, Heroic, itch); the next
+ * library scan picks the game up. */
+function StoreInstallButton({ gameId, store }: { gameId: string; store: Store }) {
+  const { t } = useI18n();
+  const install = useMutation({ mutationFn: () => api.installFromStore(gameId) });
+  return (
+    <>
+      <Button
+        variant="primary"
+        size="lg"
+        icon={Download}
+        isLoading={install.isPending}
+        onClick={() => install.mutate()}
+      >
+        {t(`action-install-with-${store}`)}
+      </Button>
+      <span className="text-fg-muted" aria-live="polite">
+        {install.isSuccess ? t("game-install-opened") : t("game-owned-not-installed")}
+      </span>
+      {install.isError && (
+        <p role="alert" className="order-last basis-full text-danger">
+          {describeError(t, install.error)}
+        </p>
+      )}
+    </>
+  );
+}
 
 /** Downloads a Depot game; a double click never queues it twice. */
 function InstallButton({ depotGameId }: { depotGameId: string }) {
