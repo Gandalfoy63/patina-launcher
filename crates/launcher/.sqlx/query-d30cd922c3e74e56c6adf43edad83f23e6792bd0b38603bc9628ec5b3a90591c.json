@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT external_id, fetched_at, list FROM achievement_lists WHERE game_id = ? AND source = 'steam'",
+  "describe": {
+    "columns": [
+      {
+        "name": "external_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "achievement_lists",
+            "name": "external_id"
+          }
+        }
+      },
+      {
+        "name": "fetched_at",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "achievement_lists",
+            "name": "fetched_at"
+          }
+        }
+      },
+      {
+        "name": "list",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "achievement_lists",
+            "name": "list"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d30cd922c3e74e56c6adf43edad83f23e6792bd0b38603bc9628ec5b3a90591c"
+}

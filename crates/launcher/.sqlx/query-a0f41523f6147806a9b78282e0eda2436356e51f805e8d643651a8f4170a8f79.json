@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO self_reported_achievements (profile_id, game_id, source, api_name, unlocked_at)\n             VALUES (?, ?, 'steam', ?, ?) ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "a0f41523f6147806a9b78282e0eda2436356e51f805e8d643651a8f4170a8f79"
+}

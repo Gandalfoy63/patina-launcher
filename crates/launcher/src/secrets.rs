@@ -18,6 +18,8 @@ pub enum Secret {
     SteamGridDbKey,
     IgdbClientId,
     IgdbClientSecret,
+    /// The user's own Steam Web API key, for achievement lists.
+    SteamWebApiKey,
 }
 
 impl Secret {
@@ -26,6 +28,7 @@ impl Secret {
             Self::SteamGridDbKey => "steamgriddb-api-key",
             Self::IgdbClientId => "igdb-client-id",
             Self::IgdbClientSecret => "igdb-client-secret",
+            Self::SteamWebApiKey => "steam-web-api-key",
         }
     }
 }
@@ -35,6 +38,7 @@ impl Secret {
 pub struct SecretStatus {
     pub has_steamgriddb: bool,
     pub has_igdb: bool,
+    pub has_steam_web_api: bool,
     /// False when the keyring cannot be reached; keys cannot be saved then.
     pub is_keyring_available: bool,
 }
@@ -88,10 +92,12 @@ pub fn status() -> SecretStatus {
         has(Secret::SteamGridDbKey),
         has(Secret::IgdbClientId),
         has(Secret::IgdbClientSecret),
+        has(Secret::SteamWebApiKey),
     ) {
-        (Ok(steamgriddb), Ok(client_id), Ok(client_secret)) => SecretStatus {
+        (Ok(steamgriddb), Ok(client_id), Ok(client_secret), Ok(steam)) => SecretStatus {
             has_steamgriddb: steamgriddb,
             has_igdb: client_id && client_secret,
+            has_steam_web_api: steam,
             is_keyring_available: true,
         },
         _ => SecretStatus::default(),

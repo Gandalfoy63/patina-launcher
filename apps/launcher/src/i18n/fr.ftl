@@ -773,3 +773,25 @@ setting-back-up-saves-help = Après chaque session, garder une copie des sauvega
 settings-sync-saves = Synchroniser les sauvegardes avec le Depot
 settings-sync-saves-hint = Envoyer les copies au Depot et, avant de jouer, restaurer les sauvegardes plus récentes faites sur un autre ordinateur.
 saves-unsupported-emulator-hint = Patina copie les sauvegardes des jeux console lancés dans l'Eden, le Citron ou le PCSX2 installé par Patina, une fois l'identifiant ou le numéro de série du jeu connu.
+
+# Succès
+section-achievements = Succès
+achievements-milestones = Étapes Patina
+milestone-first_launch = Premier lancement
+milestone-one_hour = Une heure de jeu
+milestone-ten_hours = Dix heures de jeu
+milestone-beaten = Terminé
+milestone-reached = Atteint
+milestone-not-yet = Pas encore
+achievements-need-steam-key = Ajoutez une clé d'API Web Steam pour voir les succès Steam de ce jeu.
+action-open-metadata-settings = Ouvrir les réglages des métadonnées
+achievements-stale = Steam n'a pas répondu : cette liste n'est peut-être pas à jour.
+achievements-steam-count = Succès Steam : { $unlocked } sur { $total }
+achievements-progress = Succès débloqués
+achievements-self-reported-hint = Cette copie ne vient pas de Steam : cochez les succès obtenus. Ils sont marqués déclarés et ne comptent pas dans les classements.
+achievements-hidden = Succès caché
+achievements-unlocked-on = Débloqué le { $date }
+achievements-percent = { $percent } % des joueurs
+achievements-self-reported = Déclaré
+achievements-earned = Obtenu
+metadata-steam-help = Votre propre clé d'API Web Steam, pour les listes de succès. Les détails de jeu de votre profil Steam doivent être publics pour que Steam partage vos succès.

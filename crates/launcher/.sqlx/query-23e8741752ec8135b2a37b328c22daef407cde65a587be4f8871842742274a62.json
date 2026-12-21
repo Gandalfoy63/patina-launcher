@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COALESCE(MAX(store_playtime_minutes), 0) AS \"minutes!: i64\" FROM game_sources WHERE game_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "minutes!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "23e8741752ec8135b2a37b328c22daef407cde65a587be4f8871842742274a62"
+}

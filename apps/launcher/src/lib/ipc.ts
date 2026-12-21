@@ -1,3 +1,4 @@
+import type { AchievementsOverview } from "@patina/bindings/AchievementsOverview";
 import type { Bootstrap } from "@patina/bindings/Bootstrap";
 import type { CalendarEntry } from "@patina/bindings/CalendarEntry";
 import type { CatalogGameDetail } from "@patina/bindings/CatalogGameDetail";
@@ -156,6 +157,10 @@ export const api = {
     call<LibraryStats>("get_library_stats", { utcOffsetMinutes: utcOffsetMinutes() }),
   getGameHistory: (gameId: string) =>
     call<MonthTime[]>("get_game_history", { gameId, utcOffsetMinutes: utcOffsetMinutes() }),
+  getAchievements: (gameId: string, isRefresh: boolean) =>
+    call<AchievementsOverview>("get_achievements", { gameId, isRefresh }),
+  setSelfReportedAchievement: (gameId: string, apiName: string, isUnlocked: boolean) =>
+    call<void>("set_self_reported_achievement", { gameId, apiName, isUnlocked }),
   getSaves: (gameId: string) => call<SavesOverview>("get_saves", { gameId }),
   backUpSaves: (gameId: string) => call<SaveEntry | null>("back_up_saves", { gameId }),
   restoreSaves: (gameId: string, snapshotId: string, isLocal: boolean) =>

@@ -31,6 +31,7 @@ import { api, fileUrl, PatinaError } from "../lib/ipc";
 import { platformLabel, storeLabel } from "../lib/labels";
 import { keys, useBootstrap, useDownloads, useGame, useLaunchGame } from "../lib/queries";
 import { useLandingFocus } from "../lib/useLandingFocus";
+import { GameAchievements } from "./GameAchievements";
 import { EMULATOR_SETTINGS_PATH, GameDependencies } from "./GameDependencies";
 import { GameSaves } from "./GameSaves";
 import { GameSetup } from "./GameSetup";
@@ -198,6 +199,13 @@ function GameView({ game }: { game: GameDetail }) {
           </section>
 
           <GameHistory gameId={summary.id} />
+
+          <section aria-labelledby="achievements-heading">
+            <h2 id="achievements-heading" className="mb-4 font-semibold text-fg text-lg">
+              {t("section-achievements")}
+            </h2>
+            <GameAchievements gameId={summary.id} />
+          </section>
 
           {isLaunchedByPatina && (
             <section aria-labelledby="launch-heading">

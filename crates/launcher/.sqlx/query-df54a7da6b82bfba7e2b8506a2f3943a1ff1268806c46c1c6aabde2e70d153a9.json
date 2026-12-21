@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO achievement_lists (game_id, source, external_id, fetched_at, list)\n                     VALUES (?, 'steam', ?, ?, ?)\n                     ON CONFLICT (game_id, source) DO UPDATE\n                     SET external_id = excluded.external_id, fetched_at = excluded.fetched_at, list = excluded.list",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "df54a7da6b82bfba7e2b8506a2f3943a1ff1268806c46c1c6aabde2e70d153a9"
+}

@@ -776,3 +776,25 @@ setting-back-up-saves-help = After each session, keep a copy of the game's saves
 settings-sync-saves = Sync saves through the Depot
 settings-sync-saves-hint = Send save backups to the Depot, and before you play, restore newer saves made on another computer.
 saves-unsupported-emulator-hint = Patina backs up console saves for games run in the Eden, Citron or PCSX2 that Patina installed, once the game's title id or serial is known.
+
+# Achievements
+section-achievements = Achievements
+achievements-milestones = Patina milestones
+milestone-first_launch = First launch
+milestone-one_hour = One hour played
+milestone-ten_hours = Ten hours played
+milestone-beaten = Beaten
+milestone-reached = Reached
+milestone-not-yet = Not yet
+achievements-need-steam-key = Add a Steam Web API key to see this game's Steam achievements.
+action-open-metadata-settings = Open metadata settings
+achievements-stale = Steam did not answer, so this list may be out of date.
+achievements-steam-count = Steam achievements: { $unlocked } of { $total }
+achievements-progress = Achievements unlocked
+achievements-self-reported-hint = This copy is not from Steam, so tick the achievements you earned. They are marked self-reported and do not count for leaderboards.
+achievements-hidden = Hidden achievement
+achievements-unlocked-on = Unlocked { $date }
+achievements-percent = { $percent } % of players
+achievements-self-reported = Self-reported
+achievements-earned = Earned
+metadata-steam-help = Your own Steam Web API key, for achievement lists. Your Steam profile's game details must be public for Steam to share your unlocks.

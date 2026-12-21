@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT api_name, unlocked_at FROM self_reported_achievements\n         WHERE profile_id = ? AND game_id = ? AND source = 'steam'",
+  "describe": {
+    "columns": [
+      {
+        "name": "api_name",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "self_reported_achievements",
+            "name": "api_name"
+          }
+        }
+      },
+      {
+        "name": "unlocked_at",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "self_reported_achievements",
+            "name": "unlocked_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "aca05a11b8557c4d6424d3386fafe4dafe043023390e2465cf3317326ad3ae8d"
+}

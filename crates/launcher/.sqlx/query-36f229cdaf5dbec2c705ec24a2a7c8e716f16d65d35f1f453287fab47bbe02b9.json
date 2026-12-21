@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM self_reported_achievements\n             WHERE profile_id = ? AND game_id = ? AND source = 'steam' AND api_name = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "36f229cdaf5dbec2c705ec24a2a7c8e716f16d65d35f1f453287fab47bbe02b9"
+}

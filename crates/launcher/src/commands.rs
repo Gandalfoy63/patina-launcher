@@ -1091,3 +1091,24 @@ pub async fn restore_saves(
 ) -> CommandResult<usize> {
     crate::saves::restore(&app, &game_id, &snapshot_id, is_local).await
 }
+
+/// Milestones and the store's achievement list. `is_refresh` asks the
+/// store again even when the saved list is recent.
+#[tauri::command]
+pub async fn get_achievements(
+    app: AppHandle,
+    game_id: String,
+    is_refresh: bool,
+) -> CommandResult<crate::achievements::AchievementsOverview> {
+    crate::achievements::overview(&app, &game_id, is_refresh).await
+}
+
+#[tauri::command]
+pub async fn set_self_reported_achievement(
+    app: AppHandle,
+    game_id: String,
+    api_name: String,
+    is_unlocked: bool,
+) -> CommandResult<()> {
+    crate::achievements::set_self_reported(&app, &game_id, &api_name, is_unlocked).await
+}

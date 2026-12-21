@@ -1,5 +1,6 @@
 //! Patina launcher backend.
 
+pub mod achievements;
 pub mod catalog;
 pub mod commands;
 pub mod content;
@@ -177,6 +178,8 @@ pub fn run() -> anyhow::Result<()> {
             commands::get_saves,
             commands::back_up_saves,
             commands::restore_saves,
+            commands::get_achievements,
+            commands::set_self_reported_achievement,
         ])
         .build(tauri::generate_context!())?;
 
