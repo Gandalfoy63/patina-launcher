@@ -814,6 +814,18 @@ impl DepotClient {
         .map(|_| ())
     }
 
+    pub async fn personal_recap(
+        &self,
+        year: i32,
+    ) -> CommandResult<patina_core::recap::PersonalRecap> {
+        self.get_json(&format!("/social/recap?year={year}")).await
+    }
+
+    pub async fn depot_recap(&self, year: i32) -> CommandResult<patina_core::recap::DepotRecap> {
+        self.get_json(&format!("/social/depot-recap?year={year}"))
+            .await
+    }
+
     pub async fn public_link(&self) -> CommandResult<patina_core::social::PublicLinkStatus> {
         self.get_json("/social/public-link").await
     }

@@ -1,9 +1,10 @@
 import type { LibraryStats } from "@patina/bindings/LibraryStats";
-import { EmptyState, Skeleton } from "@patina/ui";
+import { buttonClasses, EmptyState, Skeleton } from "@patina/ui";
 import { useQuery } from "@tanstack/react-query";
 import {
   Ban,
   BarChart3,
+  CalendarRange,
   CircleCheck,
   Flame,
   Gamepad2,
@@ -31,7 +32,13 @@ export function Stats() {
 
   return (
     <div className="flex flex-col gap-6 p-8">
-      <h1 className="font-semibold text-2xl text-fg">{t("stats-title")}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="font-semibold text-2xl text-fg">{t("stats-title")}</h1>
+        <Link to="/recap" className={buttonClasses("secondary")}>
+          <CalendarRange aria-hidden size={16} />
+          {t("action-open-recap")}
+        </Link>
+      </div>
       {stats.isPending ? (
         <div className="flex flex-col gap-6" aria-busy="true">
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

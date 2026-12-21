@@ -21,6 +21,7 @@ import { Requests } from "./screens/Requests";
 import { Settings } from "./screens/Settings";
 import { Stats } from "./screens/Stats";
 import { StoreGame } from "./screens/StoreGame";
+import { YearInReview } from "./screens/YearInReview";
 import { LibraryLayout } from "./shell/LibraryLayout";
 import { Shell } from "./shell/Shell";
 
@@ -46,6 +47,7 @@ const router = createHashRouter([
       { path: "discover", element: <Discover /> },
       { path: "store/:catalogId", element: <StoreGame /> },
       { path: "stats", element: <Stats /> },
+      { path: "recap/:year?", element: <YearInReview /> },
       {
         element: <LibraryLayout />,
         children: [

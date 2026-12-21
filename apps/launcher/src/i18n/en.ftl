@@ -1337,3 +1337,67 @@ privacy-public-link-hidden = Your page has been on since { $date }. Make a new l
 action-copy-link = Copy link
 action-copied = Copied
 action-new-link = Make a new link
+action-open-recap = See your year
+action-post-to-feed = Post to the feed
+notification-year-in-review = Your { $year } in games is ready to look back on
+recap-label = Year in review
+recap-title = Your { $year } in games
+recap-year = Year
+recap-empty-title = No year to look back on yet
+recap-empty-description = A year in review opens on 1 December for the year's games launched through Patina.
+recap-progress = Part { $current } of { $total }
+recap-step = { $current } / { $total }
+recap-playtime = Played
+recap-games-played = { $count ->
+    [one] game played
+   *[other] games played
+}
+recap-days-played = { $count ->
+    [one] day with a session
+   *[other] days with a session
+}
+recap-top-games = Most played
+recap-highlights = Highlights
+recap-top-platform = Top platform, { $playtime }
+recap-busiest-month = Busiest month, { $playtime }
+recap-sessions = { $count ->
+    [one] session
+   *[other] sessions
+}
+recap-beaten = { $count ->
+    [one] { $count } game beaten
+   *[other] { $count } games beaten
+}
+recap-taste = Your taste this year
+recap-genre-new = New this year
+recap-genre-before = { $playtime } the year before
+recap-together = With your Depot
+recap-together-empty = No sessions with friends or rare achievements on the Depot this year.
+recap-played-with = Played with you most, { $playtime } together
+recap-rarest = Rarest achievement, in { $game }: { $count } of { $players } players on the Depot have it
+recap-depot = The Depot's year
+recap-players = { $count ->
+    [one] player
+   *[other] players
+}
+recap-new-games = { $count ->
+    [one] new game
+   *[other] new games
+}
+recap-requests = { $count ->
+    [one] request fulfilled
+   *[other] requests fulfilled
+}
+recap-depot-most-played = Most played
+recap-depot-most-active = Most active
+recap-depot-together = Played together
+recap-depot-game = { $playtime }, { $count ->
+    [one] { $count } player
+   *[other] { $count } players
+}
+recap-depot-privacy = Only people who share their stats with the whole Depot count here.
+recap-share = Share your year
+recap-share-hint = Post this to your friends' feed. Nothing is shared unless you post it.
+recap-post-top = My { $year } in games: { $playtime } played, most of it in { $title }.
+recap-post = My { $year } in games: { $playtime } played.
+recap-shared = Posted to your friends' feed.

@@ -45,6 +45,7 @@ export const keys = {
   person: (userId: number) => ["social", "person", userId] as const,
   mySocial: ["social", "me"] as const,
   publicLink: ["social", "public-link"] as const,
+  reviewYears: ["recap"] as const,
   // Under "feed", so one event refreshes the feed and every review.
   feed: ["feed", "entries"] as const,
   comments: (activityId: number) => ["feed", "comments", activityId] as const,

@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT game_id FROM completion\n         WHERE profile_id = ? AND status = 'beaten' AND updated_at >= ? AND updated_at <= ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "game_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "completion",
+            "name": "game_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e6c04670afdb5aac6529cc5aff18e9784afc8a992208078df7755aca33aa27e8"
+}

@@ -2098,3 +2098,39 @@ pub async fn delete_public_link(state: State<'_, AppState>) -> CommandResult<()>
         .turn_off_public_link()
         .await
 }
+
+#[tauri::command]
+pub async fn get_year_in_review(
+    state: State<'_, AppState>,
+    year: i32,
+    utc_offset_minutes: i32,
+) -> CommandResult<crate::recap::YearInReview> {
+    crate::recap::year_in_review(&state.pool, &state.profile_id(), year, utc_offset_minutes).await
+}
+
+#[tauri::command]
+pub async fn get_review_years(
+    state: State<'_, AppState>,
+    utc_offset_minutes: i32,
+) -> CommandResult<Vec<i32>> {
+    crate::recap::review_years(&state.pool, &state.profile_id(), utc_offset_minutes).await
+}
+
+#[tauri::command]
+pub async fn get_personal_recap(
+    state: State<'_, AppState>,
+    year: i32,
+) -> CommandResult<patina_core::recap::PersonalRecap> {
+    crate::depot::client(&state)
+        .await?
+        .personal_recap(year)
+        .await
+}
+
+#[tauri::command]
+pub async fn get_depot_recap(
+    state: State<'_, AppState>,
+    year: i32,
+) -> CommandResult<patina_core::recap::DepotRecap> {
+    crate::depot::client(&state).await?.depot_recap(year).await
+}

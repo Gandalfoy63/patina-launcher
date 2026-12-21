@@ -1334,3 +1334,67 @@ privacy-public-link-hidden = Votre page est active depuis le { $date }. Créez u
 action-copy-link = Copier le lien
 action-copied = Copié
 action-new-link = Créer un nouveau lien
+action-open-recap = Voir votre année
+action-post-to-feed = Publier dans le fil
+notification-year-in-review = Votre année { $year } en jeux est prête
+recap-label = Bilan de l'année
+recap-title = Votre année { $year } en jeux
+recap-year = Année
+recap-empty-title = Pas encore d'année à revoir
+recap-empty-description = Le bilan d'une année s'ouvre le 1er décembre, avec les jeux lancés par Patina cette année-là.
+recap-progress = Partie { $current } sur { $total }
+recap-step = { $current } / { $total }
+recap-playtime = Temps de jeu
+recap-games-played = { $count ->
+    [one] jeu lancé
+   *[other] jeux lancés
+}
+recap-days-played = { $count ->
+    [one] jour avec une session
+   *[other] jours avec une session
+}
+recap-top-games = Les plus joués
+recap-highlights = Temps forts
+recap-top-platform = Plateforme favorite, { $playtime }
+recap-busiest-month = Mois le plus actif, { $playtime }
+recap-sessions = { $count ->
+    [one] session
+   *[other] sessions
+}
+recap-beaten = { $count ->
+    [one] { $count } jeu terminé
+   *[other] { $count } jeux terminés
+}
+recap-taste = Vos goûts cette année
+recap-genre-new = Nouveau cette année
+recap-genre-before = { $playtime } l'année d'avant
+recap-together = Avec votre Depot
+recap-together-empty = Pas de session entre amis ni de succès rare sur le Depot cette année.
+recap-played-with = La personne avec qui vous avez le plus joué, { $playtime } ensemble
+recap-rarest = Succès le plus rare, dans { $game } : { $count } personnes sur { $players } du Depot l'ont
+recap-depot = L'année du Depot
+recap-players = { $count ->
+    [one] personne a joué
+   *[other] personnes ont joué
+}
+recap-new-games = { $count ->
+    [one] nouveau jeu
+   *[other] nouveaux jeux
+}
+recap-requests = { $count ->
+    [one] demande satisfaite
+   *[other] demandes satisfaites
+}
+recap-depot-most-played = Les plus joués
+recap-depot-most-active = Le plus de temps de jeu
+recap-depot-together = Joués ensemble
+recap-depot-game = { $playtime }, { $count ->
+    [one] { $count } personne
+   *[other] { $count } personnes
+}
+recap-depot-privacy = Seules les personnes qui partagent leurs statistiques avec tout le Depot comptent ici.
+recap-share = Partager votre année
+recap-share-hint = Publiez ceci dans le fil de vos amis. Rien n'est partagé tant que vous ne publiez pas.
+recap-post-top = Mon année { $year } en jeux : { $playtime } de jeu, surtout sur { $title }.
+recap-post = Mon année { $year } en jeux : { $playtime } de jeu.
+recap-shared = Publié dans le fil de vos amis.

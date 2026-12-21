@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT game_id, started_at, duration_seconds FROM play_sessions\n         WHERE profile_id = ? AND started_at >= ? AND started_at <= ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "game_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "play_sessions",
+            "name": "game_id"
+          }
+        }
+      },
+      {
+        "name": "started_at",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "play_sessions",
+            "name": "started_at"
+          }
+        }
+      },
+      {
+        "name": "duration_seconds",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "play_sessions",
+            "name": "duration_seconds"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "25c17f41d176b3c4f45b612a9200537b1d4253074499356f0351ce54069b17cd"
+}

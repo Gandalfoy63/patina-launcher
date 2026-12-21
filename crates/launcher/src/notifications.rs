@@ -87,6 +87,10 @@ pub enum NotificationBody {
         group_id: i64,
         name: String,
     },
+    /// Last year's review is ready, on 1 January.
+    YearInReview {
+        year: i32,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -211,6 +215,10 @@ pub fn desktop_text(settings: &Settings, body: &NotificationBody) -> Option<(Str
                 text("notify-group-invite", &[("name", name)]),
             )
         }),
+        NotificationBody::YearInReview { year } => Some((
+            text("notify-recap-title", &[]),
+            text("notify-recap", &[("year", &year.to_string())]),
+        )),
         NotificationBody::FriendRequest { display_name, .. } => {
             settings.notify_friends.then(|| {
                 (

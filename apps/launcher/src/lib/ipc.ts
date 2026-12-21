@@ -18,6 +18,7 @@ import type { Conversation } from "@patina/bindings/Conversation";
 import type { CreateRequest } from "@patina/bindings/CreateRequest";
 import type { DatFile } from "@patina/bindings/DatFile";
 import type { DepotGameInLibrary } from "@patina/bindings/DepotGameInLibrary";
+import type { DepotRecap } from "@patina/bindings/DepotRecap";
 import type { DepotRequest } from "@patina/bindings/DepotRequest";
 import type { DepotStatus } from "@patina/bindings/DepotStatus";
 import type { DepotSystemFiles } from "@patina/bindings/DepotSystemFiles";
@@ -65,6 +66,7 @@ import type { NewPost } from "@patina/bindings/NewPost";
 import type { Notification } from "@patina/bindings/Notification";
 import type { OpenRequest } from "@patina/bindings/OpenRequest";
 import type { People } from "@patina/bindings/People";
+import type { PersonalRecap } from "@patina/bindings/PersonalRecap";
 import type { PersonProfile } from "@patina/bindings/PersonProfile";
 import type { Platform } from "@patina/bindings/Platform";
 import type { PlatformEmulators } from "@patina/bindings/PlatformEmulators";
@@ -101,6 +103,7 @@ import type { TasteView } from "@patina/bindings/TasteView";
 import type { Theme } from "@patina/bindings/Theme";
 import type { TransferMode } from "@patina/bindings/TransferMode";
 import type { UndoSummary } from "@patina/bindings/UndoSummary";
+import type { YearInReview } from "@patina/bindings/YearInReview";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 
 /** Every command error the backend returns has this shape. */
@@ -175,6 +178,12 @@ export const api = {
   createChallenge: (groupId: number, challenge: NewChallenge) =>
     call<void>("create_challenge", { groupId, challenge }),
   deleteChallenge: (challengeId: number) => call<void>("delete_challenge", { challengeId }),
+  getReviewYears: () =>
+    call<number[]>("get_review_years", { utcOffsetMinutes: utcOffsetMinutes() }),
+  getYearInReview: (year: number) =>
+    call<YearInReview>("get_year_in_review", { year, utcOffsetMinutes: utcOffsetMinutes() }),
+  getPersonalRecap: (year: number) => call<PersonalRecap>("get_personal_recap", { year }),
+  getDepotRecap: (year: number) => call<DepotRecap>("get_depot_recap", { year }),
   getPublicLink: () => call<PublicLinkStatus>("get_public_link"),
   createPublicLink: () => call<string>("create_public_link"),
   deletePublicLink: () => call<void>("delete_public_link"),

@@ -38,6 +38,7 @@ pub mod platform_folders;
 pub mod profiles;
 pub mod progress;
 pub mod protondb;
+pub mod recap;
 pub mod reorganize;
 pub mod runners;
 pub mod saves;
@@ -280,6 +281,10 @@ pub fn run() -> anyhow::Result<()> {
             commands::get_challenges,
             commands::create_challenge,
             commands::delete_challenge,
+            commands::get_year_in_review,
+            commands::get_review_years,
+            commands::get_personal_recap,
+            commands::get_depot_recap,
             commands::get_public_link,
             commands::create_public_link,
             commands::delete_public_link,
@@ -378,6 +383,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
     tauri::async_runtime::spawn(self_update::run(app.clone()));
     tauri::async_runtime::spawn(screenshots::run(app.clone()));
     tauri::async_runtime::spawn(progress::run(app.clone()));
+    tauri::async_runtime::spawn(recap::run(app.clone()));
     tauri::async_runtime::spawn(forward_notifications(app.clone()));
 
     let handle = app.clone();

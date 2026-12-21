@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
   CalendarClock,
+  CalendarRange,
   CheckCheck,
   CircleAlert,
   Download,
@@ -49,6 +50,8 @@ function describe(t: Translate, body: NotificationBody): string {
       return t("notification-group-message", { name: body.name });
     case "group_invite":
       return t("notification-group-invite", { name: body.name });
+    case "year_in_review":
+      return t("notification-year-in-review", { year: body.year });
     case "event_reminder":
       return body.is_starting
         ? t(body.is_host ? "notification-event-host" : "notification-event-starting", {
@@ -77,6 +80,8 @@ function target(body: NotificationBody): string | null {
     case "group_message":
     case "group_invite":
       return `/groups/${body.group_id}`;
+    case "year_in_review":
+      return `/recap/${body.year}`;
     case "event_reminder":
       if (!body.game_id) return `/groups/${body.group_id}?tab=events`;
       return body.is_starting && body.is_host
@@ -103,6 +108,9 @@ function NotificationIcon({ body }: { body: NotificationBody }) {
   }
   if (body.kind === "group_message" || body.kind === "group_invite") {
     return <UsersRound aria-hidden size={16} className="shrink-0 text-accent" />;
+  }
+  if (body.kind === "year_in_review") {
+    return <CalendarRange aria-hidden size={16} className="shrink-0 text-accent" />;
   }
   if (body.kind === "friend_request") {
     return <UserPlus aria-hidden size={16} className="shrink-0 text-accent" />;
