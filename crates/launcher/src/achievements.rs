@@ -17,6 +17,10 @@ use crate::settings::Language;
 use crate::state::AppState;
 
 const STEAM_SOURCE: &str = "steam";
+const RETRO_SOURCE: &str = "retroachievements";
+const RETRO_HASHES_DIR: &str = "retroachievements";
+/// RetroAchievements asks clients to cache its game lists.
+const RETRO_HASHES_FRESH_SECONDS: u64 = 7 * 24 * 60 * 60;
 /// A fetched list is shown as is for this long before asking Steam again.
 const LIST_FRESH_SECONDS: i64 = 6 * 60 * 60;
 const ICONS_DIR: &str = "achievements";
@@ -65,6 +69,13 @@ pub struct Achievement {
     pub unlocked_at: Option<i64>,
     /// Ticked by hand on a copy the store does not track.
     pub is_self_reported: bool,
+    /// RetroAchievements points.
+    #[serde(default)]
+    #[ts(type = "number | null")]
+    pub points: Option<i64>,
+    /// Unlocked in RetroAchievements' hardcore mode.
+    #[serde(default)]
+    pub is_hardcore: bool,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -84,8 +95,9 @@ pub struct AchievementList {
 pub struct AchievementsOverview {
     pub milestones: Vec<Milestone>,
     pub list: Option<AchievementList>,
-    /// No Steam Web API key is saved, so no list could be fetched.
-    pub needs_steam_key: bool,
+    /// The keys to save before a list can be fetched: `steam` or
+    /// `retroachievements`.
+    pub needs_key: Option<String>,
     /// The last fetch failed: the list shown is older, or missing.
     pub fetch_error: Option<CommandError>,
 }
@@ -286,6 +298,8 @@ async fn fetch_steam(
                 is_hidden: entry.is_hidden,
                 unlocked_at,
                 is_self_reported: false,
+                points: None,
+                is_hardcore: false,
             }
         })
         .collect())
@@ -293,12 +307,21 @@ async fn fetch_steam(
 
 /// Saves the icons next to the library's artwork, since the page shows only
 /// local images. An icon that fails to download is left out.
-async fn cache_icons(state: &AppState, app_id: &str, achievements: &mut [Achievement]) {
+async fn cache_icons(
+    state: &AppState,
+    source: &str,
+    external_id: &str,
+    achievements: &mut [Achievement],
+) {
     use futures_util::StreamExt;
-    if app_id.is_empty() || !app_id.bytes().all(|byte| byte.is_ascii_digit()) {
+    if external_id.is_empty() || !external_id.bytes().all(|byte| byte.is_ascii_digit()) {
         return;
     }
-    let folder = state.paths.data_dir.join(ICONS_DIR).join(app_id);
+    let folder = state
+        .paths
+        .data_dir
+        .join(ICONS_DIR)
+        .join(format!("{source}-{external_id}"));
     let mut wanted: Vec<(String, std::path::PathBuf)> = achievements
         .iter()
         .flat_map(|achievement| [&achievement.icon_url, &achievement.icon_locked_url])
@@ -353,11 +376,16 @@ struct CachedList {
     list: String,
 }
 
-async fn cached(state: &AppState, game_id: &str) -> CommandResult<Option<CachedList>> {
+async fn cached(
+    state: &AppState,
+    game_id: &str,
+    source: &str,
+) -> CommandResult<Option<CachedList>> {
     Ok(sqlx::query_as!(
         CachedList,
-        "SELECT external_id, fetched_at, list FROM achievement_lists WHERE game_id = ? AND source = 'steam'",
-        game_id
+        "SELECT external_id, fetched_at, list FROM achievement_lists WHERE game_id = ? AND source = ?",
+        game_id,
+        source
     )
     .fetch_optional(&state.pool)
     .await?)
@@ -390,6 +418,160 @@ async fn with_ticks(
     Ok(achievements)
 }
 
+async fn save_list(
+    state: &AppState,
+    game_id: &str,
+    source: &str,
+    external_id: &str,
+    achievements: &[Achievement],
+) -> CommandResult<()> {
+    let list = serde_json::to_string(achievements)
+        .map_err(|error| CommandError::new(ErrorCode::Internal, error.to_string()))?;
+    let fetched_at = now_seconds();
+    sqlx::query!(
+        "INSERT INTO achievement_lists (game_id, source, external_id, fetched_at, list)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (game_id, source) DO UPDATE
+         SET external_id = excluded.external_id, fetched_at = excluded.fetched_at, list = excluded.list",
+        game_id,
+        source,
+        external_id,
+        fetched_at,
+        list
+    )
+    .execute(&state.pool)
+    .await?;
+    Ok(())
+}
+
+/// A ROM on a console RetroAchievements covers and this launcher can hash.
+struct RetroRom {
+    platform: patina_core::platform::Platform,
+    path: std::path::PathBuf,
+}
+
+async fn retro_rom(state: &AppState, game_id: &str) -> CommandResult<Option<RetroRom>> {
+    let row = sqlx::query!(
+        "SELECT g.platform, s.launch_target FROM games g JOIN game_sources s ON s.game_id = g.id
+         WHERE g.id = ? AND s.launch_kind = 'rom' AND s.is_installed = 1 LIMIT 1",
+        game_id
+    )
+    .fetch_optional(&state.pool)
+    .await?;
+    Ok(row.and_then(|row| {
+        let platform = patina_core::platform::Platform::from_folder(&row.platform)?;
+        patina_importers::retro_hash::console_id(platform)?;
+        Some(RetroRom {
+            platform,
+            path: std::path::PathBuf::from(row.launch_target?),
+        })
+    }))
+}
+
+/// The RetroAchievements game a ROM is, from its hash and the console's
+/// game list, kept on disk for a week.
+async fn retro_game_id(state: &AppState, key: &str, rom: &RetroRom) -> CommandResult<Option<u64>> {
+    let Some(console_id) = patina_importers::retro_hash::console_id(rom.platform) else {
+        return Ok(None);
+    };
+    let (platform, path) = (rom.platform, rom.path.clone());
+    let Some(hash) = tokio::task::spawn_blocking(move || {
+        patina_importers::retro_hash::hash_rom(platform, &path)
+    })
+    .await??
+    else {
+        return Ok(None);
+    };
+    let list_path = state
+        .paths
+        .data_dir
+        .join(RETRO_HASHES_DIR)
+        .join(format!("{console_id}.json"));
+    let is_stale = tokio::fs::metadata(&list_path)
+        .await
+        .ok()
+        .and_then(|metadata| metadata.modified().ok())
+        .and_then(|modified| modified.elapsed().ok())
+        .is_none_or(|age| age.as_secs() > RETRO_HASHES_FRESH_SECONDS);
+    if is_stale {
+        let body = tokio::time::timeout(
+            STEAM_TIMEOUT * 3,
+            patina_metadata::retroachievements::console_hashes(&state.http, key, console_id),
+        )
+        .await
+        .map_err(|_| timed_out())?
+        .map_err(metadata_error)?;
+        if let Some(folder) = list_path.parent() {
+            tokio::fs::create_dir_all(folder).await?;
+        }
+        tokio::fs::write(&list_path, body).await?;
+    }
+    let found = tokio::task::spawn_blocking(move || -> CommandResult<Option<u64>> {
+        let body = std::fs::read_to_string(list_path)?;
+        let hashes = patina_metadata::retroachievements::parse_console_hashes(&body)
+            .map_err(metadata_error)?;
+        Ok(hashes.get(&hash).copied())
+    })
+    .await??;
+    Ok(found)
+}
+
+async fn fetch_retro(
+    state: &AppState,
+    user: &str,
+    key: &str,
+    rom: &RetroRom,
+    known_id: Option<&str>,
+) -> CommandResult<Option<(String, Vec<Achievement>)>> {
+    let retro_id = match known_id.and_then(|id| id.parse().ok()) {
+        Some(id) => id,
+        None => match retro_game_id(state, key, rom).await? {
+            Some(id) => id,
+            None => return Ok(None),
+        },
+    };
+    let found = tokio::time::timeout(
+        STEAM_TIMEOUT,
+        patina_metadata::retroachievements::game_progress(&state.http, key, user, retro_id),
+    )
+    .await
+    .map_err(|_| timed_out())?
+    .map_err(metadata_error)?;
+    let achievements = found
+        .into_iter()
+        .map(|entry| Achievement {
+            api_name: entry.id.to_string(),
+            title: entry.title,
+            description: entry.description,
+            icon_url: entry.badge_url,
+            icon_locked_url: entry.badge_locked_url,
+            icon_path: None,
+            icon_locked_path: None,
+            is_hidden: false,
+            percent: entry.percent,
+            unlocked_at: entry.unlocked_at,
+            is_self_reported: false,
+            points: Some(entry.points),
+            is_hardcore: entry.is_hardcore,
+        })
+        .collect();
+    Ok(Some((retro_id.to_string(), achievements)))
+}
+
+fn read_list(cache: CachedList, source: &str, is_tracked: bool) -> AchievementList {
+    AchievementList {
+        source: source.to_owned(),
+        achievements: serde_json::from_str(&cache.list).unwrap_or_default(),
+        external_id: cache.external_id,
+        fetched_at: cache.fetched_at,
+        is_tracked,
+    }
+}
+
+fn is_fresh(cache: Option<&CachedList>) -> bool {
+    cache.is_some_and(|cache| now_seconds() - cache.fetched_at < LIST_FRESH_SECONDS)
+}
+
 pub async fn overview(
     app: &AppHandle,
     game_id: &str,
@@ -397,79 +579,100 @@ pub async fn overview(
 ) -> CommandResult<AchievementsOverview> {
     let state = app.state::<AppState>();
     let milestones = milestones(&state, game_id).await?;
-    let key = tokio::task::spawn_blocking(|| secrets::get(Secret::SteamWebApiKey)).await??;
-    let cache = cached(&state, game_id).await?;
-    let mut fetch_error = None;
+    if let Some(rom) = retro_rom(&state, game_id).await? {
+        return retro_overview(&state, game_id, is_refresh, milestones, &rom).await;
+    }
+    steam_overview(&state, game_id, is_refresh, milestones).await
+}
 
-    let is_fresh = cache
-        .as_ref()
-        .is_some_and(|cache| now_seconds() - cache.fetched_at < LIST_FRESH_SECONDS);
-    let app_found = if is_fresh && !is_refresh {
-        None
-    } else if let Some(key) = &key {
-        match steam_app(&state, game_id).await {
-            Ok(found) => found.map(|app| (key.clone(), app)),
-            Err(error) => {
-                fetch_error = Some(error);
-                None
+async fn retro_overview(
+    state: &AppState,
+    game_id: &str,
+    is_refresh: bool,
+    milestones: Vec<Milestone>,
+    rom: &RetroRom,
+) -> CommandResult<AchievementsOverview> {
+    let credentials = tokio::task::spawn_blocking(|| -> CommandResult<Option<(String, String)>> {
+        Ok(secrets::get(Secret::RetroAchievementsUser)?
+            .zip(secrets::get(Secret::RetroAchievementsKey)?))
+    })
+    .await??;
+    let cache = cached(state, game_id, RETRO_SOURCE).await?;
+    let mut fetch_error = None;
+    if let Some((user, key)) = &credentials
+        && (is_refresh || !is_fresh(cache.as_ref()))
+    {
+        let known_id = cache.as_ref().map(|cache| cache.external_id.as_str());
+        match fetch_retro(state, user, key, rom, known_id).await {
+            Ok(Some((retro_id, mut achievements))) if !achievements.is_empty() => {
+                cache_icons(state, "ra", &retro_id, &mut achievements).await;
+                save_list(state, game_id, RETRO_SOURCE, &retro_id, &achievements).await?;
             }
-        }
-    } else {
-        None
-    };
-    if let Some((key, (app_id, is_owned))) = app_found {
-        match fetch_steam(&state, &key, &app_id, is_owned).await {
-            Ok(achievements) if achievements.is_empty() => {}
-            Ok(mut achievements) => {
-                cache_icons(&state, &app_id, &mut achievements).await;
-                let list = serde_json::to_string(&achievements)
-                    .map_err(|error| CommandError::new(ErrorCode::Internal, error.to_string()))?;
-                let fetched_at = now_seconds();
-                sqlx::query!(
-                    "INSERT INTO achievement_lists (game_id, source, external_id, fetched_at, list)
-                     VALUES (?, 'steam', ?, ?, ?)
-                     ON CONFLICT (game_id, source) DO UPDATE
-                     SET external_id = excluded.external_id, fetched_at = excluded.fetched_at, list = excluded.list",
-                    game_id,
-                    app_id,
-                    fetched_at,
-                    list
-                )
-                .execute(&state.pool)
-                .await?;
-            }
+            Ok(_) => {}
             Err(error) => fetch_error = Some(error),
         }
     }
+    let list = cached(state, game_id, RETRO_SOURCE)
+        .await?
+        .map(|cache| read_list(cache, RETRO_SOURCE, true));
+    Ok(AchievementsOverview {
+        milestones,
+        needs_key: (credentials.is_none() && list.is_none()).then(|| RETRO_SOURCE.to_owned()),
+        list,
+        fetch_error,
+    })
+}
 
+async fn steam_overview(
+    state: &AppState,
+    game_id: &str,
+    is_refresh: bool,
+    milestones: Vec<Milestone>,
+) -> CommandResult<AchievementsOverview> {
+    let key = tokio::task::spawn_blocking(|| secrets::get(Secret::SteamWebApiKey)).await??;
+    let cache = cached(state, game_id, STEAM_SOURCE).await?;
+    let mut fetch_error = None;
+    if let Some(key) = &key
+        && (is_refresh || !is_fresh(cache.as_ref()))
+    {
+        match steam_app(state, game_id).await {
+            Ok(Some((app_id, is_owned))) => {
+                match fetch_steam(state, key, &app_id, is_owned).await {
+                    Ok(achievements) if achievements.is_empty() => {}
+                    Ok(mut achievements) => {
+                        cache_icons(state, STEAM_SOURCE, &app_id, &mut achievements).await;
+                        save_list(state, game_id, STEAM_SOURCE, &app_id, &achievements).await?;
+                    }
+                    Err(error) => fetch_error = Some(error),
+                }
+            }
+            Ok(None) => {}
+            Err(error) => fetch_error = Some(error),
+        }
+    }
     let is_tracked = sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM game_sources WHERE game_id = ? AND store = 'steam') AS "owned!: bool""#,
         game_id
     )
     .fetch_one(&state.pool)
     .await?;
-    let list = match cached(&state, game_id).await? {
+    let list = match cached(state, game_id, STEAM_SOURCE).await? {
         Some(cache) => {
-            let achievements: Vec<Achievement> =
-                serde_json::from_str(&cache.list).unwrap_or_default();
-            let achievements = if is_tracked {
-                achievements
-            } else {
-                with_ticks(&state, game_id, achievements).await?
-            };
-            Some(AchievementList {
-                source: STEAM_SOURCE.to_owned(),
-                external_id: cache.external_id,
-                fetched_at: cache.fetched_at,
-                is_tracked,
-                achievements,
-            })
+            let mut list = read_list(cache, STEAM_SOURCE, is_tracked);
+            if !is_tracked {
+                list.achievements = with_ticks(state, game_id, list.achievements).await?;
+            }
+            Some(list)
         }
         None => None,
     };
+    let is_pc = sqlx::query_scalar!("SELECT platform FROM games WHERE id = ?", game_id)
+        .fetch_optional(&state.pool)
+        .await?
+        .is_some_and(|platform| platform == patina_core::platform::Platform::Pc.info().folder);
     Ok(AchievementsOverview {
         milestones,
-        needs_steam_key: key.is_none() && list.is_none(),
+        needs_key: (is_pc && key.is_none() && list.is_none()).then(|| STEAM_SOURCE.to_owned()),
         list,
         fetch_error,
     })
@@ -495,7 +698,7 @@ pub async fn set_self_reported(
             "Steam tracks this copy's achievements",
         ));
     }
-    let list = cached(&state, game_id)
+    let list = cached(&state, game_id, STEAM_SOURCE)
         .await?
         .ok_or_else(|| CommandError::not_found("achievement list"))?;
     let achievements: Vec<Achievement> = serde_json::from_str(&list.list).unwrap_or_default();

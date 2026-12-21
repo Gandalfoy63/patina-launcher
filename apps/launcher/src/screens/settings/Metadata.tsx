@@ -13,6 +13,7 @@ import { keys, useUpdateSettings } from "../../lib/queries";
 
 const STEAMGRIDDB_KEY_PAGE = "https://www.steamgriddb.com/profile/preferences/api";
 const STEAM_KEY_PAGE = "https://steamcommunity.com/dev/apikey";
+const RETROACHIEVEMENTS_SETTINGS_PAGE = "https://retroachievements.org/settings";
 const IGDB_ACCOUNT_PAGE = "https://api-docs.igdb.com/#account-creation";
 
 /** Outside sources for details and artwork. Keys live in the system keyring. */
@@ -59,6 +60,16 @@ export function Metadata({ settings }: { settings: Settings }) {
             link={STEAM_KEY_PAGE}
             isSaved={status.data.has_steam_web_api}
             fields={[{ secret: "steam_web_api_key", label: t("metadata-api-key") }]}
+          />
+          <KeyCard
+            title="RetroAchievements"
+            description={t("metadata-retroachievements-help")}
+            link={RETROACHIEVEMENTS_SETTINGS_PAGE}
+            isSaved={status.data.has_retroachievements}
+            fields={[
+              { secret: "retro_achievements_user", label: t("metadata-username") },
+              { secret: "retro_achievements_key", label: t("metadata-api-key") },
+            ]}
           />
           <KeyCard
             title="IGDB"

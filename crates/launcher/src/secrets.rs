@@ -20,6 +20,9 @@ pub enum Secret {
     IgdbClientSecret,
     /// The user's own Steam Web API key, for achievement lists.
     SteamWebApiKey,
+    /// RetroAchievements username and Web API key, for achievement progress.
+    RetroAchievementsUser,
+    RetroAchievementsKey,
 }
 
 impl Secret {
@@ -29,6 +32,8 @@ impl Secret {
             Self::IgdbClientId => "igdb-client-id",
             Self::IgdbClientSecret => "igdb-client-secret",
             Self::SteamWebApiKey => "steam-web-api-key",
+            Self::RetroAchievementsUser => "retroachievements-user",
+            Self::RetroAchievementsKey => "retroachievements-key",
         }
     }
 }
@@ -39,6 +44,7 @@ pub struct SecretStatus {
     pub has_steamgriddb: bool,
     pub has_igdb: bool,
     pub has_steam_web_api: bool,
+    pub has_retroachievements: bool,
     /// False when the keyring cannot be reached; keys cannot be saved then.
     pub is_keyring_available: bool,
 }
@@ -93,8 +99,18 @@ pub fn status() -> SecretStatus {
         has(Secret::IgdbClientId),
         has(Secret::IgdbClientSecret),
         has(Secret::SteamWebApiKey),
+        has(Secret::RetroAchievementsUser),
+        has(Secret::RetroAchievementsKey),
     ) {
-        (Ok(steamgriddb), Ok(client_id), Ok(client_secret), Ok(steam)) => SecretStatus {
+        (
+            Ok(steamgriddb),
+            Ok(client_id),
+            Ok(client_secret),
+            Ok(steam),
+            Ok(retro_user),
+            Ok(retro_key),
+        ) => SecretStatus {
+            has_retroachievements: retro_user && retro_key,
             has_steamgriddb: steamgriddb,
             has_igdb: client_id && client_secret,
             has_steam_web_api: steam,

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT external_id, fetched_at, list FROM achievement_lists WHERE game_id = ? AND source = 'steam'",
+  "query": "SELECT external_id, fetched_at, list FROM achievement_lists WHERE game_id = ? AND source = ?",
   "describe": {
     "columns": [
       {
@@ -38,7 +38,7 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 2
     },
     "nullable": [
       false,
@@ -46,5 +46,5 @@
       false
     ]
   },
-  "hash": "d30cd922c3e74e56c6adf43edad83f23e6792bd0b38603bc9628ec5b3a90591c"
+  "hash": "a438257ab271762bb6ddf411bcc28f05b074b8d81cb6a4015f299e5d040356d2"
 }

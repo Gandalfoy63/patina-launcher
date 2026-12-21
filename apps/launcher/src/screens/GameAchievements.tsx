@@ -34,7 +34,7 @@ const MILESTONE_ICONS: Record<MilestoneKind, LucideIcon> = {
   beaten: Flag,
 };
 
-/** Patina milestones, then the Steam list when there is one. */
+/** Patina milestones, then the Steam or RetroAchievements list when there is one. */
 export function GameAchievements({ gameId }: { gameId: string }) {
   const { t } = useI18n();
   const client = useQueryClient();
@@ -52,7 +52,7 @@ export function GameAchievements({ gameId }: { gameId: string }) {
   if (overview.isError) {
     return <QueryError error={overview.error} onRetry={() => void overview.refetch()} />;
   }
-  const { milestones, list, needs_steam_key, fetch_error } = overview.data;
+  const { milestones, list, needs_key, fetch_error } = overview.data;
 
   return (
     <div className="flex flex-col gap-6">
@@ -64,10 +64,14 @@ export function GameAchievements({ gameId }: { gameId: string }) {
           <MilestoneTile key={milestone.kind} milestone={milestone} />
         ))}
       </ul>
-      {needs_steam_key && (
+      {needs_key && (
         <p className="flex flex-wrap items-center gap-2 text-fg-muted">
           <KeyRound size={16} aria-hidden />
-          {t("achievements-need-steam-key")}
+          {t(
+            needs_key === "retroachievements"
+              ? "achievements-need-retro-key"
+              : "achievements-need-steam-key",
+          )}
           <Link
             to={METADATA_SETTINGS_PATH}
             className="text-accent underline-offset-2 hover:underline"
@@ -83,7 +87,7 @@ export function GameAchievements({ gameId }: { gameId: string }) {
         </p>
       )}
       {list && (
-        <SteamList
+        <StoreList
           gameId={gameId}
           list={list}
           isRefreshing={refresh.isPending}
@@ -126,7 +130,7 @@ function MilestoneTile({ milestone }: { milestone: Milestone }) {
   );
 }
 
-function SteamList({
+function StoreList({
   gameId,
   list,
   isRefreshing,
@@ -140,15 +144,19 @@ function SteamList({
   const { t } = useI18n();
   const unlocked = list.achievements.filter((achievement) => achievement.unlocked_at !== null);
   const total = list.achievements.length;
+  const isRetro = list.source === "retroachievements";
+  const points = unlocked.reduce((sum, achievement) => sum + Number(achievement.points ?? 0), 0);
   return (
-    <section aria-labelledby="steam-achievements-heading" className="flex flex-col gap-3">
+    <section aria-labelledby="store-achievements-heading" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3
-          id="steam-achievements-heading"
+          id="store-achievements-heading"
           className="flex items-center gap-2 font-semibold text-fg"
         >
           <Trophy size={16} aria-hidden />
-          {t("achievements-steam-count", { unlocked: unlocked.length, total })}
+          {isRetro
+            ? t("achievements-retro-count", { unlocked: unlocked.length, total, points })
+            : t("achievements-steam-count", { unlocked: unlocked.length, total })}
         </h3>
         <Button
           variant="ghost"
@@ -228,6 +236,10 @@ function AchievementRow({
           {achievement.percent !== null && (
             <span>{t("achievements-percent", { percent: achievement.percent.toFixed(1) })}</span>
           )}
+          {achievement.points !== null && (
+            <span>{t("achievements-points", { points: Number(achievement.points) })}</span>
+          )}
+          {achievement.is_hardcore && <Badge>{t("achievements-hardcore")}</Badge>}
           {achievement.is_self_reported && <Badge>{t("achievements-self-reported")}</Badge>}
         </span>
         {tick.isError && (

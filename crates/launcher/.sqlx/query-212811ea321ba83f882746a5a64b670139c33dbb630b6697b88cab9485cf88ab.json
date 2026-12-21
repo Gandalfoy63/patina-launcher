@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT g.platform, s.launch_target FROM games g JOIN game_sources s ON s.game_id = g.id\n         WHERE g.id = ? AND s.launch_kind = 'rom' AND s.is_installed = 1 LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "platform",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "platform"
+          }
+        }
+      },
+      {
+        "name": "launch_target",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "launch_target"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "212811ea321ba83f882746a5a64b670139c33dbb630b6697b88cab9485cf88ab"
+}
