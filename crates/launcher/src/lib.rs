@@ -171,7 +171,10 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
     {
         let _ = window.hide();
     }
-    commands::apply_autostart(app, settings.start_with_os);
+    // A first launch left before setup finishes must not install itself at login.
+    if settings.is_onboarded {
+        commands::apply_autostart(app, settings.start_with_os);
+    }
     register_deep_links(app);
     controller::start_quit_combo_watcher(app.clone());
 

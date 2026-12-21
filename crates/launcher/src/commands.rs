@@ -317,6 +317,7 @@ pub async fn complete_onboarding(
     let mut settings = db::load_settings(&state.pool).await?;
     settings.is_onboarded = true;
     db::save_settings(&state.pool, &settings).await?;
+    apply_autostart(&app, settings.start_with_os);
     import_library(app).await
 }
 
