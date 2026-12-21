@@ -14,6 +14,7 @@ import { PowerMenu } from "./PowerMenu";
 import { ProfileMenu } from "./ProfileMenu";
 import { SearchBox } from "./SearchBox";
 import type { NavItem } from "./Shell";
+import { TrackingPaused } from "./TrackingPaused";
 
 const CLOCK_TICK_MS = 15_000;
 
@@ -114,6 +115,7 @@ export function BigPictureShell({ items }: { items: NavItem[] }) {
           <ButtonGlyph button="rb" />
         </nav>
         <div className="ml-auto flex items-center gap-4">
+          <TrackingPaused />
           <SearchBox />
           <NotificationCenter />
           <div className="w-56">

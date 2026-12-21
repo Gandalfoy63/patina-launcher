@@ -40,6 +40,10 @@ export const keys = {
   downloads: ["downloads"] as const,
   notifications: ["notifications"] as const,
   setupPlan: (gameId: string) => ["setup-plan", gameId] as const,
+  // Under "social", so one event refreshes them all.
+  people: ["social", "people"] as const,
+  person: (userId: number) => ["social", "person", userId] as const,
+  mySocial: ["social", "me"] as const,
 };
 
 /** Everything that depends on the catalog, taste or wishlist. */
@@ -64,6 +68,7 @@ const CATALOG_CHANGED_EVENT = "catalog-changed";
 const DOWNLOADS_CHANGED_EVENT = "downloads-changed";
 const NOTIFICATION_EVENT = "notification-added";
 const REQUESTS_CHANGED_EVENT = "depot-requests-changed";
+const SOCIAL_CHANGED_EVENT = "social-changed";
 export const DOWNLOAD_PROGRESS_EVENT = "download-progress";
 export const DEPOT_LINK_EVENT = "depot-link";
 
@@ -128,6 +133,9 @@ export function useBackendEvents() {
     const downloadsChanged = listen(DOWNLOADS_CHANGED_EVENT, () => {
       void client.invalidateQueries({ queryKey: keys.downloads });
     });
+    const socialChanged = listen(SOCIAL_CHANGED_EVENT, () => {
+      void client.invalidateQueries({ queryKey: ["social"] });
+    });
     const notificationAdded = listen(NOTIFICATION_EVENT, () => {
       void client.invalidateQueries({ queryKey: keys.notifications });
     });
@@ -137,6 +145,7 @@ export function useBackendEvents() {
     });
     return () => {
       void notificationAdded.then((unlisten) => unlisten());
+      void socialChanged.then((unlisten) => unlisten());
       void requestsChanged.then((unlisten) => unlisten());
       void downloadsChanged.then((unlisten) => unlisten());
       void catalogChanged.then((unlisten) => unlisten());

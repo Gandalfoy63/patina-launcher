@@ -13,6 +13,10 @@ use patina_core::lan::{LanPeer, LanRegistration, LanTicketCheck, LanTicketGrant}
 use patina_core::manifest::SetupManifest;
 use patina_core::requests::{CreateRequest, DepotRequest, OpenRequest};
 use patina_core::saves::{SAVE_CHECKSUM_HEADER, SaveSnapshot, UploadSaveQuery};
+use patina_core::social::{
+    Friendship, HiddenGameUpdate, MyProfile, People, PersonProfile, PresenceReport,
+    PrivacySettings, ProfileUpdate,
+};
 use rustls::DigitallySignedStruct;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::{CryptoProvider, verify_tls12_signature, verify_tls13_signature};
@@ -318,6 +322,80 @@ impl DepotClient {
             .send()
             .await?;
         Ok(Self::check(response).await?.json().await?)
+    }
+
+    /// Sends a request with an optional JSON body and checks the answer.
+    async fn send<T: serde::Serialize + ?Sized>(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        body: Option<&T>,
+    ) -> CommandResult<reqwest::Response> {
+        let mut request = self
+            .api
+            .request(method, format!("{}{path}", self.base))
+            .bearer_auth(&self.key);
+        if let Some(body) = body {
+            request = request.json(body);
+        }
+        Self::check(request.send().await?).await
+    }
+
+    pub async fn my_profile(&self) -> CommandResult<MyProfile> {
+        self.get_json("/social/me").await
+    }
+
+    pub async fn update_profile(&self, update: &ProfileUpdate) -> CommandResult<()> {
+        self.send(reqwest::Method::PUT, "/social/me", Some(update))
+            .await
+            .map(|_| ())
+    }
+
+    pub async fn update_privacy(&self, privacy: &PrivacySettings) -> CommandResult<()> {
+        self.send(reqwest::Method::PUT, "/social/privacy", Some(privacy))
+            .await
+            .map(|_| ())
+    }
+
+    pub async fn set_hidden_game(&self, update: &HiddenGameUpdate) -> CommandResult<()> {
+        self.send(reqwest::Method::PUT, "/social/hidden-games", Some(update))
+            .await
+            .map(|_| ())
+    }
+
+    pub async fn report_presence(&self, report: &PresenceReport) -> CommandResult<()> {
+        self.send(reqwest::Method::PUT, "/social/presence", Some(report))
+            .await
+            .map(|_| ())
+    }
+
+    pub async fn people(&self) -> CommandResult<People> {
+        self.get_json("/social/people").await
+    }
+
+    pub async fn profile(&self, user_id: i64) -> CommandResult<PersonProfile> {
+        self.get_json(&format!("/social/people/{user_id}")).await
+    }
+
+    pub async fn add_friend(&self, user_id: i64) -> CommandResult<Friendship> {
+        let response = self
+            .send::<()>(
+                reqwest::Method::POST,
+                &format!("/social/friends/{user_id}"),
+                None,
+            )
+            .await?;
+        Ok(response.json().await?)
+    }
+
+    pub async fn remove_friend(&self, user_id: i64) -> CommandResult<()> {
+        self.send::<()>(
+            reqwest::Method::DELETE,
+            &format!("/social/friends/{user_id}"),
+            None,
+        )
+        .await
+        .map(|_| ())
     }
 
     pub async fn me(&self) -> CommandResult<MeResponse> {

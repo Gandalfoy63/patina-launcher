@@ -8,6 +8,7 @@ import {
   type LucideIcon,
   Settings,
   Tv,
+  Users,
 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
@@ -16,6 +17,7 @@ import { useBigPicture, useBigPictureEvents, useSetBigPicture } from "../lib/big
 import { installGamepadNavigation } from "../lib/gamepad";
 import { useBackendEvents, useBootstrap, useDepotStatus } from "../lib/queries";
 import { installKeyboardNavigation } from "../lib/spatialNavigation";
+import { useActivityReport } from "../lib/useActivityReport";
 import { useTenFoot } from "../lib/useTenFoot";
 import { Backdrop } from "./Backdrop";
 import { BigPictureShell } from "./BigPictureShell";
@@ -24,6 +26,7 @@ import { NotificationCenter } from "./NotificationCenter";
 import { ProfileMenu } from "./ProfileMenu";
 import { ScanButton } from "./ScanButton";
 import { SearchBox } from "./SearchBox";
+import { TrackingPaused } from "./TrackingPaused";
 
 export type NavItem = { to: string; label: string; icon: LucideIcon };
 
@@ -42,6 +45,7 @@ export function Shell() {
   const navigate = useNavigate();
   useBackendEvents();
   useBigPictureEvents();
+  useActivityReport();
   const depot = useDepotStatus();
   const location = useLocation();
   const settings = useBootstrap().data?.settings;
@@ -56,7 +60,12 @@ export function Shell() {
     { to: "/library", label: t("nav-library"), icon: Library },
     { to: "/downloads", label: t("nav-downloads"), icon: Download },
     // Requests go to the Depot owner, so they need a linked Depot.
-    ...(depot.data?.is_linked ? [{ to: "/requests", label: t("nav-requests"), icon: Inbox }] : []),
+    ...(depot.data?.is_linked
+      ? [
+          { to: "/requests", label: t("nav-requests"), icon: Inbox },
+          { to: "/friends", label: t("nav-friends"), icon: Users },
+        ]
+      : []),
     { to: "/settings", label: t("nav-settings"), icon: Settings },
   ];
 
@@ -123,6 +132,7 @@ export function Shell() {
         <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-border border-b bg-surface/60 px-6">
           <SearchBox />
           <div className="flex items-center gap-2">
+            <TrackingPaused />
             <IconButton
               icon={Tv}
               label={t("big-picture-open")}

@@ -8,7 +8,7 @@ use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System, Update
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::db::now_seconds;
+use crate::db::{self, now_seconds};
 use crate::emulators;
 use crate::error::{CommandError, CommandResult, ErrorCode};
 use crate::library;
@@ -154,6 +154,7 @@ pub async fn launch_game(app: &AppHandle, game_id: &str) -> CommandResult<()> {
     };
 
     let started_at = now_seconds();
+    let is_tracked = !db::load_settings(&state.pool).await?.pause_tracking;
     let process_id = match &tracking {
         Tracking::Child(child) => child.id(),
         Tracking::Folder(_) => None,
@@ -168,8 +169,10 @@ pub async fn launch_game(app: &AppHandle, game_id: &str) -> CommandResult<()> {
                 started_at,
                 process_id,
                 is_emulated: kind == "rom",
+                is_tracked,
             },
         );
+    state.social.wake.notify_one();
     let _ = app.emit(
         SESSION_EVENT,
         SessionEvent::Started {
@@ -380,15 +383,18 @@ async fn watch_folder_processes(folder: PathBuf) -> Option<i64> {
 
 async fn finish_session(app: &AppHandle, game_id: &str, played_from: Option<i64>) {
     let state = app.state::<AppState>();
-    state
+    let is_tracked = state
         .running
         .lock()
         .expect("running lock is never poisoned")
-        .remove(game_id);
+        .remove(game_id)
+        .is_none_or(|running| running.is_tracked);
+    state.social.wake.notify_one();
     let ended_at = now_seconds();
     let duration = played_from.map(|started| ended_at - started).unwrap_or(0);
 
     if let Some(started) = played_from
+        && is_tracked
         && duration >= MIN_SESSION_SECONDS
         && let Err(error) =
             library::record_session(&state.pool, game_id, &state.profile_id(), started, ended_at)

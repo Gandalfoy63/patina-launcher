@@ -9,10 +9,12 @@ import { useBootstrap } from "./lib/queries";
 import { BigPictureHome } from "./screens/BigPictureHome";
 import { Discover } from "./screens/Discover";
 import { Downloads } from "./screens/Downloads";
+import { Friends } from "./screens/Friends";
 import { GamePage } from "./screens/GamePage";
 import { Home } from "./screens/Home";
 import { Library } from "./screens/Library";
 import { Onboarding } from "./screens/Onboarding";
+import { PersonPage } from "./screens/PersonPage";
 import { Requests } from "./screens/Requests";
 import { Settings } from "./screens/Settings";
 import { Stats } from "./screens/Stats";
@@ -51,6 +53,8 @@ const router = createHashRouter([
       },
       { path: "downloads", element: <Downloads /> },
       { path: "requests", element: <Requests /> },
+      { path: "friends", element: <Friends /> },
+      { path: "people/:userId", element: <PersonPage /> },
       { path: "settings", element: <Settings /> },
     ],
   },

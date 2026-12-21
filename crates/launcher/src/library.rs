@@ -461,7 +461,7 @@ pub async fn get_detail(
         .ok_or_else(|| CommandError::not_found("game"))?;
 
     let game = sqlx::query!(
-        "SELECT description, developer, publisher, tags, logo_path FROM games WHERE id = ?",
+        "SELECT merge_key, description, developer, publisher, tags, logo_path FROM games WHERE id = ?",
         game_id
     )
     .fetch_one(pool)
@@ -515,6 +515,7 @@ pub async fn get_detail(
             first_played: stats.first,
         },
         summary,
+        game_key: game.merge_key,
         description: game.description,
         developer: game.developer,
         publisher: game.publisher,

@@ -31,10 +31,18 @@ import { platformFamily, setFeedbackFamily } from "../lib/feedback";
 import { formatBytes, formatDate, formatPlaytime, formatRelativeTime } from "../lib/format";
 import { api, fileUrl, PatinaError } from "../lib/ipc";
 import { platformLabel, storeLabel } from "../lib/labels";
-import { keys, useBootstrap, useDownloads, useGame, useLaunchGame } from "../lib/queries";
+import {
+  keys,
+  useBootstrap,
+  useDepotStatus,
+  useDownloads,
+  useGame,
+  useLaunchGame,
+} from "../lib/queries";
 import { useLandingFocus } from "../lib/useLandingFocus";
 import { GameAchievements } from "./GameAchievements";
 import { EMULATOR_SETTINGS_PATH, GameDependencies } from "./GameDependencies";
+import { GamePrivacy } from "./GamePrivacy";
 import { GameSaves } from "./GameSaves";
 import { GameSetup } from "./GameSetup";
 import { LaunchOptionsForm } from "./LaunchOptionsForm";
@@ -87,6 +95,7 @@ function GameView({ game }: { game: GameDetail }) {
   const isLaunchedByPatina =
     isEmulated || game.sources.some((source) => source.launch_kind === "executable");
   const verifiedName = game.sources.find((source) => source.verified_name)?.verified_name;
+  const isDepotLinked = useDepotStatus().data?.is_linked ?? false;
   // In Big Picture the accent follows the console.
   const isBigPicture = useBigPicture().data?.is_on ?? false;
   const family = isBigPicture ? platformFamily(summary.platform) : undefined;
@@ -231,6 +240,15 @@ function GameView({ game }: { game: GameDetail }) {
                 {t("section-saves")}
               </h2>
               <GameSaves gameId={summary.id} />
+            </section>
+          )}
+
+          {isDepotLinked && (
+            <section aria-labelledby="game-privacy-heading">
+              <h2 id="game-privacy-heading" className="mb-4 font-semibold text-fg text-lg">
+                {t("section-privacy")}
+              </h2>
+              <GamePrivacy gameId={summary.id} gameKey={game.game_key} />
             </section>
           )}
 

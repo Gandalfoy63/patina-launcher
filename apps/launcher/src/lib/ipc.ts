@@ -19,6 +19,7 @@ import type { EmulatorStatus } from "@patina/bindings/EmulatorStatus";
 import type { FavouriteChange } from "@patina/bindings/FavouriteChange";
 import type { Feature } from "@patina/bindings/Feature";
 import type { Feedback } from "@patina/bindings/Feedback";
+import type { Friendship } from "@patina/bindings/Friendship";
 import type { GameDetail } from "@patina/bindings/GameDetail";
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import type { ImportReport } from "@patina/bindings/ImportReport";
@@ -26,15 +27,20 @@ import type { LaunchOptions } from "@patina/bindings/LaunchOptions";
 import type { LibraryFolder } from "@patina/bindings/LibraryFolder";
 import type { LibraryStats } from "@patina/bindings/LibraryStats";
 import type { MonthTime } from "@patina/bindings/MonthTime";
+import type { MyProfile } from "@patina/bindings/MyProfile";
 import type { Notification } from "@patina/bindings/Notification";
 import type { OpenRequest } from "@patina/bindings/OpenRequest";
+import type { People } from "@patina/bindings/People";
+import type { PersonProfile } from "@patina/bindings/PersonProfile";
 import type { Platform } from "@patina/bindings/Platform";
 import type { PlatformEmulators } from "@patina/bindings/PlatformEmulators";
 import type { PlatformFolderPreset } from "@patina/bindings/PlatformFolderPreset";
 import type { PlatformFoldersReport } from "@patina/bindings/PlatformFoldersReport";
 import type { PowerAction } from "@patina/bindings/PowerAction";
+import type { PrivacySettings } from "@patina/bindings/PrivacySettings";
 import type { Profile } from "@patina/bindings/Profile";
 import type { ProfileLimits } from "@patina/bindings/ProfileLimits";
+import type { ProfileUpdate } from "@patina/bindings/ProfileUpdate";
 import type { ProtonDbSummary } from "@patina/bindings/ProtonDbSummary";
 import type { ReorganizePlan } from "@patina/bindings/ReorganizePlan";
 import type { ReorganizeReport } from "@patina/bindings/ReorganizeReport";
@@ -86,6 +92,16 @@ export function fileUrl(path: string | null | undefined): string | null {
 export const api = {
   getBootstrap: () => call<Bootstrap>("get_bootstrap"),
   getBigPicture: () => call<BigPictureState>("get_big_picture"),
+  getPeople: () => call<People>("get_people"),
+  getPerson: (userId: number) => call<PersonProfile>("get_person", { userId }),
+  getMySocialProfile: () => call<MyProfile>("get_my_social_profile"),
+  updateSocialProfile: (update: ProfileUpdate) => call<void>("update_social_profile", { update }),
+  updatePrivacy: (privacy: PrivacySettings) => call<void>("update_privacy", { privacy }),
+  setGameHidden: (gameId: string, isHidden: boolean) =>
+    call<void>("set_game_hidden", { gameId, isHidden }),
+  addFriend: (userId: number) => call<Friendship>("add_friend", { userId }),
+  removeFriend: (userId: number) => call<void>("remove_friend", { userId }),
+  reportActivity: () => call<void>("report_activity"),
   setBigPicture: (isOn: boolean) => call<BigPictureState>("set_big_picture", { isOn }),
   getSystemInfo: () => call<SystemInfo>("get_system_info"),
   powerAction: (action: PowerAction) => call<void>("power_action", { action }),

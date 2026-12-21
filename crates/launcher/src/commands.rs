@@ -91,6 +91,7 @@ pub async fn update_settings(
     state.downloads.wake.notify_one();
     if previous.lan_sharing != settings.lan_sharing || previous.lan_scope != settings.lan_scope {
         state.lan.wake.notify_one();
+        state.social.wake.notify_one();
     }
     state
         .close_to_tray
@@ -282,6 +283,7 @@ pub async fn link_depot(
     let status = crate::depot::link(&state, &link).await?;
     state.live_restart.notify_one();
     state.lan.wake.notify_one();
+    state.social.wake.notify_one();
     let _sync = state.depot_sync_lock.lock().await;
     if let Err(error) = crate::depot::sync_catalog(&state).await {
         tracing::warn!(?error, "linked, but the first Depot sync failed");
@@ -297,6 +299,7 @@ pub async fn unlink_depot(app: AppHandle, state: State<'_, AppState>) -> Command
     crate::depot::unlink(&state).await?;
     state.live_restart.notify_one();
     state.lan.wake.notify_one();
+    state.social.wake.notify_one();
     import::reindex(&state).await?;
     let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
     Ok(())
@@ -734,6 +737,7 @@ pub async fn switch_profile(
         .expect("profile lock is never poisoned") = profile_id;
     state.live_restart.notify_one();
     state.lan.wake.notify_one();
+    state.social.wake.notify_one();
     let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
     let _ = crate::tray::refresh(&app).await;
     Ok(())
@@ -1164,4 +1168,93 @@ pub async fn remove_session() -> CommandResult<crate::session::SessionStatus> {
 #[tauri::command]
 pub fn add_to_app_menu(app: AppHandle) -> CommandResult<crate::session::SystemInfo> {
     crate::session::add_to_app_menu(&app)
+}
+
+#[tauri::command]
+pub async fn get_people(state: State<'_, AppState>) -> CommandResult<patina_core::social::People> {
+    crate::depot::client(&state).await?.people().await
+}
+
+#[tauri::command]
+pub async fn get_person(
+    state: State<'_, AppState>,
+    user_id: i64,
+) -> CommandResult<patina_core::social::PersonProfile> {
+    crate::depot::client(&state).await?.profile(user_id).await
+}
+
+#[tauri::command]
+pub async fn get_my_social_profile(
+    state: State<'_, AppState>,
+) -> CommandResult<patina_core::social::MyProfile> {
+    crate::depot::client(&state).await?.my_profile().await
+}
+
+#[tauri::command]
+pub async fn update_social_profile(
+    state: State<'_, AppState>,
+    update: patina_core::social::ProfileUpdate,
+) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .update_profile(&update)
+        .await
+}
+
+#[tauri::command]
+pub async fn update_privacy(
+    state: State<'_, AppState>,
+    privacy: patina_core::social::PrivacySettings,
+) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .update_privacy(&privacy)
+        .await
+}
+
+/// Keeps a library game out of presence, the feed and stats on the Depot.
+#[tauri::command]
+pub async fn set_game_hidden(
+    state: State<'_, AppState>,
+    game_id: String,
+    is_hidden: bool,
+) -> CommandResult<()> {
+    let game_key = sqlx::query_scalar!("SELECT merge_key FROM games WHERE id = ?", game_id)
+        .fetch_optional(&state.pool)
+        .await?
+        .ok_or_else(|| CommandError::not_found("game"))?;
+    crate::depot::client(&state)
+        .await?
+        .set_hidden_game(&patina_core::social::HiddenGameUpdate {
+            game_key,
+            is_hidden,
+        })
+        .await?;
+    state.social.wake.notify_one();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn add_friend(
+    state: State<'_, AppState>,
+    user_id: i64,
+) -> CommandResult<patina_core::social::Friendship> {
+    crate::depot::client(&state)
+        .await?
+        .add_friend(user_id)
+        .await
+}
+
+#[tauri::command]
+pub async fn remove_friend(state: State<'_, AppState>, user_id: i64) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .remove_friend(user_id)
+        .await
+}
+
+/// The UI saw input; presence stays online rather than away.
+#[tauri::command]
+pub fn report_activity(state: State<'_, AppState>) {
+    state.social.record_activity();
 }

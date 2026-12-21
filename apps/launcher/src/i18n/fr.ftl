@@ -883,3 +883,71 @@ big-picture-menu-hint = Une AppImage n'ajoute rien au menu des applications. Ajo
 big-picture-menu-hint-deck = Ajoutez Patina et Patina Big Picture au menu des applications, puis dans Steam choisissez Ajouter un jeu non-Steam et prenez Patina Big Picture pour jouer depuis le mode Jeu.
 big-picture-menu-add = Ajouter au menu des applications
 big-picture-menu-update = Mettre à jour le menu des applications
+
+# Amis et confidentialité
+nav-friends = Amis
+friends-title = Amis
+friends-tab-friends = Amis
+friends-tab-requests = Demandes
+friends-tab-community = Communauté
+friends-waiting = { $count ->
+    [one] 1 en attente
+   *[other] { $count } en attente
+}
+friends-empty-title = Pas encore d'amis
+friends-empty-description = Ajoutez des personnes depuis l'onglet Communauté. Elles voient vos demandes dans leur launcher.
+friends-incoming = Vous ont demandé
+friends-outgoing = Vous avez demandé
+friends-no-requests = Aucune demande d'ami
+friends-community-empty = Personne d'autre n'est encore sur ce Depot
+friends-community-empty-description = Le propriétaire du Depot ajoute des personnes et leur envoie une clé.
+friends-you = Votre statut
+friends-status = Message de statut
+friends-status-placeholder = Que faites-vous ?
+friends-add = Ajouter en ami
+friends-cancel = Annuler la demande
+friends-accept = Accepter
+friends-decline = Refuser
+friends-remove = Retirer des amis
+presence-offline = Hors ligne
+presence-online = En ligne
+presence-away = Absent
+presence-playing = Joue à { $title }
+person-missing = Cette personne n'est pas sur le Depot
+person-member-since = Sur le Depot depuis le { $date }
+person-stats = Statistiques
+person-total-playtime = Temps de jeu
+person-games-played = Jeux joués
+person-no-recent = Aucun jeu joué pour l'instant.
+person-stats-hidden = Non partagé avec vous.
+notification-friend-request = { $name } vous a envoyé une demande d'ami.
+settings-notify-friends = Demandes d'ami
+settings-notify-friends-hint = Quand quelqu'un sur le Depot demande à être votre ami.
+settings-privacy = Confidentialité
+privacy-pause-tracking = Suspendre le suivi
+privacy-pause-tracking-hint = Jouer sans enregistrer le temps de jeu ni dire au Depot à quoi vous jouez. Un badge dans la barre du haut le rappelle tant que c'est actif.
+privacy-tracking-paused = Suivi suspendu
+privacy-needs-depot = Liez un Depot pour choisir qui voit votre profil, vos statistiques et votre activité.
+privacy-depot = Sur le Depot
+privacy-depot-hint = Le Depot les applique à tout ce qu'il envoie : les sections masquées n'arrivent jamais aux autres launchers.
+privacy-visibility-community = Tout le Depot
+privacy-visibility-friends = Amis
+privacy-visibility-me = Moi seulement
+privacy-section-profile = Profil
+privacy-section-profile-hint = Votre message de statut et votre bio.
+privacy-section-stats = Statistiques
+privacy-section-stats-hint = Temps de jeu et jeux récents.
+privacy-section-activity = Activité
+privacy-section-activity-hint = Si vous êtes en ligne et à quoi vous jouez.
+privacy-section-played_together = Joué ensemble
+privacy-section-played_together-hint = Les amis avec qui vous jouez et vos jeux en commun.
+privacy-invisible = Apparaître hors ligne
+privacy-invisible-hint = Personne ne vous voit en ligne ni en jeu.
+privacy-hidden-games = { $count ->
+    [0] Aucun jeu masqué. Masquez un jeu depuis sa page.
+    [one] 1 jeu masqué. Les jeux masqués n'apparaissent jamais dans votre présence, votre activité ni vos statistiques.
+   *[other] { $count } jeux masqués. Les jeux masqués n'apparaissent jamais dans votre présence, votre activité ni vos statistiques.
+}
+section-privacy = Confidentialité
+game-hide-from-friends = Masquer à mes amis
+game-hide-from-friends-hint = Ne jamais montrer ce jeu dans votre présence, votre activité ni vos statistiques sur le Depot.

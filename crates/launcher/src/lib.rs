@@ -36,6 +36,7 @@ pub mod session;
 pub mod settings;
 pub mod setup;
 pub mod shortcuts;
+pub mod social;
 pub mod state;
 pub mod stats;
 pub mod system;
@@ -199,6 +200,15 @@ pub fn run() -> anyhow::Result<()> {
             commands::install_session,
             commands::remove_session,
             commands::add_to_app_menu,
+            commands::get_people,
+            commands::get_person,
+            commands::get_my_social_profile,
+            commands::update_social_profile,
+            commands::update_privacy,
+            commands::set_game_hidden,
+            commands::add_friend,
+            commands::remove_friend,
+            commands::report_activity,
         ])
         .build(tauri::generate_context!())?;
 
@@ -239,6 +249,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
         saves: saves::SaveControl::default(),
         lan: lan_share::LanControl::default(),
         big_picture: big_picture::BigPictureControl::default(),
+        social: social::SocialControl::default(),
     });
     app.state::<AppState>().big_picture.set_triggers(&settings);
     let is_autostart = std::env::args().any(|argument| argument == MINIMIZED_FLAG);
@@ -263,6 +274,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
     tauri::async_runtime::spawn(depot_sync_loop(app.clone()));
     tauri::async_runtime::spawn(live::run(app.clone()));
     tauri::async_runtime::spawn(lan_share::run(app.clone()));
+    tauri::async_runtime::spawn(social::run(app.clone()));
     tauri::async_runtime::spawn(forward_notifications(app.clone()));
 
     let handle = app.clone();

@@ -38,6 +38,11 @@ pub enum NotificationBody {
     DepotAlert {
         alert: AlertKind,
     },
+    FriendRequest {
+        #[ts(type = "number")]
+        user_id: i64,
+        display_name: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -114,6 +119,14 @@ pub fn desktop_text(settings: &Settings, body: &NotificationBody) -> Option<(Str
             settings
                 .notify_alerts
                 .then(|| (text("notify-alert-title", &[]), text(id, &[])))
+        }
+        NotificationBody::FriendRequest { display_name, .. } => {
+            settings.notify_friends.then(|| {
+                (
+                    text("notify-friend-title", &[]),
+                    text("notify-friend-request", &[("name", display_name)]),
+                )
+            })
         }
     }
 }

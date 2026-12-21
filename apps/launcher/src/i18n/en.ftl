@@ -886,3 +886,71 @@ big-picture-menu-hint = An AppImage adds nothing to the app menu by itself. Add 
 big-picture-menu-hint-deck = Add Patina and Patina Big Picture to the app menu, then in Steam choose Add a non-Steam game and pick Patina Big Picture to play from Game Mode.
 big-picture-menu-add = Add to the app menu
 big-picture-menu-update = Update the app menu
+
+# Friends and privacy
+nav-friends = Friends
+friends-title = Friends
+friends-tab-friends = Friends
+friends-tab-requests = Requests
+friends-tab-community = Community
+friends-waiting = { $count ->
+    [one] 1 waiting
+   *[other] { $count } waiting
+}
+friends-empty-title = No friends yet
+friends-empty-description = Add people from the Community tab. They see your requests in their launcher.
+friends-incoming = Asked you
+friends-outgoing = You asked
+friends-no-requests = No friend requests
+friends-community-empty = Nobody else is on this Depot yet
+friends-community-empty-description = The Depot owner adds people and sends them a key.
+friends-you = Your status
+friends-status = Status message
+friends-status-placeholder = What are you up to?
+friends-add = Add friend
+friends-cancel = Cancel request
+friends-accept = Accept
+friends-decline = Decline
+friends-remove = Remove friend
+presence-offline = Offline
+presence-online = Online
+presence-away = Away
+presence-playing = Playing { $title }
+person-missing = This person is not on the Depot
+person-member-since = On the Depot since { $date }
+person-stats = Stats
+person-total-playtime = Playtime
+person-games-played = Games played
+person-no-recent = No games played yet.
+person-stats-hidden = Not shared with you.
+notification-friend-request = { $name } sent you a friend request.
+settings-notify-friends = Friend requests
+settings-notify-friends-hint = When someone on the Depot asks to be your friend.
+settings-privacy = Privacy
+privacy-pause-tracking = Pause tracking
+privacy-pause-tracking-hint = Play without recording playtime or telling the Depot what you play. A badge in the top bar shows while it is on.
+privacy-tracking-paused = Tracking paused
+privacy-needs-depot = Link a Depot to choose who sees your profile, stats and activity.
+privacy-depot = On the Depot
+privacy-depot-hint = The Depot applies these to everything it sends, so hidden sections never reach other launchers.
+privacy-visibility-community = Everyone on the Depot
+privacy-visibility-friends = Friends
+privacy-visibility-me = Only me
+privacy-section-profile = Profile
+privacy-section-profile-hint = Your status message and bio.
+privacy-section-stats = Stats
+privacy-section-stats-hint = Playtime and recent games.
+privacy-section-activity = Activity
+privacy-section-activity-hint = Whether you are online and what you are playing.
+privacy-section-played_together = Played together
+privacy-section-played_together-hint = The friends you play with and your shared games.
+privacy-invisible = Appear offline
+privacy-invisible-hint = Nobody sees you online or in game.
+privacy-hidden-games = { $count ->
+    [0] No hidden games. Hide a game from its page.
+    [one] 1 hidden game. Hidden games never show in your presence, activity or stats.
+   *[other] { $count } hidden games. Hidden games never show in your presence, activity or stats.
+}
+section-privacy = Privacy
+game-hide-from-friends = Hide from friends
+game-hide-from-friends-hint = Never show this game in your presence, activity or stats on the Depot.

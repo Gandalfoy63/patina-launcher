@@ -1,0 +1,134 @@
+import type { Friendship } from "@patina/bindings/Friendship";
+import type { Person } from "@patina/bindings/Person";
+import type { Presence } from "@patina/bindings/Presence";
+import { Button, cx } from "@patina/ui";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Check, UserMinus, UserPlus, X } from "lucide-react";
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+import { type Translate, useI18n } from "../i18n/I18nProvider";
+import { api } from "../lib/ipc";
+import { describeError } from "./ErrorMessage";
+
+export function presenceText(t: Translate, presence: Presence | null): string {
+  if (!presence) return t("presence-offline");
+  if (presence.state === "playing") {
+    return presence.game
+      ? t("presence-playing", { title: presence.game.title })
+      : t("presence-online");
+  }
+  return t(`presence-${presence.state}`);
+}
+
+/** A dot beside the name: the state also shows as text, never colour alone. */
+export function PresenceDot({ presence }: { presence: Presence | null }) {
+  return (
+    <span
+      aria-hidden
+      className={cx(
+        "inline-block size-2.5 shrink-0 rounded-full",
+        !presence && "border border-border-strong",
+        presence?.state === "playing" && "bg-success",
+        presence?.state === "online" && "bg-accent",
+        presence?.state === "away" && "bg-warning",
+      )}
+    />
+  );
+}
+
+/** What the viewer can do about a person, from their friendship. */
+export function FriendActions({ person }: { person: Person }) {
+  const { t } = useI18n();
+  const client = useQueryClient();
+  const refresh = () => client.invalidateQueries({ queryKey: ["social"] });
+  const add = useMutation({ mutationFn: () => api.addFriend(person.id), onSuccess: refresh });
+  const remove = useMutation({
+    mutationFn: () => api.removeFriend(person.id),
+    onSuccess: refresh,
+  });
+  const error = add.error ?? remove.error;
+  const buttons: Record<Friendship, ReactNode> = {
+    me: null,
+    none: (
+      <Button
+        size="sm"
+        variant="secondary"
+        icon={UserPlus}
+        isLoading={add.isPending}
+        onClick={() => add.mutate()}
+      >
+        {t("friends-add")}
+      </Button>
+    ),
+    request_sent: (
+      <Button
+        size="sm"
+        variant="secondary"
+        icon={X}
+        isLoading={remove.isPending}
+        onClick={() => remove.mutate()}
+      >
+        {t("friends-cancel")}
+      </Button>
+    ),
+    request_received: (
+      <>
+        <Button size="sm" icon={Check} isLoading={add.isPending} onClick={() => add.mutate()}>
+          {t("friends-accept")}
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          icon={X}
+          isLoading={remove.isPending}
+          onClick={() => remove.mutate()}
+        >
+          {t("friends-decline")}
+        </Button>
+      </>
+    ),
+    friends: (
+      <Button
+        size="sm"
+        variant="ghost"
+        icon={UserMinus}
+        isLoading={remove.isPending}
+        onClick={() => remove.mutate()}
+      >
+        {t("friends-remove")}
+      </Button>
+    ),
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {buttons[person.friendship]}
+      {error && (
+        <span role="alert" className="text-danger text-sm">
+          {describeError(t, error)}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function PersonRow({ person }: { person: Person }) {
+  const { t } = useI18n();
+  return (
+    <li className="flex items-center gap-4 rounded-md px-3 py-3 hover:bg-surface-hover">
+      <PresenceDot presence={person.presence} />
+      <div className="min-w-0 flex-1">
+        <Link
+          to={`/people/${person.id}`}
+          className="rounded-sm font-semibold text-fg outline-none hover:underline focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          {person.display_name}
+        </Link>
+        <p className="truncate text-fg-muted text-sm">
+          {presenceText(t, person.presence)}
+          {person.status_message && ` · ${person.status_message}`}
+        </p>
+      </div>
+      <FriendActions person={person} />
+    </li>
+  );
+}

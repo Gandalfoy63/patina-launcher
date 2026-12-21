@@ -60,6 +60,8 @@ pub struct RunningGame {
     pub process_id: Option<u32>,
     /// Started in an emulator, so the controller quit combo applies.
     pub is_emulated: bool,
+    /// False while tracking is paused: no playtime, presence or activity.
+    pub is_tracked: bool,
 }
 
 pub struct AppState {
@@ -91,6 +93,7 @@ pub struct AppState {
     pub saves: crate::saves::SaveControl,
     pub lan: crate::lan_share::LanControl,
     pub big_picture: crate::big_picture::BigPictureControl,
+    pub social: crate::social::SocialControl,
 }
 
 impl AppState {

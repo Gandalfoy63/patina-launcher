@@ -105,6 +105,9 @@ pub struct Settings {
     pub menu_sound_volume: u8,
     /// 0 to 100, 0 for off.
     pub rumble_strength: u8,
+    /// Play without recording playtime, presence or activity.
+    pub pause_tracking: bool,
+    pub notify_friends: bool,
 }
 
 impl Default for Settings {
@@ -142,6 +145,8 @@ impl Default for Settings {
             big_picture_motion: true,
             menu_sound_volume: 40,
             rumble_strength: 40,
+            pause_tracking: false,
+            notify_friends: true,
         }
     }
 }

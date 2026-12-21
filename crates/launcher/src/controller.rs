@@ -66,7 +66,10 @@ fn controller_state(pad: &Gamepad<'_>) -> ControllerState {
     let vendor = pad.vendor_id().unwrap_or_default();
     let product = pad.product_id().unwrap_or_default();
     ControllerState {
-        id: format!("{} (Vendor: {vendor:04x} Product: {product:04x})", pad.name()),
+        id: format!(
+            "{} (Vendor: {vendor:04x} Product: {product:04x})",
+            pad.name()
+        ),
         buttons: STANDARD_BUTTONS
             .iter()
             .map(|button| pad.is_pressed(*button))
@@ -113,7 +116,10 @@ fn watch(app: &AppHandle) {
         });
         // Events update the button state; draining keeps it current.
         while gilrs.next_event().is_some() {}
-        let state = gilrs.gamepads().next().map(|(_, pad)| controller_state(&pad));
+        let state = gilrs
+            .gamepads()
+            .next()
+            .map(|(_, pad)| controller_state(&pad));
         if state != last_state {
             let _ = app.emit(CONTROLLER_STATE_EVENT, &state);
             last_state = state;

@@ -17,3 +17,5 @@ notify-alert-backup-failed = La sauvegarde du Depot a échoué.
 notify-alert-import-failed = Une importation du Depot a échoué.
 notify-alert-search-unavailable = Une source de recherche du Depot ne répond pas.
 notify-alert-downloader-unavailable = Le Depot ne joint pas son client de téléchargement.
+notify-friend-title = Amis
+notify-friend-request = { $name } vous a envoyé une demande d'ami.

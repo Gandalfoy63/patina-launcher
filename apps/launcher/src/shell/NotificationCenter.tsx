@@ -2,7 +2,7 @@ import type { Notification } from "@patina/bindings/Notification";
 import type { NotificationBody } from "@patina/bindings/NotificationBody";
 import { Button, cx, Skeleton } from "@patina/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Bell, CheckCheck, CircleAlert, Download, Inbox, Trash2 } from "lucide-react";
+import { Bell, CheckCheck, CircleAlert, Download, Inbox, Trash2, UserPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { QueryError } from "../components/ErrorMessage";
@@ -25,6 +25,8 @@ function describe(t: Translate, body: NotificationBody): string {
         : t("notification-update", { title: body.title });
     case "depot_alert":
       return t(`notification-alert-${body.alert}`);
+    case "friend_request":
+      return t("notification-friend-request", { name: body.display_name });
   }
 }
 
@@ -36,6 +38,8 @@ function target(body: NotificationBody): string | null {
       return `/game/${body.game_id}`;
     case "depot_alert":
       return null;
+    case "friend_request":
+      return "/friends?tab=requests";
   }
 }
 
@@ -45,6 +49,9 @@ function NotificationIcon({ body }: { body: NotificationBody }) {
   }
   if (body.kind === "update_available") {
     return <Download aria-hidden size={16} className="shrink-0 text-accent" />;
+  }
+  if (body.kind === "friend_request") {
+    return <UserPlus aria-hidden size={16} className="shrink-0 text-accent" />;
   }
   return <Inbox aria-hidden size={16} className="shrink-0 text-accent" />;
 }

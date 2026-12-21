@@ -127,6 +127,12 @@ function DesktopNotifications({ settings }: { settings: Settings }) {
         checked={settings.notify_alerts}
         onChange={(checked) => update.mutate({ ...settings, notify_alerts: checked })}
       />
+      <Switch
+        label={t("settings-notify-friends")}
+        description={t("settings-notify-friends-hint")}
+        checked={settings.notify_friends}
+        onChange={(checked) => update.mutate({ ...settings, notify_friends: checked })}
+      />
       {update.isError && (
         <p role="alert" className="text-danger">
           {describeError(t, update.error)}

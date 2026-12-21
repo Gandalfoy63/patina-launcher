@@ -27,6 +27,7 @@ import {
   Layers,
   type LucideIcon,
   Server,
+  Shield,
   SlidersHorizontal,
   Trash2,
   Tv,
@@ -48,6 +49,7 @@ import { DatFiles } from "./settings/DatFiles";
 import { Depot } from "./settings/Depot";
 import { Emulators } from "./settings/Emulators";
 import { Metadata } from "./settings/Metadata";
+import { PrivacySettingsSection } from "./settings/Privacy";
 import { Profiles } from "./settings/Profiles";
 
 type Tab =
@@ -59,6 +61,7 @@ type Tab =
   | "metadata"
   | "compatibility"
   | "profiles"
+  | "privacy"
   | "about";
 
 const SCAN_INTERVALS = [5, 15, 30, 60];
@@ -83,6 +86,7 @@ export function Settings() {
       ? [{ id: "compatibility" as const, label: t("settings-compatibility"), icon: Layers }]
       : []),
     { id: "profiles", label: t("settings-profiles"), icon: Users },
+    { id: "privacy", label: t("settings-privacy"), icon: Shield },
     { id: "about", label: t("settings-about"), icon: Info },
   ];
   const requested = params.get("tab");
@@ -136,6 +140,9 @@ export function Settings() {
           {bootstrap.isPending && <Skeleton className="h-64" />}
           {bootstrap.isError && (
             <QueryError error={bootstrap.error} onRetry={() => void bootstrap.refetch()} />
+          )}
+          {bootstrap.data && selected.id === "privacy" && (
+            <PrivacySettingsSection settings={bootstrap.data.settings} />
           )}
           {bootstrap.data && selected.id === "big-picture" && (
             <BigPictureSettings settings={bootstrap.data.settings} />

@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT merge_key FROM games WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "merge_key",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "merge_key"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "30d70297fb1abd4c407a55c9634c61faed1bc60335c13a506e65a3cbc42fe313"
+}

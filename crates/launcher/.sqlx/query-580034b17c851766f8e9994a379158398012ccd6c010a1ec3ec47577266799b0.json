@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT merge_key, title, platform FROM games WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "merge_key",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "merge_key"
+          }
+        }
+      },
+      {
+        "name": "title",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "platform",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "platform"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "580034b17c851766f8e9994a379158398012ccd6c010a1ec3ec47577266799b0"
+}

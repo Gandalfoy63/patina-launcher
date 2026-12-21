@@ -17,3 +17,5 @@ notify-alert-backup-failed = The Depot backup failed.
 notify-alert-import-failed = A Depot import failed.
 notify-alert-search-unavailable = A Depot search source is not answering.
 notify-alert-downloader-unavailable = The Depot cannot reach its download client.
+notify-friend-title = Friends
+notify-friend-request = { $name } sent you a friend request.

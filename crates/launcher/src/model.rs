@@ -39,6 +39,8 @@ pub struct GameSummary {
 #[ts(export)]
 pub struct GameDetail {
     pub summary: GameSummary,
+    /// The game across computers and stores, as the Depot knows it.
+    pub game_key: String,
     pub description: Option<String>,
     pub developer: Option<String>,
     pub publisher: Option<String>,
