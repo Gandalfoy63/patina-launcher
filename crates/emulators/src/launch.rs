@@ -3,7 +3,10 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+use patina_core::netplay::NetplaySession;
+
 use crate::registry::{DataLayout, EmulatorInfo};
+use crate::retroarch;
 
 /// Where the emulator program comes from.
 #[derive(Debug, Clone)]
@@ -33,12 +36,27 @@ pub struct EmulatorCommand {
     pub working_directory: Option<PathBuf>,
 }
 
+/// One game to start, and how.
+#[derive(Debug, Clone, Copy)]
+pub struct GameLaunch<'a> {
+    pub game: &'a Path,
+    pub is_fullscreen: bool,
+    /// RetroArch: the core for the game's platform, installed beforehand.
+    pub core: Option<&'a Path>,
+    pub netplay: Option<&'a NetplaySession>,
+}
+
 pub fn game_command(
     emulator: &EmulatorInfo,
     installation: &Installation,
-    game: &Path,
-    is_fullscreen: bool,
+    launch: &GameLaunch<'_>,
 ) -> EmulatorCommand {
+    let GameLaunch {
+        game,
+        is_fullscreen,
+        core,
+        netplay,
+    } = *launch;
     let mut arguments: Vec<OsString> = Vec::new();
     let mut working_directory = installation.program().parent().map(Path::to_path_buf);
 
@@ -57,6 +75,12 @@ pub fn game_command(
             DataLayout::DataPathArgument => {
                 arguments.push("-datapath".into());
                 arguments.push(data_dir.clone().into());
+            }
+            DataLayout::RetroArchConfig => {
+                arguments.push("--config".into());
+                arguments.push(data_dir.join(retroarch::CONFIG_FILE).into());
+                arguments.push("--appendconfig".into());
+                arguments.push(data_dir.join(retroarch::PATINA_CONFIG_FILE).into());
             }
         }
     }
@@ -84,6 +108,20 @@ pub fn game_command(
                 arguments.push("-fullscreen".into());
             }
             arguments.push("--".into());
+            arguments.push(game.into());
+        }
+        // RetroArch: `-L <core> [-f] [netplay] <game>`.
+        DataLayout::RetroArchConfig => {
+            if let Some(core) = core {
+                arguments.push("-L".into());
+                arguments.push(core.into());
+            }
+            if is_fullscreen {
+                arguments.push("-f".into());
+            }
+            if let Some(session) = netplay {
+                arguments.extend(retroarch::netplay_arguments(session));
+            }
             arguments.push(game.into());
         }
     }
@@ -126,6 +164,54 @@ mod tests {
             .collect()
     }
 
+    fn launch(game: &Path, is_fullscreen: bool) -> GameLaunch<'_> {
+        GameLaunch {
+            game,
+            is_fullscreen,
+            core: None,
+            netplay: None,
+        }
+    }
+
+    #[test]
+    fn retroarch_loads_patina_folders_the_core_and_netplay() {
+        let session = NetplaySession {
+            role: patina_core::netplay::NetplayRole::Host,
+            port: 55435,
+            nickname: "Sam".to_owned(),
+        };
+        let command = game_command(
+            find("retroarch").unwrap(),
+            &managed("/e/retroarch", "/e/retroarch/data"),
+            &GameLaunch {
+                game: Path::new("/g/zelda.sfc"),
+                is_fullscreen: true,
+                core: Some(Path::new("/e/retroarch/data/cores/snes9x_libretro.so")),
+                netplay: Some(&session),
+            },
+        );
+        let config = Path::new("/e/retroarch/data").join("retroarch.cfg");
+        let patina = Path::new("/e/retroarch/data").join("patina.cfg");
+        assert_eq!(
+            strings(&command),
+            [
+                "--config",
+                config.to_str().unwrap(),
+                "--appendconfig",
+                patina.to_str().unwrap(),
+                "-L",
+                "/e/retroarch/data/cores/snes9x_libretro.so",
+                "-f",
+                "--host",
+                "--port",
+                "55435",
+                "--nick",
+                "Sam",
+                "/g/zelda.sfc"
+            ]
+        );
+    }
+
     fn managed(root: &str, data: &str) -> Installation {
         Installation::Managed {
             root: root.into(),
@@ -139,8 +225,7 @@ mod tests {
         let command = game_command(
             find("pcsx2").unwrap(),
             &managed("/e/pcsx2", "/e/pcsx2/data"),
-            Path::new("/g/game.iso"),
-            true,
+            &launch(Path::new("/g/game.iso"), true),
         );
         assert_eq!(
             strings(&command),
@@ -160,8 +245,7 @@ mod tests {
         let command = game_command(
             find("ryubing").unwrap(),
             &managed("/e/ryubing", "/e/ryubing/data"),
-            Path::new("/g/game.nsp"),
-            false,
+            &launch(Path::new("/g/game.nsp"), false),
         );
         assert_eq!(strings(&command), ["-r", "/e/ryubing/data", "/g/game.nsp"]);
     }
@@ -171,8 +255,7 @@ mod tests {
         let command = game_command(
             find("eden").unwrap(),
             &managed("/e/eden", "/e/eden/user"),
-            Path::new("/g/game.xci"),
-            true,
+            &launch(Path::new("/g/game.xci"), true),
         );
         assert_eq!(strings(&command), ["-f", "-g", "/g/game.xci"]);
         if cfg!(not(windows)) {
@@ -191,8 +274,7 @@ mod tests {
         let command = game_command(
             find("pcsx2").unwrap(),
             &installation,
-            Path::new("/g/a.chd"),
-            false,
+            &launch(Path::new("/g/a.chd"), false),
         );
         assert_eq!(strings(&command), ["-batch", "--", "/g/a.chd"]);
     }

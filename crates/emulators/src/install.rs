@@ -65,7 +65,9 @@ pub fn data_dir(
             // Linux Eden looks in the working directory, which Patina sets to `root`.
             _ => root.join(EDEN_USER_DIR),
         },
-        DataLayout::RootDataArgument | DataLayout::DataPathArgument => root.join("data"),
+        DataLayout::RootDataArgument
+        | DataLayout::DataPathArgument
+        | DataLayout::RetroArchConfig => root.join("data"),
     }
 }
 

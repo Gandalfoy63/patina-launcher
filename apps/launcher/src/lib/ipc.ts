@@ -29,6 +29,7 @@ import type { FeedCursor } from "@patina/bindings/FeedCursor";
 import type { FeedPage } from "@patina/bindings/FeedPage";
 import type { Friendship } from "@patina/bindings/Friendship";
 import type { GameDetail } from "@patina/bindings/GameDetail";
+import type { GameInvite } from "@patina/bindings/GameInvite";
 import type { GameReviews } from "@patina/bindings/GameReviews";
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import type { ImportReport } from "@patina/bindings/ImportReport";
@@ -37,6 +38,8 @@ import type { LibraryFolder } from "@patina/bindings/LibraryFolder";
 import type { LibraryStats } from "@patina/bindings/LibraryStats";
 import type { MonthTime } from "@patina/bindings/MonthTime";
 import type { MyProfile } from "@patina/bindings/MyProfile";
+import type { NetplayHost } from "@patina/bindings/NetplayHost";
+import type { NetplayInfo } from "@patina/bindings/NetplayInfo";
 import type { NewChatMessage } from "@patina/bindings/NewChatMessage";
 import type { NewPost } from "@patina/bindings/NewPost";
 import type { Notification } from "@patina/bindings/Notification";
@@ -137,6 +140,14 @@ export const api = {
   reportChatMessage: (messageId: number) => call<void>("report_chat_message", { messageId }),
   setChatBlocked: (userId: number, isBlocked: boolean) =>
     call<void>("set_chat_blocked", { userId, isBlocked }),
+  getNetplayInfo: (gameId: string) => call<NetplayInfo>("get_netplay_info", { gameId }),
+  hostNetplay: (gameId: string, host: NetplayHost, friendIds: number[]) =>
+    call<void>("host_netplay", { gameId, host, friendIds }),
+  inviteFriends: (gameId: string, friendIds: number[]) =>
+    call<void>("invite_friends", { gameId, friendIds }),
+  getInvites: () => call<GameInvite[]>("get_invites"),
+  acceptInvite: (inviteId: number) => call<void>("accept_invite", { inviteId }),
+  declineInvite: (inviteId: number) => call<void>("decline_invite", { inviteId }),
   setBigPicture: (isOn: boolean) => call<BigPictureState>("set_big_picture", { isOn }),
   getSystemInfo: () => call<SystemInfo>("get_system_info"),
   powerAction: (action: PowerAction) => call<void>("power_action", { action }),

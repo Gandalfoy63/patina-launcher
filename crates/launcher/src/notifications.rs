@@ -43,6 +43,15 @@ pub enum NotificationBody {
         user_id: i64,
         display_name: String,
     },
+    /// A friend invited this person to play.
+    GameInvite {
+        #[ts(type = "number")]
+        invite_id: i64,
+        display_name: String,
+        title: String,
+        /// The game is in this person's library.
+        game_id: Option<String>,
+    },
     /// Unread messages from a friend; one entry until the conversation is read.
     ChatMessage {
         #[ts(type = "number")]
@@ -126,6 +135,16 @@ pub fn desktop_text(settings: &Settings, body: &NotificationBody) -> Option<(Str
                 .notify_alerts
                 .then(|| (text("notify-alert-title", &[]), text(id, &[])))
         }
+        NotificationBody::GameInvite {
+            display_name,
+            title,
+            ..
+        } => settings.notify_friends.then(|| {
+            (
+                text("notify-invite-title", &[]),
+                text("notify-invite", &[("name", display_name), ("title", title)]),
+            )
+        }),
         NotificationBody::ChatMessage { display_name, .. } => settings.notify_chat.then(|| {
             (
                 text("notify-chat-title", &[]),

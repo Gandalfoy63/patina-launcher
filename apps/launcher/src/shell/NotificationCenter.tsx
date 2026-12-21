@@ -7,6 +7,7 @@ import {
   CheckCheck,
   CircleAlert,
   Download,
+  Gamepad2,
   Inbox,
   MessageSquare,
   Trash2,
@@ -38,6 +39,8 @@ function describe(t: Translate, body: NotificationBody): string {
       return t("notification-friend-request", { name: body.display_name });
     case "chat_message":
       return t("notification-chat-message", { name: body.display_name });
+    case "game_invite":
+      return t("notification-invite", { name: body.display_name, title: body.title });
   }
 }
 
@@ -53,6 +56,8 @@ function target(body: NotificationBody): string | null {
       return "/friends?tab=requests";
     case "chat_message":
       return `/chat/${body.user_id}`;
+    case "game_invite":
+      return "/friends?tab=activity";
   }
 }
 
@@ -62,6 +67,9 @@ function NotificationIcon({ body }: { body: NotificationBody }) {
   }
   if (body.kind === "update_available") {
     return <Download aria-hidden size={16} className="shrink-0 text-accent" />;
+  }
+  if (body.kind === "game_invite") {
+    return <Gamepad2 aria-hidden size={16} className="shrink-0 text-accent" />;
   }
   if (body.kind === "chat_message") {
     return <MessageSquare aria-hidden size={16} className="shrink-0 text-accent" />;

@@ -10,6 +10,7 @@ pub mod launch;
 pub mod pcsx2;
 pub mod registry;
 pub mod release;
+pub mod retroarch;
 pub mod system_files;
 
 pub use registry::{EMULATORS, EmulatorInfo};

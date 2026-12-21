@@ -21,3 +21,5 @@ notify-friend-title = Friends
 notify-friend-request = { $name } sent you a friend request.
 notify-chat-title = New message
 notify-chat-message = { $name } sent you a message.
+notify-invite-title = Game invite
+notify-invite = { $name } invites you to play { $title }.

@@ -47,6 +47,7 @@ import { GameReviews } from "./GameReviews";
 import { GameSaves } from "./GameSaves";
 import { GameSetup } from "./GameSetup";
 import { LaunchOptionsForm } from "./LaunchOptionsForm";
+import { PlayTogether } from "./PlayTogether";
 
 export function GamePage() {
   const { gameId = "" } = useParams();
@@ -241,6 +242,15 @@ function GameView({ game }: { game: GameDetail }) {
                 {t("section-saves")}
               </h2>
               <GameSaves gameId={summary.id} />
+            </section>
+          )}
+
+          {isDepotLinked && (
+            <section aria-labelledby="together-heading">
+              <h2 id="together-heading" className="mb-4 font-semibold text-fg text-lg">
+                {t("section-play-together")}
+              </h2>
+              <PlayTogether game={summary} />
             </section>
           )}
 

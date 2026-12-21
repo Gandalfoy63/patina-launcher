@@ -1037,3 +1037,26 @@ chat-muted = The Depot owner muted your chat until { $date }.
 notification-chat-message = { $name } sent you a message.
 settings-notify-chat = Chat messages
 settings-notify-chat-hint = When a friend sends you a message, once until you read it.
+
+# Play together
+section-play-together = Play with friends
+together-netplay-hint = Host a netplay game in RetroArch and invite friends. They connect to this computer on your network or over a VPN such as Tailscale; Patina does not relay the game.
+together-invite-hint = Invite friends to play. They start the game on their side and meet you in its own multiplayer.
+together-host = Host netplay
+together-invite = Invite friends
+together-host-title = Host { $title }
+together-invite-title = Invite friends to { $title }
+together-host-start = Host and invite
+together-invite-send = Send invites
+together-address = Address friends connect to
+together-address-hint = This computer's address on the way to the Depot. Change it if friends reach you another way.
+together-port = Port
+together-friends = Friends to invite
+together-no-friends = Add friends on the Friends page to invite them.
+invite-netplay = { $name } invites you to netplay { $title }
+invite-plain = { $name } invites you to play { $title }
+invite-not-in-library = The game is not in your library.
+invite-join = Join
+invite-play = Play
+invite-decline = Decline
+notification-invite = { $name } invites you to play { $title }.

@@ -1,5 +1,6 @@
 //! Launching games and recording play sessions.
 
+use patina_core::netplay::{NetplaySession, is_valid_session};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -68,6 +69,15 @@ pub async fn install_from_store(app: &AppHandle, game_id: &str) -> CommandResult
 }
 
 pub async fn launch_game(app: &AppHandle, game_id: &str) -> CommandResult<()> {
+    launch_with(app, game_id, None).await
+}
+
+/// Starts a game, optionally hosting or joining netplay in its emulator.
+pub async fn launch_with(
+    app: &AppHandle,
+    game_id: &str,
+    netplay: Option<NetplaySession>,
+) -> CommandResult<()> {
     let state = app.state::<AppState>();
     if state.is_running(game_id) {
         return Err(CommandError::new(
@@ -84,6 +94,12 @@ pub async fn launch_game(app: &AppHandle, game_id: &str) -> CommandResult<()> {
     let options = library::load_launch_options(&state.pool, game_id).await?;
     let source = pick_source(&state, game_id, &options).await?;
     let kind = source.launch_kind.as_deref().unwrap_or_default();
+    if netplay.is_some() && kind != "rom" {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "netplay is only for emulated games",
+        ));
+    }
     let target = source
         .launch_target
         .clone()
@@ -136,8 +152,14 @@ pub async fn launch_game(app: &AppHandle, game_id: &str) -> CommandResult<()> {
             }
         }
         "rom" => {
-            let command =
-                build_emulator_command(&state, game_id, Path::new(&target), &options).await?;
+            let command = build_emulator_command(
+                &state,
+                game_id,
+                Path::new(&target),
+                &options,
+                netplay.as_ref(),
+            )
+            .await?;
             let mut command = tokio::process::Command::from(command);
             command.envs(&options.environment);
             let child = command
@@ -218,6 +240,17 @@ async fn pick_source(
     .ok_or_else(|| CommandError::new(ErrorCode::NotInstalled, "no installed copy"))
 }
 
+pub(crate) async fn game_platform(
+    state: &AppState,
+    game_id: &str,
+) -> CommandResult<patina_core::platform::Platform> {
+    let platform_folder = sqlx::query_scalar!("SELECT platform FROM games WHERE id = ?", game_id)
+        .fetch_one(&state.pool)
+        .await?;
+    patina_core::platform::Platform::from_folder(&platform_folder)
+        .ok_or_else(|| CommandError::new(ErrorCode::EmulatorMissing, "unknown platform"))
+}
+
 /// The emulator command for a ROM: the game's own emulator choice, else the
 /// platform's. Refuses early, with a reason the UI can show, when the
 /// emulator or its system files are missing.
@@ -231,11 +264,7 @@ pub(crate) async fn game_emulator(
     &'static patina_emulators::registry::EmulatorInfo,
     patina_emulators::launch::Installation,
 )> {
-    let platform_folder = sqlx::query_scalar!("SELECT platform FROM games WHERE id = ?", game_id)
-        .fetch_one(&state.pool)
-        .await?;
-    let platform = patina_core::platform::Platform::from_folder(&platform_folder)
-        .ok_or_else(|| CommandError::new(ErrorCode::EmulatorMissing, "unknown platform"))?;
+    let platform = game_platform(state, game_id).await?;
     let settings = crate::db::load_settings(&state.pool).await?;
     let emulator = options
         .emulator_id
@@ -256,9 +285,29 @@ async fn build_emulator_command(
     game_id: &str,
     rom: &Path,
     options: &LaunchOptions,
+    netplay: Option<&NetplaySession>,
 ) -> CommandResult<std::process::Command> {
     let settings = crate::db::load_settings(&state.pool).await?;
     let (emulator, installation) = game_emulator(state, game_id, options).await?;
+    if netplay.is_some_and(|session| !is_valid_session(session)) {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "bad netplay details",
+        ));
+    }
+    let platform = game_platform(state, game_id).await?;
+    if netplay.is_some() && !emulator.has_netplay(platform) {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "this emulator has no netplay for this game",
+        ));
+    }
+    let core = match emulator.data_layout {
+        patina_emulators::registry::DataLayout::RetroArchConfig => {
+            Some(emulators::ensure_core(state, emulator, platform).await?)
+        }
+        _ => None,
+    };
     let missing = emulators::missing_system_files(&installation, emulator);
     if !missing.is_empty() {
         let names: Vec<String> = missing.iter().map(|kind| format!("{kind:?}")).collect();
@@ -270,8 +319,12 @@ async fn build_emulator_command(
     let built = patina_emulators::launch::game_command(
         emulator,
         &installation,
-        rom,
-        settings.emulators_fullscreen,
+        &patina_emulators::launch::GameLaunch {
+            game: rom,
+            is_fullscreen: settings.emulators_fullscreen,
+            core: core.as_deref(),
+            netplay,
+        },
     );
     let mut command = std::process::Command::new(&built.program);
     command.args(&built.arguments);

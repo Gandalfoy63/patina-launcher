@@ -6,13 +6,31 @@
 //! - Citron: its official repository and downloads were taken down in November 2026, so
 //!   Patina lists it but cannot install it.
 //! - PCSX2: maintained, stable v2.8.2, official releases on GitHub, GPL-3.0-or-later.
+//! - RetroArch: maintained, stable 1.22.2 (2025-11-20) on the libretro buildbot, GPL-3.0-or-later.
+//!   The buildbot publishes no checksums, so the archives are pinned by SHA-256 here
+//!   (downloaded and hashed 2026-12-21). Cores come from the nightly buildbot, checked
+//!   against the CRC-32 in its index; each core keeps its own licence.
 
 use patina_core::platform::Platform;
 
 use crate::Os;
 
+/// A release file whose address, size and SHA-256 Patina ships with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PinnedAsset {
+    pub name: &'static str,
+    pub url: &'static str,
+    pub size: u64,
+    pub sha256: &'static str,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReleaseSource {
+    /// A host without a release API or checksums: Patina pins one release.
+    Pinned {
+        version: &'static str,
+        assets: &'static [PinnedAsset],
+    },
     GitHub {
         owner: &'static str,
         repo: &'static str,
@@ -25,16 +43,37 @@ pub enum ReleaseSource {
 }
 
 impl ReleaseSource {
-    /// The API address of the latest stable release.
-    pub fn latest_release_url(self) -> String {
-        match self {
+    /// The API address of the latest stable release; none for a pinned one.
+    pub fn latest_release_url(self) -> Option<String> {
+        Some(match self {
+            Self::Pinned { .. } => return None,
             Self::GitHub { owner, repo } => {
                 format!("https://api.github.com/repos/{owner}/{repo}/releases/latest")
             }
             Self::Forgejo { host, owner, repo } => {
                 format!("https://{host}/api/v1/repos/{owner}/{repo}/releases/latest")
             }
-        }
+        })
+    }
+
+    /// The pinned release, in the shape the release APIs return.
+    pub fn pinned_release(self) -> Option<crate::release::Release> {
+        let Self::Pinned { version, assets } = self else {
+            return None;
+        };
+        Some(crate::release::Release {
+            tag_name: version.to_owned(),
+            prerelease: false,
+            assets: assets
+                .iter()
+                .map(|asset| crate::release::ReleaseAsset {
+                    name: asset.name.to_owned(),
+                    size: asset.size,
+                    browser_download_url: asset.url.to_owned(),
+                    digest: Some(format!("sha256:{}", asset.sha256)),
+                })
+                .collect(),
+        })
     }
 }
 
@@ -71,6 +110,19 @@ pub enum DataLayout {
     RootDataArgument,
     /// PCSX2: `-datapath <folder>`.
     DataPathArgument,
+    /// RetroArch: `--config <folder>/retroarch.cfg`, plus Patina's folders
+    /// through `--appendconfig`, and one core per platform.
+    RetroArchConfig,
+}
+
+/// The libretro core RetroArch runs a platform with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Core {
+    pub platform: Platform,
+    /// The buildbot name: `mesen` for `mesen_libretro.so.zip`.
+    pub name: &'static str,
+    /// Plays in sync over RetroArch netplay.
+    pub has_netplay: bool,
 }
 
 pub use patina_core::system::SystemFileKind;
@@ -89,6 +141,8 @@ pub struct EmulatorInfo {
     pub system_programs: &'static [&'static str],
     pub data_layout: DataLayout,
     pub system_files: &'static [SystemFileKind],
+    /// RetroArch's cores; empty for other emulators.
+    pub cores: &'static [Core],
 }
 
 impl EmulatorInfo {
@@ -98,6 +152,15 @@ impl EmulatorInfo {
 
     pub fn packages_for(&self, os: Os) -> impl Iterator<Item = &Package> {
         self.packages.iter().filter(move |package| package.os == os)
+    }
+
+    pub fn core_for(&self, platform: Platform) -> Option<&'static Core> {
+        self.cores.iter().find(|core| core.platform == platform)
+    }
+
+    /// Whether Host and Join work for this platform's games.
+    pub fn has_netplay(&self, platform: Platform) -> bool {
+        self.core_for(platform).is_some_and(|core| core.has_netplay)
     }
 }
 
@@ -142,6 +205,7 @@ pub const EMULATORS: &[EmulatorInfo] = &[
         system_programs: &["eden"],
         data_layout: DataLayout::PortableUserFolder,
         system_files: &[SystemFileKind::SwitchKeys, SystemFileKind::SwitchFirmware],
+        cores: &[],
     },
     EmulatorInfo {
         id: "ryubing",
@@ -175,6 +239,7 @@ pub const EMULATORS: &[EmulatorInfo] = &[
         system_programs: &["Ryujinx", "ryujinx"],
         data_layout: DataLayout::RootDataArgument,
         system_files: &[SystemFileKind::SwitchKeys, SystemFileKind::SwitchFirmware],
+        cores: &[],
     },
     EmulatorInfo {
         id: "citron",
@@ -187,6 +252,7 @@ pub const EMULATORS: &[EmulatorInfo] = &[
         system_programs: &["citron"],
         data_layout: DataLayout::PortableUserFolder,
         system_files: &[SystemFileKind::SwitchKeys, SystemFileKind::SwitchFirmware],
+        cores: &[],
     },
     EmulatorInfo {
         id: "pcsx2",
@@ -219,6 +285,110 @@ pub const EMULATORS: &[EmulatorInfo] = &[
         system_programs: &["pcsx2-qt"],
         data_layout: DataLayout::DataPathArgument,
         system_files: &[SystemFileKind::Ps2Bios],
+        cores: &[],
+    },
+    EmulatorInfo {
+        id: "retroarch",
+        name: "RetroArch",
+        platforms: &[
+            Platform::Nes,
+            Platform::Snes,
+            Platform::Gb,
+            Platform::Gbc,
+            Platform::Gba,
+            Platform::N64,
+            Platform::Nds,
+            Platform::Genesis,
+            Platform::Ps1,
+        ],
+        homepage: "https://www.retroarch.com",
+        license: "GPL-3.0-or-later",
+        source: Some(ReleaseSource::Pinned {
+            version: "1.22.2",
+            assets: &[
+                PinnedAsset {
+                    name: "RetroArch-Linux-x86_64.7z",
+                    url: "https://buildbot.libretro.com/stable/1.22.2/linux/x86_64/RetroArch.7z",
+                    size: 179_361_448,
+                    sha256: "7d62da9a21397d6e1b9490785cedbeafd262781b50115076736fbe8a77ef30e9",
+                },
+                PinnedAsset {
+                    name: "RetroArch-Win64.7z",
+                    url: "https://buildbot.libretro.com/stable/1.22.2/windows/x86_64/RetroArch.7z",
+                    size: 202_509_078,
+                    sha256: "b2139b1d0f9d4526dc6b5ce23cbb3efdc766096fa6f2c3df016818b486ac6372",
+                },
+            ],
+        }),
+        packages: &[
+            Package {
+                os: Os::Linux,
+                kind: PackageKind::SevenZip,
+                name_contains: &["RetroArch-Linux-x86_64"],
+                name_ends_with: ".7z",
+                is_steam_deck_build: false,
+                executable: "RetroArch-Linux-x86_64.AppImage",
+            },
+            Package {
+                os: Os::Windows,
+                kind: PackageKind::SevenZip,
+                name_contains: &["RetroArch-Win64"],
+                name_ends_with: ".7z",
+                is_steam_deck_build: false,
+                executable: "retroarch.exe",
+            },
+        ],
+        system_programs: &["retroarch"],
+        data_layout: DataLayout::RetroArchConfig,
+        system_files: &[],
+        // Cores that need no BIOS. Netplay is off where the core cannot keep two players in sync.
+        cores: &[
+            Core {
+                platform: Platform::Nes,
+                name: "mesen",
+                has_netplay: true,
+            },
+            Core {
+                platform: Platform::Snes,
+                name: "snes9x",
+                has_netplay: true,
+            },
+            Core {
+                platform: Platform::Gb,
+                name: "gambatte",
+                has_netplay: true,
+            },
+            Core {
+                platform: Platform::Gbc,
+                name: "gambatte",
+                has_netplay: true,
+            },
+            Core {
+                platform: Platform::Gba,
+                name: "mgba",
+                has_netplay: true,
+            },
+            Core {
+                platform: Platform::N64,
+                name: "mupen64plus_next",
+                has_netplay: false,
+            },
+            Core {
+                platform: Platform::Nds,
+                name: "melonds",
+                has_netplay: false,
+            },
+            Core {
+                platform: Platform::Genesis,
+                name: "genesis_plus_gx",
+                has_netplay: true,
+            },
+            Core {
+                platform: Platform::Ps1,
+                name: "pcsx_rearmed",
+                has_netplay: true,
+            },
+        ],
     },
 ];
 
@@ -286,6 +456,20 @@ mod tests {
             .collect();
         assert_eq!(switch, ["eden", "ryubing", "citron"]);
         assert_eq!(for_platform(Platform::Ps2)[0].id, "pcsx2");
+    }
+
+    #[test]
+    fn retroarch_has_a_core_for_each_of_its_platforms() {
+        let retroarch = find("retroarch").unwrap();
+        for platform in retroarch.platforms {
+            assert!(retroarch.core_for(*platform).is_some(), "{platform:?}");
+        }
+        assert!(retroarch.has_netplay(Platform::Snes));
+        assert!(!retroarch.has_netplay(Platform::N64));
+        assert_eq!(for_platform(Platform::Nes)[0].id, "retroarch");
+        let release = retroarch.source.unwrap().pinned_release().unwrap();
+        assert_eq!(release.version(), "1.22.2");
+        assert!(release.assets.iter().all(|asset| asset.sha256().is_some()));
     }
 
     #[test]

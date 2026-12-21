@@ -1429,3 +1429,56 @@ pub async fn set_chat_blocked(
         .set_blocked(user_id, is_blocked)
         .await
 }
+
+#[tauri::command]
+pub async fn get_netplay_info(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<crate::netplay::NetplayInfo> {
+    crate::netplay::info(&state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn host_netplay(
+    app: AppHandle,
+    game_id: String,
+    host: patina_core::netplay::NetplayHost,
+    friend_ids: Vec<i64>,
+) -> CommandResult<()> {
+    if !patina_core::netplay::is_valid_host(&host) {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "bad netplay address",
+        ));
+    }
+    crate::netplay::host(&app, &game_id, host, friend_ids).await
+}
+
+#[tauri::command]
+pub async fn invite_friends(
+    state: State<'_, AppState>,
+    game_id: String,
+    friend_ids: Vec<i64>,
+) -> CommandResult<()> {
+    crate::netplay::invite(&state, &game_id, friend_ids).await
+}
+
+#[tauri::command]
+pub async fn get_invites(
+    state: State<'_, AppState>,
+) -> CommandResult<Vec<patina_core::netplay::GameInvite>> {
+    crate::depot::client(&state).await?.invites().await
+}
+
+#[tauri::command]
+pub async fn accept_invite(app: AppHandle, invite_id: i64) -> CommandResult<()> {
+    crate::netplay::accept(&app, invite_id).await
+}
+
+#[tauri::command]
+pub async fn decline_invite(state: State<'_, AppState>, invite_id: i64) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .close_invite(invite_id)
+        .await
+}

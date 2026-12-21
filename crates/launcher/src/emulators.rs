@@ -166,15 +166,26 @@ pub async fn install_latest(
     let source = emulator
         .source
         .ok_or_else(|| CommandError::new(ErrorCode::EmulatorMissing, "no official download"))?;
-    let release: Release = state
-        .http
-        .get(source.latest_release_url())
-        .header(reqwest::header::ACCEPT, "application/json")
-        .send()
-        .await?
-        .error_for_status()?
-        .json()
-        .await?;
+    let release: Release = match (source.pinned_release(), source.latest_release_url()) {
+        (Some(release), _) => release,
+        (None, Some(url)) => {
+            state
+                .http
+                .get(url)
+                .header(reqwest::header::ACCEPT, "application/json")
+                .send()
+                .await?
+                .error_for_status()?
+                .json()
+                .await?
+        }
+        (None, None) => {
+            return Err(CommandError::new(
+                ErrorCode::EmulatorMissing,
+                "no official download",
+            ));
+        }
+    };
     let (package, asset) = select_asset(emulator, &release, Os::current(), is_steam_deck())
         .ok_or_else(|| {
             CommandError::from(patina_emulators::EmulatorError::NoPackage(
@@ -245,6 +256,9 @@ pub async fn install_latest(
 fn prepare(paths: &AppPaths, emulator: &EmulatorInfo, record: &InstallRecord) -> CommandResult<()> {
     let data = data_dir(paths, emulator, Some(record));
     std::fs::create_dir_all(&data)?;
+    if emulator.data_layout == patina_emulators::registry::DataLayout::RetroArchConfig {
+        patina_emulators::retroarch::write_patina_config(&data)?;
+    }
     if emulator.id == "pcsx2" {
         let bios = system_files::find_ps2_bios(&system_files::location(
             emulator,
@@ -254,6 +268,63 @@ fn prepare(paths: &AppPaths, emulator: &EmulatorInfo, record: &InstallRecord) ->
         pcsx2::configure(&data, bios.as_deref())?;
     }
     Ok(())
+}
+
+/// Biggest core zip Patina accepts; the largest are a few tens of megabytes.
+const MAX_CORE_BYTES: u64 = 256 * 1024 * 1024;
+
+/// RetroArch's core for `platform`, downloaded from the buildbot when this
+/// computer does not have it yet. Patina's folders are written on the way.
+pub async fn ensure_core(
+    state: &AppState,
+    emulator: &'static EmulatorInfo,
+    platform: patina_core::platform::Platform,
+) -> CommandResult<PathBuf> {
+    use patina_emulators::retroarch;
+    let core = emulator.core_for(platform).ok_or_else(|| {
+        CommandError::new(ErrorCode::EmulatorMissing, "no core for this platform")
+    })?;
+    let root = emulator_root(&state.paths, emulator);
+    let record = install::read_record(&root);
+    let data = data_dir(&state.paths, emulator, record.as_ref());
+    let os = Os::current();
+    let path = retroarch::core_path(&data, core.name, os);
+    let data_for_config = data.clone();
+    tokio::task::spawn_blocking(move || retroarch::write_patina_config(&data_for_config)).await??;
+    if path.is_file() {
+        return Ok(path);
+    }
+    let index = crate::http::get_text(&state.http, &retroarch::index_url(os))
+        .await?
+        .ok_or_else(|| CommandError::new(ErrorCode::Network, "the core list is missing"))?;
+    let zip_name = format!("{}.zip", retroarch::core_file_name(core.name, os));
+    let expected_crc = *retroarch::parse_index(&index)
+        .get(&zip_name)
+        .ok_or_else(|| CommandError::new(ErrorCode::EmulatorMissing, "the core is not offered"))?;
+    let download = data.join(format!("{zip_name}.partial-file"));
+    let is_found = crate::http::download_to(
+        &state.http,
+        &retroarch::core_url(core.name, os),
+        &download,
+        MAX_CORE_BYTES,
+        |_, _| {},
+    )
+    .await?;
+    if !is_found {
+        return Err(CommandError::new(
+            ErrorCode::Network,
+            "the core file is missing",
+        ));
+    }
+    let core_name = core.name;
+    let installed = tokio::task::spawn_blocking(move || {
+        let result = retroarch::install_core(&download, core_name, os, expected_crc, &data);
+        let _ = std::fs::remove_file(&download);
+        result
+    })
+    .await??;
+    tracing::info!(core = core.name, "installed a RetroArch core");
+    Ok(installed)
 }
 
 pub async fn uninstall(

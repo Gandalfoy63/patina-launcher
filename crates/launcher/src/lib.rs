@@ -24,6 +24,7 @@ pub mod library;
 pub mod live;
 pub mod metadata;
 pub mod model;
+pub mod netplay;
 pub mod notifications;
 pub mod platform_folders;
 pub mod profiles;
@@ -227,6 +228,12 @@ pub fn run() -> anyhow::Result<()> {
             commands::delete_chat_message,
             commands::report_chat_message,
             commands::set_chat_blocked,
+            commands::get_netplay_info,
+            commands::host_netplay,
+            commands::invite_friends,
+            commands::get_invites,
+            commands::accept_invite,
+            commands::decline_invite,
         ])
         .build(tauri::generate_context!())?;
 

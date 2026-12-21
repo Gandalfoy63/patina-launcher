@@ -48,6 +48,7 @@ export const keys = {
   feed: ["feed", "entries"] as const,
   comments: (activityId: number) => ["feed", "comments", activityId] as const,
   reviews: (gameKey: string) => ["feed", "reviews", gameKey] as const,
+  invites: ["feed", "invites"] as const,
   // Under "chat", so one event refreshes the list, the thread and the count.
   chatStatus: ["chat", "status"] as const,
   conversations: ["chat", "conversations"] as const,

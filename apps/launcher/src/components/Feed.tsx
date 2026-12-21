@@ -35,6 +35,7 @@ import { api } from "../lib/ipc";
 import { keys, useGames } from "../lib/queries";
 import { InstallButton } from "../screens/Requests";
 import { describeError, QueryError } from "./ErrorMessage";
+import { Invites } from "./Invites";
 
 const SKELETON_ROWS = 4;
 const REACTIONS: { reaction: Reaction; icon: LucideIcon }[] = [
@@ -505,6 +506,7 @@ export function ActivityFeed() {
   const activities = feed.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <div className="flex flex-col gap-4">
+      <Invites />
       <Composer />
       {feed.isPending && (
         <div className="flex flex-col gap-3" aria-busy="true">

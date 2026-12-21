@@ -1034,3 +1034,26 @@ chat-muted = Le propriétaire du Depot a coupé votre discussion jusqu'au { $dat
 notification-chat-message = { $name } vous a envoyé un message.
 settings-notify-chat = Messages
 settings-notify-chat-hint = Quand un ami vous écrit, une fois jusqu'à ce que vous lisiez.
+
+# Jouer ensemble
+section-play-together = Jouer avec des amis
+together-netplay-hint = Hébergez une partie en réseau dans RetroArch et invitez des amis. Ils se connectent à cet ordinateur sur votre réseau ou par un VPN comme Tailscale ; Patina ne relaie pas le jeu.
+together-invite-hint = Invitez des amis à jouer. Ils lancent le jeu de leur côté et vous retrouvent dans son propre multijoueur.
+together-host = Héberger en réseau
+together-invite = Inviter des amis
+together-host-title = Héberger { $title }
+together-invite-title = Inviter des amis à { $title }
+together-host-start = Héberger et inviter
+together-invite-send = Envoyer les invitations
+together-address = Adresse où vos amis se connectent
+together-address-hint = L'adresse de cet ordinateur vers le Depot. Changez-la si vos amis vous joignent autrement.
+together-port = Port
+together-friends = Amis à inviter
+together-no-friends = Ajoutez des amis sur la page Amis pour les inviter.
+invite-netplay = { $name } vous invite à jouer en réseau à { $title }
+invite-plain = { $name } vous invite à jouer à { $title }
+invite-not-in-library = Ce jeu n'est pas dans votre bibliothèque.
+invite-join = Rejoindre
+invite-play = Jouer
+invite-decline = Refuser
+notification-invite = { $name } vous invite à jouer à { $title }.

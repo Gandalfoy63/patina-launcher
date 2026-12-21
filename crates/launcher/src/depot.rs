@@ -18,6 +18,7 @@ use patina_core::feed::{
 use patina_core::game::Store;
 use patina_core::lan::{LanPeer, LanRegistration, LanTicketCheck, LanTicketGrant};
 use patina_core::manifest::SetupManifest;
+use patina_core::netplay::{GameInvite, NewInvite};
 use patina_core::requests::{CreateRequest, DepotRequest, OpenRequest};
 use patina_core::saves::{SAVE_CHECKSUM_HEADER, SaveSnapshot, UploadSaveQuery};
 use patina_core::social::{
@@ -562,6 +563,26 @@ impl DepotClient {
             reqwest::Method::PUT,
             &format!("/chat/blocks/{user_id}"),
             Some(&BlockUpdate { is_blocked }),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn invites(&self) -> CommandResult<Vec<GameInvite>> {
+        self.get_json("/social/invites").await
+    }
+
+    pub async fn send_invite(&self, invite: &NewInvite) -> CommandResult<()> {
+        self.send(reqwest::Method::POST, "/social/invites", Some(invite))
+            .await
+            .map(|_| ())
+    }
+
+    pub async fn close_invite(&self, invite_id: i64) -> CommandResult<()> {
+        self.send::<()>(
+            reqwest::Method::DELETE,
+            &format!("/social/invites/{invite_id}"),
+            None,
         )
         .await
         .map(|_| ())

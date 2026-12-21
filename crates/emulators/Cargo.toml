@@ -11,6 +11,8 @@ publish.workspace = true
 patina-core.workspace = true
 patina-importers.workspace = true
 
+crc32fast.workspace = true
+
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

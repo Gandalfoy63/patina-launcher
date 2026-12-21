@@ -171,6 +171,10 @@ async fn handle(app: &AppHandle, profile_id: &str, event: LiveEvent) {
             crate::social::handle_chat_event(app, profile_id, user_id, is_new_message).await;
             return;
         }
+        LiveEvent::InviteReceived { invite_id } => {
+            crate::netplay::handle_event(app, profile_id, invite_id).await;
+            return;
+        }
         LiveEvent::FeedChanged => {
             crate::social::feed_changed(app);
             return;
