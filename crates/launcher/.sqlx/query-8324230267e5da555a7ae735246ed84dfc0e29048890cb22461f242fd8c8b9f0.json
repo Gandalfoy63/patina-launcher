@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM notifications WHERE profile_id = ? AND id NOT IN\n           (SELECT id FROM notifications WHERE profile_id = ? ORDER BY id DESC LIMIT ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "8324230267e5da555a7ae735246ed84dfc0e29048890cb22461f242fd8c8b9f0"
+}

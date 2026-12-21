@@ -41,7 +41,47 @@ export function Depot({ settings, isChild }: { settings: Settings; isChild: bool
           ))}
       </section>
       <DownloadSchedule settings={settings} />
+      <DesktopNotifications settings={settings} />
     </div>
+  );
+}
+
+/** Which notifications also reach the desktop. The bell keeps them all. */
+function DesktopNotifications({ settings }: { settings: Settings }) {
+  const { t } = useI18n();
+  const update = useUpdateSettings();
+  return (
+    <section aria-labelledby="notifications-heading" className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h3 id="notifications-heading" className="font-semibold text-fg">
+          {t("settings-notifications")}
+        </h3>
+        <p className="text-fg-muted">{t("settings-notifications-hint")}</p>
+      </div>
+      <Switch
+        label={t("settings-notify-requests")}
+        description={t("settings-notify-requests-hint")}
+        checked={settings.notify_requests}
+        onChange={(checked) => update.mutate({ ...settings, notify_requests: checked })}
+      />
+      <Switch
+        label={t("settings-notify-updates")}
+        description={t("settings-notify-updates-hint")}
+        checked={settings.notify_updates}
+        onChange={(checked) => update.mutate({ ...settings, notify_updates: checked })}
+      />
+      <Switch
+        label={t("settings-notify-alerts")}
+        description={t("settings-notify-alerts-hint")}
+        checked={settings.notify_alerts}
+        onChange={(checked) => update.mutate({ ...settings, notify_alerts: checked })}
+      />
+      {update.isError && (
+        <p role="alert" className="text-danger">
+          {describeError(t, update.error)}
+        </p>
+      )}
+    </section>
   );
 }
 

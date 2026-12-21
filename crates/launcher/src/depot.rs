@@ -212,6 +212,38 @@ impl ServerCertVerifier for PinnedCertificate {
 
 /// One client per use: API calls have a total timeout, downloads only a
 /// read timeout.
+/// TLS that trusts only the certificate the link pinned.
+fn pinned_tls(fingerprint: &str) -> CommandResult<rustls::ClientConfig> {
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    Ok(
+        rustls::ClientConfig::builder_with_provider(provider.clone())
+            .with_safe_default_protocol_versions()
+            .map_err(|error| CommandError::new(ErrorCode::Internal, error.to_string()))?
+            .dangerous()
+            .with_custom_certificate_verifier(Arc::new(PinnedCertificate {
+                fingerprint: fingerprint.to_owned(),
+                provider,
+            }))
+            .with_no_client_auth(),
+    )
+}
+
+/// TLS for a Depot connection outside reqwest: the pinned certificate, or
+/// the operating system's trust store for a Depot with a public certificate.
+pub fn tls_config(fingerprint: Option<&str>) -> CommandResult<rustls::ClientConfig> {
+    use rustls_platform_verifier::BuilderVerifierExt;
+    if let Some(fingerprint) = fingerprint {
+        return pinned_tls(fingerprint);
+    }
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    Ok(rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|error| CommandError::new(ErrorCode::Internal, error.to_string()))?
+        .with_platform_verifier()
+        .map_err(|error| CommandError::new(ErrorCode::Internal, error.to_string()))?
+        .with_no_client_auth())
+}
+
 fn http_client(fingerprint: Option<&str>, is_download: bool) -> CommandResult<reqwest::Client> {
     let mut builder = reqwest::Client::builder()
         .user_agent(concat!("Patina/", env!("CARGO_PKG_VERSION")))
@@ -223,17 +255,7 @@ fn http_client(fingerprint: Option<&str>, is_download: bool) -> CommandResult<re
         builder.timeout(REQUEST_TIMEOUT)
     };
     if let Some(fingerprint) = fingerprint {
-        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-        let config = rustls::ClientConfig::builder_with_provider(provider.clone())
-            .with_safe_default_protocol_versions()
-            .map_err(|error| CommandError::new(ErrorCode::Internal, error.to_string()))?
-            .dangerous()
-            .with_custom_certificate_verifier(Arc::new(PinnedCertificate {
-                fingerprint: fingerprint.to_owned(),
-                provider,
-            }))
-            .with_no_client_auth();
-        builder = builder.tls_backend_preconfigured(config);
+        builder = builder.tls_backend_preconfigured(pinned_tls(fingerprint)?);
     }
     builder
         .build()
@@ -475,7 +497,24 @@ pub async fn client(state: &AppState) -> CommandResult<DepotClient> {
     client_for(&state.pool, &state.profile_id()).await
 }
 
-pub async fn client_for(pool: &SqlitePool, profile_id: &str) -> CommandResult<DepotClient> {
+/// Where the linked Depot is and how to reach it.
+pub struct LinkDetails {
+    pub url: String,
+    pub key: String,
+    pub fingerprint: Option<String>,
+}
+
+impl std::fmt::Debug for LinkDetails {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // Never the key.
+        formatter
+            .debug_struct("LinkDetails")
+            .field("url", &self.url)
+            .finish_non_exhaustive()
+    }
+}
+
+pub async fn link_details(pool: &SqlitePool, profile_id: &str) -> CommandResult<LinkDetails> {
     let row = sqlx::query_as!(
         LinkRow,
         "SELECT url, fingerprint FROM depot_links WHERE profile_id = ?",
@@ -488,7 +527,16 @@ pub async fn client_for(pool: &SqlitePool, profile_id: &str) -> CommandResult<De
     let key = tokio::task::spawn_blocking(move || crate::secrets::depot_key(&profile))
         .await??
         .ok_or_else(|| CommandError::new(ErrorCode::NotLinked, "the Depot key is missing"))?;
-    DepotClient::new(&row.url, &key, row.fingerprint.as_deref())
+    Ok(LinkDetails {
+        url: row.url,
+        key,
+        fingerprint: row.fingerprint,
+    })
+}
+
+pub async fn client_for(pool: &SqlitePool, profile_id: &str) -> CommandResult<DepotClient> {
+    let link = link_details(pool, profile_id).await?;
+    DepotClient::new(&link.url, &link.key, link.fingerprint.as_deref())
 }
 
 /// A client for the linked Depot that answered. When the Depot does not
@@ -609,6 +657,7 @@ pub async fn sync_catalog(state: &AppState) -> CommandResult<usize> {
     remove_remote_games(&state.pool, &ids).await?;
     let profile_id = state.profile_id();
     let fresh_updates = crate::updates::refresh(&state.pool, &profile_id, &games).await?;
+    announce_updates(state, &games, &fresh_updates).await;
     let settings = crate::db::load_settings(&state.pool).await?;
     if settings.predownload_updates {
         for depot_game_id in fresh_updates {
@@ -624,6 +673,42 @@ pub async fn sync_catalog(state: &AppState) -> CommandResult<usize> {
     .execute(&state.pool)
     .await?;
     Ok(games.len())
+}
+
+/// Adds a notification for each update that appeared at this sync.
+async fn announce_updates(state: &AppState, games: &[DepotGame], fresh_updates: &[String]) {
+    let store = Store::Depot.id();
+    let profile_id = state.profile_id();
+    for depot_game_id in fresh_updates {
+        let Some(game) = games.iter().find(|game| &game.id == depot_game_id) else {
+            continue;
+        };
+        let library_game = sqlx::query_scalar!(
+            "SELECT game_id FROM game_sources WHERE store = ? AND external_id = ?",
+            store,
+            depot_game_id
+        )
+        .fetch_optional(&state.pool)
+        .await;
+        let game_id = match library_game {
+            Ok(Some(game_id)) => game_id,
+            Ok(None) => continue,
+            Err(error) => {
+                tracing::warn!(%error, "could not find the updated game");
+                continue;
+            }
+        };
+        let body = crate::notifications::NotificationBody::UpdateAvailable {
+            game_id,
+            title: game.title.clone(),
+            to_version: game.version.clone(),
+        };
+        if let Err(error) =
+            crate::notifications::add(&state.pool, &state.notifications, &profile_id, body).await
+        {
+            tracing::warn!(?error, "could not record an update notification");
+        }
+    }
 }
 
 /// Queues a new build of an installed game as a background download. A

@@ -24,6 +24,7 @@ import type { LaunchOptions } from "@patina/bindings/LaunchOptions";
 import type { LibraryFolder } from "@patina/bindings/LibraryFolder";
 import type { LibraryStats } from "@patina/bindings/LibraryStats";
 import type { MonthTime } from "@patina/bindings/MonthTime";
+import type { Notification } from "@patina/bindings/Notification";
 import type { OpenRequest } from "@patina/bindings/OpenRequest";
 import type { Platform } from "@patina/bindings/Platform";
 import type { PlatformEmulators } from "@patina/bindings/PlatformEmulators";
@@ -162,6 +163,9 @@ export const api = {
     call<DownloadItem>("start_download", { depotGameId, libraryFolderId: null, isBackground }),
   updateGame: (gameId: string) => call<DownloadItem>("update_game", { gameId }),
   depotRequests: () => call<DepotRequest[]>("depot_requests"),
+  listNotifications: () => call<Notification[]>("list_notifications"),
+  markNotificationsRead: () => call<null>("mark_notifications_read"),
+  clearNotifications: () => call<null>("clear_notifications"),
   depotGameInLibrary: (depotGameId: string) =>
     call<DepotGameInLibrary | null>("depot_game_in_library", { depotGameId }),
   createDepotRequest: (request: CreateRequest) =>

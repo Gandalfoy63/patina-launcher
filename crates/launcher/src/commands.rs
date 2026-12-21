@@ -269,6 +269,8 @@ pub async fn link_depot(
 ) -> CommandResult<crate::depot::DepotStatus> {
     profiles::ensure_not_child(&state).await?;
     let status = crate::depot::link(&state, &link).await?;
+    state.live_restart.notify_one();
+    let _sync = state.depot_sync_lock.lock().await;
     if let Err(error) = crate::depot::sync_catalog(&state).await {
         tracing::warn!(?error, "linked, but the first Depot sync failed");
     }
@@ -281,6 +283,7 @@ pub async fn link_depot(
 pub async fn unlink_depot(app: AppHandle, state: State<'_, AppState>) -> CommandResult<()> {
     profiles::ensure_not_child(&state).await?;
     crate::depot::unlink(&state).await?;
+    state.live_restart.notify_one();
     import::reindex(&state).await?;
     let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
     Ok(())
@@ -358,10 +361,26 @@ pub async fn withdraw_depot_request(
 
 #[tauri::command]
 pub async fn sync_depot(app: AppHandle, state: State<'_, AppState>) -> CommandResult<u32> {
-    let count = crate::depot::sync_catalog(&state).await?;
-    import::reindex(&state).await?;
-    let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
+    let _sync = state.depot_sync_lock.lock().await;
+    let count = crate::sync_depot_now(&app).await?;
     Ok(u32::try_from(count).unwrap_or(u32::MAX))
+}
+
+#[tauri::command]
+pub async fn list_notifications(
+    state: State<'_, AppState>,
+) -> CommandResult<Vec<crate::notifications::Notification>> {
+    crate::notifications::list(&state.pool, &state.profile_id()).await
+}
+
+#[tauri::command]
+pub async fn mark_notifications_read(state: State<'_, AppState>) -> CommandResult<()> {
+    crate::notifications::mark_all_read(&state.pool, &state.profile_id()).await
+}
+
+#[tauri::command]
+pub async fn clear_notifications(state: State<'_, AppState>) -> CommandResult<()> {
+    crate::notifications::clear(&state.pool, &state.profile_id()).await
 }
 
 #[tauri::command]
@@ -695,6 +714,7 @@ pub async fn switch_profile(
         .profile_id
         .write()
         .expect("profile lock is never poisoned") = profile_id;
+    state.live_restart.notify_one();
     let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
     let _ = crate::tray::refresh(&app).await;
     Ok(())

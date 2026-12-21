@@ -36,6 +36,7 @@ export const keys = {
   depotRequests: ["depot", "requests"] as const,
   depotOpenRequest: (catalogKey: string) => ["depot", "open-request", catalogKey] as const,
   downloads: ["downloads"] as const,
+  notifications: ["notifications"] as const,
   setupPlan: (gameId: string) => ["setup-plan", gameId] as const,
 };
 
@@ -59,6 +60,8 @@ const LIBRARY_CHANGED_EVENT = "library-changed";
 const SESSION_EVENT = "session";
 const CATALOG_CHANGED_EVENT = "catalog-changed";
 const DOWNLOADS_CHANGED_EVENT = "downloads-changed";
+const NOTIFICATION_EVENT = "notification-added";
+const REQUESTS_CHANGED_EVENT = "depot-requests-changed";
 export const DOWNLOAD_PROGRESS_EVENT = "download-progress";
 export const DEPOT_LINK_EVENT = "depot-link";
 
@@ -123,7 +126,16 @@ export function useBackendEvents() {
     const downloadsChanged = listen(DOWNLOADS_CHANGED_EVENT, () => {
       void client.invalidateQueries({ queryKey: keys.downloads });
     });
+    const notificationAdded = listen(NOTIFICATION_EVENT, () => {
+      void client.invalidateQueries({ queryKey: keys.notifications });
+    });
+    const requestsChanged = listen(REQUESTS_CHANGED_EVENT, () => {
+      void client.invalidateQueries({ queryKey: keys.depotRequests });
+      void client.invalidateQueries({ queryKey: ["depot", "open-request"] });
+    });
     return () => {
+      void notificationAdded.then((unlisten) => unlisten());
+      void requestsChanged.then((unlisten) => unlisten());
       void downloadsChanged.then((unlisten) => unlisten());
       void catalogChanged.then((unlisten) => unlisten());
       void libraryChanged.then((unlisten) => unlisten());
@@ -143,3 +155,6 @@ export const useDepotRequests = (isLinked: boolean) =>
   });
 export const useDownloads = () =>
   useQuery({ queryKey: keys.downloads, queryFn: api.listDownloads });
+
+export const useNotifications = () =>
+  useQuery({ queryKey: keys.notifications, queryFn: api.listNotifications });

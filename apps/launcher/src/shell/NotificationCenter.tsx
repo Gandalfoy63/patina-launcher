@@ -1,0 +1,220 @@
+import type { Notification } from "@patina/bindings/Notification";
+import type { NotificationBody } from "@patina/bindings/NotificationBody";
+import { Button, cx, Skeleton } from "@patina/ui";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Bell, CheckCheck, CircleAlert, Download, Inbox, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
+import { QueryError } from "../components/ErrorMessage";
+import { type Translate, useI18n } from "../i18n/I18nProvider";
+import { formatRelativeTime } from "../lib/format";
+import { api } from "../lib/ipc";
+import { keys, useNotifications } from "../lib/queries";
+
+const SKELETON_ROWS = 3;
+/** Above this, the badge shows "9+". */
+const MAX_BADGE_COUNT = 9;
+
+function describe(t: Translate, body: NotificationBody): string {
+  switch (body.kind) {
+    case "request_changed":
+      return t(`notification-request-${body.status}`, { title: body.title });
+    case "update_available":
+      return body.to_version
+        ? t("notification-update-version", { title: body.title, version: body.to_version })
+        : t("notification-update", { title: body.title });
+    case "depot_alert":
+      return t(`notification-alert-${body.alert}`);
+  }
+}
+
+function target(body: NotificationBody): string | null {
+  switch (body.kind) {
+    case "request_changed":
+      return "/requests";
+    case "update_available":
+      return `/game/${body.game_id}`;
+    case "depot_alert":
+      return null;
+  }
+}
+
+function NotificationIcon({ body }: { body: NotificationBody }) {
+  if (body.kind === "depot_alert") {
+    return <CircleAlert aria-hidden size={16} className="shrink-0 text-warning" />;
+  }
+  if (body.kind === "update_available") {
+    return <Download aria-hidden size={16} className="shrink-0 text-accent" />;
+  }
+  return <Inbox aria-hidden size={16} className="shrink-0 text-accent" />;
+}
+
+const ROW =
+  "flex w-full items-start gap-3 rounded-md px-3 py-2 text-left outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus";
+
+function NotificationRow({
+  notification,
+  onOpen,
+}: {
+  notification: Notification;
+  onOpen: () => void;
+}) {
+  const { t, locale } = useI18n();
+  const content = (
+    <>
+      <NotificationIcon body={notification.body} />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className={cx("text-sm", notification.is_read ? "text-fg-muted" : "text-fg")}>
+          {describe(t, notification.body)}
+        </span>
+        <span className="text-fg-subtle text-xs">
+          {formatRelativeTime(locale, notification.created_at)}
+        </span>
+      </span>
+      {!notification.is_read && (
+        <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent">
+          <span className="sr-only">{t("notifications-unread")}</span>
+        </span>
+      )}
+    </>
+  );
+  const path = target(notification.body);
+  if (path) {
+    return (
+      <Link to={path} className={ROW} onClick={onOpen}>
+        {content}
+      </Link>
+    );
+  }
+  return <div className={cx(ROW, "hover:bg-transparent")}>{content}</div>;
+}
+
+/**
+ * The bell in the top bar: what the Depot said, newest first. Opening it
+ * marks everything read. Escape, a click outside or moving focus away
+ * closes it.
+ */
+export function NotificationCenter() {
+  const { t } = useI18n();
+  const client = useQueryClient();
+  const notifications = useNotifications();
+  const [isOpen, setIsOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const refresh = () => client.invalidateQueries({ queryKey: keys.notifications });
+  const markRead = useMutation({ mutationFn: api.markNotificationsRead, onSuccess: refresh });
+  const clear = useMutation({
+    mutationFn: api.clearNotifications,
+    onSuccess: async () => {
+      await refresh();
+      buttonRef.current?.focus();
+      setIsOpen(false);
+    },
+  });
+  const unread = notifications.data?.filter((notification) => !notification.is_read).length ?? 0;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    panelRef.current?.querySelector<HTMLElement>("a, button")?.focus();
+    const closeOutside = (event: Event) => {
+      if (!rootRef.current?.contains(event.target as Node)) setIsOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      setIsOpen(false);
+      buttonRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    document.addEventListener("keydown", closeOnEscape, true);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape, true);
+    };
+  }, [isOpen]);
+
+  const toggle = () => {
+    // Read once seen: the dots stay for this opening.
+    if (!isOpen && unread > 0) markRead.mutate();
+    setIsOpen(!isOpen);
+  };
+  const label =
+    unread > 0 ? t("notifications-button-unread", { count: unread }) : t("notifications-button");
+
+  return (
+    <div ref={rootRef} data-focus-scope={isOpen ? "" : undefined} className="relative">
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls="notification-center"
+        aria-label={label}
+        title={label}
+        onClick={toggle}
+        className="relative flex size-9 items-center justify-center rounded-md text-fg-muted outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
+      >
+        <Bell aria-hidden size={18} />
+        {unread > 0 && (
+          <span
+            aria-hidden
+            className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 font-semibold text-xs leading-none text-on-accent tabular-nums"
+          >
+            {unread > MAX_BADGE_COUNT ? `${MAX_BADGE_COUNT}+` : unread}
+          </span>
+        )}
+      </button>
+      {isOpen && (
+        <div
+          id="notification-center"
+          ref={panelRef}
+          className="absolute top-full right-0 z-30 mt-2 flex max-h-[28rem] w-96 flex-col rounded-md border border-border bg-surface-raised shadow-overlay"
+        >
+          <div className="flex items-center justify-between gap-2 border-border border-b px-3 py-2">
+            <h2 className="font-semibold text-fg text-sm">{t("notifications-title")}</h2>
+            {(notifications.data?.length ?? 0) > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                isLoading={clear.isPending}
+                onClick={() => clear.mutate()}
+              >
+                <Trash2 aria-hidden size={14} />
+                {t("action-clear-notifications")}
+              </Button>
+            )}
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-1">
+            {notifications.isPending ? (
+              <div className="flex flex-col gap-2 p-2" aria-busy>
+                {Array.from({ length: SKELETON_ROWS }, (_, index) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: fixed placeholders
+                  <Skeleton key={index} className="h-10 w-full" />
+                ))}
+              </div>
+            ) : notifications.isError ? (
+              <div className="p-2">
+                <QueryError error={notifications.error} onRetry={() => notifications.refetch()} />
+              </div>
+            ) : notifications.data.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+                <CheckCheck aria-hidden size={20} className="text-fg-subtle" />
+                <p className="text-fg-muted text-sm">{t("notifications-empty")}</p>
+              </div>
+            ) : (
+              <ul className="flex flex-col">
+                {notifications.data.map((notification) => (
+                  <li key={notification.id}>
+                    <NotificationRow notification={notification} onOpen={() => setIsOpen(false)} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

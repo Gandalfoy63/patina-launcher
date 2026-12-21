@@ -58,6 +58,11 @@ pub struct Settings {
     pub download_speed_limit: u32,
     /// Download new Depot builds of installed games in the background.
     pub predownload_updates: bool,
+    /// Desktop notifications, per kind. The notification center keeps
+    /// every entry either way.
+    pub notify_requests: bool,
+    pub notify_updates: bool,
+    pub notify_alerts: bool,
 }
 
 impl Default for Settings {
@@ -79,6 +84,9 @@ impl Default for Settings {
             pause_downloads_while_playing: true,
             download_speed_limit: 0,
             predownload_updates: true,
+            notify_requests: true,
+            notify_updates: true,
+            notify_alerts: true,
         }
     }
 }

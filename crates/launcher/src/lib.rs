@@ -18,8 +18,10 @@ pub mod import;
 pub mod lan;
 pub mod launch;
 pub mod library;
+pub mod live;
 pub mod metadata;
 pub mod model;
+pub mod notifications;
 pub mod platform_folders;
 pub mod profiles;
 pub mod protondb;
@@ -66,6 +68,7 @@ pub fn run() -> anyhow::Result<()> {
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(
             tauri_plugin_autostart::Builder::new()
                 .args([MINIMIZED_FLAG])
@@ -105,6 +108,9 @@ pub fn run() -> anyhow::Result<()> {
             commands::update_game,
             commands::depot_requests,
             commands::depot_game_in_library,
+            commands::list_notifications,
+            commands::mark_notifications_read,
+            commands::clear_notifications,
             commands::create_depot_request,
             commands::depot_open_request,
             commands::withdraw_depot_request,
@@ -199,6 +205,10 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
         catalog_lock: tokio::sync::Mutex::new(()),
         downloads: downloads::DownloadControl::default(),
         pending_depot_link: Mutex::new(None),
+        notifications: notifications::Feed::default(),
+        live_restart: tokio::sync::Notify::new(),
+        depot_sync_lock: tokio::sync::Mutex::new(()),
+        depot_sync_queued: AtomicBool::new(false),
     });
 
     if std::env::args().any(|argument| argument == MINIMIZED_FLAG)
@@ -214,6 +224,8 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
     controller::start_quit_combo_watcher(app.clone());
     tauri::async_runtime::spawn(downloads::run_worker(app.clone()));
     tauri::async_runtime::spawn(depot_sync_loop(app.clone()));
+    tauri::async_runtime::spawn(live::run(app.clone()));
+    tauri::async_runtime::spawn(forward_notifications(app.clone()));
 
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -255,19 +267,55 @@ async fn depot_sync_loop(app: AppHandle) {
     loop {
         let state = app.state::<AppState>();
         match depot::status(&state.pool, &state.profile_id()).await {
-            Ok(status) if status.is_linked => match depot::sync_catalog(&state).await {
-                Ok(_) => {
-                    if let Err(error) = import::reindex(&state).await {
-                        tracing::warn!(?error, "could not update the search index");
-                    }
-                    let _ = app.emit(import::LIBRARY_CHANGED_EVENT, ());
-                }
-                Err(error) => tracing::warn!(?error, "the Depot sync failed"),
-            },
+            Ok(status) if status.is_linked => live::request_sync(&app),
             Ok(_) => {}
             Err(error) => tracing::warn!(?error, "could not read the Depot link"),
         }
         tokio::time::sleep(DEPOT_SYNC_INTERVAL).await;
+    }
+}
+
+/// Syncs the Depot catalog, then refreshes search and the library views.
+/// Callers hold `depot_sync_lock`.
+pub async fn sync_depot_now(app: &AppHandle) -> error::CommandResult<usize> {
+    let state = app.state::<AppState>();
+    let count = depot::sync_catalog(&state).await?;
+    import::reindex(&state).await?;
+    let _ = app.emit(import::LIBRARY_CHANGED_EVENT, ());
+    Ok(count)
+}
+
+/// Hands each new notification to the UI, and to the desktop when the
+/// window is not in front and the setting for its kind is on.
+async fn forward_notifications(app: AppHandle) {
+    use tauri_plugin_notification::NotificationExt;
+    let mut receiver = app.state::<AppState>().notifications.subscribe();
+    loop {
+        let notification = match receiver.recv().await {
+            Ok(notification) => notification,
+            Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+            Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
+        };
+        let _ = app.emit(notifications::NOTIFICATION_EVENT, &notification);
+        let is_in_front = app.get_webview_window("main").is_some_and(|window| {
+            window.is_visible().unwrap_or(false) && window.is_focused().unwrap_or(false)
+        });
+        if is_in_front {
+            continue;
+        }
+        let settings = match db::load_settings(&app.state::<AppState>().pool).await {
+            Ok(settings) => settings,
+            Err(error) => {
+                tracing::warn!(?error, "could not read the notification settings");
+                continue;
+            }
+        };
+        let Some((title, body)) = notifications::desktop_text(&settings, &notification.body) else {
+            continue;
+        };
+        if let Err(error) = app.notification().builder().title(title).body(body).show() {
+            tracing::warn!(%error, "could not show a desktop notification");
+        }
     }
 }
 

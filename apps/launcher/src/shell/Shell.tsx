@@ -8,6 +8,7 @@ import { useBackendEvents, useDepotStatus } from "../lib/queries";
 import { installKeyboardNavigation } from "../lib/spatialNavigation";
 import { Backdrop } from "./Backdrop";
 import { DepotLinkPrompt } from "./DepotLinkPrompt";
+import { NotificationCenter } from "./NotificationCenter";
 import { ProfileMenu } from "./ProfileMenu";
 import { ScanButton } from "./ScanButton";
 import { SearchBox } from "./SearchBox";
@@ -75,7 +76,10 @@ export function Shell() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-border border-b bg-surface/60 px-6">
           <SearchBox />
-          <ScanButton />
+          <div className="flex items-center gap-2">
+            <NotificationCenter />
+            <ScanButton />
+          </div>
         </header>
         <main id="main" className="min-h-0 flex-1 overflow-y-auto">
           <Outlet />

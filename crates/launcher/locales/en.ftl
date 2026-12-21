@@ -1,3 +1,17 @@
 tray-open = Open Patina
 tray-recent = Recently played
 tray-quit = Quit Patina
+notify-request-title = Request update
+notify-request-approved = The Depot owner approved your request for { $title }.
+notify-request-ready = { $title } is ready to install.
+notify-request-declined = The Depot owner declined your request for { $title }.
+notify-request-progress = Your request for { $title } moved forward.
+notify-update-title = Update available
+notify-update-version = { $title } { $version } is ready to download.
+notify-update-plain = A new version of { $title } is ready to download.
+notify-alert-title = Depot needs attention
+notify-alert-disk-low = The Depot is almost out of disk space.
+notify-alert-storage-unavailable = A Depot storage folder cannot be reached.
+notify-alert-scan-failed = The Depot could not scan its library.
+notify-alert-backup-failed = The Depot backup failed.
+notify-alert-import-failed = A Depot import failed.

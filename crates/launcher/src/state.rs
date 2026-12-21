@@ -81,6 +81,13 @@ pub struct AppState {
     pub downloads: crate::downloads::DownloadControl,
     /// A Depot link opened before the UI was listening.
     pub pending_depot_link: Mutex<Option<String>>,
+    pub notifications: crate::notifications::Feed,
+    /// Wakes the live connection when the link or the profile changes.
+    pub live_restart: tokio::sync::Notify,
+    /// Held while the Depot catalog syncs, so two never overlap.
+    pub depot_sync_lock: tokio::sync::Mutex<()>,
+    /// A sync is waiting for the lock: later requests join it.
+    pub depot_sync_queued: AtomicBool,
 }
 
 impl AppState {
