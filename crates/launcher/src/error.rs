@@ -33,6 +33,8 @@ pub enum ErrorCode {
     Network,
     /// No Depot is linked to this profile.
     NotLinked,
+    /// The Depot no longer accepts this profile's key.
+    DepotKeyRefused,
     /// The Depot refused the address or asked to slow down.
     DepotRefused,
     /// Not enough free space in the library folder.

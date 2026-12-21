@@ -7,6 +7,7 @@ import { installGamepadNavigation } from "../lib/gamepad";
 import { useBackendEvents } from "../lib/queries";
 import { installKeyboardNavigation } from "../lib/spatialNavigation";
 import { Backdrop } from "./Backdrop";
+import { DepotLinkPrompt } from "./DepotLinkPrompt";
 import { ProfileMenu } from "./ProfileMenu";
 import { ScanButton } from "./ScanButton";
 import { SearchBox } from "./SearchBox";
@@ -31,6 +32,7 @@ export function Shell() {
   return (
     <div className="relative isolate flex h-full">
       <Backdrop />
+      <DepotLinkPrompt />
       <nav
         aria-label={t("nav-label")}
         className="flex w-16 shrink-0 flex-col border-border border-r bg-surface/85 lg:w-56"

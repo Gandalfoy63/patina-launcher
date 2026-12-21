@@ -4,9 +4,11 @@ import type { CatalogGameDetail } from "@patina/bindings/CatalogGameDetail";
 import type { CommandError } from "@patina/bindings/CommandError";
 import type { Completion } from "@patina/bindings/Completion";
 import type { DatFile } from "@patina/bindings/DatFile";
+import type { DepotStatus } from "@patina/bindings/DepotStatus";
 import type { DiscoverFeed } from "@patina/bindings/DiscoverFeed";
 import type { DiscoverFilters } from "@patina/bindings/DiscoverFilters";
 import type { DiscoverItem } from "@patina/bindings/DiscoverItem";
+import type { DownloadItem } from "@patina/bindings/DownloadItem";
 import type { EmulatorStatus } from "@patina/bindings/EmulatorStatus";
 import type { FavouriteChange } from "@patina/bindings/FavouriteChange";
 import type { Feature } from "@patina/bindings/Feature";
@@ -141,6 +143,21 @@ export const api = {
     call<LibraryStats>("get_library_stats", { utcOffsetMinutes: utcOffsetMinutes() }),
   getGameHistory: (gameId: string) =>
     call<MonthTime[]>("get_game_history", { gameId, utcOffsetMinutes: utcOffsetMinutes() }),
+  depotStatus: () => call<DepotStatus>("depot_status"),
+  linkDepot: (link: string) => call<DepotStatus>("link_depot", { link }),
+  unlinkDepot: () => call<void>("unlink_depot"),
+  syncDepot: () => call<number>("sync_depot"),
+  takePendingDepotLink: () => call<string | null>("take_pending_depot_link"),
+  listDownloads: () => call<DownloadItem[]>("list_downloads"),
+  startDownload: (depotGameId: string, isBackground = false) =>
+    call<DownloadItem>("start_download", { depotGameId, libraryFolderId: null, isBackground }),
+  pauseDownload: (downloadId: number) => call<void>("pause_download", { downloadId }),
+  resumeDownload: (downloadId: number) => call<void>("resume_download", { downloadId }),
+  cancelDownload: (downloadId: number) => call<void>("cancel_download", { downloadId }),
+  moveDownload: (downloadId: number, isEarlier: boolean) =>
+    call<void>("move_download", { downloadId, isEarlier }),
+  clearDownloads: () => call<void>("clear_downloads"),
+  reportUtcOffset: () => call<void>("report_utc_offset", { minutes: utcOffsetMinutes() }),
 };
 
 /** Minutes to add to UTC for local time; JavaScript gives the opposite sign. */

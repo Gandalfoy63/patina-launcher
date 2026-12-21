@@ -26,6 +26,7 @@ import {
   Info,
   Layers,
   type LucideIcon,
+  Server,
   SlidersHorizontal,
   Trash2,
   Users,
@@ -42,12 +43,20 @@ import { formatBytes } from "../lib/format";
 import { api } from "../lib/ipc";
 import { keys, useBootstrap, useUpdateSettings } from "../lib/queries";
 import { DatFiles } from "./settings/DatFiles";
+import { Depot } from "./settings/Depot";
 import { Emulators } from "./settings/Emulators";
 import { Metadata } from "./settings/Metadata";
 import { Profiles } from "./settings/Profiles";
 
 type Tab =
-  "general" | "library" | "emulators" | "metadata" | "compatibility" | "profiles" | "about";
+  | "general"
+  | "library"
+  | "depot"
+  | "emulators"
+  | "metadata"
+  | "compatibility"
+  | "profiles"
+  | "about";
 
 const SCAN_INTERVALS = [5, 15, 30, 60];
 const PROTON_PROGRESS_EVENT = "proton-install-progress";
@@ -63,6 +72,7 @@ export function Settings() {
   const sections: Section[] = [
     { id: "general", label: t("settings-general"), icon: SlidersHorizontal },
     { id: "library", label: t("settings-library"), icon: HardDrive },
+    { id: "depot", label: t("settings-depot"), icon: Server },
     { id: "emulators", label: t("settings-emulators"), icon: Gamepad2 },
     { id: "metadata", label: t("settings-metadata"), icon: Images },
     ...(isLinux
@@ -132,6 +142,16 @@ export function Settings() {
               <ReorganizeRoms />
               <DatFiles />
             </div>
+          )}
+          {bootstrap.data && selected.id === "depot" && (
+            <Depot
+              settings={bootstrap.data.settings}
+              isChild={
+                bootstrap.data.profiles.find(
+                  (profile) => profile.id === bootstrap.data.active_profile_id,
+                )?.is_child ?? false
+              }
+            />
           )}
           {bootstrap.data && selected.id === "emulators" && (
             <Emulators settings={bootstrap.data.settings} />

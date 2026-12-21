@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   CircleCheck,
   Clock,
+  Download,
   FolderOpen,
   Hourglass,
   Link2,
@@ -16,7 +17,7 @@ import {
   ShieldCheck,
   Square,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { BrandMark, PlatformIcon, RUNNER_MARKS, StoreIcon } from "../components/BrandIcon";
 import { MonthlyChart } from "../components/Charts";
@@ -26,7 +27,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes, formatDate, formatPlaytime, formatRelativeTime } from "../lib/format";
 import { api, fileUrl, PatinaError } from "../lib/ipc";
 import { platformLabel, storeLabel } from "../lib/labels";
-import { keys, useBootstrap, useGame, useLaunchGame } from "../lib/queries";
+import { keys, useBootstrap, useDownloads, useGame, useLaunchGame } from "../lib/queries";
 import { useLandingFocus } from "../lib/useLandingFocus";
 import { EMULATOR_SETTINGS_PATH, GameDependencies } from "./GameDependencies";
 import { LaunchOptionsForm } from "./LaunchOptionsForm";
@@ -296,15 +297,30 @@ function GameView({ game }: { game: GameDetail }) {
   );
 }
 
+/**
+ * Install turns into Downloading, then Play: the old button leaves the page
+ * with focus on it. The new one takes focus back, so arrows keep working.
+ */
+function useFocusWhenLost(ref: RefObject<HTMLElement | null>, state: string) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs again each time the action changes
+  useEffect(() => {
+    if (!document.activeElement || document.activeElement === document.body) ref.current?.focus();
+  }, [ref, state]);
+}
+
 const NEEDS_EMULATOR_SETUP = new Set<string>(["emulator_missing", "system_files_missing"]);
 
 function PlayButton({ game }: { game: GameDetail }) {
   const { t } = useI18n();
   const launch = useLaunchGame();
   const [stopError, setStopError] = useState<string | null>(null);
+  const playRef = useRef<HTMLButtonElement>(null);
+  useFocusWhenLost(playRef, game.is_running ? "running" : "play");
   const gameId = game.summary.id;
 
   if (!game.summary.is_installed) {
+    const depotSource = game.sources.find((source) => source.store === "depot");
+    if (depotSource) return <InstallButton depotGameId={depotSource.external_id} />;
     return (
       <Button size="lg" icon={Play} disabled>
         {t("game-not-installed")}
@@ -315,6 +331,7 @@ function PlayButton({ game }: { game: GameDetail }) {
     return (
       <div className="flex items-center gap-3">
         <Button
+          ref={playRef}
           size="lg"
           variant="secondary"
           icon={Square}
@@ -334,6 +351,7 @@ function PlayButton({ game }: { game: GameDetail }) {
   return (
     <>
       <Button
+        ref={playRef}
         variant="primary"
         size="lg"
         icon={Play}
@@ -350,6 +368,55 @@ function PlayButton({ game }: { game: GameDetail }) {
               {t("action-open-emulator-settings")}
             </Link>
           )}
+        </p>
+      )}
+    </>
+  );
+}
+
+const ACTIVE_DOWNLOAD = new Set(["queued", "downloading", "paused", "verifying", "installing"]);
+
+/** Downloads a Depot game; a double click never queues it twice. */
+function InstallButton({ depotGameId }: { depotGameId: string }) {
+  const { t } = useI18n();
+  const client = useQueryClient();
+  const downloads = useDownloads();
+  const actionRef = useRef<HTMLAnchorElement & HTMLButtonElement>(null);
+  const install = useMutation({
+    mutationFn: () => api.startDownload(depotGameId),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.downloads }),
+  });
+  const active = downloads.data?.find(
+    (item) => item.depot_game_id === depotGameId && ACTIVE_DOWNLOAD.has(item.status),
+  );
+  useFocusWhenLost(actionRef, active?.status ?? "none");
+  if (active) {
+    return (
+      <Link
+        ref={actionRef}
+        to="/downloads"
+        className="inline-flex h-12 items-center gap-3 rounded-md border border-border bg-surface-raised px-5 text-fg outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus"
+      >
+        <Download aria-hidden size={20} />
+        {active.status === "paused" ? t("download-paused") : t("game-downloading")}
+      </Link>
+    );
+  }
+  return (
+    <>
+      <Button
+        ref={actionRef}
+        variant="primary"
+        size="lg"
+        icon={Download}
+        isLoading={install.isPending || downloads.isPending}
+        onClick={() => install.mutate()}
+      >
+        {t("action-install")}
+      </Button>
+      {install.isError && (
+        <p role="alert" className="order-last flex basis-full items-center gap-3 text-danger">
+          {describeError(t, install.error)}
         </p>
       )}
     </>

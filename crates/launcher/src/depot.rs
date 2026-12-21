@@ -241,7 +241,7 @@ fn http_client(fingerprint: Option<&str>, is_download: bool) -> CommandResult<re
 /// Maps a Depot error body to what the launcher can act on.
 fn depot_error(status: reqwest::StatusCode, body: Option<ApiErrorBody>) -> CommandError {
     let code = match body.as_ref().map(|body| body.code) {
-        Some(ApiErrorCode::Unauthorized) => ErrorCode::Unauthorized,
+        Some(ApiErrorCode::Unauthorized) => ErrorCode::DepotKeyRefused,
         Some(ApiErrorCode::NotFound) => ErrorCode::NotFound,
         Some(ApiErrorCode::Forbidden | ApiErrorCode::RateLimited) => ErrorCode::DepotRefused,
         Some(ApiErrorCode::InvalidInput | ApiErrorCode::Conflict) => ErrorCode::InvalidInput,
@@ -571,7 +571,7 @@ mod tests {
         let status = reqwest::StatusCode::UNAUTHORIZED;
         assert_eq!(
             depot_error(status, body(ApiErrorCode::Unauthorized)).code,
-            ErrorCode::Unauthorized
+            ErrorCode::DepotKeyRefused
         );
         assert_eq!(
             depot_error(status, body(ApiErrorCode::RateLimited)).code,

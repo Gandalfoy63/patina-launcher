@@ -756,6 +756,10 @@ async fn download_file(
                 transfer.throttle().await;
                 if transfer.stop.load(Ordering::SeqCst) {
                     output.flush().await?;
+                    // Saved, so a paused download shows how far it got.
+                    transfer
+                        .report(received, DownloadStatus::Paused, true)
+                        .await;
                     return Ok(FileOutcome::Stopped);
                 }
             }
@@ -835,7 +839,6 @@ async fn run_job(
                 transfer.done_before += u64::try_from(file.size_bytes).unwrap_or(0);
             }
             FileOutcome::Stopped => {
-                transfer.report(0, DownloadStatus::Paused, true).await;
                 // Paused or cancelled by a command, which already set the status.
                 let status =
                     sqlx::query_scalar!("SELECT status FROM downloads WHERE id = ?", job.id)
@@ -899,6 +902,9 @@ pub fn install(staging: &Path, target: &Path, detail: &DepotGameDetail) -> Comma
     manifest
         .validate()
         .map_err(|error| CommandError::new(ErrorCode::InvalidInput, error.to_string()))?;
+    for file in &detail.files {
+        restore_executable_bit(&staging.join(&file.path))?;
+    }
     let metadata_dir = staging.join(MANIFEST_DIR);
     std::fs::create_dir_all(&metadata_dir)?;
     std::fs::write(metadata_dir.join(MANIFEST_FILE), manifest.to_json())?;
@@ -906,6 +912,32 @@ pub fn install(staging: &Path, target: &Path, detail: &DepotGameDetail) -> Comma
         std::fs::create_dir_all(parent)?;
     }
     std::fs::rename(staging, target)?;
+    Ok(())
+}
+
+/// File permissions do not travel over HTTP: Linux binaries and scripts get
+/// their executable bit back from their first bytes. Nothing else changes.
+#[cfg(unix)]
+fn restore_executable_bit(path: &Path) -> std::io::Result<()> {
+    use std::io::Read;
+    use std::os::unix::fs::PermissionsExt;
+    const ELF_MAGIC: &[u8] = b"\x7fELF";
+    const SHEBANG: &[u8] = b"#!";
+    const EXECUTABLE_BITS: u32 = 0o111;
+
+    let mut start = [0_u8; 4];
+    let read = std::fs::File::open(path)?.read(&mut start)?;
+    let start = &start[..read];
+    if !start.starts_with(ELF_MAGIC) && !start.starts_with(SHEBANG) {
+        return Ok(());
+    }
+    let mut permissions = std::fs::metadata(path)?.permissions();
+    permissions.set_mode(permissions.mode() | EXECUTABLE_BITS);
+    std::fs::set_permissions(path, permissions)
+}
+
+#[cfg(not(unix))]
+fn restore_executable_bit(_path: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
@@ -1008,6 +1040,31 @@ mod tests {
         std::fs::write(target.join("save.dat"), b"keep me").unwrap();
         assert!(install(&staging, &target, &detail()).is_err());
         assert_eq!(std::fs::read(target.join("save.dat")).unwrap(), b"keep me");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn linux_binaries_and_scripts_become_executable() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = tempfile::tempdir().unwrap();
+        let mode = |name: &str| {
+            std::fs::metadata(folder.path().join(name))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o111
+        };
+        std::fs::write(folder.path().join("game"), b"\x7fELF\x02\x01").unwrap();
+        std::fs::write(folder.path().join("start.sh"), b"#!/bin/sh\n").unwrap();
+        std::fs::write(folder.path().join("data.pak"), b"PAK").unwrap();
+        std::fs::write(folder.path().join("empty"), b"").unwrap();
+        for name in ["game", "start.sh", "data.pak", "empty"] {
+            restore_executable_bit(&folder.path().join(name)).unwrap();
+        }
+        assert_eq!(mode("game"), 0o111);
+        assert_eq!(mode("start.sh"), 0o111);
+        assert_eq!(mode("data.pak"), 0);
+        assert_eq!(mode("empty"), 0);
     }
 
     #[test]

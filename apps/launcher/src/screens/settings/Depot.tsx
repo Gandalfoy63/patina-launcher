@@ -1,0 +1,273 @@
+import type { DepotStatus } from "@patina/bindings/DepotStatus";
+import type { Settings } from "@patina/bindings/Settings";
+import { Badge, Button, Dialog, Field, Input, Select, Skeleton, Switch } from "@patina/ui";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { CircleAlert, Link2, Link2Off, LockKeyhole, RefreshCw, Server } from "lucide-react";
+import { useState } from "react";
+import { describeError, QueryError } from "../../components/ErrorMessage";
+import { useI18n } from "../../i18n/I18nProvider";
+import { formatBytes, formatRelativeTime } from "../../lib/format";
+import { api } from "../../lib/ipc";
+import { keys, useDepotStatus, useUpdateSettings } from "../../lib/queries";
+
+const MINUTES_PER_HOUR = 60;
+const BYTES_PER_KIB = 1024;
+const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+/** KiB per second; 0 means no limit. */
+const SPEED_LIMITS = [0, 1024, 5 * 1024, 10 * 1024, 25 * 1024, 50 * 1024];
+
+/** Linking a Depot and the schedule for its background downloads. */
+export function Depot({ settings, isChild }: { settings: Settings; isChild: boolean }) {
+  const { t } = useI18n();
+  const status = useDepotStatus();
+
+  return (
+    <div className="flex flex-col gap-10">
+      <section aria-labelledby="depot-link-heading" className="flex flex-col gap-4">
+        <h3 id="depot-link-heading" className="font-semibold text-fg">
+          {t("depot-link-heading")}
+        </h3>
+        {status.isPending && <Skeleton className="h-32" />}
+        {status.isError && (
+          <QueryError error={status.error} onRetry={() => void status.refetch()} />
+        )}
+        {status.data &&
+          (status.data.is_linked ? (
+            <LinkedDepot status={status.data} isChild={isChild} />
+          ) : isChild ? (
+            <p className="text-fg-muted">{t("depot-child-not-allowed")}</p>
+          ) : (
+            <LinkForm />
+          ))}
+      </section>
+      <DownloadSchedule settings={settings} />
+    </div>
+  );
+}
+
+function useLink(onLinked?: () => void) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (link: string) => api.linkDepot(link),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: keys.depot });
+      void client.invalidateQueries({ queryKey: keys.games });
+      onLinked?.();
+    },
+  });
+}
+
+function LinkForm() {
+  const { t } = useI18n();
+  const [text, setText] = useState("");
+  const link = useLink(() => setText(""));
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (text.trim()) link.mutate(text.trim());
+      }}
+    >
+      <p className="text-fg-muted">{t("depot-link-help")}</p>
+      <Field label={t("depot-link-label")}>
+        {(id) => (
+          <Input
+            id={id}
+            value={text}
+            // The link holds the key: masked like a password, so it never shows on screen.
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="patina://depot/link?..."
+            onChange={(event) => setText(event.target.value)}
+          />
+        )}
+      </Field>
+      <div className="flex items-center gap-3">
+        <Button type="submit" icon={Link2} isLoading={link.isPending} disabled={!text.trim()}>
+          {t("action-link-depot")}
+        </Button>
+        {link.isError && (
+          <span role="alert" className="flex items-center gap-2 text-danger">
+            <CircleAlert aria-hidden size={16} />
+            {describeError(t, link.error)}
+          </span>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function LinkedDepot({ status, isChild }: { status: DepotStatus; isChild: boolean }) {
+  const { locale, t } = useI18n();
+  const client = useQueryClient();
+  const [isConfirming, setIsConfirming] = useState(false);
+  const sync = useMutation({
+    mutationFn: api.syncDepot,
+    onSettled: () => client.invalidateQueries({ queryKey: keys.depot }),
+  });
+  const unlink = useMutation({
+    mutationFn: api.unlinkDepot,
+    onSuccess: () => {
+      setIsConfirming(false);
+      void client.invalidateQueries({ queryKey: keys.depot });
+      void client.invalidateQueries({ queryKey: keys.games });
+    },
+  });
+
+  return (
+    <div className="flex flex-col gap-4 rounded-lg border border-border bg-surface/85 p-4">
+      <div className="flex items-start gap-3">
+        <Server aria-hidden size={20} className="mt-0.5 shrink-0 text-accent" />
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-fg">{status.depot_name}</p>
+          <p className="truncate text-fg-muted">{status.url}</p>
+          <p className="text-fg-muted">
+            {t("depot-signed-in-as", { name: status.display_name ?? status.username ?? "" })}
+          </p>
+        </div>
+        {status.is_pinned && <Badge icon={LockKeyhole}>{t("depot-pinned")}</Badge>}
+      </div>
+      <p className="text-fg-subtle text-sm">
+        {status.synced_at === null
+          ? t("depot-never-synced")
+          : t("depot-synced", { when: formatRelativeTime(locale, status.synced_at) })}
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button icon={RefreshCw} isLoading={sync.isPending} onClick={() => sync.mutate()}>
+          {t("action-sync-depot")}
+        </Button>
+        {!isChild && (
+          <Button variant="ghost" icon={Link2Off} onClick={() => setIsConfirming(true)}>
+            {t("action-unlink-depot")}
+          </Button>
+        )}
+        {sync.isSuccess && (
+          <span className="text-fg-muted">{t("depot-sync-done", { count: sync.data })}</span>
+        )}
+        {sync.isError && (
+          <span role="alert" className="text-danger">
+            {describeError(t, sync.error)}
+          </span>
+        )}
+      </div>
+      <Dialog
+        isOpen={isConfirming}
+        title={t("depot-unlink-title")}
+        closeLabel={t("action-close")}
+        onClose={() => setIsConfirming(false)}
+        footer={
+          <>
+            <Button variant="ghost" data-autofocus onClick={() => setIsConfirming(false)}>
+              {t("action-cancel")}
+            </Button>
+            <Button
+              variant="danger"
+              icon={Link2Off}
+              isLoading={unlink.isPending}
+              onClick={() => unlink.mutate()}
+            >
+              {t("action-unlink-depot")}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-fg-muted">{t("depot-unlink-description")}</p>
+        {unlink.isError && (
+          <p role="alert" className="mt-3 text-danger">
+            {describeError(t, unlink.error)}
+          </p>
+        )}
+      </Dialog>
+    </div>
+  );
+}
+
+function DownloadSchedule({ settings }: { settings: Settings }) {
+  const { locale, t } = useI18n();
+  const update = useUpdateSettings();
+  const hourOptions = HOURS.map((hour) => ({
+    value: String(hour * MINUTES_PER_HOUR),
+    label: new Intl.DateTimeFormat(locale, {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: "UTC",
+    }).format(Date.UTC(2000, 0, 1, hour)),
+  }));
+  // A limit set elsewhere still shows as itself, never as "No limit".
+  const limits = SPEED_LIMITS.includes(settings.download_speed_limit)
+    ? SPEED_LIMITS
+    : [...SPEED_LIMITS, settings.download_speed_limit].sort((a, b) => a - b);
+  const limitOptions = limits.map((limit) => ({
+    value: String(limit),
+    label:
+      limit === 0
+        ? t("download-no-limit")
+        : t("download-speed", { speed: formatBytes(locale, limit * BYTES_PER_KIB) }),
+  }));
+  const isAnyTime = settings.download_window_start === settings.download_window_end;
+
+  return (
+    <section aria-labelledby="download-schedule-heading" className="flex flex-col gap-6">
+      <div>
+        <h3 id="download-schedule-heading" className="font-semibold text-fg">
+          {t("download-schedule-heading")}
+        </h3>
+        <p className="mt-1 text-fg-muted">{t("download-schedule-help")}</p>
+      </div>
+      <div className="flex flex-wrap gap-6">
+        <Field label={t("download-window-start")}>
+          {(id) => (
+            <Select
+              id={id}
+              options={hourOptions}
+              value={String(settings.download_window_start)}
+              onChange={(value) =>
+                update.mutate({ ...settings, download_window_start: Number(value) })
+              }
+            />
+          )}
+        </Field>
+        <Field label={t("download-window-end")}>
+          {(id) => (
+            <Select
+              id={id}
+              options={hourOptions}
+              value={String(settings.download_window_end)}
+              onChange={(value) =>
+                update.mutate({ ...settings, download_window_end: Number(value) })
+              }
+            />
+          )}
+        </Field>
+      </div>
+      {isAnyTime && <p className="text-fg-muted">{t("download-window-any-time")}</p>}
+      <Switch
+        label={t("setting-pause-while-playing")}
+        description={t("setting-pause-while-playing-help")}
+        checked={settings.pause_downloads_while_playing}
+        onChange={(checked) =>
+          update.mutate({ ...settings, pause_downloads_while_playing: checked })
+        }
+      />
+      <Field label={t("download-speed-limit")} description={t("download-speed-limit-help")}>
+        {(id) => (
+          <Select
+            id={id}
+            options={limitOptions}
+            value={String(settings.download_speed_limit)}
+            onChange={(value) =>
+              update.mutate({ ...settings, download_speed_limit: Number(value) })
+            }
+          />
+        )}
+      </Field>
+      {update.isError && (
+        <p role="alert" className="text-danger">
+          {describeError(t, update.error)}
+        </p>
+      )}
+    </section>
+  );
+}

@@ -30,6 +30,8 @@ export const keys = {
   completion: (gameId: string) => ["completion", gameId] as const,
   feedback: (itemKey: string) => ["feedback", itemKey] as const,
   gameHistory: (gameId: string) => ["game-history", gameId] as const,
+  depot: ["depot"] as const,
+  downloads: ["downloads"] as const,
 };
 
 /** Everything that depends on the catalog, taste or wishlist. */
@@ -51,6 +53,9 @@ export function invalidateDiscover(client: ReturnType<typeof useQueryClient>) {
 const LIBRARY_CHANGED_EVENT = "library-changed";
 const SESSION_EVENT = "session";
 const CATALOG_CHANGED_EVENT = "catalog-changed";
+const DOWNLOADS_CHANGED_EVENT = "downloads-changed";
+export const DOWNLOAD_PROGRESS_EVENT = "download-progress";
+export const DEPOT_LINK_EVENT = "depot-link";
 
 export const useBootstrap = () => useQuery({ queryKey: keys.bootstrap, queryFn: api.getBootstrap });
 export const useGames = () => useQuery({ queryKey: keys.games, queryFn: api.listGames });
@@ -97,6 +102,7 @@ export function useBackendEvents() {
   useEffect(() => {
     const catalogChanged = listen(CATALOG_CHANGED_EVENT, () => invalidateDiscover(client));
     const libraryChanged = listen(LIBRARY_CHANGED_EVENT, () => {
+      void client.invalidateQueries({ queryKey: keys.depot });
       invalidateDiscover(client);
       void client.invalidateQueries({ queryKey: keys.stats });
       void client.invalidateQueries({ queryKey: keys.games });
@@ -109,10 +115,18 @@ export function useBackendEvents() {
         void client.invalidateQueries({ queryKey: keys.games });
       }
     });
+    const downloadsChanged = listen(DOWNLOADS_CHANGED_EVENT, () => {
+      void client.invalidateQueries({ queryKey: keys.downloads });
+    });
     return () => {
+      void downloadsChanged.then((unlisten) => unlisten());
       void catalogChanged.then((unlisten) => unlisten());
       void libraryChanged.then((unlisten) => unlisten());
       void session.then((unlisten) => unlisten());
     };
   }, [client]);
 }
+
+export const useDepotStatus = () => useQuery({ queryKey: keys.depot, queryFn: api.depotStatus });
+export const useDownloads = () =>
+  useQuery({ queryKey: keys.downloads, queryFn: api.listDownloads });
