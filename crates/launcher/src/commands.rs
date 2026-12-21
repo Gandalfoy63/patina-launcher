@@ -2076,3 +2076,25 @@ pub async fn delete_challenge(state: State<'_, AppState>, challenge_id: i64) -> 
         .delete_challenge(challenge_id)
         .await
 }
+
+#[tauri::command]
+pub async fn get_public_link(
+    state: State<'_, AppState>,
+) -> CommandResult<patina_core::social::PublicLinkStatus> {
+    crate::depot::client(&state).await?.public_link().await
+}
+
+/// Turns the public page on, or replaces its link. The link shows once.
+#[tauri::command]
+pub async fn create_public_link(state: State<'_, AppState>) -> CommandResult<String> {
+    crate::profiles::ensure_not_child(&state).await?;
+    crate::depot::client(&state).await?.new_public_link().await
+}
+
+#[tauri::command]
+pub async fn delete_public_link(state: State<'_, AppState>) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .turn_off_public_link()
+        .await
+}

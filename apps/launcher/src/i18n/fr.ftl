@@ -1325,3 +1325,12 @@ challenge-days = { $count ->
 }
 challenge-help = Il commence maintenant. Un jeu compte comme terminé quand il est marqué terminé, les succès quand le magasin les suit, et le temps de jeu est celui que voit le Depot. Les résultats se mettent à jour quand les lanceurs les envoient.
 action-set-challenge = Lancer le défi
+privacy-public-page = Page publique
+privacy-public-page-hint = Une page web en lecture seule de votre profil sur le Depot, pour les personnes sans Patina. Elle ne montre que les sections ouvertes à tout le Depot, jamais votre présence, vos discussions ni vos jeux masqués. Toute personne qui a le lien peut l'ouvrir, et depuis l'extérieur de votre réseau seulement si le Depot est public.
+privacy-public-page-on = Partager une page publique
+privacy-public-link = Votre lien
+privacy-public-link-once = Copiez-le maintenant : le Depot n'en garde qu'une empreinte, Patina ne peut donc pas le réafficher.
+privacy-public-link-hidden = Votre page est active depuis le { $date }. Créez un nouveau lien pour la partager à nouveau ; l'ancien lien cessera de fonctionner.
+action-copy-link = Copier le lien
+action-copied = Copié
+action-new-link = Créer un nouveau lien

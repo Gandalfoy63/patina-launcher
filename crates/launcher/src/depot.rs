@@ -814,6 +814,26 @@ impl DepotClient {
         .map(|_| ())
     }
 
+    pub async fn public_link(&self) -> CommandResult<patina_core::social::PublicLinkStatus> {
+        self.get_json("/social/public-link").await
+    }
+
+    /// A new public page link, as a full URL; the old link stops working.
+    pub async fn new_public_link(&self) -> CommandResult<String> {
+        let response = self
+            .send::<()>(reqwest::Method::PUT, "/social/public-link", None)
+            .await?;
+        let link: patina_core::social::PublicLink = response.json().await?;
+        let origin = self.base.strip_suffix(API_PREFIX).unwrap_or(&self.base);
+        Ok(format!("{origin}{}", link.path))
+    }
+
+    pub async fn turn_off_public_link(&self) -> CommandResult<()> {
+        self.send::<()>(reqwest::Method::DELETE, "/social/public-link", None)
+            .await
+            .map(|_| ())
+    }
+
     pub async fn upcoming_events(&self) -> CommandResult<Vec<GroupEvent>> {
         self.get_json("/social/events").await
     }

@@ -1328,3 +1328,12 @@ challenge-days = { $count ->
 }
 challenge-help = It starts now. Beating a game counts when it is marked beaten, achievements when the store tracks them, and playtime is what the Depot sees. Results update as launchers report.
 action-set-challenge = Set challenge
+privacy-public-page = Public page
+privacy-public-page-hint = A read-only web page of your profile on the Depot, for people without Patina. It shows only sections set to everyone on the Depot, never your presence, chat or hidden games. Anyone with the link can open it; outside your home network only when the Depot is public.
+privacy-public-page-on = Share a public page
+privacy-public-link = Your link
+privacy-public-link-once = Copy it now: the Depot keeps only a fingerprint of it, so Patina cannot show it again.
+privacy-public-link-hidden = Your page has been on since { $date }. Make a new link to share it again; the old link stops working.
+action-copy-link = Copy link
+action-copied = Copied
+action-new-link = Make a new link

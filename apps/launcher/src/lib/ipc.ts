@@ -77,6 +77,7 @@ import type { Profile } from "@patina/bindings/Profile";
 import type { ProfileLimits } from "@patina/bindings/ProfileLimits";
 import type { ProfileUpdate } from "@patina/bindings/ProfileUpdate";
 import type { ProtonDbSummary } from "@patina/bindings/ProtonDbSummary";
+import type { PublicLinkStatus } from "@patina/bindings/PublicLinkStatus";
 import type { QuotaUsage } from "@patina/bindings/QuotaUsage";
 import type { ReactionUpdate } from "@patina/bindings/ReactionUpdate";
 import type { ReorganizePlan } from "@patina/bindings/ReorganizePlan";
@@ -174,6 +175,9 @@ export const api = {
   createChallenge: (groupId: number, challenge: NewChallenge) =>
     call<void>("create_challenge", { groupId, challenge }),
   deleteChallenge: (challengeId: number) => call<void>("delete_challenge", { challengeId }),
+  getPublicLink: () => call<PublicLinkStatus>("get_public_link"),
+  createPublicLink: () => call<string>("create_public_link"),
+  deletePublicLink: () => call<void>("delete_public_link"),
   getGroups: () => call<GroupSummary[]>("get_groups"),
   getGroup: (groupId: number) => call<GroupDetail>("get_group", { groupId }),
   createGroup: (update: GroupUpdate) => call<GroupSummary>("create_group", { update }),
