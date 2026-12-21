@@ -3,19 +3,20 @@ import { Badge, Button, ErrorState, Logo, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
-import { ArrowLeft, CircleCheck, FolderOpen, HardDrive, RotateCw } from "lucide-react";
+import { ArrowLeft, CircleCheck, FolderOpen, HardDrive, RotateCw, Server } from "lucide-react";
 import { useEffect, useState } from "react";
 import { StoreIcon } from "../components/BrandIcon";
-import { describeError } from "../components/ErrorMessage";
+import { describeError, QueryError } from "../components/ErrorMessage";
 import { ReorganizeDialog } from "../components/ReorganizeRoms";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes } from "../lib/format";
 import { api } from "../lib/ipc";
 import { storeLabel } from "../lib/labels";
-import { invalidateDiscover, keys } from "../lib/queries";
+import { invalidateDiscover, keys, useDepotStatus } from "../lib/queries";
 import { FavouriteGrid } from "./discover/FavouritePicker";
+import { LinkForm } from "./settings/Depot";
 
-type Step = "welcome" | "stores" | "folder" | "taste";
+type Step = "welcome" | "stores" | "depot" | "folder" | "taste";
 
 const CATALOG_CHANGED_EVENT = "catalog-changed";
 
@@ -73,6 +74,20 @@ export function Onboarding() {
             </div>
             <Footer
               onBack={() => setStep("welcome")}
+              onNext={() => setStep("depot")}
+              nextLabel={t("action-continue")}
+            />
+          </>
+        )}
+        {step === "depot" && (
+          <>
+            <h1 className="font-semibold text-2xl text-fg">{t("onboarding-depot-title")}</h1>
+            <p className="mt-3 text-fg-muted">{t("onboarding-depot-body")}</p>
+            <div className="mt-6">
+              <DepotStep />
+            </div>
+            <Footer
+              onBack={() => setStep("stores")}
               onNext={() => setStep("folder")}
               nextLabel={t("action-continue")}
             />
@@ -134,7 +149,7 @@ export function Onboarding() {
               </p>
             )}
             <Footer
-              onBack={() => setStep("stores")}
+              onBack={() => setStep("depot")}
               onNext={() => finish.mutate(chosenPath)}
               nextLabel={finish.isPending ? t("onboarding-importing") : t("action-finish-setup")}
               isNextLoading={finish.isPending && finish.variables !== null}
@@ -152,6 +167,31 @@ export function Onboarding() {
       />
     </div>
   );
+}
+
+/** Optional: linking now lets the first library include the Depot's games. */
+function DepotStep() {
+  const { t } = useI18n();
+  const status = useDepotStatus();
+  if (status.isPending) return <Skeleton className="h-24" />;
+  if (status.isError) {
+    return <QueryError error={status.error} onRetry={() => void status.refetch()} />;
+  }
+  if (status.data.is_linked) {
+    return (
+      <div className="flex items-center gap-3 rounded-md border border-border bg-surface-raised p-4">
+        <Server aria-hidden size={20} className="text-accent" />
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-fg">{status.data.depot_name}</p>
+          <p className="truncate text-fg-muted">{status.data.url}</p>
+        </div>
+        <Badge tone="success" icon={CircleCheck}>
+          {t("onboarding-depot-linked")}
+        </Badge>
+      </div>
+    );
+  }
+  return <LinkForm />;
 }
 
 function StoreList({

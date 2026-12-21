@@ -57,10 +57,13 @@ function useLink(onLinked?: () => void) {
   });
 }
 
-function LinkForm() {
+export function LinkForm({ onLinked }: { onLinked?: () => void }) {
   const { t } = useI18n();
   const [text, setText] = useState("");
-  const link = useLink(() => setText(""));
+  const link = useLink(() => {
+    setText("");
+    onLinked?.();
+  });
   return (
     <form
       className="flex flex-col gap-3"
