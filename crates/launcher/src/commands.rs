@@ -1503,3 +1503,11 @@ pub async fn get_discord_login(state: State<'_, AppState>, url: String) -> Comma
 pub async fn start_discord_login(app: AppHandle, url: String) -> CommandResult<()> {
     crate::discord_login::start(&app, &url).await
 }
+
+/// This device's Depot download allowance and what it used, when the owner set one.
+#[tauri::command]
+pub async fn get_depot_quota(
+    state: State<'_, AppState>,
+) -> CommandResult<Option<patina_core::api::QuotaUsage>> {
+    Ok(crate::depot::client(&state).await?.me().await?.quota)
+}

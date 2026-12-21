@@ -56,6 +56,7 @@ import type { Profile } from "@patina/bindings/Profile";
 import type { ProfileLimits } from "@patina/bindings/ProfileLimits";
 import type { ProfileUpdate } from "@patina/bindings/ProfileUpdate";
 import type { ProtonDbSummary } from "@patina/bindings/ProtonDbSummary";
+import type { QuotaUsage } from "@patina/bindings/QuotaUsage";
 import type { ReactionUpdate } from "@patina/bindings/ReactionUpdate";
 import type { ReorganizePlan } from "@patina/bindings/ReorganizePlan";
 import type { ReorganizeReport } from "@patina/bindings/ReorganizeReport";
@@ -147,6 +148,7 @@ export const api = {
     call<void>("invite_friends", { gameId, friendIds }),
   getInvites: () => call<GameInvite[]>("get_invites"),
   getDiscordLogin: (url: string) => call<boolean>("get_discord_login", { url }),
+  getDepotQuota: () => call<QuotaUsage | null>("get_depot_quota"),
   startDiscordLogin: (url: string) => call<void>("start_discord_login", { url }),
   acceptInvite: (inviteId: number) => call<void>("accept_invite", { inviteId }),
   declineInvite: (inviteId: number) => call<void>("decline_invite", { inviteId }),

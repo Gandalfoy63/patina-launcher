@@ -1081,3 +1081,7 @@ discord-login-expired-title = Sign-in expired
 discord-login-expired = The sign-in took too long or was already used. Start it again from Patina.
 discord-login-failed-title = Sign-in failed
 discord-login-failed = Discord or the Depot did not answer as expected. Try again in a moment.
+downloads-quota-day = { $used } of { $total } downloaded from the Depot in the last 24 hours.
+downloads-quota-month = { $used } of { $total } downloaded from the Depot in the last 30 days.
+downloads-quota-used-up = New downloads wait until older ones leave that window.
+error-quota_reached = This device used its Depot download allowance. Downloads go on once older ones leave the window, or ask the Depot's owner.

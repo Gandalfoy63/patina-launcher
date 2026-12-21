@@ -37,6 +37,8 @@ pub enum ErrorCode {
     DepotKeyRefused,
     /// The Depot refused the address or asked to slow down.
     DepotRefused,
+    /// This device used its Depot download allowance for now.
+    QuotaReached,
     /// Not enough free space in the library folder.
     DiskFull,
     ChecksumMismatch,

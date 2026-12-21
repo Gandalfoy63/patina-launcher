@@ -1078,3 +1078,7 @@ discord-login-expired-title = Connexion expirée
 discord-login-expired = La connexion a pris trop de temps ou a déjà servi. Recommencez depuis Patina.
 discord-login-failed-title = Échec de la connexion
 discord-login-failed = Discord ou le Depot n'a pas répondu comme prévu. Réessayez dans un moment.
+downloads-quota-day = { $used } sur { $total } téléchargés depuis le Depot ces dernières 24 heures.
+downloads-quota-month = { $used } sur { $total } téléchargés depuis le Depot ces 30 derniers jours.
+downloads-quota-used-up = Les nouveaux téléchargements attendent que les plus anciens sortent de cette période.
+error-quota_reached = Cet appareil a atteint sa limite de téléchargement du Depot. Les téléchargements reprennent quand les plus anciens sortent de la période, ou demandez au propriétaire du Depot.

@@ -2,7 +2,7 @@ import type { DownloadItem } from "@patina/bindings/DownloadItem";
 import type { DownloadProgress } from "@patina/bindings/DownloadProgress";
 import type { Platform } from "@patina/bindings/Platform";
 import { Badge, Button, EmptyState, IconButton, Progress, Skeleton } from "@patina/ui";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import {
   ArrowDown,
@@ -64,6 +64,31 @@ function useDownloadAction<T>(action: (value: T) => Promise<void>) {
     mutationFn: action,
     onSettled: () => client.invalidateQueries({ queryKey: keys.downloads }),
   });
+}
+
+const QUOTA_REFRESH_MS = 60_000;
+
+/** The Depot download allowance, shown only when the owner set one. */
+function QuotaLine() {
+  const { locale, t } = useI18n();
+  const quota = useQuery({
+    queryKey: keys.depotQuota,
+    queryFn: api.getDepotQuota,
+    refetchInterval: QUOTA_REFRESH_MS,
+  });
+  if (quota.isPending || quota.isError || !quota.data) return null;
+  const { used_bytes, quota: allowance } = quota.data;
+  const isUsedUp = used_bytes >= allowance.bytes;
+  return (
+    <p className={isUsedUp ? "flex items-center gap-2 text-warning" : "text-fg-muted"}>
+      {isUsedUp && <CircleAlert aria-hidden size={16} />}
+      {t(`downloads-quota-${allowance.period}`, {
+        used: formatBytes(locale, Math.min(used_bytes, allowance.bytes)),
+        total: formatBytes(locale, allowance.bytes),
+      })}
+      {isUsedUp && ` ${t("downloads-quota-used-up")}`}
+    </p>
+  );
 }
 
 export function Downloads() {
@@ -128,6 +153,8 @@ export function Downloads() {
           )}
         </div>
       </div>
+
+      {depot.data?.is_linked && <QuotaLine />}
 
       {downloads.isPending && (
         <div className="flex flex-col gap-4">

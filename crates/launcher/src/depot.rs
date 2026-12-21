@@ -286,6 +286,7 @@ fn depot_error(status: reqwest::StatusCode, body: Option<ApiErrorBody>) -> Comma
         Some(ApiErrorCode::NotFound) => ErrorCode::NotFound,
         Some(ApiErrorCode::Forbidden | ApiErrorCode::RateLimited) => ErrorCode::DepotRefused,
         Some(ApiErrorCode::InvalidInput | ApiErrorCode::Conflict) => ErrorCode::InvalidInput,
+        Some(ApiErrorCode::QuotaReached) => ErrorCode::QuotaReached,
         Some(ApiErrorCode::Internal) | None => ErrorCode::Network,
     };
     let detail = body.map_or_else(

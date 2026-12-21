@@ -238,6 +238,7 @@ pub fn run() -> anyhow::Result<()> {
             commands::decline_invite,
             commands::get_discord_login,
             commands::start_discord_login,
+            commands::get_depot_quota,
         ])
         .build(tauri::generate_context!())?;
 
