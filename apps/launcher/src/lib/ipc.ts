@@ -70,6 +70,7 @@ import type { ReviewUpdate } from "@patina/bindings/ReviewUpdate";
 import type { RunnerInfo } from "@patina/bindings/RunnerInfo";
 import type { SaveEntry } from "@patina/bindings/SaveEntry";
 import type { SavesOverview } from "@patina/bindings/SavesOverview";
+import type { ScreenshotGallery } from "@patina/bindings/ScreenshotGallery";
 import type { Secret } from "@patina/bindings/Secret";
 import type { SecretStatus } from "@patina/bindings/SecretStatus";
 import type { SessionStatus } from "@patina/bindings/SessionStatus";
@@ -167,6 +168,17 @@ export const api = {
     call<GameDetail>("reset_game_edit", { gameId, field }),
   listCollections: () => call<Collection[]>("list_collections"),
   listThemes: () => call<Theme[]>("list_themes"),
+  getScreenshots: (gameId: string) => call<ScreenshotGallery>("get_screenshots", { gameId }),
+  addScreenshots: (gameId: string, paths: string[]) =>
+    call<void>("add_screenshots", { gameId, paths }),
+  deleteScreenshot: (gameId: string, path: string) =>
+    call<void>("delete_screenshot", { gameId, path }),
+  uploadScreenshot: (gameId: string, path: string) =>
+    call<void>("upload_screenshot", { gameId, path }),
+  downloadScreenshot: (gameId: string, screenshotId: string) =>
+    call<void>("download_screenshot", { gameId, screenshotId }),
+  deleteDepotScreenshot: (screenshotId: string) =>
+    call<void>("delete_depot_screenshot", { screenshotId }),
   getGameCommunity: (gameId: string) => call<GameCommunity>("get_game_community", { gameId }),
   getGameCompatibility: (gameId: string) =>
     call<EmulatorCompatibility>("get_game_compatibility", { gameId }),

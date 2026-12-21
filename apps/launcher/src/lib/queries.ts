@@ -53,6 +53,7 @@ export const keys = {
   appUpdate: ["app-update"] as const,
   collections: ["collections"] as const,
   themes: ["themes"] as const,
+  screenshots: (gameId: string) => ["screenshots", gameId] as const,
   community: (gameId: string) => ["community", gameId] as const,
   compatibility: (gameId: string) => ["compatibility", gameId] as const,
   // Under "chat", so one event refreshes the list, the thread and the count.

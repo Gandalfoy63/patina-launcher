@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT external_id FROM game_sources WHERE game_id = ? AND store = 'steam'",
+  "describe": {
+    "columns": [
+      {
+        "name": "external_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "external_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b6f45c0a63ab1e9e1ad9c9a56a45563c0aea946efb0ee1fc5f28473eaa404457"
+}

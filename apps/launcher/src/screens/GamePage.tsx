@@ -50,6 +50,7 @@ import { EMULATOR_SETTINGS_PATH, GameDependencies } from "./GameDependencies";
 import { GamePrivacy } from "./GamePrivacy";
 import { GameReviews } from "./GameReviews";
 import { GameSaves } from "./GameSaves";
+import { GameScreenshots } from "./GameScreenshots";
 import { GameSetup } from "./GameSetup";
 import { LaunchOptionsForm } from "./LaunchOptionsForm";
 import { PlayTogether } from "./PlayTogether";
@@ -251,6 +252,13 @@ function GameView({ game }: { game: GameDetail }) {
               {t("section-achievements")}
             </h2>
             <GameAchievements gameId={summary.id} />
+          </section>
+
+          <section aria-labelledby="screenshots-heading">
+            <h2 id="screenshots-heading" className="mb-4 font-semibold text-fg text-lg">
+              {t("section-screenshots")}
+            </h2>
+            <GameScreenshots gameId={summary.id} />
           </section>
 
           {isLaunchedByPatina && (

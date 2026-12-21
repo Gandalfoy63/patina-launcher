@@ -895,6 +895,75 @@ impl DepotClient {
         Ok(Self::check(response).await?.json().await?)
     }
 
+    /// This person's screenshots of a game on the Depot, newest first.
+    pub async fn screenshots(
+        &self,
+        game_key: &str,
+    ) -> CommandResult<Vec<patina_core::screenshots::DepotScreenshot>> {
+        self.get_json(&format!(
+            "/screenshots?game_key={}",
+            percent_encode(game_key)
+        ))
+        .await
+    }
+
+    pub async fn upload_screenshot(
+        &self,
+        bytes: Vec<u8>,
+        details: &patina_core::screenshots::UploadScreenshotQuery,
+        checksum: &str,
+    ) -> CommandResult<patina_core::screenshots::DepotScreenshot> {
+        let response = self
+            .downloads
+            .post(format!("{}/screenshots", self.base))
+            .query(details)
+            .bearer_auth(&self.key)
+            .header(
+                patina_core::screenshots::SCREENSHOT_CHECKSUM_HEADER,
+                checksum,
+            )
+            .body(bytes)
+            .send()
+            .await?;
+        Ok(Self::check(response).await?.json().await?)
+    }
+
+    pub async fn screenshot_file(&self, screenshot_id: &str) -> CommandResult<Vec<u8>> {
+        if !is_canonical_key(screenshot_id) {
+            return Err(CommandError::not_found("screenshot"));
+        }
+        let response = self
+            .downloads
+            .get(format!("{}/screenshots/{screenshot_id}/file", self.base))
+            .bearer_auth(&self.key)
+            .send()
+            .await?;
+        let response = Self::check(response).await?;
+        if response
+            .content_length()
+            .is_some_and(|length| length > patina_core::screenshots::MAX_SCREENSHOT_BYTES)
+        {
+            return Err(CommandError::new(
+                ErrorCode::InvalidInput,
+                "the screenshot is too large",
+            ));
+        }
+        Ok(response.bytes().await?.to_vec())
+    }
+
+    pub async fn delete_screenshot(&self, screenshot_id: &str) -> CommandResult<()> {
+        if !is_canonical_key(screenshot_id) {
+            return Err(CommandError::not_found("screenshot"));
+        }
+        self.send::<()>(
+            reqwest::Method::DELETE,
+            &format!("/screenshots/{screenshot_id}"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
     /// A snapshot archive and the checksum the Depot recorded for it.
     pub async fn save_archive(&self, snapshot_id: &str) -> CommandResult<(Vec<u8>, String)> {
         if !is_canonical_key(snapshot_id) {

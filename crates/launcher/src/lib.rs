@@ -38,6 +38,7 @@ pub mod protondb;
 pub mod reorganize;
 pub mod runners;
 pub mod saves;
+pub mod screenshots;
 pub mod secrets;
 pub mod self_update;
 pub mod session;
@@ -250,6 +251,12 @@ pub fn run() -> anyhow::Result<()> {
             commands::start_discord_login,
             commands::get_depot_quota,
             commands::check_app_update,
+            commands::get_screenshots,
+            commands::add_screenshots,
+            commands::delete_screenshot,
+            commands::upload_screenshot,
+            commands::download_screenshot,
+            commands::delete_depot_screenshot,
             commands::get_game_community,
             commands::get_game_compatibility,
             commands::save_compat_report,
@@ -335,6 +342,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
     tauri::async_runtime::spawn(lan_share::run(app.clone()));
     tauri::async_runtime::spawn(social::run(app.clone()));
     tauri::async_runtime::spawn(self_update::run(app.clone()));
+    tauri::async_runtime::spawn(screenshots::run(app.clone()));
     tauri::async_runtime::spawn(forward_notifications(app.clone()));
 
     let handle = app.clone();

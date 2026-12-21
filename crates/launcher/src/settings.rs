@@ -89,6 +89,8 @@ pub struct Settings {
     pub accent: Accent,
     /// An imported theme over the base, by id.
     pub custom_theme_id: Option<String>,
+    /// Keep every screenshot on the linked Depot. Off until turned on.
+    pub sync_screenshots: bool,
     pub hide_adult_content: bool,
     /// The emulator each platform uses, by id. Missing platforms use the default.
     pub emulators: BTreeMap<Platform, String>,
@@ -165,6 +167,7 @@ impl Default for Settings {
             theme: ThemeBase::Dark,
             accent: Accent::Sky,
             custom_theme_id: None,
+            sync_screenshots: false,
             hide_adult_content: true,
             emulators: BTreeMap::new(),
             fetch_metadata: true,

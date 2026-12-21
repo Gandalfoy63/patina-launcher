@@ -1174,3 +1174,23 @@ compat-note = Note
 compat-note-hint = Réglages qui ont aidé, problèmes constatés
 action-share-report = Partager le rapport
 action-update-report = Mettre à jour le rapport
+section-screenshots = Captures d'écran
+screenshots-add = Ajouter des captures
+screenshots-empty = Aucune capture pour l'instant
+screenshots-empty-help = Les captures Steam de ce jeu s'affichent ici d'elles-mêmes. Ajoutez-en d'autres depuis un dossier.
+screenshots-open = Capture du { $date }
+screenshots-on-depot = Sur le Depot
+screenshots-depot-only = { $count ->
+    [one] { $count } capture seulement sur votre Depot
+   *[other] { $count } captures seulement sur votre Depot
+}
+screenshots-depot-unavailable = Les captures de votre Depot n'ont pas pu être listées.
+screenshots-from-steam = Cette image appartient à Steam : supprimez-la dans Steam.
+action-get-screenshot = La récupérer
+action-delete-from-depot = Supprimer du Depot
+action-keep-on-depot = Garder sur le Depot
+action-show-in-folder = Afficher dans le dossier
+action-previous = Précédent
+action-next = Suivant
+settings-sync-screenshots = Garder les captures sur le Depot
+settings-sync-screenshots-hint = Envoie les captures de chaque jeu toutes les 30 minutes, pour que vos autres appareils puissent les récupérer.

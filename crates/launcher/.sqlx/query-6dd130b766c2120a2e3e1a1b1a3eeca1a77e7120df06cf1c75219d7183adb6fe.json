@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT size_bytes, modified_at, checksum FROM screenshot_hashes WHERE path = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "size_bytes",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "screenshot_hashes",
+            "name": "size_bytes"
+          }
+        }
+      },
+      {
+        "name": "modified_at",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "screenshot_hashes",
+            "name": "modified_at"
+          }
+        }
+      },
+      {
+        "name": "checksum",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "screenshot_hashes",
+            "name": "checksum"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "6dd130b766c2120a2e3e1a1b1a3eeca1a77e7120df06cf1c75219d7183adb6fe"
+}

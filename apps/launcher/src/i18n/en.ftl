@@ -1177,3 +1177,23 @@ compat-note = Note
 compat-note-hint = Settings that helped, problems you saw
 action-share-report = Share report
 action-update-report = Update report
+section-screenshots = Screenshots
+screenshots-add = Add screenshots
+screenshots-empty = No screenshots yet
+screenshots-empty-help = Steam screenshots of this game show here on their own. Add others from a folder.
+screenshots-open = Screenshot from { $date }
+screenshots-on-depot = On Depot
+screenshots-depot-only = { $count ->
+    [one] { $count } screenshot on your Depot only
+   *[other] { $count } screenshots on your Depot only
+}
+screenshots-depot-unavailable = Screenshots on your Depot could not be listed.
+screenshots-from-steam = Steam keeps this picture: delete it in Steam.
+action-get-screenshot = Get it
+action-delete-from-depot = Delete from Depot
+action-keep-on-depot = Keep on Depot
+action-show-in-folder = Show in folder
+action-previous = Previous
+action-next = Next
+settings-sync-screenshots = Keep screenshots on the Depot
+settings-sync-screenshots-hint = Uploads each game's screenshots every 30 minutes, so your other devices can get them.

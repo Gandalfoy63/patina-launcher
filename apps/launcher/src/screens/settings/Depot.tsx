@@ -125,6 +125,12 @@ function DesktopNotifications({ settings }: { settings: Settings }) {
         onChange={(checked) => update.mutate({ ...settings, sync_saves: checked })}
       />
       <Switch
+        label={t("settings-sync-screenshots")}
+        description={t("settings-sync-screenshots-hint")}
+        checked={settings.sync_screenshots}
+        onChange={(checked) => update.mutate({ ...settings, sync_screenshots: checked })}
+      />
+      <Switch
         label={t("settings-notify-alerts")}
         description={t("settings-notify-alerts-hint")}
         checked={settings.notify_alerts}

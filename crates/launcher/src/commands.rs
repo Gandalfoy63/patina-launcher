@@ -1716,3 +1716,58 @@ pub async fn delete_compat_report(
 ) -> CommandResult<()> {
     crate::community::delete_report(&state, &game_id, &emulator_id).await
 }
+
+#[tauri::command]
+pub async fn get_screenshots(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<crate::screenshots::ScreenshotGallery> {
+    crate::screenshots::gallery(&app, &state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn add_screenshots(
+    state: State<'_, AppState>,
+    game_id: String,
+    paths: Vec<String>,
+) -> CommandResult<()> {
+    crate::screenshots::add(&state, &game_id, paths).await
+}
+
+#[tauri::command]
+pub async fn delete_screenshot(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    game_id: String,
+    path: String,
+) -> CommandResult<()> {
+    crate::screenshots::delete(&app, &state, &game_id, &path).await
+}
+
+#[tauri::command]
+pub async fn upload_screenshot(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    game_id: String,
+    path: String,
+) -> CommandResult<()> {
+    crate::screenshots::upload(&app, &state, &game_id, &path).await
+}
+
+#[tauri::command]
+pub async fn download_screenshot(
+    state: State<'_, AppState>,
+    game_id: String,
+    screenshot_id: String,
+) -> CommandResult<()> {
+    crate::screenshots::download(&state, &game_id, &screenshot_id).await
+}
+
+#[tauri::command]
+pub async fn delete_depot_screenshot(
+    state: State<'_, AppState>,
+    screenshot_id: String,
+) -> CommandResult<()> {
+    crate::screenshots::delete_from_depot(&state, &screenshot_id).await
+}

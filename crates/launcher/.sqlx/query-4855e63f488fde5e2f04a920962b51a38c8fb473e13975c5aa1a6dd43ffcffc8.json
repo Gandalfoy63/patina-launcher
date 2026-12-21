@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO screenshot_hashes (path, size_bytes, modified_at, checksum) VALUES (?, ?, ?, ?)\n         ON CONFLICT (path) DO UPDATE SET size_bytes = excluded.size_bytes,\n             modified_at = excluded.modified_at, checksum = excluded.checksum",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "4855e63f488fde5e2f04a920962b51a38c8fb473e13975c5aa1a6dd43ffcffc8"
+}
