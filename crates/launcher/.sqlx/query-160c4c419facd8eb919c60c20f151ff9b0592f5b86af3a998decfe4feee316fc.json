@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT filter IS NULL AS \"is_manual!: bool\" FROM collections WHERE id = ? AND profile_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "is_manual!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "160c4c419facd8eb919c60c20f151ff9b0592f5b86af3a998decfe4feee316fc"
+}

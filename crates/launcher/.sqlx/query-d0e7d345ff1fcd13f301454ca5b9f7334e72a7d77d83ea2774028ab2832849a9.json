@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT tags FROM games WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "tags",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "tags"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d0e7d345ff1fcd13f301454ca5b9f7334e72a7d77d83ea2774028ab2832849a9"
+}

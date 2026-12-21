@@ -231,7 +231,7 @@ async fn save_metadata(
              publisher = coalesce(publisher, ?),
              release_year = coalesce(release_year, ?),
              genres = CASE WHEN genres = '[]' AND ? THEN ? ELSE genres END,
-             tags = CASE WHEN tags = '[]' AND ? THEN ? ELSE tags END,
+             tags = CASE WHEN tags = '[]' AND ? AND NOT EXISTS (SELECT 1 FROM game_edits e WHERE e.game_id = games.id AND e.field = 'tags') THEN ? ELSE tags END,
              is_adult = max(is_adult, ?),
              age_rating = coalesce(age_rating, ?),
              release_date = coalesce(release_date, ?),

@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT m.collection_id, m.game_id FROM collection_games m\n           JOIN collections c ON c.id = m.collection_id\n           WHERE c.profile_id = ? ORDER BY m.added_at DESC",
+  "describe": {
+    "columns": [
+      {
+        "name": "collection_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "collection_games",
+            "name": "collection_id"
+          }
+        }
+      },
+      {
+        "name": "game_id",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "collection_games",
+            "name": "game_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "4b5d8a829e7311271f43c4a9b38107179e344005f8bb3fe61231a85c00f98d4a"
+}

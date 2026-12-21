@@ -10,9 +10,11 @@ import {
   Clock,
   Download,
   FolderOpen,
+  FolderPlus,
   Hourglass,
   Link2,
   type LucideIcon,
+  Pencil,
   Play,
   RefreshCw,
   SearchX,
@@ -24,7 +26,9 @@ import { Link, useNavigate, useParams } from "react-router";
 import { BrandMark, PlatformIcon, RUNNER_MARKS, StoreIcon } from "../components/BrandIcon";
 import { MonthlyChart } from "../components/Charts";
 import { FeedbackButtons } from "../components/DiscoverCard";
+import { EditGameDialog } from "../components/EditGameDialog";
 import { describeError, QueryError } from "../components/ErrorMessage";
+import { GameCollectionsDialog } from "../components/GameCollectionsDialog";
 import { useI18n } from "../i18n/I18nProvider";
 import { useBigPicture } from "../lib/bigPicture";
 import { platformFamily, setFeedbackFamily } from "../lib/feedback";
@@ -100,6 +104,10 @@ function GameView({ game }: { game: GameDetail }) {
   const isDepotLinked = useDepotStatus().data?.is_linked ?? false;
   // In Big Picture the accent follows the console.
   const isBigPicture = useBigPicture().data?.is_on ?? false;
+  const [openDialog, setOpenDialog] = useState<"edit" | "collections" | null>(null);
+  const isChild =
+    bootstrap.data?.profiles.find((profile) => profile.id === bootstrap.data?.active_profile_id)
+      ?.is_child ?? false;
   const family = isBigPicture ? platformFamily(summary.platform) : undefined;
   useEffect(() => {
     setFeedbackFamily(family);
@@ -175,6 +183,14 @@ function GameView({ game }: { game: GameDetail }) {
           value={formatPlaytime(locale, summary.playtime_minutes)}
         />
         <GameTasteControls gameId={summary.id} />
+        <Button variant="ghost" icon={FolderPlus} onClick={() => setOpenDialog("collections")}>
+          {t("action-collections")}
+        </Button>
+        {!isChild && (
+          <Button variant="ghost" icon={Pencil} onClick={() => setOpenDialog("edit")}>
+            {t("action-edit")}
+          </Button>
+        )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <Badge leading={<PlatformIcon platform={summary.platform} size={12} />}>
             {platformLabel(t, summary.platform)}
@@ -197,6 +213,15 @@ function GameView({ game }: { game: GameDetail }) {
           {isLinux && isSteam && <ProtonDbBadge gameId={summary.id} />}
         </div>
       </div>
+
+      {openDialog === "edit" && (
+        <EditGameDialog game={game} isOpen onClose={() => setOpenDialog(null)} />
+      )}
+      <GameCollectionsDialog
+        gameId={summary.id}
+        isOpen={openDialog === "collections"}
+        onClose={() => setOpenDialog(null)}
+      />
 
       <div className="grid gap-10 px-8 py-8 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-10">

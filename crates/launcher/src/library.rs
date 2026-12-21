@@ -146,7 +146,7 @@ pub async fn merge_scan(
                  publisher = coalesce(publisher, ?),
                  release_year = coalesce(release_year, ?),
                  genres = CASE WHEN genres = '[]' AND ? THEN ? ELSE genres END,
-                 tags = CASE WHEN tags = '[]' AND ? THEN ? ELSE tags END,
+                 tags = CASE WHEN tags = '[]' AND ? AND NOT EXISTS (SELECT 1 FROM game_edits e WHERE e.game_id = games.id AND e.field = 'tags') THEN ? ELSE tags END,
                  updated_at = ?
              WHERE id = ?",
             game.metadata.description,
@@ -525,6 +525,7 @@ pub async fn get_detail(
         launch_options: load_launch_options(pool, game_id).await?,
         is_running,
         depot_update: crate::updates::for_game(pool, profile_id, game_id).await?,
+        edited: crate::customize::edited_fields(pool, game_id).await?,
     })
 }
 

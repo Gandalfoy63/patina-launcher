@@ -1,19 +1,22 @@
+import type { Collection } from "@patina/bindings/Collection";
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import type { Platform } from "@patina/bindings/Platform";
+import type { SmartFilter } from "@patina/bindings/SmartFilter";
 import type { Store } from "@patina/bindings/Store";
 import { Button, cx, EmptyState, IconButton, Select, Skeleton } from "@patina/ui";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { FilterX, Gamepad2, LayoutGrid, List, X } from "lucide-react";
+import { FilterX, FolderOpen, Gamepad2, LayoutGrid, List, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { PlatformIcon, StoreIcon } from "../components/BrandIcon";
 import { Cover } from "../components/Cover";
 import { QueryError } from "../components/ErrorMessage";
 import { GameCard } from "../components/GameCard";
+import { isSameFilter, LibraryCollections } from "../components/LibraryCollections";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes, formatPlaytime, formatRelativeTime } from "../lib/format";
 import { platformLabel, storeLabel } from "../lib/labels";
-import { useBootstrap, useGames, useSearch } from "../lib/queries";
+import { useBootstrap, useCollections, useGames, useSearch } from "../lib/queries";
 
 type Sort = "title" | "recent" | "playtime" | "added";
 type InstalledFilter = "all" | "yes" | "no";
@@ -66,6 +69,7 @@ function useLibraryParams() {
     platform: (params.get("platform") as Platform | null) ?? null,
     view: params.get("view") === "list" ? ("list" as const) : ("grid" as const),
     query: params.get("q")?.trim() ?? "",
+    collection: params.get("collection"),
   };
   const update = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -84,6 +88,41 @@ export function Library() {
   const games = useGames();
   const bootstrap = useBootstrap();
   const filters = useLibraryParams();
+  const collections = useCollections();
+  const currentFilter: SmartFilter = {
+    installed: filters.installed === "all" ? null : filters.installed === "yes",
+    store: filters.store,
+    platform: filters.platform,
+    query: filters.query || null,
+  };
+  // A manual collection is chosen by id; a smart one shows while its filters are on.
+  const selectedCollection =
+    (collections.data ?? []).find((collection) =>
+      collection.filter
+        ? isSameFilter(collection.filter, currentFilter)
+        : collection.id === filters.collection,
+    ) ?? null;
+  const memberIds =
+    selectedCollection && !selectedCollection.filter ? selectedCollection.game_ids : null;
+  const members = useMemo(() => (memberIds ? new Set(memberIds) : null), [memberIds]);
+  const selectCollection = (collection: Collection | null) => {
+    if (!collection) {
+      filters.update({ collection: null });
+      return;
+    }
+    if (!collection.filter) {
+      filters.update({ collection: collection.id });
+      return;
+    }
+    const filter = collection.filter;
+    filters.update({
+      collection: null,
+      installed: filter.installed === null ? null : filter.installed ? "yes" : "no",
+      store: filter.store,
+      platform: filter.platform,
+      q: filter.query,
+    });
+  };
 
   const allGames = games.data ?? [];
   const search = useSearch(filters.query);
@@ -96,7 +135,8 @@ export function Library() {
       (game) =>
         (filters.installed === "all" || game.is_installed === (filters.installed === "yes")) &&
         (filters.store === null || game.stores.includes(filters.store)) &&
-        (filters.platform === null || game.platform === filters.platform),
+        (filters.platform === null || game.platform === filters.platform) &&
+        (members === null || members.has(game.id)),
     );
     return filters.query ? filtered : sortGames(filtered, filters.sort);
   }, [
@@ -107,6 +147,7 @@ export function Library() {
     filters.store,
     filters.platform,
     filters.sort,
+    members,
   ]);
 
   const stores = useMemo(
@@ -121,7 +162,8 @@ export function Library() {
     filters.query !== "" ||
     filters.installed !== "all" ||
     filters.store !== null ||
-    filters.platform !== null;
+    filters.platform !== null ||
+    members !== null;
 
   return (
     <div className="flex h-full flex-col">
@@ -201,6 +243,18 @@ export function Library() {
               })),
             ]}
           />
+          <LibraryCollections
+            collections={collections.data ?? []}
+            selected={selectedCollection}
+            current={currentFilter}
+            hasFilters={
+              filters.installed !== "all" ||
+              filters.store !== null ||
+              filters.platform !== null ||
+              filters.query !== ""
+            }
+            onSelect={selectCollection}
+          />
           <Select
             aria-label={t("sort-label")}
             value={filters.sort}
@@ -223,6 +277,13 @@ export function Library() {
           title={t("home-empty-title")}
           description={t("home-empty-description")}
         />
+      ) : visible.length === 0 && members !== null && members.size === 0 ? (
+        <EmptyState
+          className="mt-24"
+          icon={FolderOpen}
+          title={t("collection-empty-title")}
+          description={t("collection-empty-description")}
+        />
       ) : visible.length === 0 ? (
         <EmptyState
           className="mt-24"
@@ -233,7 +294,13 @@ export function Library() {
               <Button
                 variant="secondary"
                 onClick={() =>
-                  filters.update({ q: null, installed: null, store: null, platform: null })
+                  filters.update({
+                    q: null,
+                    installed: null,
+                    store: null,
+                    platform: null,
+                    collection: null,
+                  })
                 }
               >
                 {t("action-clear-filters")}

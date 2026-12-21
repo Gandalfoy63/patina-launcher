@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO game_edits (game_id, field, original, edited_at) VALUES (?, ?, ?, ?)\n         ON CONFLICT (game_id, field) DO UPDATE SET edited_at = excluded.edited_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "673fbf2c7bb1bffc5dada913ac1b9cbc0202fa320f3d409262430819da8b3420"
+}

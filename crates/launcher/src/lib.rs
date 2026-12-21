@@ -3,9 +3,11 @@
 pub mod achievements;
 pub mod big_picture;
 pub mod catalog;
+pub mod collections;
 pub mod commands;
 pub mod content;
 pub mod controller;
+pub mod customize;
 pub mod db;
 pub mod delta;
 pub mod depot;
@@ -246,6 +248,14 @@ pub fn run() -> anyhow::Result<()> {
             commands::start_discord_login,
             commands::get_depot_quota,
             commands::check_app_update,
+            commands::edit_game,
+            commands::set_game_art,
+            commands::reset_game_edit,
+            commands::list_collections,
+            commands::create_collection,
+            commands::rename_collection,
+            commands::delete_collection,
+            commands::set_collection_member,
             commands::install_app_update,
         ])
         .build(tauri::generate_context!())?;

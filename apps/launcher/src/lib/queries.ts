@@ -51,6 +51,7 @@ export const keys = {
   invites: ["feed", "invites"] as const,
   depotQuota: ["depot", "quota"] as const,
   appUpdate: ["app-update"] as const,
+  collections: ["collections"] as const,
   // Under "chat", so one event refreshes the list, the thread and the count.
   chatStatus: ["chat", "status"] as const,
   conversations: ["chat", "conversations"] as const,
@@ -193,3 +194,6 @@ export const useDownloads = () =>
 
 export const useNotifications = () =>
   useQuery({ queryKey: keys.notifications, queryFn: api.listNotifications });
+
+export const useCollections = () =>
+  useQuery({ queryKey: keys.collections, queryFn: api.listCollections });

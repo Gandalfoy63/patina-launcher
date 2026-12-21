@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE collections SET name = ? WHERE id = ? AND profile_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "8cf3f5d0d2c8b981579c438952e4cb6a2b241d27d77f23a54ad0db6c3db65f77"
+}

@@ -52,6 +52,8 @@ pub struct GameDetail {
     pub is_running: bool,
     /// A newer build on the linked Depot, for a game installed from it.
     pub depot_update: Option<crate::updates::GameUpdate>,
+    /// Fields the user changed, which metadata refreshes leave alone.
+    pub edited: Vec<crate::customize::EditedField>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]

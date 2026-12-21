@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM game_edits WHERE game_id = ? AND field = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "c32d0abd986a8223d60d3d0619ba439f2c0a1b5590fedc848f96f53e9601c3cc"
+}

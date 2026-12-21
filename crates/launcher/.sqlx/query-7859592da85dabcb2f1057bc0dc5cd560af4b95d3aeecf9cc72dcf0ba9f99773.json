@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE games SET title = ?, sort_title = ?, updated_at = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "7859592da85dabcb2f1057bc0dc5cd560af4b95d3aeecf9cc72dcf0ba9f99773"
+}

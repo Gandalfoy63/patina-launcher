@@ -1525,3 +1525,141 @@ pub async fn check_app_update(
 pub async fn install_app_update(app: AppHandle) -> CommandResult<()> {
     crate::self_update::install(&app).await
 }
+
+async fn game_after_edit(state: &AppState, game_id: &str) -> CommandResult<GameDetail> {
+    crate::import::reindex(state).await?;
+    library::get_detail(
+        &state.pool,
+        &state.profile_id(),
+        game_id,
+        state.is_running(game_id),
+    )
+    .await
+}
+
+/// Changes a game's name and tags; `None` leaves a field as it is.
+#[tauri::command]
+pub async fn edit_game(
+    state: State<'_, AppState>,
+    game_id: String,
+    title: Option<String>,
+    tags: Option<Vec<String>>,
+) -> CommandResult<GameDetail> {
+    crate::profiles::ensure_not_child(&state).await?;
+    use crate::customize::{EditedField, clean_tags, clean_title, set_field};
+    if let Some(title) = title {
+        let title = clean_title(&title)?;
+        set_field(&state.pool, &game_id, EditedField::Title, Some(&title)).await?;
+    }
+    if let Some(tags) = tags {
+        let tags = serde_json::to_string(&clean_tags(&tags)?).expect("strings serialize");
+        set_field(&state.pool, &game_id, EditedField::Tags, Some(&tags)).await?;
+    }
+    game_after_edit(&state, &game_id).await
+}
+
+/// Uses a picked image as the game's cover, hero or logo.
+#[tauri::command]
+pub async fn set_game_art(
+    state: State<'_, AppState>,
+    game_id: String,
+    field: crate::customize::EditedField,
+    path: String,
+) -> CommandResult<GameDetail> {
+    crate::profiles::ensure_not_child(&state).await?;
+    let data_dir = state.paths.data_dir.clone();
+    let (id, source) = (game_id.clone(), PathBuf::from(path));
+    let copied = tokio::task::spawn_blocking(move || {
+        crate::customize::copy_art(&data_dir, &id, field, &source)
+    })
+    .await??;
+    let copied_text = copied.to_string_lossy().into_owned();
+    let replaced =
+        match crate::customize::set_field(&state.pool, &game_id, field, Some(&copied_text)).await {
+            Ok(replaced) => replaced,
+            Err(error) => {
+                let _ = tokio::fs::remove_file(&copied).await;
+                return Err(error);
+            }
+        };
+    remove_replaced_art(&state, &game_id, replaced).await?;
+    game_after_edit(&state, &game_id).await
+}
+
+async fn remove_replaced_art(
+    state: &AppState,
+    game_id: &str,
+    replaced: Option<String>,
+) -> CommandResult<()> {
+    let data_dir = state.paths.data_dir.clone();
+    let id = game_id.to_owned();
+    tokio::task::spawn_blocking(move || {
+        crate::customize::remove_custom_art(&data_dir, &id, replaced.as_deref());
+    })
+    .await?;
+    Ok(())
+}
+
+/// Puts back the value metadata gave the field.
+#[tauri::command]
+pub async fn reset_game_edit(
+    state: State<'_, AppState>,
+    game_id: String,
+    field: crate::customize::EditedField,
+) -> CommandResult<GameDetail> {
+    crate::profiles::ensure_not_child(&state).await?;
+    let edited = crate::customize::reset_field(&state.pool, &game_id, field).await?;
+    remove_replaced_art(&state, &game_id, edited).await?;
+    game_after_edit(&state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn list_collections(
+    state: State<'_, AppState>,
+) -> CommandResult<Vec<crate::collections::Collection>> {
+    crate::collections::list(&state.pool, &state.profile_id()).await
+}
+
+/// A manual collection, or a smart one with `filter`. Returns its id.
+#[tauri::command]
+pub async fn create_collection(
+    state: State<'_, AppState>,
+    name: String,
+    filter: Option<crate::collections::SmartFilter>,
+) -> CommandResult<String> {
+    crate::collections::create(&state.pool, &state.profile_id(), &name, filter.as_ref()).await
+}
+
+#[tauri::command]
+pub async fn rename_collection(
+    state: State<'_, AppState>,
+    collection_id: String,
+    name: String,
+) -> CommandResult<()> {
+    crate::collections::rename(&state.pool, &state.profile_id(), &collection_id, &name).await
+}
+
+#[tauri::command]
+pub async fn delete_collection(
+    state: State<'_, AppState>,
+    collection_id: String,
+) -> CommandResult<()> {
+    crate::collections::delete(&state.pool, &state.profile_id(), &collection_id).await
+}
+
+#[tauri::command]
+pub async fn set_collection_member(
+    state: State<'_, AppState>,
+    collection_id: String,
+    game_id: String,
+    is_member: bool,
+) -> CommandResult<()> {
+    crate::collections::set_member(
+        &state.pool,
+        &state.profile_id(),
+        &collection_id,
+        &game_id,
+        is_member,
+    )
+    .await
+}

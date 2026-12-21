@@ -8,6 +8,7 @@ import type { CatalogGameDetail } from "@patina/bindings/CatalogGameDetail";
 import type { ChatMessage } from "@patina/bindings/ChatMessage";
 import type { ChatPage } from "@patina/bindings/ChatPage";
 import type { ChatStatus } from "@patina/bindings/ChatStatus";
+import type { Collection } from "@patina/bindings/Collection";
 import type { CommandError } from "@patina/bindings/CommandError";
 import type { Comment } from "@patina/bindings/Comment";
 import type { Completion } from "@patina/bindings/Completion";
@@ -22,6 +23,7 @@ import type { DiscoverFeed } from "@patina/bindings/DiscoverFeed";
 import type { DiscoverFilters } from "@patina/bindings/DiscoverFilters";
 import type { DiscoverItem } from "@patina/bindings/DiscoverItem";
 import type { DownloadItem } from "@patina/bindings/DownloadItem";
+import type { EditedField } from "@patina/bindings/EditedField";
 import type { EmulatorStatus } from "@patina/bindings/EmulatorStatus";
 import type { FavouriteChange } from "@patina/bindings/FavouriteChange";
 import type { Feature } from "@patina/bindings/Feature";
@@ -70,6 +72,7 @@ import type { SecretStatus } from "@patina/bindings/SecretStatus";
 import type { SessionStatus } from "@patina/bindings/SessionStatus";
 import type { Settings } from "@patina/bindings/Settings";
 import type { SetupPlan } from "@patina/bindings/SetupPlan";
+import type { SmartFilter } from "@patina/bindings/SmartFilter";
 import type { SystemFileKind } from "@patina/bindings/SystemFileKind";
 import type { SystemInfo } from "@patina/bindings/SystemInfo";
 import type { SystemScan } from "@patina/bindings/SystemScan";
@@ -152,6 +155,20 @@ export const api = {
   getDepotQuota: () => call<QuotaUsage | null>("get_depot_quota"),
   checkAppUpdate: () => call<AppUpdate | null>("check_app_update"),
   installAppUpdate: () => call<void>("install_app_update"),
+  editGame: (gameId: string, title: string | null, tags: string[] | null) =>
+    call<GameDetail>("edit_game", { gameId, title, tags }),
+  setGameArt: (gameId: string, field: EditedField, path: string) =>
+    call<GameDetail>("set_game_art", { gameId, field, path }),
+  resetGameEdit: (gameId: string, field: EditedField) =>
+    call<GameDetail>("reset_game_edit", { gameId, field }),
+  listCollections: () => call<Collection[]>("list_collections"),
+  createCollection: (name: string, filter: SmartFilter | null) =>
+    call<string>("create_collection", { name, filter }),
+  renameCollection: (collectionId: string, name: string) =>
+    call<void>("rename_collection", { collectionId, name }),
+  deleteCollection: (collectionId: string) => call<void>("delete_collection", { collectionId }),
+  setCollectionMember: (collectionId: string, gameId: string, isMember: boolean) =>
+    call<void>("set_collection_member", { collectionId, gameId, isMember }),
   startDiscordLogin: (url: string) => call<void>("start_discord_login", { url }),
   acceptInvite: (inviteId: number) => call<void>("accept_invite", { inviteId }),
   declineInvite: (inviteId: number) => call<void>("decline_invite", { inviteId }),

@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT original FROM game_edits WHERE game_id = ? AND field = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "original",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_edits",
+            "name": "original"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "12ad32fe07e7a4d5720e658cfe9c4a0572597ab04725d5e29fcc9ebca70df751"
+}

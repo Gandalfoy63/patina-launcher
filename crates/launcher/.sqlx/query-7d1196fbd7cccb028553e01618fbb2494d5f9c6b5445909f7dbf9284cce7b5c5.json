@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO collections (id, profile_id, name, filter, created_at) VALUES (?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "7d1196fbd7cccb028553e01618fbb2494d5f9c6b5445909f7dbf9284cce7b5c5"
+}
