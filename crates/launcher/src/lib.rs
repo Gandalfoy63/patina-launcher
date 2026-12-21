@@ -7,6 +7,7 @@ pub mod commands;
 pub mod content;
 pub mod controller;
 pub mod db;
+pub mod delta;
 pub mod depot;
 pub mod depot_system;
 pub mod discord;

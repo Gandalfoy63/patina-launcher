@@ -22,6 +22,7 @@ use tokio::sync::Notify;
 use ts_rs::TS;
 
 use crate::db::now_seconds;
+use crate::delta;
 use crate::depot::{self, DepotClient};
 use crate::error::{CommandError, CommandResult, ErrorCode};
 use crate::lan_share::LanSource;
@@ -347,11 +348,20 @@ async fn queue(
         Placement::New(folder_id) => pick_library_folder(&state.pool, *folder_id).await?,
         Placement::Update(installed) => library_folder_holding(&state.pool, installed).await?,
     };
-    let total: u64 = detail
-        .files
-        .iter()
-        .map(|file| u64::try_from(file.size_bytes).unwrap_or(0))
-        .sum();
+    // An update shows and checks the space for the files that changed only.
+    let total: u64 = match &placement {
+        Placement::Update(installed) => {
+            let installed = installed.clone();
+            let checksums =
+                tokio::task::spawn_blocking(move || delta::installed_checksums(&installed)).await?;
+            delta::changed_bytes(&detail, &checksums)
+        }
+        Placement::New(_) => detail
+            .files
+            .iter()
+            .map(|file| u64::try_from(file.size_bytes).unwrap_or(0))
+            .sum(),
+    };
     let folder = library_folder.clone();
     let free = tokio::task::spawn_blocking(move || free_bytes(&folder)).await?;
     if free.is_some_and(|free| free < total.saturating_add(FREE_SPACE_MARGIN)) {
@@ -916,6 +926,99 @@ async fn download_file(
     ))
 }
 
+/// Rebuilds one changed file from the installed copy and the ranges it
+/// lacks. `None` when a delta is not possible or not worth it.
+async fn delta_file(
+    client: &DepotClient,
+    transfer: &mut Transfer<'_>,
+    game: &patina_core::api::DepotGame,
+    file: &DepotGameFile,
+    old: &Path,
+    destination: &Path,
+    patch: &Path,
+) -> CommandResult<Option<FileOutcome>> {
+    let build = Some(game.build_id.as_str()).filter(|build| !build.is_empty());
+    let Some(remote) = client.file_chunks(&game.id, build, &file.path).await? else {
+        return Ok(None);
+    };
+    let size = u64::try_from(file.size_bytes).unwrap_or(0);
+    let new_chunks: Option<Vec<patina_core::chunks::Chunk>> = remote
+        .chunks
+        .iter()
+        .map(patina_core::chunks::FileChunk::to_chunk)
+        .collect();
+    let Some(new_chunks) = new_chunks else {
+        return Ok(None);
+    };
+    let listed: u64 = new_chunks.iter().map(|chunk| u64::from(chunk.length)).sum();
+    if !remote.blake3.eq_ignore_ascii_case(&file.blake3) || listed != size {
+        return Ok(None);
+    }
+    let old_path = old.to_path_buf();
+    let old_index = tokio::task::spawn_blocking(move || delta::old_chunks(&old_path)).await??;
+    let segments = delta::plan(&new_chunks, &old_index);
+    let remote_total = delta::remote_bytes(&segments);
+    if remote_total >= size {
+        return Ok(None);
+    }
+    tracing::info!(
+        path = %file.path,
+        fetch = remote_total,
+        reused = size - remote_total,
+        "updating a file from its changed chunks"
+    );
+    let mut output = tokio::fs::File::create(patch).await?;
+    let mut received = size - remote_total;
+    for segment in &segments {
+        let delta::Segment::Remote { start, length } = *segment else {
+            continue;
+        };
+        let response = client
+            .file_range(&game.id, build, &file.path, start, length)
+            .await?;
+        let mut stream = response.bytes_stream();
+        let mut range_received = 0_u64;
+        while let Some(bytes) = stream.next().await {
+            let bytes = bytes?;
+            range_received += bytes.len() as u64;
+            if range_received > length {
+                return Ok(None);
+            }
+            output.write_all(&bytes).await?;
+            received += bytes.len() as u64;
+            transfer.window_bytes += bytes.len() as u64;
+            transfer
+                .report(received, DownloadStatus::Downloading, false)
+                .await;
+            transfer.throttle().await;
+            if transfer.stop.load(Ordering::SeqCst) {
+                // The ranges are fetched again on resume.
+                transfer
+                    .report(received, DownloadStatus::Paused, true)
+                    .await;
+                return Ok(Some(FileOutcome::Stopped));
+            }
+        }
+        if range_received != length {
+            return Ok(None);
+        }
+    }
+    output.flush().await?;
+    drop(output);
+    transfer.report(size, DownloadStatus::Verifying, true).await;
+    let (old, patch, destination, hash) = (
+        old.to_path_buf(),
+        patch.to_path_buf(),
+        destination.to_path_buf(),
+        file.blake3.clone(),
+    );
+    let is_built = tokio::task::spawn_blocking(move || {
+        delta::assemble(&old, &patch, &segments, &destination, &hash)
+    })
+    .await??;
+    Ok(is_built.then_some(FileOutcome::Done))
+}
+
 async fn run_job(
     app: &AppHandle,
     state: &AppState,
@@ -951,6 +1054,13 @@ async fn run_job(
     if lan.is_some() {
         tracing::info!("downloading from launchers on the local network");
     }
+    let installed = if job.is_update {
+        let target = job.target_folder.clone();
+        tokio::task::spawn_blocking(move || delta::installed_checksums(&target)).await?
+    } else {
+        std::collections::HashMap::new()
+    };
+    let patch = staging.with_extension("delta-part");
     let mut seen = HashSet::new();
     for file in &job.detail.files {
         if !is_safe_file_path(&file.path) || !seen.insert(file.path.to_ascii_lowercase()) {
@@ -960,16 +1070,60 @@ async fn run_job(
             ));
         }
         let destination = staging.join(&file.path);
-        match download_file(
-            &client,
-            &mut lan,
-            &mut transfer,
-            &job.detail.game,
-            file,
-            &destination,
-        )
-        .await?
+        let old = job.target_folder.join(&file.path);
+        if delta::is_unchanged(file, &installed) {
+            let (old, linked, hash) = (old.clone(), destination.clone(), file.blake3.clone());
+            let is_reused =
+                tokio::task::spawn_blocking(move || delta::reuse_unchanged(&old, &linked, &hash))
+                    .await??;
+            if is_reused {
+                continue;
+            }
+        }
+        let size = u64::try_from(file.size_bytes).unwrap_or(0);
+        let rebuilt = if job.is_update
+            && size >= patina_core::chunks::MIN_DELTA_FILE_BYTES
+            && !destination.exists()
+            && tokio::fs::metadata(&old)
+                .await
+                .is_ok_and(|meta| meta.is_file())
         {
+            let rebuilt = delta_file(
+                &client,
+                &mut transfer,
+                &job.detail.game,
+                file,
+                &old,
+                &destination,
+                &patch,
+            )
+            .await;
+            let _ = tokio::fs::remove_file(&patch).await;
+            match rebuilt {
+                Ok(outcome) => outcome,
+                Err(error) => {
+                    tracing::info!(?error, path = %file.path, "delta update failed, downloading the whole file");
+                    None
+                }
+            }
+        } else {
+            None
+        };
+        let outcome = match rebuilt {
+            Some(outcome) => outcome,
+            None => {
+                download_file(
+                    &client,
+                    &mut lan,
+                    &mut transfer,
+                    &job.detail.game,
+                    file,
+                    &destination,
+                )
+                .await?
+            }
+        };
+        match outcome {
             FileOutcome::Done => {
                 transfer.done_before += u64::try_from(file.size_bytes).unwrap_or(0);
             }
@@ -1448,21 +1602,37 @@ mod tests {
                     .fetch_sub(1, Ordering::SeqCst);
                 body[FILE_SIZE / 2] ^= 0xff;
             }
-            let start = range
+            let bounds = range
                 .filter(|_| !server.behaviour.is_range_ignored.load(Ordering::SeqCst))
                 .and_then(|range| {
-                    range
-                        .strip_prefix("bytes=")?
-                        .strip_suffix('-')?
-                        .parse::<usize>()
-                        .ok()
+                    let (start, end) = range.strip_prefix("bytes=")?.split_once('-')?;
+                    let start = start.parse::<usize>().ok()?;
+                    let end = if end.is_empty() {
+                        body.len()
+                    } else {
+                        end.parse::<usize>().ok()? + 1
+                    };
+                    Some((start, end))
                 });
-            match start {
-                Some(start) => {
-                    (StatusCode::PARTIAL_CONTENT, body[start..].to_vec()).into_response()
+            match bounds {
+                Some((start, end)) => {
+                    (StatusCode::PARTIAL_CONTENT, body[start..end].to_vec()).into_response()
                 }
                 None => (StatusCode::OK, body).into_response(),
             }
+        }
+
+        async fn serve_chunks(State(server): State<Arc<Server>>) -> Response {
+            let chunked = patina_core::chunks::chunk_reader(server.content.as_slice()).unwrap();
+            axum::Json(patina_core::chunks::FileChunks {
+                blake3: chunked.blake3,
+                chunks: chunked
+                    .chunks
+                    .iter()
+                    .map(patina_core::chunks::FileChunk::from)
+                    .collect(),
+            })
+            .into_response()
         }
 
         const LAN_TICKET: &str = "lan-ticket";
@@ -1494,6 +1664,10 @@ mod tests {
         }
 
         async fn start() -> Running {
+            start_with((0..FILE_SIZE).map(|index| (index % 251) as u8).collect()).await
+        }
+
+        async fn start_with(content: Vec<u8>) -> Running {
             let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
             let generated =
                 rcgen::generate_simple_self_signed(vec!["localhost".to_owned()]).unwrap();
@@ -1504,13 +1678,16 @@ mod tests {
             )
             .await
             .unwrap();
-            let content: Vec<u8> = (0..FILE_SIZE).map(|index| (index % 251) as u8).collect();
             let server = Arc::new(Server {
                 content,
                 behaviour: Behaviour::default(),
             });
             let router = axum::Router::new()
                 .route("/api/v1/games/{id}/file", axum::routing::get(serve_file))
+                .route(
+                    "/api/v1/games/{id}/chunks",
+                    axum::routing::get(serve_chunks),
+                )
                 .route(
                     &format!("{}/{{build}}/file", patina_core::lan::LAN_FILE_PATH),
                     axum::routing::get(serve_lan_file),
@@ -1533,7 +1710,7 @@ mod tests {
         fn file(server: &Server) -> DepotGameFile {
             DepotGameFile {
                 path: "data/game.bin".to_owned(),
-                size_bytes: FILE_SIZE as i64,
+                size_bytes: server.content.len() as i64,
                 blake3: blake3::hash(&server.content).to_hex().to_string(),
             }
         }
@@ -1580,6 +1757,82 @@ mod tests {
                 destination,
             )
             .await
+        }
+
+        /// Bytes random enough for chunk cut points.
+        fn noise(length: usize) -> Vec<u8> {
+            let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+            (0..length)
+                .map(|_| {
+                    state ^= state << 13;
+                    state ^= state >> 7;
+                    state ^= state << 17;
+                    state.to_le_bytes()[0]
+                })
+                .collect()
+        }
+
+        #[tokio::test]
+        async fn an_update_fetches_only_the_changed_chunks() {
+            let new = noise(5 * 1024 * 1024);
+            let running = start_with(new.clone()).await;
+            let folder = tempfile::tempdir().unwrap();
+            let mut old = new.clone();
+            for byte in &mut old[2_600_000..2_600_100] {
+                *byte ^= 0x5a;
+            }
+            let old_path = folder.path().join("installed/game.bin");
+            std::fs::create_dir_all(old_path.parent().unwrap()).unwrap();
+            std::fs::write(&old_path, &old).unwrap();
+            let destination = folder.path().join("staging/game.bin");
+            let patch = folder.path().join("staging.delta-part");
+
+            let pool = crate::db::test_pool().await;
+            let client = DepotClient::new(&running.url, KEY, Some(&running.fingerprint)).unwrap();
+            let stop = AtomicBool::new(false);
+            let ignore = |_: DownloadProgress| {};
+            let mut transfer = Transfer {
+                on_progress: &ignore,
+                pool: &pool,
+                stop: &stop,
+                download_id: 1,
+                total_bytes: new.len() as i64,
+                done_before: 0,
+                speed_limit: 0,
+                window_start: Instant::now(),
+                window_bytes: 0,
+                last_report: Instant::now(),
+            };
+            let mut game = super::detail().game;
+            game.id = GAME_ID.to_owned();
+            game.build_id = BUILD_ID.to_owned();
+            let file = file(&running.server);
+            let outcome = delta_file(
+                &client,
+                &mut transfer,
+                &game,
+                &file,
+                &old_path,
+                &destination,
+                &patch,
+            )
+            .await
+            .unwrap();
+            assert!(matches!(outcome, Some(FileOutcome::Done)));
+            assert_eq!(std::fs::read(&destination).unwrap(), new);
+            assert!(transfer.window_bytes > 0);
+            assert!(
+                transfer.window_bytes < new.len() as u64 / 2,
+                "fetched {} of {}",
+                transfer.window_bytes,
+                new.len()
+            );
+            let ranges = running.server.behaviour.ranges.lock().unwrap().clone();
+            assert!(
+                ranges
+                    .iter()
+                    .all(|range| range.as_deref().is_some_and(|range| !range.ends_with('-')))
+            );
         }
 
         #[tokio::test]

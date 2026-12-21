@@ -46,6 +46,8 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// Downloads have no total limit, but a stalled stream fails after this.
 const READ_TIMEOUT: Duration = Duration::from_secs(60);
 const FINGERPRINT_HEX_LENGTH: usize = 64;
+const RANGE_RETRIES: u32 = 4;
+const MAX_RANGE_WAIT: Duration = Duration::from_secs(60);
 
 /// What a `patina://depot/link` URL carries.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -663,6 +665,87 @@ impl DepotClient {
             request = request.header(reqwest::header::RANGE, format!("bytes={from_byte}-"));
         }
         Self::check(request.send().await?).await
+    }
+
+    fn file_url(
+        &self,
+        kind: &str,
+        game_id: &str,
+        build: Option<&str>,
+        path: &str,
+    ) -> CommandResult<String> {
+        let mut url = format!(
+            "{}/games/{game_id}/{kind}?path={}",
+            self.base,
+            percent_encode(path)
+        );
+        if let Some(build) = build {
+            if !is_canonical_key(build) {
+                return Err(CommandError::not_found("Depot build"));
+            }
+            url.push_str(&format!("&build={build}"));
+        }
+        Ok(url)
+    }
+
+    /// A large file's chunks, or `None` when the Depot has none for it.
+    pub async fn file_chunks(
+        &self,
+        game_id: &str,
+        build: Option<&str>,
+        path: &str,
+    ) -> CommandResult<Option<patina_core::chunks::FileChunks>> {
+        let url = self.file_url("chunks", game_id, build, path)?;
+        let response = self.api.get(url).bearer_auth(&self.key).send().await?;
+        if response.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        Ok(Some(Self::check(response).await?.json().await?))
+    }
+
+    /// `length` bytes of a file from `start`. A delta asks for many ranges,
+    /// so it waits out the Depot's request budget a few times.
+    pub async fn file_range(
+        &self,
+        game_id: &str,
+        build: Option<&str>,
+        path: &str,
+        start: u64,
+        length: u64,
+    ) -> CommandResult<reqwest::Response> {
+        let url = self.file_url("file", game_id, build, path)?;
+        let end = start + length.saturating_sub(1);
+        for _ in 0..RANGE_RETRIES {
+            let response = self
+                .downloads
+                .get(&url)
+                .bearer_auth(&self.key)
+                .header(reqwest::header::RANGE, format!("bytes={start}-{end}"))
+                .send()
+                .await?;
+            if response.status() != reqwest::StatusCode::TOO_MANY_REQUESTS {
+                let response = Self::check(response).await?;
+                if response.status() != reqwest::StatusCode::PARTIAL_CONTENT {
+                    return Err(CommandError::new(
+                        ErrorCode::Network,
+                        "the Depot did not send a range",
+                    ));
+                }
+                return Ok(response);
+            }
+            let wait = response
+                .headers()
+                .get(reqwest::header::RETRY_AFTER)
+                .and_then(|value| value.to_str().ok())
+                .and_then(|value| value.parse::<u64>().ok())
+                .unwrap_or(MAX_RANGE_WAIT.as_secs())
+                .min(MAX_RANGE_WAIT.as_secs());
+            tokio::time::sleep(Duration::from_secs(wait.max(1))).await;
+        }
+        Err(CommandError::new(
+            ErrorCode::DepotRefused,
+            "the Depot asked to slow down",
+        ))
     }
 
     /// The requests this person follows, latest change first.
