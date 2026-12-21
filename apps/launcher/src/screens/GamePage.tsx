@@ -26,6 +26,8 @@ import { MonthlyChart } from "../components/Charts";
 import { FeedbackButtons } from "../components/DiscoverCard";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { useI18n } from "../i18n/I18nProvider";
+import { useBigPicture } from "../lib/bigPicture";
+import { platformFamily, setFeedbackFamily } from "../lib/feedback";
 import { formatBytes, formatDate, formatPlaytime, formatRelativeTime } from "../lib/format";
 import { api, fileUrl, PatinaError } from "../lib/ipc";
 import { platformLabel, storeLabel } from "../lib/labels";
@@ -85,9 +87,16 @@ function GameView({ game }: { game: GameDetail }) {
   const isLaunchedByPatina =
     isEmulated || game.sources.some((source) => source.launch_kind === "executable");
   const verifiedName = game.sources.find((source) => source.verified_name)?.verified_name;
+  // In Big Picture the accent follows the console.
+  const isBigPicture = useBigPicture().data?.is_on ?? false;
+  const family = isBigPicture ? platformFamily(summary.platform) : undefined;
+  useEffect(() => {
+    setFeedbackFamily(family);
+    return () => setFeedbackFamily(undefined);
+  }, [family]);
 
   return (
-    <article>
+    <article data-platform-family={family}>
       <header
         className={cx(
           "relative flex items-end overflow-hidden bg-surface",
@@ -334,7 +343,7 @@ function useFocusWhenLost(ref: RefObject<HTMLElement | null>, state: string) {
 
 const NEEDS_EMULATOR_SETUP = new Set<string>(["emulator_missing", "system_files_missing"]);
 
-function PlayButton({ game }: { game: GameDetail }) {
+export function PlayButton({ game }: { game: GameDetail }) {
   const { t } = useI18n();
   const launch = useLaunchGame();
   const gameId = game.summary.id;

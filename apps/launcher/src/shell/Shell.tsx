@@ -1,27 +1,54 @@
-import { cx, Logo } from "@patina/ui";
-import { Compass, Download, House, Inbox, Library, type LucideIcon, Settings } from "lucide-react";
-import { useEffect } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router";
+import { cx, IconButton, Logo } from "@patina/ui";
+import {
+  Compass,
+  Download,
+  House,
+  Inbox,
+  Library,
+  type LucideIcon,
+  Settings,
+  Tv,
+} from "lucide-react";
+import { useEffect, useRef } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useT } from "../i18n/I18nProvider";
+import { useBigPicture, useBigPictureEvents, useSetBigPicture } from "../lib/bigPicture";
 import { installGamepadNavigation } from "../lib/gamepad";
-import { useBackendEvents, useDepotStatus } from "../lib/queries";
+import { useBackendEvents, useBootstrap, useDepotStatus } from "../lib/queries";
 import { installKeyboardNavigation } from "../lib/spatialNavigation";
+import { useTenFoot } from "../lib/useTenFoot";
 import { Backdrop } from "./Backdrop";
+import { BigPictureShell } from "./BigPictureShell";
 import { DepotLinkPrompt } from "./DepotLinkPrompt";
 import { NotificationCenter } from "./NotificationCenter";
 import { ProfileMenu } from "./ProfileMenu";
 import { ScanButton } from "./ScanButton";
 import { SearchBox } from "./SearchBox";
 
-type NavItem = { to: string; label: string; icon: LucideIcon };
+export type NavItem = { to: string; label: string; icon: LucideIcon };
+
+/** The tab a path belongs to: the longest matching prefix, Home only for "/". */
+function tabIndex(items: NavItem[], path: string): number {
+  let best = -1;
+  items.forEach(({ to }, index) => {
+    const isMatch = to === "/" ? path === "/" : path === to || path.startsWith(`${to}/`);
+    if (isMatch && (best === -1 || to.length > (items[best]?.to.length ?? 0))) best = index;
+  });
+  return best;
+}
 
 export function Shell() {
   const t = useT();
   const navigate = useNavigate();
   useBackendEvents();
+  useBigPictureEvents();
   const depot = useDepotStatus();
-  useEffect(() => installKeyboardNavigation(), []);
-  useEffect(() => installGamepadNavigation(() => navigate(-1)), [navigate]);
+  const location = useLocation();
+  const settings = useBootstrap().data?.settings;
+  const bigPicture = useBigPicture();
+  const setBigPicture = useSetBigPicture();
+  const isBigPicture = bigPicture.data?.is_on ?? false;
+  useTenFoot(isBigPicture, settings);
 
   const items: NavItem[] = [
     { to: "/", label: t("nav-home"), icon: House },
@@ -32,6 +59,25 @@ export function Shell() {
     ...(depot.data?.is_linked ? [{ to: "/requests", label: t("nav-requests"), icon: Inbox }] : []),
     { to: "/settings", label: t("nav-settings"), icon: Settings },
   ];
+
+  // The shoulder buttons read the current tabs and path without reinstalling the poller.
+  const switchTab = useRef<(delta: -1 | 1) => void>(() => undefined);
+  switchTab.current = (delta) => {
+    const current = Math.max(tabIndex(items, location.pathname), 0);
+    const next = items[(current + delta + items.length) % items.length];
+    if (next) navigate(next.to);
+  };
+  useEffect(() => installKeyboardNavigation(), []);
+  useEffect(
+    () =>
+      installGamepadNavigation({
+        onBack: () => navigate(-1),
+        onTab: (delta) => switchTab.current(delta),
+      }),
+    [navigate],
+  );
+
+  if (isBigPicture) return <BigPictureShell items={items} />;
 
   return (
     <div className="relative isolate flex h-full">
@@ -77,6 +123,12 @@ export function Shell() {
         <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-border border-b bg-surface/60 px-6">
           <SearchBox />
           <div className="flex items-center gap-2">
+            <IconButton
+              icon={Tv}
+              label={t("big-picture-open")}
+              isLoading={setBigPicture.isPending}
+              onClick={() => setBigPicture.mutate(true)}
+            />
             <NotificationCenter />
             <ScanButton />
           </div>

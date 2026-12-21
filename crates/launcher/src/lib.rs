@@ -1,6 +1,7 @@
 //! Patina launcher backend.
 
 pub mod achievements;
+pub mod big_picture;
 pub mod catalog;
 pub mod commands;
 pub mod content;
@@ -31,6 +32,7 @@ pub mod reorganize;
 pub mod runners;
 pub mod saves;
 pub mod secrets;
+pub mod session;
 pub mod settings;
 pub mod setup;
 pub mod shortcuts;
@@ -66,7 +68,16 @@ pub fn run() -> anyhow::Result<()> {
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(
-            |app, _arguments, _cwd| tray::show_main_window(app),
+            |app, arguments, _cwd| {
+                if arguments
+                    .iter()
+                    .any(|argument| argument == big_picture::BIG_PICTURE_FLAG)
+                {
+                    big_picture::set(app, true);
+                } else {
+                    tray::show_main_window(app);
+                }
+            },
         ))
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
@@ -181,6 +192,13 @@ pub fn run() -> anyhow::Result<()> {
             commands::restore_saves,
             commands::get_achievements,
             commands::set_self_reported_achievement,
+            commands::get_big_picture,
+            commands::set_big_picture,
+            commands::get_system_info,
+            commands::power_action,
+            commands::install_session,
+            commands::remove_session,
+            commands::add_to_app_menu,
         ])
         .build(tauri::generate_context!())?;
 
@@ -220,13 +238,21 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
         depot_sync_queued: AtomicBool::new(false),
         saves: saves::SaveControl::default(),
         lan: lan_share::LanControl::default(),
+        big_picture: big_picture::BigPictureControl::default(),
     });
+    app.state::<AppState>().big_picture.set_triggers(&settings);
+    let is_autostart = std::env::args().any(|argument| argument == MINIMIZED_FLAG);
+    let is_big_picture_start = std::env::args()
+        .any(|argument| argument == big_picture::BIG_PICTURE_FLAG)
+        || big_picture::is_session()
+        || (is_autostart && settings.big_picture_at_login);
 
-    if std::env::args().any(|argument| argument == MINIMIZED_FLAG)
-        && let Some(window) = app.get_webview_window("main")
-    {
+    if is_big_picture_start {
+        big_picture::set(app, true);
+    } else if is_autostart && let Some(window) = app.get_webview_window("main") {
         let _ = window.hide();
     }
+    big_picture::start_watchers(app);
     // A first launch left before setup finishes must not install itself at login.
     if settings.is_onboarded {
         commands::apply_autostart(app, settings.start_with_os);

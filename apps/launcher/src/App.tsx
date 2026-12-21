@@ -4,7 +4,9 @@ import { createHashRouter, RouterProvider } from "react-router";
 import { QueryError } from "./components/ErrorMessage";
 import { RouteError } from "./components/RouteError";
 import { I18nProvider } from "./i18n/I18nProvider";
+import { useBigPicture } from "./lib/bigPicture";
 import { useBootstrap } from "./lib/queries";
+import { BigPictureHome } from "./screens/BigPictureHome";
 import { Discover } from "./screens/Discover";
 import { Downloads } from "./screens/Downloads";
 import { GamePage } from "./screens/GamePage";
@@ -25,12 +27,18 @@ const queryClient = new QueryClient({
   },
 });
 
+/** Home is the hero layout in Big Picture, the rows layout on the desktop. */
+function HomeRoute() {
+  const bigPicture = useBigPicture();
+  return bigPicture.data?.is_on ? <BigPictureHome /> : <Home />;
+}
+
 const router = createHashRouter([
   {
     element: <Shell />,
     errorElement: <RouteError />,
     children: [
-      { index: true, element: <Home /> },
+      { index: true, element: <HomeRoute /> },
       { path: "discover", element: <Discover /> },
       { path: "store/:catalogId", element: <StoreGame /> },
       { path: "stats", element: <Stats /> },

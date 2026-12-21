@@ -30,6 +30,19 @@ pub enum GridDensity {
     Comfortable,
 }
 
+/// How far the screen is in Big Picture: farther means larger.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ViewingDistance {
+    Near,
+    Normal,
+    Far,
+}
+
+/// The largest menu sound volume and rumble strength.
+pub const MAX_FEEDBACK_LEVEL: u8 = 100;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(default)]
 #[ts(export)]
@@ -71,6 +84,25 @@ pub struct Settings {
     pub lan_sharing: bool,
     /// Who may download from this launcher when sharing.
     pub lan_scope: patina_core::lan::LanScope,
+    /// The controller's Home button opens Big Picture when no game runs.
+    pub big_picture_home_button: bool,
+    /// Holding Select and Start opens Big Picture when no game runs, for
+    /// systems that keep the Home button for themselves.
+    pub big_picture_combo: bool,
+    /// Start in Big Picture when Patina starts with the OS.
+    pub big_picture_at_login: bool,
+    /// Switch to Big Picture when another display becomes the main one,
+    /// and back when it goes away.
+    pub big_picture_on_new_display: bool,
+    /// Come back in Big Picture after sleep when it was open.
+    pub big_picture_after_sleep: bool,
+    pub big_picture_distance: ViewingDistance,
+    /// A slow pan on the focused game's art, Big Picture only.
+    pub big_picture_motion: bool,
+    /// 0 to 100, 0 for off.
+    pub menu_sound_volume: u8,
+    /// 0 to 100, 0 for off.
+    pub rumble_strength: u8,
 }
 
 impl Default for Settings {
@@ -99,6 +131,15 @@ impl Default for Settings {
             sync_saves: true,
             lan_sharing: false,
             lan_scope: patina_core::lan::LanScope::OwnDevices,
+            big_picture_home_button: true,
+            big_picture_combo: false,
+            big_picture_at_login: false,
+            big_picture_on_new_display: true,
+            big_picture_after_sleep: true,
+            big_picture_distance: ViewingDistance::Normal,
+            big_picture_motion: true,
+            menu_sound_volume: 40,
+            rumble_strength: 40,
         }
     }
 }

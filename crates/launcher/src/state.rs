@@ -90,6 +90,7 @@ pub struct AppState {
     pub depot_sync_queued: AtomicBool,
     pub saves: crate::saves::SaveControl,
     pub lan: crate::lan_share::LanControl,
+    pub big_picture: crate::big_picture::BigPictureControl,
 }
 
 impl AppState {

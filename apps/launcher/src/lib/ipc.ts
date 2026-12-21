@@ -1,4 +1,5 @@
 import type { AchievementsOverview } from "@patina/bindings/AchievementsOverview";
+import type { BigPictureState } from "@patina/bindings/BigPictureState";
 import type { Bootstrap } from "@patina/bindings/Bootstrap";
 import type { CalendarEntry } from "@patina/bindings/CalendarEntry";
 import type { CatalogGameDetail } from "@patina/bindings/CatalogGameDetail";
@@ -31,6 +32,7 @@ import type { Platform } from "@patina/bindings/Platform";
 import type { PlatformEmulators } from "@patina/bindings/PlatformEmulators";
 import type { PlatformFolderPreset } from "@patina/bindings/PlatformFolderPreset";
 import type { PlatformFoldersReport } from "@patina/bindings/PlatformFoldersReport";
+import type { PowerAction } from "@patina/bindings/PowerAction";
 import type { Profile } from "@patina/bindings/Profile";
 import type { ProfileLimits } from "@patina/bindings/ProfileLimits";
 import type { ProtonDbSummary } from "@patina/bindings/ProtonDbSummary";
@@ -41,9 +43,11 @@ import type { SaveEntry } from "@patina/bindings/SaveEntry";
 import type { SavesOverview } from "@patina/bindings/SavesOverview";
 import type { Secret } from "@patina/bindings/Secret";
 import type { SecretStatus } from "@patina/bindings/SecretStatus";
+import type { SessionStatus } from "@patina/bindings/SessionStatus";
 import type { Settings } from "@patina/bindings/Settings";
 import type { SetupPlan } from "@patina/bindings/SetupPlan";
 import type { SystemFileKind } from "@patina/bindings/SystemFileKind";
+import type { SystemInfo } from "@patina/bindings/SystemInfo";
 import type { SystemScan } from "@patina/bindings/SystemScan";
 import type { TasteView } from "@patina/bindings/TasteView";
 import type { TransferMode } from "@patina/bindings/TransferMode";
@@ -81,6 +85,13 @@ export function fileUrl(path: string | null | undefined): string | null {
 
 export const api = {
   getBootstrap: () => call<Bootstrap>("get_bootstrap"),
+  getBigPicture: () => call<BigPictureState>("get_big_picture"),
+  setBigPicture: (isOn: boolean) => call<BigPictureState>("set_big_picture", { isOn }),
+  getSystemInfo: () => call<SystemInfo>("get_system_info"),
+  powerAction: (action: PowerAction) => call<void>("power_action", { action }),
+  installSession: () => call<SessionStatus>("install_session"),
+  removeSession: () => call<SessionStatus>("remove_session"),
+  addToAppMenu: () => call<SystemInfo>("add_to_app_menu"),
   updateSettings: (settings: Settings) => call<Settings>("update_settings", { settings }),
   listGames: () => call<GameSummary[]>("list_games"),
   getGame: (gameId: string) => call<GameDetail>("get_game", { gameId }),

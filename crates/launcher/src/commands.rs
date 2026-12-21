@@ -68,6 +68,13 @@ pub async fn update_settings(
             "download window out of range",
         ));
     }
+    let max_level = crate::settings::MAX_FEEDBACK_LEVEL;
+    if settings.menu_sound_volume > max_level || settings.rumble_strength > max_level {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "sound or rumble level out of range",
+        ));
+    }
     for (platform, emulator_id) in &settings.emulators {
         let is_valid = patina_emulators::registry::find(emulator_id)
             .is_some_and(|emulator| emulator.platforms.contains(platform));
@@ -88,6 +95,7 @@ pub async fn update_settings(
     state
         .close_to_tray
         .store(settings.close_to_tray, Ordering::Relaxed);
+    state.big_picture.set_triggers(&settings);
     if previous.start_with_os != settings.start_with_os {
         apply_autostart(&app, settings.start_with_os);
     }
@@ -1117,4 +1125,43 @@ pub async fn set_self_reported_achievement(
     is_unlocked: bool,
 ) -> CommandResult<()> {
     crate::achievements::set_self_reported(&app, &game_id, &api_name, is_unlocked).await
+}
+
+#[tauri::command]
+pub fn get_big_picture(app: AppHandle) -> crate::big_picture::BigPictureState {
+    crate::big_picture::current(&app)
+}
+
+#[tauri::command]
+pub fn set_big_picture(app: AppHandle, is_on: bool) -> crate::big_picture::BigPictureState {
+    crate::big_picture::set(&app, is_on);
+    crate::big_picture::current(&app)
+}
+
+#[tauri::command]
+pub fn get_system_info(app: AppHandle) -> crate::session::SystemInfo {
+    crate::session::system_info(&app)
+}
+
+#[tauri::command]
+pub async fn power_action(
+    app: AppHandle,
+    action: crate::session::PowerAction,
+) -> CommandResult<()> {
+    crate::session::power(&app, action).await
+}
+
+#[tauri::command]
+pub async fn install_session(app: AppHandle) -> CommandResult<crate::session::SessionStatus> {
+    crate::session::install_session(&app).await
+}
+
+#[tauri::command]
+pub async fn remove_session() -> CommandResult<crate::session::SessionStatus> {
+    crate::session::remove_session().await
+}
+
+#[tauri::command]
+pub fn add_to_app_menu(app: AppHandle) -> CommandResult<crate::session::SystemInfo> {
+    crate::session::add_to_app_menu(&app)
 }

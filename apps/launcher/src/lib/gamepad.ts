@@ -1,8 +1,22 @@
+import { useSyncExternalStore } from "react";
+import { type Cue, playCue } from "./feedback";
+import { type GamepadAction, runGamepadAction } from "./gamepadActions";
 import { type Direction, moveFocus } from "./spatialNavigation";
 
 // Standard gamepad mapping: https://w3c.github.io/gamepad/#remapping
+// Buttons are named by position: 0 is the bottom face button on every pad.
 const BUTTON_CONFIRM = 0;
 const BUTTON_BACK = 1;
+const BUTTON_ACTIONS: [number, GamepadAction][] = [
+  [2, "x"],
+  [3, "y"],
+  [8, "select"],
+  [9, "start"],
+];
+const BUTTON_PREVIOUS_TAB = 4;
+const BUTTON_NEXT_TAB = 5;
+const BUTTON_PREVIOUS_ROW = 6;
+const BUTTON_NEXT_ROW = 7;
 const BUTTON_DIRECTIONS: [number, Direction][] = [
   [12, "up"],
   [13, "down"],
@@ -12,6 +26,53 @@ const BUTTON_DIRECTIONS: [number, Direction][] = [
 const STICK_THRESHOLD = 0.6;
 const FIRST_REPEAT_MS = 400;
 const REPEAT_MS = 120;
+/** Holding A this long on a `data-long-press` element sends `long-press`. */
+const LONG_PRESS_MS = 500;
+export const LONG_PRESS_EVENT = "long-press";
+/** Sent on window with the text field A was pressed on. */
+export const TEXT_ENTRY_EVENT = "patina-text-entry";
+/** Rows Left trigger and Right trigger jump between. */
+const ROW_SELECTOR = "main section, main [data-row]";
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+export type ControllerFamily = "xbox" | "playstation" | "nintendo";
+
+// USB vendor ids as browsers print them in Gamepad.id.
+const SONY_VENDOR = "054c";
+const NINTENDO_VENDOR = "057e";
+
+export function controllerFamily(id: string): ControllerFamily {
+  const lower = id.toLowerCase();
+  if (
+    lower.includes(SONY_VENDOR) ||
+    /playstation|dualsense|dualshock|wireless controller/.test(lower)
+  )
+    return "playstation";
+  if (lower.includes(NINTENDO_VENDOR) || /nintendo|pro controller|joy-con/.test(lower))
+    return "nintendo";
+  return "xbox";
+}
+
+let family: ControllerFamily = "xbox";
+const familyListeners = new Set<() => void>();
+
+function setFamily(next: ControllerFamily) {
+  if (next === family) return;
+  family = next;
+  for (const listener of familyListeners) listener();
+}
+
+/** The family of the controller in use, for button glyphs. */
+export function useControllerFamily(): ControllerFamily {
+  return useSyncExternalStore(
+    (listener) => {
+      familyListeners.add(listener);
+      return () => familyListeners.delete(listener);
+    },
+    () => family,
+  );
+}
 
 function stickDirection(pad: Gamepad): Direction | null {
   const [x = 0, y = 0] = pad.axes;
@@ -44,14 +105,53 @@ function goBack(onBack: () => void) {
   else onBack();
 }
 
+function isTextField(element: Element | null): element is HTMLInputElement | HTMLTextAreaElement {
+  if (element instanceof HTMLTextAreaElement) return true;
+  if (!(element instanceof HTMLInputElement)) return false;
+  return ["text", "search", "password", "email", "url", "number", ""].includes(element.type);
+}
+
+function isVisible(element: HTMLElement): boolean {
+  const rect = element.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+}
+
+/** Moves focus to the first control of the row before or after the current one. */
+export function jumpRow(delta: -1 | 1): boolean {
+  const rows = [...document.querySelectorAll<HTMLElement>(ROW_SELECTOR)].filter(
+    (row) => isVisible(row) && !row.parentElement?.closest(ROW_SELECTOR),
+  );
+  if (rows.length === 0) return false;
+  const active = document.activeElement;
+  const current = rows.findIndex((row) => active && row.contains(active));
+  const next = current === -1 ? (delta > 0 ? 0 : rows.length - 1) : current + delta;
+  const row = rows[next];
+  const target = row
+    ? [...row.querySelectorAll<HTMLElement>(FOCUSABLE)].find((element) => isVisible(element))
+    : undefined;
+  if (!target) return false;
+  target.focus();
+  target.scrollIntoView({ block: "nearest", inline: "nearest" });
+  return true;
+}
+
+export type GamepadOptions = {
+  onBack: () => void;
+  /** Left and right shoulder buttons. */
+  onTab?: (delta: -1 | 1) => void;
+};
+
 /**
  * Polls connected controllers: the D-pad and left stick move focus, A
- * activates the focused element, B goes back or closes the open dialog.
+ * activates the focused element, B goes back or closes the open dialog,
+ * the shoulders switch tabs, the triggers jump rows, and X, Y, Start and
+ * Select run the screen's context actions.
  */
-export function installGamepadNavigation(onBack: () => void): () => void {
+export function installGamepadNavigation(options: GamepadOptions): () => void {
   let frame = 0;
   let lastDirection: Direction | null = null;
   let nextRepeatAt = 0;
+  let longPress: { element: HTMLElement; startedAt: number; hasFired: boolean } | null = null;
   const pressed = new Set<number>();
 
   const isNewPress = (pad: Gamepad, button: number) => {
@@ -61,20 +161,78 @@ export function installGamepadNavigation(onBack: () => void): () => void {
     else pressed.delete(button);
     return isDown && !wasDown;
   };
+  const isReleased = (pad: Gamepad, button: number) => {
+    const wasDown = pressed.has(button);
+    return wasDown && !(pad.buttons[button]?.pressed ?? false);
+  };
+
+  const confirm = (pad: Gamepad, now: number) => {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement)) return;
+    if (isTextField(active)) {
+      window.dispatchEvent(new CustomEvent(TEXT_ENTRY_EVENT, { detail: active }));
+      playCue("select", pad);
+      return;
+    }
+    if (active.hasAttribute("data-long-press")) {
+      longPress = { element: active, startedAt: now, hasFired: false };
+      return;
+    }
+    active.click();
+    playCue("select", pad);
+  };
+
+  const trackLongPress = (pad: Gamepad, now: number) => {
+    if (!longPress) return;
+    if (isReleased(pad, BUTTON_CONFIRM)) {
+      if (!longPress.hasFired) {
+        longPress.element.click();
+        playCue("select", pad);
+      }
+      longPress = null;
+      return;
+    }
+    if (!longPress.hasFired && now - longPress.startedAt >= LONG_PRESS_MS) {
+      longPress.hasFired = true;
+      longPress.element.dispatchEvent(new CustomEvent(LONG_PRESS_EVENT, { bubbles: true }));
+      playCue("select", pad);
+    }
+  };
+
+  const cue = (name: Cue, pad: Gamepad, hasMoved: boolean) => {
+    if (hasMoved) playCue(name, pad);
+  };
 
   const poll = (now: number) => {
     const pad = navigator.getGamepads().find((candidate) => candidate?.connected);
     if (pad) {
+      setFamily(controllerFamily(pad.id));
       const direction = heldDirection(pad);
       if (direction && (direction !== lastDirection || now >= nextRepeatAt)) {
-        moveFocus(direction);
+        cue("move", pad, moveFocus(direction));
         nextRepeatAt = now + (direction === lastDirection ? REPEAT_MS : FIRST_REPEAT_MS);
       }
       lastDirection = direction;
-      if (isNewPress(pad, BUTTON_CONFIRM) && document.activeElement instanceof HTMLElement) {
-        document.activeElement.click();
+      // Read before isNewPress records this frame's state.
+      trackLongPress(pad, now);
+      if (isNewPress(pad, BUTTON_CONFIRM)) confirm(pad, now);
+      if (isNewPress(pad, BUTTON_BACK)) {
+        playCue("back", pad);
+        goBack(options.onBack);
       }
-      if (isNewPress(pad, BUTTON_BACK)) goBack(onBack);
+      if (isNewPress(pad, BUTTON_PREVIOUS_TAB) && options.onTab) {
+        options.onTab(-1);
+        playCue("move", pad);
+      }
+      if (isNewPress(pad, BUTTON_NEXT_TAB) && options.onTab) {
+        options.onTab(1);
+        playCue("move", pad);
+      }
+      if (isNewPress(pad, BUTTON_PREVIOUS_ROW)) cue("move", pad, jumpRow(-1));
+      if (isNewPress(pad, BUTTON_NEXT_ROW)) cue("move", pad, jumpRow(1));
+      for (const [button, action] of BUTTON_ACTIONS) {
+        if (isNewPress(pad, button)) cue("select", pad, runGamepadAction(action));
+      }
     }
     frame = requestAnimationFrame(poll);
   };

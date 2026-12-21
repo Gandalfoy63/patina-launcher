@@ -29,6 +29,7 @@ import {
   Server,
   SlidersHorizontal,
   Trash2,
+  Tv,
   Users,
   Wine,
 } from "lucide-react";
@@ -42,6 +43,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes } from "../lib/format";
 import { api } from "../lib/ipc";
 import { keys, useBootstrap, useUpdateSettings } from "../lib/queries";
+import { BigPictureSettings } from "./settings/BigPicture";
 import { DatFiles } from "./settings/DatFiles";
 import { Depot } from "./settings/Depot";
 import { Emulators } from "./settings/Emulators";
@@ -53,6 +55,7 @@ type Tab =
   | "library"
   | "depot"
   | "emulators"
+  | "big-picture"
   | "metadata"
   | "compatibility"
   | "profiles"
@@ -74,6 +77,7 @@ export function Settings() {
     { id: "library", label: t("settings-library"), icon: HardDrive },
     { id: "depot", label: t("settings-depot"), icon: Server },
     { id: "emulators", label: t("settings-emulators"), icon: Gamepad2 },
+    { id: "big-picture", label: t("settings-big-picture"), icon: Tv },
     { id: "metadata", label: t("settings-metadata"), icon: Images },
     ...(isLinux
       ? [{ id: "compatibility" as const, label: t("settings-compatibility"), icon: Layers }]
@@ -132,6 +136,9 @@ export function Settings() {
           {bootstrap.isPending && <Skeleton className="h-64" />}
           {bootstrap.isError && (
             <QueryError error={bootstrap.error} onRetry={() => void bootstrap.refetch()} />
+          )}
+          {bootstrap.data && selected.id === "big-picture" && (
+            <BigPictureSettings settings={bootstrap.data.settings} />
           )}
           {bootstrap.data && selected.id === "general" && (
             <GeneralSettings settings={bootstrap.data.settings} />
