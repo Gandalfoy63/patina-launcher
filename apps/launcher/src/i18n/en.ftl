@@ -804,3 +804,12 @@ achievements-points = { $points } points
 achievements-hardcore = Hardcore
 metadata-retroachievements-help = Your username and Web API key, for achievement progress on NES, SNES, Game Boy, Game Boy Color, Game Boy Advance and Nintendo 64 games.
 metadata-username = Username
+
+# LAN downloads
+settings-lan = Local network
+settings-lan-hint = Depot downloads come from launchers on your network that already have the game, when there are any. Every file is checked against the Depot.
+settings-lan-sharing = Share my Depot games on the local network
+settings-lan-sharing-hint = Other launchers can download the Depot games installed here. Sharing pauses while you play.
+settings-lan-scope = Who can download from this computer
+settings-lan-scope-own_devices = Only my own devices
+settings-lan-scope-depot_people = Anyone the Depot allows

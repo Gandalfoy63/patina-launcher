@@ -89,6 +89,7 @@ pub struct AppState {
     /// A sync is waiting for the lock: later requests join it.
     pub depot_sync_queued: AtomicBool,
     pub saves: crate::saves::SaveControl,
+    pub lan: crate::lan_share::LanControl,
 }
 
 impl AppState {

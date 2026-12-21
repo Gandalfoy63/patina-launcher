@@ -17,6 +17,7 @@ pub mod i18n;
 pub mod identify;
 pub mod import;
 pub mod lan;
+pub mod lan_share;
 pub mod launch;
 pub mod library;
 pub mod live;
@@ -218,6 +219,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
         depot_sync_lock: tokio::sync::Mutex::new(()),
         depot_sync_queued: AtomicBool::new(false),
         saves: saves::SaveControl::default(),
+        lan: lan_share::LanControl::default(),
     });
 
     if std::env::args().any(|argument| argument == MINIMIZED_FLAG)
@@ -234,6 +236,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
     tauri::async_runtime::spawn(downloads::run_worker(app.clone()));
     tauri::async_runtime::spawn(depot_sync_loop(app.clone()));
     tauri::async_runtime::spawn(live::run(app.clone()));
+    tauri::async_runtime::spawn(lan_share::run(app.clone()));
     tauri::async_runtime::spawn(forward_notifications(app.clone()));
 
     let handle = app.clone();

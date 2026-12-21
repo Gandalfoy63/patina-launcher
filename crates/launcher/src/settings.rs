@@ -67,6 +67,10 @@ pub struct Settings {
     pub back_up_saves: bool,
     /// Send snapshots to the linked Depot and restore newer ones before a launch.
     pub sync_saves: bool,
+    /// Serve installed Depot games to other launchers on the network.
+    pub lan_sharing: bool,
+    /// Who may download from this launcher when sharing.
+    pub lan_scope: patina_core::lan::LanScope,
 }
 
 impl Default for Settings {
@@ -93,6 +97,8 @@ impl Default for Settings {
             notify_alerts: true,
             back_up_saves: true,
             sync_saves: true,
+            lan_sharing: false,
+            lan_scope: patina_core::lan::LanScope::OwnDevices,
         }
     }
 }

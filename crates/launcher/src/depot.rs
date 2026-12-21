@@ -9,6 +9,7 @@ use patina_core::api::{
     MeResponse, SetupReportRequest,
 };
 use patina_core::game::Store;
+use patina_core::lan::{LanPeer, LanRegistration, LanTicketCheck, LanTicketGrant};
 use patina_core::manifest::SetupManifest;
 use patina_core::requests::{CreateRequest, DepotRequest, OpenRequest};
 use patina_core::saves::{SAVE_CHECKSUM_HEADER, SaveSnapshot, UploadSaveQuery};
@@ -128,7 +129,7 @@ pub fn parse_link(text: &str) -> CommandResult<DepotLink> {
 }
 
 /// Percent-encodes everything but RFC 3986 unreserved characters.
-fn percent_encode(value: &str) -> String {
+pub(crate) fn percent_encode(value: &str) -> String {
     value
         .bytes()
         .map(|byte| {
@@ -245,7 +246,10 @@ pub fn tls_config(fingerprint: Option<&str>) -> CommandResult<rustls::ClientConf
         .with_no_client_auth())
 }
 
-fn http_client(fingerprint: Option<&str>, is_download: bool) -> CommandResult<reqwest::Client> {
+pub(crate) fn http_client(
+    fingerprint: Option<&str>,
+    is_download: bool,
+) -> CommandResult<reqwest::Client> {
     let mut builder = reqwest::Client::builder()
         .user_agent(concat!("Patina/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(CONNECT_TIMEOUT)
@@ -427,6 +431,52 @@ impl DepotClient {
             .send()
             .await?;
         Self::check(response).await.map(|_| ())
+    }
+
+    /// Tells the Depot this launcher shares builds on its network.
+    pub async fn register_lan(&self, registration: &LanRegistration) -> CommandResult<()> {
+        let response = self
+            .api
+            .put(format!("{}/lan/peer", self.base))
+            .bearer_auth(&self.key)
+            .json(registration)
+            .send()
+            .await?;
+        Self::check(response).await.map(|_| ())
+    }
+
+    pub async fn unregister_lan(&self) -> CommandResult<()> {
+        let response = self
+            .api
+            .delete(format!("{}/lan/peer", self.base))
+            .bearer_auth(&self.key)
+            .send()
+            .await?;
+        Self::check(response).await.map(|_| ())
+    }
+
+    /// Launchers on the network that have this build and let this person
+    /// download it.
+    pub async fn lan_peers(&self, build_id: &str) -> CommandResult<Vec<LanPeer>> {
+        if !is_canonical_key(build_id) {
+            return Err(CommandError::not_found("Depot build"));
+        }
+        self.get_json(&format!("/lan/peers?build_id={build_id}"))
+            .await
+    }
+
+    /// Asks the Depot whether a downloader's ticket is good for this launcher.
+    pub async fn check_lan_ticket(&self, ticket: &str) -> CommandResult<LanTicketGrant> {
+        let response = self
+            .api
+            .post(format!("{}/lan/tickets/check", self.base))
+            .bearer_auth(&self.key)
+            .json(&LanTicketCheck {
+                ticket: ticket.to_owned(),
+            })
+            .send()
+            .await?;
+        Ok(Self::check(response).await?.json().await?)
     }
 
     /// This person's snapshots of a game's saves, newest first.

@@ -41,8 +41,53 @@ export function Depot({ settings, isChild }: { settings: Settings; isChild: bool
           ))}
       </section>
       <DownloadSchedule settings={settings} />
+      <LanSharing settings={settings} />
       <DesktopNotifications settings={settings} />
     </div>
+  );
+}
+
+/** Serving installed Depot games to other launchers on the network. */
+function LanSharing({ settings }: { settings: Settings }) {
+  const { t } = useI18n();
+  const update = useUpdateSettings();
+  return (
+    <section aria-labelledby="lan-heading" className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h3 id="lan-heading" className="font-semibold text-fg">
+          {t("settings-lan")}
+        </h3>
+        <p className="text-fg-muted">{t("settings-lan-hint")}</p>
+      </div>
+      <Switch
+        label={t("settings-lan-sharing")}
+        description={t("settings-lan-sharing-hint")}
+        checked={settings.lan_sharing}
+        onChange={(checked) => update.mutate({ ...settings, lan_sharing: checked })}
+      />
+      {settings.lan_sharing && (
+        <Field label={t("settings-lan-scope")}>
+          {(id) => (
+            <Select
+              id={id}
+              value={settings.lan_scope}
+              onChange={(value) =>
+                update.mutate({ ...settings, lan_scope: value as Settings["lan_scope"] })
+              }
+              options={[
+                { value: "own_devices", label: t("settings-lan-scope-own_devices") },
+                { value: "depot_people", label: t("settings-lan-scope-depot_people") },
+              ]}
+            />
+          )}
+        </Field>
+      )}
+      {update.isError && (
+        <p role="alert" className="text-danger">
+          {describeError(t, update.error)}
+        </p>
+      )}
+    </section>
   );
 }
 

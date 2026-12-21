@@ -801,3 +801,12 @@ achievements-points = { $points } points
 achievements-hardcore = Hardcore
 metadata-retroachievements-help = Votre nom d'utilisateur et votre clé d'API Web, pour la progression des succès des jeux NES, SNES, Game Boy, Game Boy Color, Game Boy Advance et Nintendo 64.
 metadata-username = Nom d'utilisateur
+
+# Téléchargements en réseau local
+settings-lan = Réseau local
+settings-lan-hint = Les téléchargements du Depot viennent des launchers de votre réseau qui ont déjà le jeu, quand il y en a. Chaque fichier est vérifié auprès du Depot.
+settings-lan-sharing = Partager mes jeux du Depot sur le réseau local
+settings-lan-sharing-hint = Les autres launchers peuvent télécharger les jeux du Depot installés ici. Le partage s'interrompt pendant que vous jouez.
+settings-lan-scope = Qui peut télécharger depuis cet ordinateur
+settings-lan-scope-own_devices = Seulement mes appareils
+settings-lan-scope-depot_people = Toute personne autorisée par le Depot

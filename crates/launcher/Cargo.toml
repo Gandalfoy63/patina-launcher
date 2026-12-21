@@ -16,6 +16,8 @@ tauri-build.workspace = true
 
 [dependencies]
 mdns-sd.workspace = true
+axum.workspace = true
+axum-server.workspace = true
 patina-core.workspace = true
 patina-emulators.workspace = true
 patina-importers.workspace = true
@@ -34,6 +36,7 @@ gilrs.workspace = true
 keyring.workspace = true
 futures-util.workspace = true
 reqwest.workspace = true
+rcgen.workspace = true
 rustls.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -57,14 +60,13 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 ts-rs.workspace = true
 unic-langid.workspace = true
+tower.workspace = true
+tower-http.workspace = true
 uuid.workspace = true
 walkdir.workspace = true
 zip.workspace = true
 
 [dev-dependencies]
-axum.workspace = true
-axum-server.workspace = true
-rcgen.workspace = true
 tempfile.workspace = true
 
 [lints]

@@ -24,6 +24,7 @@ use ts_rs::TS;
 use crate::db::now_seconds;
 use crate::depot::{self, DepotClient};
 use crate::error::{CommandError, CommandResult, ErrorCode};
+use crate::lan_share::LanSource;
 use crate::settings::MINUTES_PER_DAY;
 use crate::state::AppState;
 
@@ -784,15 +785,29 @@ enum FileOutcome {
     Stopped,
 }
 
+/// Drops the LAN peers after a failure: the Depot serves the rest.
+fn stop_using_lan(lan: &mut Option<LanSource>, reason: &str) {
+    if lan.take().is_some() {
+        tracing::warn!(
+            reason,
+            "downloading from the Depot instead of the local network"
+        );
+    }
+}
+
 async fn download_file(
     client: &DepotClient,
+    lan: &mut Option<LanSource>,
     transfer: &mut Transfer<'_>,
     game: &patina_core::api::DepotGame,
     file: &DepotGameFile,
     destination: &Path,
 ) -> CommandResult<FileOutcome> {
     let expected = u64::try_from(file.size_bytes).unwrap_or(0);
-    for attempt in 0..=CHECKSUM_RETRIES {
+    // A peer gets one try per file; a failure costs no Depot attempt.
+    let mut attempt = 0;
+    'attempts: while attempt <= CHECKSUM_RETRIES {
+        let mut is_from_lan = false;
         let existing = tokio::fs::metadata(destination)
             .await
             .ok()
@@ -802,7 +817,21 @@ async fn download_file(
                 tokio::fs::create_dir_all(parent).await?;
             }
             let build = Some(game.build_id.as_str()).filter(|build| !build.is_empty());
-            let response = client.file(&game.id, build, &file.path, start).await?;
+            let from_lan = match (lan.as_ref(), build) {
+                (Some(source), Some(build)) => match source.file(build, &file.path, start).await {
+                    Ok(response) => Some(response),
+                    Err(error) => {
+                        stop_using_lan(lan, &error.detail);
+                        None
+                    }
+                },
+                _ => None,
+            };
+            is_from_lan = from_lan.is_some();
+            let response = match from_lan {
+                Some(response) => response,
+                None => client.file(&game.id, build, &file.path, start).await?,
+            };
             // A server that ignores the range sends the whole file again.
             let is_partial = response.status() == reqwest::StatusCode::PARTIAL_CONTENT;
             let start = if is_partial { start } else { 0 };
@@ -817,8 +846,20 @@ async fn download_file(
             let mut received = start;
             let mut stream = response.bytes_stream();
             while let Some(chunk) = stream.next().await {
-                let chunk = chunk?;
+                let chunk = match chunk {
+                    Ok(chunk) => chunk,
+                    Err(_) if is_from_lan => {
+                        stop_using_lan(lan, "a peer stopped sending");
+                        continue 'attempts;
+                    }
+                    Err(error) => return Err(error.into()),
+                };
                 received += chunk.len() as u64;
+                if received > expected && is_from_lan {
+                    stop_using_lan(lan, "a peer sent more than the file size");
+                    tokio::fs::remove_file(destination).await?;
+                    continue 'attempts;
+                }
                 if received > expected {
                     return Err(CommandError::new(
                         ErrorCode::ChecksumMismatch,
@@ -842,6 +883,10 @@ async fn download_file(
             }
             output.flush().await?;
             drop(output);
+            if received != expected && is_from_lan {
+                stop_using_lan(lan, "a peer ended the file early");
+                continue 'attempts;
+            }
             if received != expected {
                 return Err(CommandError::new(
                     ErrorCode::Network,
@@ -857,8 +902,13 @@ async fn download_file(
         if actual == file.blake3.to_ascii_lowercase() {
             return Ok(FileOutcome::Done);
         }
-        tracing::warn!(path = %file.path, attempt, "checksum mismatch, downloading again");
         tokio::fs::remove_file(destination).await?;
+        if is_from_lan {
+            stop_using_lan(lan, "a peer sent a damaged file");
+            continue;
+        }
+        tracing::warn!(path = %file.path, attempt, "checksum mismatch, downloading again");
+        attempt += 1;
     }
     Err(CommandError::new(
         ErrorCode::ChecksumMismatch,
@@ -894,6 +944,13 @@ async fn run_job(
         window_bytes: 0,
         last_report: Instant::now(),
     };
+    let mut lan = match Some(job.detail.game.build_id.as_str()).filter(|build| !build.is_empty()) {
+        Some(build) => LanSource::find(&client, build).await,
+        None => None,
+    };
+    if lan.is_some() {
+        tracing::info!("downloading from launchers on the local network");
+    }
     let mut seen = HashSet::new();
     for file in &job.detail.files {
         if !is_safe_file_path(&file.path) || !seen.insert(file.path.to_ascii_lowercase()) {
@@ -903,7 +960,16 @@ async fn run_job(
             ));
         }
         let destination = staging.join(&file.path);
-        match download_file(&client, &mut transfer, &job.detail.game, file, &destination).await? {
+        match download_file(
+            &client,
+            &mut lan,
+            &mut transfer,
+            &job.detail.game,
+            file,
+            &destination,
+        )
+        .await?
+        {
             FileOutcome::Done => {
                 transfer.done_before += u64::try_from(file.size_bytes).unwrap_or(0);
             }
@@ -1342,6 +1408,7 @@ mod tests {
             ranges: Mutex<Vec<Option<String>>>,
             /// The `build` each request asked for.
             builds: Mutex<Vec<Option<String>>>,
+            lan_requests: AtomicUsize,
         }
 
         struct Server {
@@ -1398,6 +1465,28 @@ mod tests {
             }
         }
 
+        const LAN_TICKET: &str = "lan-ticket";
+
+        /// The peer route: a ticket instead of a Depot key.
+        async fn serve_lan_file(
+            state: State<Arc<Server>>,
+            query: axum::extract::Query<std::collections::HashMap<String, String>>,
+            mut headers: HeaderMap,
+        ) -> Response {
+            state.behaviour.lan_requests.fetch_add(1, Ordering::SeqCst);
+            let is_ticket = headers
+                .get(header::AUTHORIZATION)
+                .is_some_and(|value| value.as_bytes() == format!("Bearer {LAN_TICKET}").as_bytes());
+            if !is_ticket {
+                return StatusCode::UNAUTHORIZED.into_response();
+            }
+            headers.insert(
+                header::AUTHORIZATION,
+                format!("Bearer {KEY}").parse().unwrap(),
+            );
+            serve_file(state, query, headers).await
+        }
+
         struct Running {
             url: String,
             fingerprint: String,
@@ -1422,6 +1511,10 @@ mod tests {
             });
             let router = axum::Router::new()
                 .route("/api/v1/games/{id}/file", axum::routing::get(serve_file))
+                .route(
+                    &format!("{}/{{build}}/file", patina_core::lan::LAN_FILE_PATH),
+                    axum::routing::get(serve_lan_file),
+                )
                 .with_state(server.clone());
             let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
             listener.set_nonblocking(true).unwrap();
@@ -1450,6 +1543,15 @@ mod tests {
             fingerprint: &str,
             destination: &Path,
         ) -> CommandResult<FileOutcome> {
+            download_with(running, fingerprint, destination, &mut None).await
+        }
+
+        async fn download_with(
+            running: &Running,
+            fingerprint: &str,
+            destination: &Path,
+            lan: &mut Option<LanSource>,
+        ) -> CommandResult<FileOutcome> {
             let pool = crate::db::test_pool().await;
             let client = DepotClient::new(&running.url, KEY, Some(fingerprint)).unwrap();
             let stop = AtomicBool::new(false);
@@ -1471,6 +1573,7 @@ mod tests {
             game.build_id = BUILD_ID.to_owned();
             download_file(
                 &client,
+                lan,
                 &mut transfer,
                 &game,
                 &file(&running.server),
@@ -1495,6 +1598,60 @@ mod tests {
                 vec![Some(BUILD_ID.to_owned())],
                 "the download pins its build"
             );
+        }
+
+        fn peer(running: &Running) -> Option<LanSource> {
+            Some(LanSource::for_tests(
+                &running.url,
+                &running.fingerprint,
+                LAN_TICKET,
+            ))
+        }
+
+        #[tokio::test]
+        async fn takes_files_from_a_lan_peer_first() {
+            let depot = start().await;
+            let neighbour = start().await;
+            let folder = tempfile::tempdir().unwrap();
+            let destination = folder.path().join("game.bin");
+            let mut lan = peer(&neighbour);
+            download_with(&depot, &depot.fingerprint, &destination, &mut lan)
+                .await
+                .unwrap();
+            assert_eq!(std::fs::read(&destination).unwrap(), depot.server.content);
+            assert_eq!(
+                neighbour
+                    .server
+                    .behaviour
+                    .lan_requests
+                    .load(Ordering::SeqCst),
+                1
+            );
+            assert!(
+                depot.server.behaviour.ranges.lock().unwrap().is_empty(),
+                "the Depot sent nothing"
+            );
+            assert!(lan.is_some(), "a good peer stays in use");
+        }
+
+        #[tokio::test]
+        async fn a_peer_that_sends_a_damaged_file_is_dropped() {
+            let depot = start().await;
+            let neighbour = start().await;
+            neighbour
+                .server
+                .behaviour
+                .corrupt_answers
+                .store(usize::MAX, Ordering::SeqCst);
+            let folder = tempfile::tempdir().unwrap();
+            let destination = folder.path().join("game.bin");
+            let mut lan = peer(&neighbour);
+            download_with(&depot, &depot.fingerprint, &destination, &mut lan)
+                .await
+                .unwrap();
+            assert_eq!(std::fs::read(&destination).unwrap(), depot.server.content);
+            assert!(lan.is_none(), "the Depot serves the rest");
+            assert_eq!(depot.server.behaviour.ranges.lock().unwrap().len(), 1);
         }
 
         #[tokio::test]

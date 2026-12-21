@@ -82,6 +82,9 @@ pub async fn update_settings(
     db::save_settings(&state.pool, &settings).await?;
     // The schedule or speed limit may have changed.
     state.downloads.wake.notify_one();
+    if previous.lan_sharing != settings.lan_sharing || previous.lan_scope != settings.lan_scope {
+        state.lan.wake.notify_one();
+    }
     state
         .close_to_tray
         .store(settings.close_to_tray, Ordering::Relaxed);
@@ -270,6 +273,7 @@ pub async fn link_depot(
     profiles::ensure_not_child(&state).await?;
     let status = crate::depot::link(&state, &link).await?;
     state.live_restart.notify_one();
+    state.lan.wake.notify_one();
     let _sync = state.depot_sync_lock.lock().await;
     if let Err(error) = crate::depot::sync_catalog(&state).await {
         tracing::warn!(?error, "linked, but the first Depot sync failed");
@@ -284,6 +288,7 @@ pub async fn unlink_depot(app: AppHandle, state: State<'_, AppState>) -> Command
     profiles::ensure_not_child(&state).await?;
     crate::depot::unlink(&state).await?;
     state.live_restart.notify_one();
+    state.lan.wake.notify_one();
     import::reindex(&state).await?;
     let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
     Ok(())
@@ -720,6 +725,7 @@ pub async fn switch_profile(
         .write()
         .expect("profile lock is never poisoned") = profile_id;
     state.live_restart.notify_one();
+    state.lan.wake.notify_one();
     let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
     let _ = crate::tray::refresh(&app).await;
     Ok(())
