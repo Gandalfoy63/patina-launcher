@@ -210,6 +210,13 @@ async fn handle(app: &AppHandle, profile_id: &str, event: LiveEvent) {
             crate::groups::handle_event(app, profile_id, group_id, is_new_message).await;
             return;
         }
+        LiveEvent::EventReminder {
+            event_id,
+            is_starting,
+        } => {
+            crate::groups::handle_reminder(app, profile_id, event_id, is_starting).await;
+            return;
+        }
         LiveEvent::GroupInviteReceived { group_id } => {
             crate::groups::handle_invite(app, profile_id, group_id).await;
             return;

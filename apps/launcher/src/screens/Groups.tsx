@@ -34,11 +34,12 @@ import { formatRelativeTime } from "../lib/format";
 import { api, fileUrl } from "../lib/ipc";
 import { keys, useGames } from "../lib/queries";
 import { Composer } from "./Chat";
+import { GroupEvents } from "./GroupEvents";
 
 const SKELETON_ROWS = 4;
 const MAX_NAME_CHARACTERS = 60;
 const MAX_DESCRIPTION_CHARACTERS = 1000;
-const TABS = ["chat", "members", "games", "settings"] as const;
+const TABS = ["chat", "events", "members", "games", "settings"] as const;
 type Tab = (typeof TABS)[number];
 const ROLES: GroupRole[] = ["member", "moderator", "owner"];
 
@@ -260,6 +261,7 @@ function GroupView({ groupId }: { groupId: number }) {
         />
       </div>
       {tab === "chat" && <GroupChat summary={group.summary} />}
+      {tab === "events" && <GroupEvents group={group} />}
       {tab === "members" && <GroupMembers group={group} />}
       {tab === "games" && <GroupGames group={group} />}
       {tab === "settings" && <GroupSettings group={group} />}

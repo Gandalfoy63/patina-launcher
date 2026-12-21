@@ -1956,3 +1956,65 @@ pub async fn delete_group_message(
         .delete_group_message(group_id, message_id)
         .await
 }
+
+#[tauri::command]
+pub async fn get_group_events(
+    state: State<'_, AppState>,
+    group_id: i64,
+) -> CommandResult<Vec<patina_core::groups::GroupEvent>> {
+    crate::depot::client(&state)
+        .await?
+        .group_events(group_id)
+        .await
+}
+
+#[tauri::command]
+pub async fn get_upcoming_events(
+    state: State<'_, AppState>,
+) -> CommandResult<Vec<patina_core::groups::GroupEvent>> {
+    crate::depot::client(&state).await?.upcoming_events().await
+}
+
+#[tauri::command]
+pub async fn create_group_event(
+    state: State<'_, AppState>,
+    group_id: i64,
+    event: patina_core::groups::NewGroupEvent,
+) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .create_event(group_id, &event)
+        .await
+}
+
+#[tauri::command]
+pub async fn update_group_event(
+    state: State<'_, AppState>,
+    event_id: i64,
+    event: patina_core::groups::NewGroupEvent,
+) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .update_event(event_id, &event)
+        .await
+}
+
+#[tauri::command]
+pub async fn delete_group_event(state: State<'_, AppState>, event_id: i64) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .delete_event(event_id)
+        .await
+}
+
+#[tauri::command]
+pub async fn answer_group_event(
+    state: State<'_, AppState>,
+    event_id: i64,
+    rsvp: Option<patina_core::groups::Rsvp>,
+) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .answer_event(event_id, rsvp)
+        .await
+}

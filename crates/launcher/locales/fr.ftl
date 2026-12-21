@@ -28,3 +28,6 @@ notify-app-update = Patina { $version } est prêt à être installé depuis les 
 notify-group-title = Groupes
 notify-group-message = Nouveaux messages dans { $name }
 notify-group-invite = Une invitation vous attend pour rejoindre { $name }
+notify-event-title = Événement de groupe
+notify-event-soon = { $title } commence dans 15 minutes
+notify-event-starting = { $title } commence

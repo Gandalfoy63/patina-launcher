@@ -68,6 +68,19 @@ pub enum NotificationBody {
         group_id: i64,
         name: String,
     },
+    /// A group event this person answered is close (`is_starting` false) or starting.
+    EventReminder {
+        #[ts(type = "number")]
+        event_id: i64,
+        #[ts(type = "number")]
+        group_id: i64,
+        title: String,
+        /// The event's game, when it is in this person's library.
+        game_id: Option<String>,
+        is_starting: bool,
+        /// This person created the event: the start offers to host.
+        is_host: bool,
+    },
     /// Someone invited this person to a group.
     GroupInvite {
         #[ts(type = "number")]
@@ -177,6 +190,19 @@ pub fn desktop_text(settings: &Settings, body: &NotificationBody) -> Option<(Str
             (
                 text("notify-group-title", &[]),
                 text("notify-group-message", &[("name", name)]),
+            )
+        }),
+        NotificationBody::EventReminder {
+            title, is_starting, ..
+        } => settings.notify_friends.then(|| {
+            let id = if *is_starting {
+                "notify-event-starting"
+            } else {
+                "notify-event-soon"
+            };
+            (
+                text("notify-event-title", &[]),
+                text(id, &[("title", title)]),
             )
         }),
         NotificationBody::GroupInvite { name, .. } => settings.notify_friends.then(|| {

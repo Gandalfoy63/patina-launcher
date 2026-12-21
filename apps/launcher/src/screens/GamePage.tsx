@@ -22,7 +22,7 @@ import {
   Square,
 } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { BrandMark, PlatformIcon, RUNNER_MARKS, StoreIcon } from "../components/BrandIcon";
 import { MonthlyChart } from "../components/Charts";
 import { FeedbackButtons } from "../components/DiscoverCard";
@@ -104,6 +104,8 @@ function GameView({ game }: { game: GameDetail }) {
     isEmulated || game.sources.some((source) => source.launch_kind === "executable");
   const verifiedName = game.sources.find((source) => source.verified_name)?.verified_name;
   const isDepotLinked = useDepotStatus().data?.is_linked ?? false;
+  // An event's start notification opens the hosting dialog: ?together=1.
+  const [params] = useSearchParams();
   // In Big Picture the accent follows the console.
   const isBigPicture = useBigPicture().data?.is_on ?? false;
   const [openDialog, setOpenDialog] = useState<"edit" | "collections" | null>(null);
@@ -284,7 +286,7 @@ function GameView({ game }: { game: GameDetail }) {
               <h2 id="together-heading" className="mb-4 font-semibold text-fg text-lg">
                 {t("section-play-together")}
               </h2>
-              <PlayTogether game={summary} />
+              <PlayTogether game={summary} isInitiallyOpen={params.get("together") === "1"} />
             </section>
           )}
 

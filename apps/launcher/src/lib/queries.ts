@@ -64,6 +64,8 @@ export const keys = {
   groups: ["groups", "list"] as const,
   group: (groupId: number) => ["groups", "detail", groupId] as const,
   groupMessages: (groupId: number) => ["groups", "messages", groupId] as const,
+  groupEvents: (groupId: number) => ["groups", "events", groupId] as const,
+  upcomingEvents: ["groups", "upcoming-events"] as const,
 };
 
 /** Everything that depends on the catalog, taste or wishlist. */

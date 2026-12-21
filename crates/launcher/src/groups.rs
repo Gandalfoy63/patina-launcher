@@ -67,3 +67,51 @@ async fn notify(app: &AppHandle, profile_id: &str, group_id: i64, kind: &str) {
         tracing::warn!(?error, "could not record a group notification");
     }
 }
+
+/// A group event this person answered is close or starting.
+pub async fn handle_reminder(app: &AppHandle, profile_id: &str, event_id: i64, is_starting: bool) {
+    let state = app.state::<AppState>();
+    let client = match crate::depot::client(&state).await {
+        Ok(client) => client,
+        Err(error) => {
+            tracing::debug!(?error, "no Depot for an event reminder");
+            return;
+        }
+    };
+    let (events, me) = match (client.upcoming_events().await, client.my_profile().await) {
+        (Ok(events), Ok(me)) => (events, me),
+        (Err(error), _) | (_, Err(error)) => {
+            tracing::debug!(?error, "could not read the event of a reminder");
+            return;
+        }
+    };
+    let Some(event) = events.into_iter().find(|event| event.id == event_id) else {
+        return;
+    };
+    let game_id = match &event.game {
+        Some(game) => sqlx::query_scalar!(
+            "SELECT id FROM games WHERE merge_key = ? LIMIT 1",
+            game.game_key
+        )
+        .fetch_optional(&state.pool)
+        .await
+        .unwrap_or_else(|error| {
+            tracing::warn!(?error, "could not look up an event's game");
+            None
+        }),
+        None => None,
+    };
+    let body = NotificationBody::EventReminder {
+        event_id,
+        group_id: event.group_id,
+        title: event.title,
+        game_id,
+        is_starting,
+        is_host: event.created_by.id == me.profile.person.id,
+    };
+    if let Err(error) =
+        notifications::add(&state.pool, &state.notifications, profile_id, body).await
+    {
+        tracing::warn!(?error, "could not record an event reminder");
+    }
+}

@@ -4,6 +4,7 @@ import { Button, cx, Skeleton } from "@patina/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
+  CalendarClock,
   CheckCheck,
   CircleAlert,
   Download,
@@ -48,6 +49,12 @@ function describe(t: Translate, body: NotificationBody): string {
       return t("notification-group-message", { name: body.name });
     case "group_invite":
       return t("notification-group-invite", { name: body.name });
+    case "event_reminder":
+      return body.is_starting
+        ? t(body.is_host ? "notification-event-host" : "notification-event-starting", {
+            title: body.title,
+          })
+        : t("notification-event-soon", { title: body.title });
   }
 }
 
@@ -70,6 +77,11 @@ function target(body: NotificationBody): string | null {
     case "group_message":
     case "group_invite":
       return `/groups/${body.group_id}`;
+    case "event_reminder":
+      if (!body.game_id) return `/groups/${body.group_id}?tab=events`;
+      return body.is_starting && body.is_host
+        ? `/game/${body.game_id}?together=1`
+        : `/game/${body.game_id}`;
   }
 }
 
@@ -85,6 +97,9 @@ function NotificationIcon({ body }: { body: NotificationBody }) {
   }
   if (body.kind === "chat_message") {
     return <MessageSquare aria-hidden size={16} className="shrink-0 text-accent" />;
+  }
+  if (body.kind === "event_reminder") {
+    return <CalendarClock aria-hidden size={16} className="shrink-0 text-accent" />;
   }
   if (body.kind === "group_message" || body.kind === "group_invite") {
     return <UsersRound aria-hidden size={16} className="shrink-0 text-accent" />;

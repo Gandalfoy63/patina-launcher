@@ -17,8 +17,8 @@ use patina_core::feed::{
 };
 use patina_core::game::Store;
 use patina_core::groups::{
-    GroupDetail, GroupGameUpdate, GroupMessage, GroupMessagePage, GroupRole, GroupRoleUpdate,
-    GroupSummary, GroupUpdate,
+    GroupDetail, GroupEvent, GroupGameUpdate, GroupMessage, GroupMessagePage, GroupRole,
+    GroupRoleUpdate, GroupSummary, GroupUpdate, NewGroupEvent, Rsvp, RsvpUpdate,
 };
 use patina_core::lan::{LanPeer, LanRegistration, LanTicketCheck, LanTicketGrant};
 use patina_core::manifest::SetupManifest;
@@ -746,6 +746,55 @@ impl DepotClient {
             &format!("{group_id}/messages/{message_id}"),
         )
         .await
+    }
+
+    pub async fn upcoming_events(&self) -> CommandResult<Vec<GroupEvent>> {
+        self.get_json("/social/events").await
+    }
+
+    pub async fn group_events(&self, group_id: i64) -> CommandResult<Vec<GroupEvent>> {
+        self.get_json(&format!("/social/groups/{group_id}/events"))
+            .await
+    }
+
+    pub async fn create_event(&self, group_id: i64, event: &NewGroupEvent) -> CommandResult<()> {
+        self.send(
+            reqwest::Method::POST,
+            &format!("/social/groups/{group_id}/events"),
+            Some(event),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn update_event(&self, event_id: i64, event: &NewGroupEvent) -> CommandResult<()> {
+        self.send(
+            reqwest::Method::PUT,
+            &format!("/social/events/{event_id}"),
+            Some(event),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn delete_event(&self, event_id: i64) -> CommandResult<()> {
+        self.send::<()>(
+            reqwest::Method::DELETE,
+            &format!("/social/events/{event_id}"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn answer_event(&self, event_id: i64, rsvp: Option<Rsvp>) -> CommandResult<()> {
+        self.send(
+            reqwest::Method::PUT,
+            &format!("/social/events/{event_id}/rsvp"),
+            Some(&RsvpUpdate { rsvp }),
+        )
+        .await
+        .map(|_| ())
     }
 
     pub async fn invites(&self) -> CommandResult<Vec<GameInvite>> {

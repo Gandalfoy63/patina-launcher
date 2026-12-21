@@ -71,3 +71,14 @@ export function formatMonth(locale: string, unixSeconds: number): string {
     unixSeconds * 1000,
   );
 }
+
+/** Weekday, date and time, for scheduled events. */
+export function formatDateTime(locale: string, unixSeconds: number): string {
+  return new Intl.DateTimeFormat(locale, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(unixSeconds * 1000));
+}

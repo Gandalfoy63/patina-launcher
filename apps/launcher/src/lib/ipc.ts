@@ -39,6 +39,7 @@ import type { GameInvite } from "@patina/bindings/GameInvite";
 import type { GameReviews } from "@patina/bindings/GameReviews";
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import type { GroupDetail } from "@patina/bindings/GroupDetail";
+import type { GroupEvent } from "@patina/bindings/GroupEvent";
 import type { GroupMessage } from "@patina/bindings/GroupMessage";
 import type { GroupMessagePage } from "@patina/bindings/GroupMessagePage";
 import type { GroupRole } from "@patina/bindings/GroupRole";
@@ -54,6 +55,7 @@ import type { MyProfile } from "@patina/bindings/MyProfile";
 import type { NetplayHost } from "@patina/bindings/NetplayHost";
 import type { NetplayInfo } from "@patina/bindings/NetplayInfo";
 import type { NewChatMessage } from "@patina/bindings/NewChatMessage";
+import type { NewGroupEvent } from "@patina/bindings/NewGroupEvent";
 import type { NewPost } from "@patina/bindings/NewPost";
 import type { Notification } from "@patina/bindings/Notification";
 import type { OpenRequest } from "@patina/bindings/OpenRequest";
@@ -75,6 +77,7 @@ import type { ReactionUpdate } from "@patina/bindings/ReactionUpdate";
 import type { ReorganizePlan } from "@patina/bindings/ReorganizePlan";
 import type { ReorganizeReport } from "@patina/bindings/ReorganizeReport";
 import type { ReviewUpdate } from "@patina/bindings/ReviewUpdate";
+import type { Rsvp } from "@patina/bindings/Rsvp";
 import type { RunnerInfo } from "@patina/bindings/RunnerInfo";
 import type { SaveEntry } from "@patina/bindings/SaveEntry";
 import type { SavesOverview } from "@patina/bindings/SavesOverview";
@@ -149,6 +152,15 @@ export const api = {
   deleteReview: (gameKey: string) => call<void>("delete_review", { gameKey }),
   getChatStatus: () => call<ChatStatus>("get_chat_status"),
   getConversations: () => call<Conversation[]>("get_conversations"),
+  getGroupEvents: (groupId: number) => call<GroupEvent[]>("get_group_events", { groupId }),
+  getUpcomingEvents: () => call<GroupEvent[]>("get_upcoming_events"),
+  createGroupEvent: (groupId: number, event: NewGroupEvent) =>
+    call<void>("create_group_event", { groupId, event }),
+  updateGroupEvent: (eventId: number, event: NewGroupEvent) =>
+    call<void>("update_group_event", { eventId, event }),
+  deleteGroupEvent: (eventId: number) => call<void>("delete_group_event", { eventId }),
+  answerGroupEvent: (eventId: number, rsvp: Rsvp | null) =>
+    call<void>("answer_group_event", { eventId, rsvp }),
   getGroups: () => call<GroupSummary[]>("get_groups"),
   getGroup: (groupId: number) => call<GroupDetail>("get_group", { groupId }),
   createGroup: (update: GroupUpdate) => call<GroupSummary>("create_group", { update }),

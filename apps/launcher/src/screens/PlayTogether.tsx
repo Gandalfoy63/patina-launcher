@@ -13,9 +13,15 @@ const LOWEST_PORT = 1024;
 const HIGHEST_PORT = 65535;
 
 /** Host netplay or invite friends to this game. */
-export function PlayTogether({ game }: { game: GameSummary }) {
+export function PlayTogether({
+  game,
+  isInitiallyOpen = false,
+}: {
+  game: GameSummary;
+  isInitiallyOpen?: boolean;
+}) {
   const { t } = useI18n();
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(isInitiallyOpen);
   const info = useQuery({
     queryKey: ["netplay", game.id],
     queryFn: () => api.getNetplayInfo(game.id),
