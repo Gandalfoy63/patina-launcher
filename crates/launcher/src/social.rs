@@ -15,6 +15,7 @@ use crate::state::AppState;
 
 /// Tells the Friends screen and profiles to refetch.
 pub const SOCIAL_CHANGED_EVENT: &str = "social-changed";
+pub const FEED_CHANGED_EVENT: &str = "feed-changed";
 /// No input in Patina for this long, and no game: away.
 const AWAY_AFTER_SECONDS: i64 = 10 * 60;
 const REPORT_INTERVAL: Duration = Duration::from_secs(PRESENCE_REPORT_SECONDS);
@@ -116,9 +117,18 @@ async fn report_once(state: &AppState) -> CommandResult<()> {
         .await
 }
 
+/// The feed or reviews changed on the Depot.
+pub fn feed_changed(app: &AppHandle) {
+    if let Err(error) = app.emit(FEED_CHANGED_EVENT, ()) {
+        tracing::warn!(%error, "could not tell the window the feed changed");
+    }
+}
+
 /// A Depot event about friends or presence.
 pub async fn handle_event(app: &AppHandle, profile_id: &str, from_user_id: Option<i64>) {
-    let _ = app.emit(SOCIAL_CHANGED_EVENT, ());
+    if let Err(error) = app.emit(SOCIAL_CHANGED_EVENT, ()) {
+        tracing::warn!(%error, "could not tell the window people changed");
+    }
     let Some(user_id) = from_user_id else {
         return;
     };

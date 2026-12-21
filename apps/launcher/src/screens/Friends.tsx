@@ -6,12 +6,13 @@ import { Inbox, Save, Users } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { describeError, QueryError } from "../components/ErrorMessage";
+import { ActivityFeed } from "../components/Feed";
 import { PersonRow } from "../components/People";
 import { useI18n } from "../i18n/I18nProvider";
 import { api } from "../lib/ipc";
 import { keys } from "../lib/queries";
 
-const TABS = ["friends", "requests", "community"] as const;
+const TABS = ["activity", "friends", "requests", "community"] as const;
 type Tab = (typeof TABS)[number];
 const SKELETON_ROWS = 4;
 
@@ -22,7 +23,7 @@ export function Friends() {
   const requested = params.get("tab");
   const tab: Tab = (TABS as readonly string[]).includes(requested ?? "")
     ? (requested as Tab)
-    : "friends";
+    : "activity";
   const people = useQuery({ queryKey: keys.people, queryFn: api.getPeople });
   const me = useQuery({ queryKey: keys.mySocial, queryFn: api.getMySocialProfile });
   const requestCount = people.data?.incoming.length ?? 0;
@@ -44,7 +45,7 @@ export function Friends() {
           <Badge tone="accent">{t("friends-waiting", { count: requestCount })}</Badge>
         )}
       </div>
-      {people.isPending && (
+      {tab !== "activity" && people.isPending && (
         <div className="flex flex-col gap-2" aria-busy="true">
           {Array.from({ length: SKELETON_ROWS }, (_, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size skeleton list
@@ -52,7 +53,10 @@ export function Friends() {
           ))}
         </div>
       )}
-      {people.isError && <QueryError error={people.error} onRetry={() => void people.refetch()} />}
+      {tab !== "activity" && people.isError && (
+        <QueryError error={people.error} onRetry={() => void people.refetch()} />
+      )}
+      {tab === "activity" && <ActivityFeed />}
       {people.data && tab === "friends" && (
         <PersonList
           people={people.data.friends}

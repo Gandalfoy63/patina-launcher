@@ -209,6 +209,16 @@ pub fn run() -> anyhow::Result<()> {
             commands::add_friend,
             commands::remove_friend,
             commands::report_activity,
+            commands::get_feed,
+            commands::create_post,
+            commands::remove_activity,
+            commands::react_to_activity,
+            commands::get_comments,
+            commands::add_comment,
+            commands::delete_comment,
+            commands::get_reviews,
+            commands::save_review,
+            commands::delete_review,
         ])
         .build(tauri::generate_context!())?;
 

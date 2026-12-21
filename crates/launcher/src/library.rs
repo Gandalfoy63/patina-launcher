@@ -379,7 +379,7 @@ pub async fn list_summaries(
 ) -> CommandResult<Vec<GameSummary>> {
     let rows = sqlx::query!(
         r#"SELECT
-             g.id AS "id!", g.title, g.sort_title, g.platform, g.cover_path, g.hero_path, g.header_path, g.added_at,
+             g.id AS "id!", g.merge_key, g.title, g.sort_title, g.platform, g.cover_path, g.hero_path, g.header_path, g.added_at,
              g.genres, g.release_year AS "release_year: i32", g.is_adult AS "is_adult: bool", g.age_rating,
              (SELECT group_concat(DISTINCT s.store) FROM game_sources s WHERE s.game_id = g.id) AS "stores: String",
              (SELECT max(s.is_installed) FROM game_sources s WHERE s.game_id = g.id) AS "is_installed: bool",
@@ -400,6 +400,7 @@ pub async fn list_summaries(
         .into_iter()
         .filter(|row| filter.allows_owned(row.is_adult, row.age_rating))
         .map(|row| GameSummary {
+            game_key: row.merge_key,
             playtime_minutes: combined_minutes(row.store_minutes, row.session_seconds),
             last_played: row.store_last_played.max(row.session_last_played),
             stores: parse_stores(row.stores.as_deref()),
@@ -461,7 +462,7 @@ pub async fn get_detail(
         .ok_or_else(|| CommandError::not_found("game"))?;
 
     let game = sqlx::query!(
-        "SELECT merge_key, description, developer, publisher, tags, logo_path FROM games WHERE id = ?",
+        "SELECT description, developer, publisher, tags, logo_path FROM games WHERE id = ?",
         game_id
     )
     .fetch_one(pool)
@@ -515,7 +516,6 @@ pub async fn get_detail(
             first_played: stats.first,
         },
         summary,
-        game_key: game.merge_key,
         description: game.description,
         developer: game.developer,
         publisher: game.publisher,

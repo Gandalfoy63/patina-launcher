@@ -954,3 +954,51 @@ privacy-hidden-games = { $count ->
 section-privacy = Privacy
 game-hide-from-friends = Hide from friends
 game-hide-from-friends-hint = Never show this game in your presence, activity or stats on the Depot.
+
+# Activity feed and reviews
+friends-tab-activity = Activity
+feed-played = { $name } played { $title } for { $duration }
+feed-played-together = { $names } played { $title } together for { $duration }
+feed-new-game = { $title } arrived on the Depot
+feed-request-fulfilled = { $name }'s request for { $title } is ready
+feed-evening = { $name } played { $count } games tonight, { $duration } in all
+feed-expand = Show games
+feed-collapse = Hide games
+feed-friends-only = Friends only
+feed-remove = Remove from the feed
+feed-reaction-like = Like
+feed-reaction-gg = Good game
+feed-reaction-wow = Wow
+feed-reaction-laugh = Funny
+feed-comments = { $count ->
+    [0] Comment
+    [one] 1 comment
+   *[other] { $count } comments
+}
+feed-no-comments = No comments yet.
+feed-comment = Comment
+feed-comment-placeholder = Write a comment
+feed-send = Send
+feed-delete-comment = Delete comment
+feed-post-label = Post to the Depot
+feed-post-placeholder = What are you playing?
+feed-tag-game = Game
+feed-no-game = No game
+feed-audience = Who sees it
+feed-post = Post
+feed-empty-title = Nothing here yet
+feed-empty-description = Play, post or add friends: what you and your friends do shows here.
+feed-load-more = Load more
+section-reviews = Reviews
+review-positive = Recommended
+review-negative = Not recommended
+review-ask = Would you recommend it?
+review-yours = Your review
+review-recommend = Recommend
+review-not-recommend = Not for me
+review-text = Review
+review-placeholder = Say why, if you like
+review-save = Save review
+review-delete = Delete review
+review-none = No reviews on this Depot yet.
+review-summary = { $positive } recommend it, { $negative } do not

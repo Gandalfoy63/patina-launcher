@@ -43,6 +43,7 @@ import { useLandingFocus } from "../lib/useLandingFocus";
 import { GameAchievements } from "./GameAchievements";
 import { EMULATOR_SETTINGS_PATH, GameDependencies } from "./GameDependencies";
 import { GamePrivacy } from "./GamePrivacy";
+import { GameReviews } from "./GameReviews";
 import { GameSaves } from "./GameSaves";
 import { GameSetup } from "./GameSetup";
 import { LaunchOptionsForm } from "./LaunchOptionsForm";
@@ -244,11 +245,20 @@ function GameView({ game }: { game: GameDetail }) {
           )}
 
           {isDepotLinked && (
+            <section aria-labelledby="reviews-heading">
+              <h2 id="reviews-heading" className="mb-4 font-semibold text-fg text-lg">
+                {t("section-reviews")}
+              </h2>
+              <GameReviews game={summary} />
+            </section>
+          )}
+
+          {isDepotLinked && (
             <section aria-labelledby="game-privacy-heading">
               <h2 id="game-privacy-heading" className="mb-4 font-semibold text-fg text-lg">
                 {t("section-privacy")}
               </h2>
-              <GamePrivacy gameId={summary.id} gameKey={game.game_key} />
+              <GamePrivacy gameId={summary.id} gameKey={summary.game_key} />
             </section>
           )}
 

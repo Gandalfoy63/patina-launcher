@@ -951,3 +951,51 @@ privacy-hidden-games = { $count ->
 section-privacy = Confidentialité
 game-hide-from-friends = Masquer à mes amis
 game-hide-from-friends-hint = Ne jamais montrer ce jeu dans votre présence, votre activité ni vos statistiques sur le Depot.
+
+# Fil d'activité et avis
+friends-tab-activity = Activité
+feed-played = { $name } a joué à { $title } pendant { $duration }
+feed-played-together = { $names } ont joué ensemble à { $title } pendant { $duration }
+feed-new-game = { $title } est arrivé sur le Depot
+feed-request-fulfilled = La demande de { $name } pour { $title } est prête
+feed-evening = { $name } a joué à { $count } jeux ce soir, { $duration } en tout
+feed-expand = Voir les jeux
+feed-collapse = Masquer les jeux
+feed-friends-only = Amis seulement
+feed-remove = Retirer du fil
+feed-reaction-like = J'aime
+feed-reaction-gg = Bien joué
+feed-reaction-wow = Waouh
+feed-reaction-laugh = Drôle
+feed-comments = { $count ->
+    [0] Commenter
+    [one] 1 commentaire
+   *[other] { $count } commentaires
+}
+feed-no-comments = Pas encore de commentaires.
+feed-comment = Commentaire
+feed-comment-placeholder = Écrire un commentaire
+feed-send = Envoyer
+feed-delete-comment = Supprimer le commentaire
+feed-post-label = Publier sur le Depot
+feed-post-placeholder = À quoi jouez-vous ?
+feed-tag-game = Jeu
+feed-no-game = Aucun jeu
+feed-audience = Qui le voit
+feed-post = Publier
+feed-empty-title = Rien pour l'instant
+feed-empty-description = Jouez, publiez ou ajoutez des amis : ce que vous et vos amis faites s'affiche ici.
+feed-load-more = Charger la suite
+section-reviews = Avis
+review-positive = Recommandé
+review-negative = Non recommandé
+review-ask = Le recommanderiez-vous ?
+review-yours = Votre avis
+review-recommend = Recommander
+review-not-recommend = Pas pour moi
+review-text = Avis
+review-placeholder = Dites pourquoi, si vous voulez
+review-save = Enregistrer l'avis
+review-delete = Supprimer l'avis
+review-none = Aucun avis sur ce Depot pour l'instant.
+review-summary = { $positive } le recommandent, { $negative } non

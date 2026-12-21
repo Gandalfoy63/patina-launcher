@@ -273,7 +273,7 @@ function Timeline({ request }: { request: DepotRequest }) {
 }
 
 /** Install a ready game, or open it once it is installed. */
-function InstallButton({ depotGameId }: { depotGameId: string }) {
+export function InstallButton({ depotGameId }: { depotGameId: string }) {
   const { t } = useI18n();
   const client = useQueryClient();
   const downloads = useDownloads();

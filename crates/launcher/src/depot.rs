@@ -8,6 +8,10 @@ use patina_core::api::{
     ApiErrorBody, ApiErrorCode, DepotGame, DepotGameDetail, DepotSystemFile, DepotSystemFileDetail,
     MeResponse, SetupReportRequest,
 };
+use patina_core::feed::{
+    Activity, Comment, FeedCursor, FeedPage, GameReviews, NewComment, NewPost, ReactionUpdate,
+    ReviewUpdate,
+};
 use patina_core::game::Store;
 use patina_core::lan::{LanPeer, LanRegistration, LanTicketCheck, LanTicketGrant};
 use patina_core::manifest::SetupManifest;
@@ -392,6 +396,93 @@ impl DepotClient {
         self.send::<()>(
             reqwest::Method::DELETE,
             &format!("/social/friends/{user_id}"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn feed(&self, before: Option<FeedCursor>) -> CommandResult<FeedPage> {
+        let path = match before {
+            Some(cursor) => format!(
+                "/social/feed?before_time={}&before_id={}",
+                cursor.created_at, cursor.id
+            ),
+            None => "/social/feed".to_owned(),
+        };
+        self.get_json(&path).await
+    }
+
+    pub async fn create_post(&self, post: &NewPost) -> CommandResult<Activity> {
+        let response = self
+            .send(reqwest::Method::POST, "/social/posts", Some(post))
+            .await?;
+        Ok(response.json().await?)
+    }
+
+    pub async fn remove_activity(&self, activity_id: i64) -> CommandResult<()> {
+        self.send::<()>(
+            reqwest::Method::DELETE,
+            &format!("/social/activity/{activity_id}"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn react(&self, activity_id: i64, update: &ReactionUpdate) -> CommandResult<()> {
+        self.send(
+            reqwest::Method::PUT,
+            &format!("/social/activity/{activity_id}/reactions"),
+            Some(update),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn comments(&self, activity_id: i64) -> CommandResult<Vec<Comment>> {
+        self.get_json(&format!("/social/activity/{activity_id}/comments"))
+            .await
+    }
+
+    pub async fn add_comment(&self, activity_id: i64, comment: &NewComment) -> CommandResult<()> {
+        self.send(
+            reqwest::Method::POST,
+            &format!("/social/activity/{activity_id}/comments"),
+            Some(comment),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn delete_comment(&self, comment_id: i64) -> CommandResult<()> {
+        self.send::<()>(
+            reqwest::Method::DELETE,
+            &format!("/social/comments/{comment_id}"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn reviews(&self, game_key: &str) -> CommandResult<GameReviews> {
+        self.get_json(&format!(
+            "/social/reviews?game_key={}",
+            percent_encode(game_key)
+        ))
+        .await
+    }
+
+    pub async fn save_review(&self, review: &ReviewUpdate) -> CommandResult<()> {
+        self.send(reqwest::Method::PUT, "/social/reviews", Some(review))
+            .await
+            .map(|_| ())
+    }
+
+    pub async fn delete_review(&self, game_key: &str) -> CommandResult<()> {
+        self.send::<()>(
+            reqwest::Method::DELETE,
+            &format!("/social/reviews?game_key={}", percent_encode(game_key)),
             None,
         )
         .await

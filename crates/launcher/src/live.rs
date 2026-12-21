@@ -164,6 +164,10 @@ async fn handle(app: &AppHandle, profile_id: &str, event: LiveEvent) {
             request_sync(app);
             return;
         }
+        LiveEvent::FeedChanged => {
+            crate::social::feed_changed(app);
+            return;
+        }
         LiveEvent::SocialChanged => {
             crate::social::handle_event(app, profile_id, None).await;
             return;

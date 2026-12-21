@@ -1,9 +1,11 @@
 import type { AchievementsOverview } from "@patina/bindings/AchievementsOverview";
+import type { Activity } from "@patina/bindings/Activity";
 import type { BigPictureState } from "@patina/bindings/BigPictureState";
 import type { Bootstrap } from "@patina/bindings/Bootstrap";
 import type { CalendarEntry } from "@patina/bindings/CalendarEntry";
 import type { CatalogGameDetail } from "@patina/bindings/CatalogGameDetail";
 import type { CommandError } from "@patina/bindings/CommandError";
+import type { Comment } from "@patina/bindings/Comment";
 import type { Completion } from "@patina/bindings/Completion";
 import type { CreateRequest } from "@patina/bindings/CreateRequest";
 import type { DatFile } from "@patina/bindings/DatFile";
@@ -19,8 +21,11 @@ import type { EmulatorStatus } from "@patina/bindings/EmulatorStatus";
 import type { FavouriteChange } from "@patina/bindings/FavouriteChange";
 import type { Feature } from "@patina/bindings/Feature";
 import type { Feedback } from "@patina/bindings/Feedback";
+import type { FeedCursor } from "@patina/bindings/FeedCursor";
+import type { FeedPage } from "@patina/bindings/FeedPage";
 import type { Friendship } from "@patina/bindings/Friendship";
 import type { GameDetail } from "@patina/bindings/GameDetail";
+import type { GameReviews } from "@patina/bindings/GameReviews";
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import type { ImportReport } from "@patina/bindings/ImportReport";
 import type { LaunchOptions } from "@patina/bindings/LaunchOptions";
@@ -28,6 +33,7 @@ import type { LibraryFolder } from "@patina/bindings/LibraryFolder";
 import type { LibraryStats } from "@patina/bindings/LibraryStats";
 import type { MonthTime } from "@patina/bindings/MonthTime";
 import type { MyProfile } from "@patina/bindings/MyProfile";
+import type { NewPost } from "@patina/bindings/NewPost";
 import type { Notification } from "@patina/bindings/Notification";
 import type { OpenRequest } from "@patina/bindings/OpenRequest";
 import type { People } from "@patina/bindings/People";
@@ -42,8 +48,10 @@ import type { Profile } from "@patina/bindings/Profile";
 import type { ProfileLimits } from "@patina/bindings/ProfileLimits";
 import type { ProfileUpdate } from "@patina/bindings/ProfileUpdate";
 import type { ProtonDbSummary } from "@patina/bindings/ProtonDbSummary";
+import type { ReactionUpdate } from "@patina/bindings/ReactionUpdate";
 import type { ReorganizePlan } from "@patina/bindings/ReorganizePlan";
 import type { ReorganizeReport } from "@patina/bindings/ReorganizeReport";
+import type { ReviewUpdate } from "@patina/bindings/ReviewUpdate";
 import type { RunnerInfo } from "@patina/bindings/RunnerInfo";
 import type { SaveEntry } from "@patina/bindings/SaveEntry";
 import type { SavesOverview } from "@patina/bindings/SavesOverview";
@@ -102,6 +110,17 @@ export const api = {
   addFriend: (userId: number) => call<Friendship>("add_friend", { userId }),
   removeFriend: (userId: number) => call<void>("remove_friend", { userId }),
   reportActivity: () => call<void>("report_activity"),
+  getFeed: (before: FeedCursor | null) => call<FeedPage>("get_feed", { before }),
+  createPost: (post: NewPost) => call<Activity>("create_post", { post }),
+  removeActivity: (activityId: number) => call<void>("remove_activity", { activityId }),
+  reactToActivity: (activityId: number, update: ReactionUpdate) =>
+    call<void>("react_to_activity", { activityId, update }),
+  getComments: (activityId: number) => call<Comment[]>("get_comments", { activityId }),
+  addComment: (activityId: number, body: string) => call<void>("add_comment", { activityId, body }),
+  deleteComment: (commentId: number) => call<void>("delete_comment", { commentId }),
+  getReviews: (gameKey: string) => call<GameReviews>("get_reviews", { gameKey }),
+  saveReview: (review: ReviewUpdate) => call<void>("save_review", { review }),
+  deleteReview: (gameKey: string) => call<void>("delete_review", { gameKey }),
   setBigPicture: (isOn: boolean) => call<BigPictureState>("set_big_picture", { isOn }),
   getSystemInfo: () => call<SystemInfo>("get_system_info"),
   powerAction: (action: PowerAction) => call<void>("power_action", { action }),

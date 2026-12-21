@@ -1258,3 +1258,97 @@ pub async fn remove_friend(state: State<'_, AppState>, user_id: i64) -> CommandR
 pub fn report_activity(state: State<'_, AppState>) {
     state.social.record_activity();
 }
+
+#[tauri::command]
+pub async fn get_feed(
+    state: State<'_, AppState>,
+    before: Option<patina_core::feed::FeedCursor>,
+) -> CommandResult<patina_core::feed::FeedPage> {
+    crate::depot::client(&state).await?.feed(before).await
+}
+
+#[tauri::command]
+pub async fn create_post(
+    state: State<'_, AppState>,
+    post: patina_core::feed::NewPost,
+) -> CommandResult<patina_core::feed::Activity> {
+    crate::depot::client(&state).await?.create_post(&post).await
+}
+
+#[tauri::command]
+pub async fn remove_activity(state: State<'_, AppState>, activity_id: i64) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .remove_activity(activity_id)
+        .await
+}
+
+#[tauri::command]
+pub async fn react_to_activity(
+    state: State<'_, AppState>,
+    activity_id: i64,
+    update: patina_core::feed::ReactionUpdate,
+) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .react(activity_id, &update)
+        .await
+}
+
+#[tauri::command]
+pub async fn get_comments(
+    state: State<'_, AppState>,
+    activity_id: i64,
+) -> CommandResult<Vec<patina_core::feed::Comment>> {
+    crate::depot::client(&state)
+        .await?
+        .comments(activity_id)
+        .await
+}
+
+#[tauri::command]
+pub async fn add_comment(
+    state: State<'_, AppState>,
+    activity_id: i64,
+    body: String,
+) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .add_comment(activity_id, &patina_core::feed::NewComment { body })
+        .await
+}
+
+#[tauri::command]
+pub async fn delete_comment(state: State<'_, AppState>, comment_id: i64) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .delete_comment(comment_id)
+        .await
+}
+
+#[tauri::command]
+pub async fn get_reviews(
+    state: State<'_, AppState>,
+    game_key: String,
+) -> CommandResult<patina_core::feed::GameReviews> {
+    crate::depot::client(&state).await?.reviews(&game_key).await
+}
+
+#[tauri::command]
+pub async fn save_review(
+    state: State<'_, AppState>,
+    review: patina_core::feed::ReviewUpdate,
+) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .save_review(&review)
+        .await
+}
+
+#[tauri::command]
+pub async fn delete_review(state: State<'_, AppState>, game_key: String) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .delete_review(&game_key)
+        .await
+}
