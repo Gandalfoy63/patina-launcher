@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO play_sessions (game_id, profile_id, started_at, ended_at, duration_seconds)\n             SELECT ?1, ?2, ?3, ?4, ?5 WHERE NOT EXISTS (\n                 SELECT 1 FROM play_sessions WHERE game_id = ?1 AND profile_id = ?2 AND started_at = ?3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "e3ca87d4d0807a46b51f0af2f268771d9935728ab0d923088b2a9393b7fe0458"
+}

@@ -16,6 +16,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
+  ArchiveRestore,
   CircleAlert,
   Download,
   FolderPlus,
@@ -47,6 +48,7 @@ import { api } from "../lib/ipc";
 import { keys, useBootstrap, useUpdateSettings } from "../lib/queries";
 import { Appearance } from "./settings/Appearance";
 import { AppUpdates } from "./settings/AppUpdates";
+import { Backup } from "./settings/Backup";
 import { BigPictureSettings } from "./settings/BigPicture";
 import { DatFiles } from "./settings/DatFiles";
 import { Depot } from "./settings/Depot";
@@ -66,7 +68,8 @@ type Tab =
   | "profiles"
   | "privacy"
   | "about"
-  | "appearance";
+  | "appearance"
+  | "backup";
 
 const SCAN_INTERVALS = [5, 15, 30, 60];
 const PROTON_PROGRESS_EVENT = "proton-install-progress";
@@ -79,6 +82,9 @@ export function Settings() {
   const bootstrap = useBootstrap();
   const [params] = useSearchParams();
   const isLinux = bootstrap.data?.platform === "linux";
+  const isChild =
+    bootstrap.data?.profiles.find((profile) => profile.id === bootstrap.data?.active_profile_id)
+      ?.is_child ?? false;
   const sections: Section[] = [
     { id: "general", label: t("settings-general"), icon: SlidersHorizontal },
     { id: "appearance", label: t("settings-appearance"), icon: Palette },
@@ -92,6 +98,9 @@ export function Settings() {
       : []),
     { id: "profiles", label: t("settings-profiles"), icon: Users },
     { id: "privacy", label: t("settings-privacy"), icon: Shield },
+    ...(isChild
+      ? []
+      : [{ id: "backup" as const, label: t("settings-backup"), icon: ArchiveRestore }]),
     { id: "about", label: t("settings-about"), icon: Info },
   ];
   const requested = params.get("tab");
@@ -155,6 +164,7 @@ export function Settings() {
           {bootstrap.data && selected.id === "general" && (
             <GeneralSettings settings={bootstrap.data.settings} />
           )}
+          {selected.id === "backup" && <Backup />}
           {bootstrap.data && selected.id === "appearance" && (
             <Appearance settings={bootstrap.data.settings} />
           )}

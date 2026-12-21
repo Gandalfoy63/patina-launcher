@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT game_id, arguments, runner, emulator_id FROM launch_options",
+  "describe": {
+    "columns": [
+      {
+        "name": "game_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "launch_options",
+            "name": "game_id"
+          }
+        }
+      },
+      {
+        "name": "arguments",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "launch_options",
+            "name": "arguments"
+          }
+        }
+      },
+      {
+        "name": "runner",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "launch_options",
+            "name": "runner"
+          }
+        }
+      },
+      {
+        "name": "emulator_id",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "launch_options",
+            "name": "emulator_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "745bb66e913ac8d4621848880eb23f511b73e952ab22a8212bb0e2d98a68abeb"
+}

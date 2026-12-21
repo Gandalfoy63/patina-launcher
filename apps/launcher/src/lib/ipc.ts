@@ -39,6 +39,7 @@ import type { GameInvite } from "@patina/bindings/GameInvite";
 import type { GameReviews } from "@patina/bindings/GameReviews";
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import type { ImportReport } from "@patina/bindings/ImportReport";
+import type { ImportSummary } from "@patina/bindings/ImportSummary";
 import type { LaunchOptions } from "@patina/bindings/LaunchOptions";
 import type { LibraryFolder } from "@patina/bindings/LibraryFolder";
 import type { LibraryStats } from "@patina/bindings/LibraryStats";
@@ -168,6 +169,8 @@ export const api = {
     call<GameDetail>("reset_game_edit", { gameId, field }),
   listCollections: () => call<Collection[]>("list_collections"),
   listThemes: () => call<Theme[]>("list_themes"),
+  exportBackup: (path: string) => call<void>("export_backup", { path }),
+  importBackup: (path: string) => call<ImportSummary>("import_backup", { path }),
   getScreenshots: (gameId: string) => call<ScreenshotGallery>("get_screenshots", { gameId }),
   addScreenshots: (gameId: string, paths: string[]) =>
     call<void>("add_screenshots", { gameId, paths }),

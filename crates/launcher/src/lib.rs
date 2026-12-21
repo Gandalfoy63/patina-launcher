@@ -1,6 +1,7 @@
 //! Patina launcher backend.
 
 pub mod achievements;
+pub mod backup;
 pub mod big_picture;
 pub mod catalog;
 pub mod collections;
@@ -251,6 +252,8 @@ pub fn run() -> anyhow::Result<()> {
             commands::start_discord_login,
             commands::get_depot_quota,
             commands::check_app_update,
+            commands::export_backup,
+            commands::import_backup,
             commands::get_screenshots,
             commands::add_screenshots,
             commands::delete_screenshot,

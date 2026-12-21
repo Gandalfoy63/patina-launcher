@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT profile_id, game_id, source, api_name, unlocked_at FROM self_reported_achievements",
+  "describe": {
+    "columns": [
+      {
+        "name": "profile_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "self_reported_achievements",
+            "name": "profile_id"
+          }
+        }
+      },
+      {
+        "name": "game_id",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "self_reported_achievements",
+            "name": "game_id"
+          }
+        }
+      },
+      {
+        "name": "source",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "self_reported_achievements",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "name": "api_name",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "self_reported_achievements",
+            "name": "api_name"
+          }
+        }
+      },
+      {
+        "name": "unlocked_at",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "self_reported_achievements",
+            "name": "unlocked_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "1ad6196ed65dcca7e057e0ecbd45bfadd2b7dcf42bdc9e86790175a55de788ba"
+}

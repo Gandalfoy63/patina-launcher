@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO games (id, title, sort_title, platform, merge_key, description, developer, publisher,\n             release_year, genres, tags, added_at, updated_at)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 13
+    },
+    "nullable": []
+  },
+  "hash": "b171c964e43904292510e7880f3fd7252b1747bf54391a76d12352d0c349dfc5"
+}

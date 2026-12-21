@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO taste_adjustments (profile_id, kind, value, weight) VALUES (?, ?, ?, ?)\n             ON CONFLICT (profile_id, kind, value) DO UPDATE SET weight = excluded.weight",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "1f9bf884f4f6ff1e15a8482b0bfbbe09171df8d651d90f807770d650ca1f6a4b"
+}

@@ -1771,3 +1771,19 @@ pub async fn delete_depot_screenshot(
 ) -> CommandResult<()> {
     crate::screenshots::delete_from_depot(&state, &screenshot_id).await
 }
+
+/// Writes the backup zip where the person chose.
+#[tauri::command]
+pub async fn export_backup(state: State<'_, AppState>, path: String) -> CommandResult<()> {
+    crate::profiles::ensure_not_child(&state).await?;
+    crate::backup::export(&state, PathBuf::from(path)).await
+}
+
+#[tauri::command]
+pub async fn import_backup(
+    state: State<'_, AppState>,
+    path: String,
+) -> CommandResult<crate::backup::ImportSummary> {
+    crate::profiles::ensure_not_child(&state).await?;
+    crate::backup::import(&state, PathBuf::from(path)).await
+}
