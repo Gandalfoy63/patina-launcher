@@ -9,10 +9,10 @@ publish.workspace = true
 
 [dependencies]
 patina-core.workspace = true
+patina-importers.workspace = true
 
 serde.workspace = true
 serde_json.workspace = true
-sevenz-rust2.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 ts-rs.workspace = true
