@@ -77,6 +77,7 @@ import type { SystemFileKind } from "@patina/bindings/SystemFileKind";
 import type { SystemInfo } from "@patina/bindings/SystemInfo";
 import type { SystemScan } from "@patina/bindings/SystemScan";
 import type { TasteView } from "@patina/bindings/TasteView";
+import type { Theme } from "@patina/bindings/Theme";
 import type { TransferMode } from "@patina/bindings/TransferMode";
 import type { UndoSummary } from "@patina/bindings/UndoSummary";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
@@ -162,6 +163,9 @@ export const api = {
   resetGameEdit: (gameId: string, field: EditedField) =>
     call<GameDetail>("reset_game_edit", { gameId, field }),
   listCollections: () => call<Collection[]>("list_collections"),
+  listThemes: () => call<Theme[]>("list_themes"),
+  importTheme: (path: string) => call<Theme>("import_theme", { path }),
+  deleteTheme: (themeId: string) => call<void>("delete_theme", { themeId }),
   createCollection: (name: string, filter: SmartFilter | null) =>
     call<string>("create_collection", { name, filter }),
   renameCollection: (collectionId: string, name: string) =>

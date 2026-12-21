@@ -30,6 +30,27 @@ pub enum GridDensity {
     Comfortable,
 }
 
+/// The base colours; an imported theme can change some of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ThemeBase {
+    Dark,
+    Light,
+    HighContrast,
+}
+
+/// The accent scale for focus, selection and links. Never green, which is Play.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum Accent {
+    Sky,
+    Violet,
+    Rose,
+    Teal,
+}
+
 /// Which launcher releases to update to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -64,6 +85,10 @@ pub struct Settings {
     pub auto_scan: bool,
     pub auto_scan_minutes: u32,
     pub grid_density: GridDensity,
+    pub theme: ThemeBase,
+    pub accent: Accent,
+    /// An imported theme over the base, by id.
+    pub custom_theme_id: Option<String>,
     pub hide_adult_content: bool,
     /// The emulator each platform uses, by id. Missing platforms use the default.
     pub emulators: BTreeMap<Platform, String>,
@@ -137,6 +162,9 @@ impl Default for Settings {
             auto_scan: true,
             auto_scan_minutes: DEFAULT_AUTO_SCAN_MINUTES,
             grid_density: GridDensity::Comfortable,
+            theme: ThemeBase::Dark,
+            accent: Accent::Sky,
+            custom_theme_id: None,
             hide_adult_content: true,
             emulators: BTreeMap::new(),
             fetch_metadata: true,

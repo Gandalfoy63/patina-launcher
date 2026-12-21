@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO themes (id, name, tokens, imported_at) VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "2d84188c95255c7d0cf8ca5e866bde7e923bc09408d887a6b65d5e750131d79f"
+}

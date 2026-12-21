@@ -52,6 +52,7 @@ export const keys = {
   depotQuota: ["depot", "quota"] as const,
   appUpdate: ["app-update"] as const,
   collections: ["collections"] as const,
+  themes: ["themes"] as const,
   // Under "chat", so one event refreshes the list, the thread and the count.
   chatStatus: ["chat", "status"] as const,
   conversations: ["chat", "conversations"] as const,
@@ -197,3 +198,5 @@ export const useNotifications = () =>
 
 export const useCollections = () =>
   useQuery({ queryKey: keys.collections, queryFn: api.listCollections });
+
+export const useThemes = () => useQuery({ queryKey: keys.themes, queryFn: api.listThemes });

@@ -26,6 +26,7 @@ import {
   Info,
   Layers,
   type LucideIcon,
+  Palette,
   Server,
   Shield,
   SlidersHorizontal,
@@ -44,6 +45,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes } from "../lib/format";
 import { api } from "../lib/ipc";
 import { keys, useBootstrap, useUpdateSettings } from "../lib/queries";
+import { Appearance } from "./settings/Appearance";
 import { AppUpdates } from "./settings/AppUpdates";
 import { BigPictureSettings } from "./settings/BigPicture";
 import { DatFiles } from "./settings/DatFiles";
@@ -63,7 +65,8 @@ type Tab =
   | "compatibility"
   | "profiles"
   | "privacy"
-  | "about";
+  | "about"
+  | "appearance";
 
 const SCAN_INTERVALS = [5, 15, 30, 60];
 const PROTON_PROGRESS_EVENT = "proton-install-progress";
@@ -78,6 +81,7 @@ export function Settings() {
   const isLinux = bootstrap.data?.platform === "linux";
   const sections: Section[] = [
     { id: "general", label: t("settings-general"), icon: SlidersHorizontal },
+    { id: "appearance", label: t("settings-appearance"), icon: Palette },
     { id: "library", label: t("settings-library"), icon: HardDrive },
     { id: "depot", label: t("settings-depot"), icon: Server },
     { id: "emulators", label: t("settings-emulators"), icon: Gamepad2 },
@@ -151,6 +155,9 @@ export function Settings() {
           {bootstrap.data && selected.id === "general" && (
             <GeneralSettings settings={bootstrap.data.settings} />
           )}
+          {bootstrap.data && selected.id === "appearance" && (
+            <Appearance settings={bootstrap.data.settings} />
+          )}
           {selected.id === "library" && (
             <div className="flex flex-col gap-10">
               <LibraryFolders />
@@ -218,19 +225,6 @@ function GeneralSettings({ settings }: { settings: SettingsValue }) {
               { value: "system", label: t("language-system") },
               { value: "en", label: "English" },
               { value: "fr", label: "Français" },
-            ]}
-          />
-        )}
-      </Field>
-      <Field label={t("setting-grid-density")}>
-        {(id) => (
-          <Select
-            id={id}
-            value={settings.grid_density}
-            onChange={(value) => change({ grid_density: value as SettingsValue["grid_density"] })}
-            options={[
-              { value: "comfortable", label: t("density-comfortable") },
-              { value: "compact", label: t("density-compact") },
             ]}
           />
         )}

@@ -1663,3 +1663,21 @@ pub async fn set_collection_member(
     )
     .await
 }
+
+#[tauri::command]
+pub async fn list_themes(state: State<'_, AppState>) -> CommandResult<Vec<crate::themes::Theme>> {
+    crate::themes::list(&state.pool).await
+}
+
+#[tauri::command]
+pub async fn import_theme(
+    state: State<'_, AppState>,
+    path: String,
+) -> CommandResult<crate::themes::Theme> {
+    crate::themes::import(&state.pool, &PathBuf::from(path)).await
+}
+
+#[tauri::command]
+pub async fn delete_theme(state: State<'_, AppState>, theme_id: String) -> CommandResult<()> {
+    crate::themes::delete(&state.pool, &theme_id).await
+}

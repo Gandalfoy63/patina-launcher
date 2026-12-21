@@ -47,6 +47,7 @@ pub mod social;
 pub mod state;
 pub mod stats;
 pub mod system;
+pub mod themes;
 pub mod tray;
 pub mod updates;
 
@@ -248,6 +249,9 @@ pub fn run() -> anyhow::Result<()> {
             commands::start_discord_login,
             commands::get_depot_quota,
             commands::check_app_update,
+            commands::list_themes,
+            commands::import_theme,
+            commands::delete_theme,
             commands::edit_game,
             commands::set_game_art,
             commands::reset_game_edit,

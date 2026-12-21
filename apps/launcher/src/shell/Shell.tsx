@@ -16,9 +16,16 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useT } from "../i18n/I18nProvider";
 import { useBigPicture, useBigPictureEvents, useSetBigPicture } from "../lib/bigPicture";
 import { installGamepadNavigation } from "../lib/gamepad";
-import { useBackendEvents, useBootstrap, useChatStatus, useDepotStatus } from "../lib/queries";
+import {
+  useBackendEvents,
+  useBootstrap,
+  useChatStatus,
+  useDepotStatus,
+  useThemes,
+} from "../lib/queries";
 import { installKeyboardNavigation } from "../lib/spatialNavigation";
 import { useActivityReport } from "../lib/useActivityReport";
+import { useAppearance } from "../lib/useAppearance";
 import { useTenFoot } from "../lib/useTenFoot";
 import { Backdrop } from "./Backdrop";
 import { BigPictureShell } from "./BigPictureShell";
@@ -64,6 +71,7 @@ export function Shell() {
   const setBigPicture = useSetBigPicture();
   const isBigPicture = bigPicture.data?.is_on ?? false;
   useTenFoot(isBigPicture, settings);
+  useAppearance(settings, useThemes().data);
 
   const unreadChat = useChatStatus(depot.data?.is_linked ?? false).data?.unread ?? 0;
   const items: NavItem[] = [

@@ -1128,3 +1128,26 @@ collection-empty-title = This collection is empty
 collection-empty-description = Add games from their page with Collections.
 filter-collection-label = Collection
 filter-all-collections = All collections
+settings-appearance = Appearance
+appearance-theme = Theme
+appearance-theme-dark = Dark
+appearance-theme-light = Light
+appearance-theme-high_contrast = High contrast
+appearance-accent = Accent colour
+appearance-accent-help = Used for focus, the selected item and links. Play, Install and Download stay green.
+appearance-accent-sky = Sky
+appearance-accent-violet = Violet
+appearance-accent-rose = Rose
+appearance-accent-teal = Teal
+appearance-imported-themes = Imported themes
+appearance-imported-help = A theme is a CSS file of Patina colour tokens, such as --color-canvas: oklch(0.2 0.03 260); It applies over the theme above.
+appearance-no-themes = No themes imported.
+appearance-active-theme = Imported theme in use
+appearance-no-custom-theme = None
+appearance-theme-colours = { $count ->
+    [one] { $count } colour
+   *[other] { $count } colours
+}
+appearance-delete-theme = Delete { $name }
+appearance-import-theme = Import theme
+appearance-theme-files = Theme files
