@@ -1,18 +1,22 @@
 import type { CatalogGameDetail } from "@patina/bindings/CatalogGameDetail";
+import type { DiscoverItem } from "@patina/bindings/DiscoverItem";
 import { Badge, Button, buttonClasses, cx, EmptyState } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   ArrowLeft,
+  Bell,
   CalendarDays,
   ExternalLink,
   Heart,
+  Inbox,
   Library,
   SearchX,
+  Send,
   Sparkles,
   Tag,
 } from "lucide-react";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { PlatformIcon } from "../components/BrandIcon";
 import { FeedbackButtons, matchExplanation } from "../components/DiscoverCard";
@@ -21,7 +25,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { formatDate, formatPrice } from "../lib/format";
 import { api, fileUrl, PatinaError } from "../lib/ipc";
 import { platformLabel } from "../lib/labels";
-import { invalidateDiscover, keys } from "../lib/queries";
+import { invalidateDiscover, keys, useDepotRequests, useDepotStatus } from "../lib/queries";
 import { useLandingFocus } from "../lib/useLandingFocus";
 import { BarStat, Detail, GamePageSkeleton } from "./GamePage";
 
@@ -137,6 +141,7 @@ function StoreGameView({ game }: { game: CatalogGameDetail }) {
             </Button>
           )
         )}
+        {!item.game_id && <RequestButton item={item} />}
         {!item.game_id && (
           <Button
             variant={item.is_wishlisted ? "secondary" : "ghost"}
@@ -228,6 +233,87 @@ function StoreGameView({ game }: { game: CatalogGameDetail }) {
         </aside>
       </div>
     </article>
+  );
+}
+
+/**
+ * With a linked Depot, a game it does not have can be asked for: Request
+ * game, or Notify me when someone asked already. Once asked, it links to
+ * the request.
+ */
+function RequestButton({ item }: { item: DiscoverItem }) {
+  const { t } = useI18n();
+  const client = useQueryClient();
+  const depot = useDepotStatus();
+  const isLinked = depot.data?.is_linked === true;
+  const catalogKey = item.catalog_id ?? item.key;
+  const requests = useDepotRequests(isLinked);
+  const followed = requests.data?.find(
+    (request) => request.catalog_key === catalogKey && request.status !== "cancelled",
+  );
+  const open = useQuery({
+    queryKey: keys.depotOpenRequest(catalogKey),
+    queryFn: () => api.depotOpenRequest(catalogKey),
+    enabled: isLinked && requests.isSuccess && !followed,
+  });
+  const ask = useMutation({
+    mutationFn: () =>
+      api.createDepotRequest({
+        kind: "game",
+        title: item.title,
+        platform: item.platforms[0] ?? "pc",
+        catalog_key: catalogKey,
+        system_kind: null,
+        note: null,
+      }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.depotRequests }),
+  });
+  // The button becomes a link once asked: keep focus on it.
+  const actionRef = useRef<HTMLAnchorElement & HTMLButtonElement>(null);
+  const state = followed ? "followed" : "ask";
+  useEffect(() => {
+    if (state && (!document.activeElement || document.activeElement === document.body)) {
+      actionRef.current?.focus();
+    }
+  }, [state]);
+
+  if (!isLinked || requests.isError) return null;
+  if (followed) {
+    return (
+      <Link
+        ref={actionRef}
+        to="/requests"
+        className={cx(
+          buttonClasses("secondary", "lg"),
+          "outline-none focus-visible:ring-2 focus-visible:ring-focus",
+        )}
+      >
+        <Inbox aria-hidden size={20} />
+        {followed.status === "ready"
+          ? t("request-status-ready")
+          : t("store-requested", { status: t(`request-status-${followed.status}`) })}
+      </Link>
+    );
+  }
+  const isJoining = open.data != null;
+  return (
+    <>
+      <Button
+        ref={actionRef}
+        variant="secondary"
+        size="lg"
+        icon={isJoining ? Bell : Send}
+        isLoading={ask.isPending || requests.isPending || open.isPending}
+        onClick={() => ask.mutate()}
+      >
+        {isJoining ? t("action-notify-me") : t("action-request-game")}
+      </Button>
+      {ask.isError && (
+        <p role="alert" className="order-last basis-full text-danger">
+          {describeError(t, ask.error)}
+        </p>
+      )}
+    </>
   );
 }
 

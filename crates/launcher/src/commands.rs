@@ -286,6 +286,47 @@ pub async fn unlink_depot(app: AppHandle, state: State<'_, AppState>) -> Command
     Ok(())
 }
 
+/// The requests this profile's Depot user follows.
+#[tauri::command]
+pub async fn depot_requests(
+    state: State<'_, AppState>,
+) -> CommandResult<Vec<patina_core::requests::DepotRequest>> {
+    crate::depot::client(&state).await?.requests().await
+}
+
+#[tauri::command]
+pub async fn create_depot_request(
+    state: State<'_, AppState>,
+    request: patina_core::requests::CreateRequest,
+) -> CommandResult<patina_core::requests::DepotRequest> {
+    crate::depot::client(&state)
+        .await?
+        .create_request(&request)
+        .await
+}
+
+#[tauri::command]
+pub async fn depot_open_request(
+    state: State<'_, AppState>,
+    catalog_key: String,
+) -> CommandResult<Option<patina_core::requests::OpenRequest>> {
+    crate::depot::client(&state)
+        .await?
+        .open_request(&catalog_key)
+        .await
+}
+
+#[tauri::command]
+pub async fn withdraw_depot_request(
+    state: State<'_, AppState>,
+    request_id: i64,
+) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .withdraw_request(request_id)
+        .await
+}
+
 #[tauri::command]
 pub async fn sync_depot(app: AppHandle, state: State<'_, AppState>) -> CommandResult<u32> {
     let count = crate::depot::sync_catalog(&state).await?;

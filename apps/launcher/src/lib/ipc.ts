@@ -3,7 +3,9 @@ import type { CalendarEntry } from "@patina/bindings/CalendarEntry";
 import type { CatalogGameDetail } from "@patina/bindings/CatalogGameDetail";
 import type { CommandError } from "@patina/bindings/CommandError";
 import type { Completion } from "@patina/bindings/Completion";
+import type { CreateRequest } from "@patina/bindings/CreateRequest";
 import type { DatFile } from "@patina/bindings/DatFile";
+import type { DepotRequest } from "@patina/bindings/DepotRequest";
 import type { DepotStatus } from "@patina/bindings/DepotStatus";
 import type { DepotSystemFiles } from "@patina/bindings/DepotSystemFiles";
 import type { DiscoverFeed } from "@patina/bindings/DiscoverFeed";
@@ -21,6 +23,7 @@ import type { LaunchOptions } from "@patina/bindings/LaunchOptions";
 import type { LibraryFolder } from "@patina/bindings/LibraryFolder";
 import type { LibraryStats } from "@patina/bindings/LibraryStats";
 import type { MonthTime } from "@patina/bindings/MonthTime";
+import type { OpenRequest } from "@patina/bindings/OpenRequest";
 import type { Platform } from "@patina/bindings/Platform";
 import type { PlatformEmulators } from "@patina/bindings/PlatformEmulators";
 import type { PlatformFolderPreset } from "@patina/bindings/PlatformFolderPreset";
@@ -157,6 +160,12 @@ export const api = {
   startDownload: (depotGameId: string, isBackground = false) =>
     call<DownloadItem>("start_download", { depotGameId, libraryFolderId: null, isBackground }),
   updateGame: (gameId: string) => call<DownloadItem>("update_game", { gameId }),
+  depotRequests: () => call<DepotRequest[]>("depot_requests"),
+  createDepotRequest: (request: CreateRequest) =>
+    call<DepotRequest>("create_depot_request", { request }),
+  depotOpenRequest: (catalogKey: string) =>
+    call<OpenRequest | null>("depot_open_request", { catalogKey }),
+  withdrawDepotRequest: (requestId: number) => call<void>("withdraw_depot_request", { requestId }),
   pauseDownload: (downloadId: number) => call<void>("pause_download", { downloadId }),
   resumeDownload: (downloadId: number) => call<void>("resume_download", { downloadId }),
   cancelDownload: (downloadId: number) => call<void>("cancel_download", { downloadId }),

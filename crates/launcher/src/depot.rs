@@ -10,6 +10,7 @@ use patina_core::api::{
 };
 use patina_core::game::Store;
 use patina_core::manifest::SetupManifest;
+use patina_core::requests::{CreateRequest, DepotRequest, OpenRequest};
 use rustls::DigitallySignedStruct;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::{CryptoProvider, verify_tls12_signature, verify_tls13_signature};
@@ -366,6 +367,43 @@ impl DepotClient {
             request = request.header(reqwest::header::RANGE, format!("bytes={from_byte}-"));
         }
         Self::check(request.send().await?).await
+    }
+
+    /// The requests this person follows, latest change first.
+    pub async fn requests(&self) -> CommandResult<Vec<DepotRequest>> {
+        self.get_json("/requests").await
+    }
+
+    /// Asks the owner for a game or system file, or joins the open request
+    /// for the same thing.
+    pub async fn create_request(&self, request: &CreateRequest) -> CommandResult<DepotRequest> {
+        let response = self
+            .api
+            .post(format!("{}/requests", self.base))
+            .bearer_auth(&self.key)
+            .json(request)
+            .send()
+            .await?;
+        Ok(Self::check(response).await?.json().await?)
+    }
+
+    /// The open request for a catalog game, so Discover offers Notify me.
+    pub async fn open_request(&self, catalog_key: &str) -> CommandResult<Option<OpenRequest>> {
+        self.get_json(&format!(
+            "/requests/open?catalog_key={}",
+            percent_encode(catalog_key)
+        ))
+        .await
+    }
+
+    pub async fn withdraw_request(&self, request_id: i64) -> CommandResult<()> {
+        let response = self
+            .api
+            .delete(format!("{}/requests/{request_id}", self.base))
+            .bearer_auth(&self.key)
+            .send()
+            .await?;
+        Self::check(response).await.map(|_| ())
     }
 
     pub async fn submit_setup_report(

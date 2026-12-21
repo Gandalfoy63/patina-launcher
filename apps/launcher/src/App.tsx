@@ -11,6 +11,7 @@ import { GamePage } from "./screens/GamePage";
 import { Home } from "./screens/Home";
 import { Library } from "./screens/Library";
 import { Onboarding } from "./screens/Onboarding";
+import { Requests } from "./screens/Requests";
 import { Settings } from "./screens/Settings";
 import { Stats } from "./screens/Stats";
 import { StoreGame } from "./screens/StoreGame";
@@ -41,6 +42,7 @@ const router = createHashRouter([
         ],
       },
       { path: "downloads", element: <Downloads /> },
+      { path: "requests", element: <Requests /> },
       { path: "settings", element: <Settings /> },
     ],
   },

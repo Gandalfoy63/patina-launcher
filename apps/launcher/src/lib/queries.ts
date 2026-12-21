@@ -33,6 +33,8 @@ export const keys = {
   depot: ["depot"] as const,
   // Under "depot", so linking or unlinking refreshes it too.
   depotSystemFiles: ["depot", "system-files"] as const,
+  depotRequests: ["depot", "requests"] as const,
+  depotOpenRequest: (catalogKey: string) => ["depot", "open-request", catalogKey] as const,
   downloads: ["downloads"] as const,
   setupPlan: (gameId: string) => ["setup-plan", gameId] as const,
 };
@@ -131,5 +133,13 @@ export function useBackendEvents() {
 }
 
 export const useDepotStatus = () => useQuery({ queryKey: keys.depot, queryFn: api.depotStatus });
+/** Refreshed every minute while shown: the owner answers from elsewhere. */
+export const useDepotRequests = (isLinked: boolean) =>
+  useQuery({
+    queryKey: keys.depotRequests,
+    queryFn: api.depotRequests,
+    enabled: isLinked,
+    refetchInterval: 60_000,
+  });
 export const useDownloads = () =>
   useQuery({ queryKey: keys.downloads, queryFn: api.listDownloads });

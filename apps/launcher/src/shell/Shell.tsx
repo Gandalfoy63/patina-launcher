@@ -1,10 +1,10 @@
 import { cx, Logo } from "@patina/ui";
-import { Compass, Download, House, Library, type LucideIcon, Settings } from "lucide-react";
+import { Compass, Download, House, Inbox, Library, type LucideIcon, Settings } from "lucide-react";
 import { useEffect } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router";
 import { useT } from "../i18n/I18nProvider";
 import { installGamepadNavigation } from "../lib/gamepad";
-import { useBackendEvents } from "../lib/queries";
+import { useBackendEvents, useDepotStatus } from "../lib/queries";
 import { installKeyboardNavigation } from "../lib/spatialNavigation";
 import { Backdrop } from "./Backdrop";
 import { DepotLinkPrompt } from "./DepotLinkPrompt";
@@ -18,6 +18,7 @@ export function Shell() {
   const t = useT();
   const navigate = useNavigate();
   useBackendEvents();
+  const depot = useDepotStatus();
   useEffect(() => installKeyboardNavigation(), []);
   useEffect(() => installGamepadNavigation(() => navigate(-1)), [navigate]);
 
@@ -26,6 +27,8 @@ export function Shell() {
     { to: "/discover", label: t("nav-discover"), icon: Compass },
     { to: "/library", label: t("nav-library"), icon: Library },
     { to: "/downloads", label: t("nav-downloads"), icon: Download },
+    // Requests go to the Depot owner, so they need a linked Depot.
+    ...(depot.data?.is_linked ? [{ to: "/requests", label: t("nav-requests"), icon: Inbox }] : []),
     { to: "/settings", label: t("nav-settings"), icon: Settings },
   ];
 

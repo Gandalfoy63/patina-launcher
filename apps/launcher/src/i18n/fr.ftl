@@ -655,3 +655,44 @@ action-run-step = Lancer
 action-setup-and-play = Configurer et jouer
 action-skip-setup = Passer la configuration
 action-finish-and-play = Jouer
+
+## Requests
+nav-requests = Demandes
+requests-title = Demandes
+requests-help = Les jeux et fichiers système demandés au propriétaire du Depot. Vous les retrouvez ici une fois prêts.
+requests-no-depot = Liez un Depot pour demander des jeux
+requests-no-depot-help = Les demandes vont au propriétaire du Depot auquel votre launcher est lié.
+action-open-depot-settings = Ouvrir les paramètres du Depot
+requests-empty = Aucune demande pour l'instant
+requests-empty-help = Quand le Depot n'a pas un jeu, demandez-le à son propriétaire depuis la page du jeu dans Découvrir.
+action-browse-discover = Parcourir Découvrir
+requests-open = { $count ->
+    [one] En cours, 1 demande
+   *[other] En cours, { $count } demandes
+}
+requests-closed = Terminées
+request-system-file-title = { $file } pour { $platform }
+request-asked-on = Demandé le { $date }
+request-following = Suivie
+request-others = { $count ->
+    [one] 1 autre personne l'a demandé
+   *[other] { $count } autres personnes l'ont demandé
+}
+action-withdraw = Retirer
+request-declined = Le propriétaire a refusé cette demande.
+request-declined-because = Le propriétaire a refusé cette demande : { $reason }
+request-timeline = Avancement de la demande
+request-status-requested = Demandé
+request-status-approved = Accepté
+request-status-searching = Recherche
+request-status-found = Trouvé
+request-status-downloading = Téléchargement
+request-status-importing = Import
+request-status-ready = Prêt
+request-status-declined = Refusé
+request-status-cancelled = Retiré
+store-requested = Demandé, { $status }
+action-request-game = Demander le jeu
+action-notify-me = Me prévenir
+action-request-from-depot = Demander au Depot
+system-file-requested = Demandé

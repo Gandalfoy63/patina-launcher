@@ -1,6 +1,7 @@
 import type { DepotSystemFiles } from "@patina/bindings/DepotSystemFiles";
 import type { EmulatorStatus } from "@patina/bindings/EmulatorStatus";
 import type { InstallProgress } from "@patina/bindings/InstallProgress";
+import type { Platform } from "@patina/bindings/Platform";
 import type { PlatformEmulators } from "@patina/bindings/PlatformEmulators";
 import type { Settings } from "@patina/bindings/Settings";
 import type { SystemFileKind } from "@patina/bindings/SystemFileKind";
@@ -14,18 +15,21 @@ import {
   Download,
   FileUp,
   Gamepad2,
+  Inbox,
+  Send,
   Server,
   ThumbsUp,
   Trash2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { PlatformIcon } from "../../components/BrandIcon";
 import { describeError, QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
 import { formatBytes } from "../../lib/format";
 import { api } from "../../lib/ipc";
 import { platformLabel } from "../../lib/labels";
-import { keys, useUpdateSettings } from "../../lib/queries";
+import { keys, useDepotRequests, useDepotStatus, useUpdateSettings } from "../../lib/queries";
 
 const INSTALL_PROGRESS_EVENT = "emulator-install-progress";
 
@@ -124,6 +128,7 @@ function PlatformCard({
       )}
       {selected && (
         <EmulatorDetails
+          platform={platform.platform}
           emulator={selected}
           isRecommended={selected.id === recommendedId}
           depotKinds={depot?.kinds ?? []}
@@ -134,10 +139,12 @@ function PlatformCard({
 }
 
 function EmulatorDetails({
+  platform,
   emulator,
   isRecommended,
   depotKinds,
 }: {
+  platform: Platform;
   emulator: EmulatorStatus;
   isRecommended: boolean;
   depotKinds: SystemFileKind[];
@@ -224,7 +231,7 @@ function EmulatorDetails({
         (usesSystemCopy ? (
           <p className="text-fg-subtle text-sm">{t("system-files-own-copy")}</p>
         ) : (
-          <SystemFiles emulator={emulator} depotKinds={depotKinds} />
+          <SystemFiles platform={platform} emulator={emulator} depotKinds={depotKinds} />
         ))}
     </div>
   );
@@ -260,14 +267,38 @@ function InstallState({ emulator }: { emulator: EmulatorStatus }) {
 }
 
 function SystemFiles({
+  platform,
   emulator,
   depotKinds,
 }: {
+  platform: Platform;
   emulator: EmulatorStatus;
   depotKinds: SystemFileKind[];
 }) {
   const { t } = useI18n();
   const client = useQueryClient();
+  const depot = useDepotStatus();
+  const isLinked = depot.data?.is_linked === true;
+  const requests = useDepotRequests(isLinked);
+  const ask = useMutation({
+    mutationFn: (kind: SystemFileKind) =>
+      api.createDepotRequest({
+        kind: "system_file",
+        title: "",
+        platform,
+        catalog_key: null,
+        system_kind: kind,
+        note: null,
+      }),
+    onSettled: () => void client.invalidateQueries({ queryKey: keys.depotRequests }),
+  });
+  const isRequested = (kind: SystemFileKind) =>
+    requests.data?.some(
+      (request) =>
+        request.system_kind === kind &&
+        request.status !== "declined" &&
+        request.status !== "cancelled",
+    ) === true;
   const fromDepot = useMutation({
     mutationFn: (kind: SystemFileKind) => api.installSystemFileFromDepot(emulator.id, kind),
     onSettled: () => void client.invalidateQueries({ queryKey: keys.emulators }),
@@ -284,7 +315,7 @@ function SystemFiles({
     },
     onSettled: () => void client.invalidateQueries({ queryKey: keys.emulators }),
   });
-  const error = importFile.error ?? fromDepot.error;
+  const error = importFile.error ?? fromDepot.error ?? ask.error;
 
   return (
     <div className="flex flex-col gap-2">
@@ -318,6 +349,29 @@ function SystemFiles({
                 {t("action-get-from-depot")}
               </Button>
             )}
+            {/* Missing here and on the Depot: ask its owner. */}
+            {isLinked &&
+              !file.is_present &&
+              !depotKinds.includes(file.kind) &&
+              (isRequested(file.kind) ? (
+                <Link
+                  to="/requests"
+                  className="inline-flex h-8 items-center gap-2 rounded-md px-3 text-accent text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-focus"
+                >
+                  <Inbox aria-hidden size={16} />
+                  {t("system-file-requested")}
+                </Link>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={Send}
+                  isLoading={ask.isPending && ask.variables === file.kind}
+                  onClick={() => ask.mutate(file.kind)}
+                >
+                  {t("action-request-from-depot")}
+                </Button>
+              ))}
             <Button
               variant="secondary"
               size="sm"

@@ -658,3 +658,44 @@ action-run-step = Run
 action-setup-and-play = Set up and play
 action-skip-setup = Skip setup
 action-finish-and-play = Play
+
+## Requests
+nav-requests = Requests
+requests-title = Requests
+requests-help = Games and system files you asked the Depot owner for. You get them here once they are ready.
+requests-no-depot = Link a Depot to request games
+requests-no-depot-help = Requests go to the owner of the Depot your launcher is linked to.
+action-open-depot-settings = Open Depot settings
+requests-empty = No requests yet
+requests-empty-help = When the Depot does not have a game, ask its owner from the game's page in Discover.
+action-browse-discover = Browse Discover
+requests-open = { $count ->
+    [one] Open, 1 request
+   *[other] Open, { $count } requests
+}
+requests-closed = Closed
+request-system-file-title = { $file } for { $platform }
+request-asked-on = Asked on { $date }
+request-following = Following
+request-others = { $count ->
+    [one] 1 other person asked
+   *[other] { $count } other people asked
+}
+action-withdraw = Withdraw
+request-declined = The owner declined this request.
+request-declined-because = The owner declined this request: { $reason }
+request-timeline = Request progress
+request-status-requested = Requested
+request-status-approved = Approved
+request-status-searching = Searching
+request-status-found = Found
+request-status-downloading = Downloading
+request-status-importing = Importing
+request-status-ready = Ready
+request-status-declined = Declined
+request-status-cancelled = Withdrawn
+store-requested = Requested, { $status }
+action-request-game = Request game
+action-notify-me = Notify me
+action-request-from-depot = Request from Depot
+system-file-requested = Requested
