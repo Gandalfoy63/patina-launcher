@@ -20,6 +20,7 @@ pub mod discover;
 pub mod downloads;
 pub mod emulators;
 pub mod error;
+pub mod groups;
 pub mod http;
 pub mod i18n;
 pub mod identify;
@@ -252,6 +253,21 @@ pub fn run() -> anyhow::Result<()> {
             commands::start_discord_login,
             commands::get_depot_quota,
             commands::check_app_update,
+            commands::get_groups,
+            commands::get_group,
+            commands::create_group,
+            commands::update_group,
+            commands::delete_group,
+            commands::join_group,
+            commands::invite_to_group,
+            commands::cancel_group_invite,
+            commands::remove_group_member,
+            commands::set_group_role,
+            commands::set_group_game,
+            commands::get_group_messages,
+            commands::send_group_message,
+            commands::mark_group_read,
+            commands::delete_group_message,
             commands::export_backup,
             commands::import_backup,
             commands::get_screenshots,

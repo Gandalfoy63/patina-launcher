@@ -12,6 +12,7 @@ import {
   MessageSquare,
   Trash2,
   UserPlus,
+  UsersRound,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -43,6 +44,10 @@ function describe(t: Translate, body: NotificationBody): string {
       return t("notification-invite", { name: body.display_name, title: body.title });
     case "app_update":
       return t("notification-app-update", { version: body.version });
+    case "group_message":
+      return t("notification-group-message", { name: body.name });
+    case "group_invite":
+      return t("notification-group-invite", { name: body.name });
   }
 }
 
@@ -62,6 +67,9 @@ function target(body: NotificationBody): string | null {
       return "/friends?tab=activity";
     case "app_update":
       return "/settings?tab=about";
+    case "group_message":
+    case "group_invite":
+      return `/groups/${body.group_id}`;
   }
 }
 
@@ -77,6 +85,9 @@ function NotificationIcon({ body }: { body: NotificationBody }) {
   }
   if (body.kind === "chat_message") {
     return <MessageSquare aria-hidden size={16} className="shrink-0 text-accent" />;
+  }
+  if (body.kind === "group_message" || body.kind === "group_invite") {
+    return <UsersRound aria-hidden size={16} className="shrink-0 text-accent" />;
   }
   if (body.kind === "friend_request") {
     return <UserPlus aria-hidden size={16} className="shrink-0 text-accent" />;

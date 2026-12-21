@@ -25,3 +25,6 @@ notify-invite-title = Invitation à jouer
 notify-invite = { $name } vous invite à jouer à { $title }.
 notify-app-update-title = Mise à jour de Patina
 notify-app-update = Patina { $version } est prêt à être installé depuis les paramètres.
+notify-group-title = Groupes
+notify-group-message = Nouveaux messages dans { $name }
+notify-group-invite = Une invitation vous attend pour rejoindre { $name }

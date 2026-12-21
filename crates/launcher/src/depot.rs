@@ -16,6 +16,10 @@ use patina_core::feed::{
     ReviewUpdate,
 };
 use patina_core::game::Store;
+use patina_core::groups::{
+    GroupDetail, GroupGameUpdate, GroupMessage, GroupMessagePage, GroupRole, GroupRoleUpdate,
+    GroupSummary, GroupUpdate,
+};
 use patina_core::lan::{LanPeer, LanRegistration, LanTicketCheck, LanTicketGrant};
 use patina_core::manifest::SetupManifest;
 use patina_core::netplay::{GameInvite, NewInvite};
@@ -607,6 +611,141 @@ impl DepotClient {
         )
         .await
         .map(|_| ())
+    }
+
+    pub async fn groups(&self) -> CommandResult<Vec<GroupSummary>> {
+        self.get_json("/social/groups").await
+    }
+
+    pub async fn group(&self, group_id: i64) -> CommandResult<GroupDetail> {
+        self.get_json(&format!("/social/groups/{group_id}")).await
+    }
+
+    pub async fn create_group(&self, update: &GroupUpdate) -> CommandResult<GroupSummary> {
+        let response = self
+            .send(reqwest::Method::POST, "/social/groups", Some(update))
+            .await?;
+        Ok(response.json().await?)
+    }
+
+    pub async fn update_group(&self, group_id: i64, update: &GroupUpdate) -> CommandResult<()> {
+        self.send(
+            reqwest::Method::PUT,
+            &format!("/social/groups/{group_id}"),
+            Some(update),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// A bodiless call on a group path: delete, join, invite, leave.
+    async fn group_call(&self, method: reqwest::Method, path: &str) -> CommandResult<()> {
+        self.send::<()>(method, &format!("/social/groups/{path}"), None)
+            .await
+            .map(|_| ())
+    }
+
+    pub async fn delete_group(&self, group_id: i64) -> CommandResult<()> {
+        self.group_call(reqwest::Method::DELETE, &group_id.to_string())
+            .await
+    }
+
+    pub async fn join_group(&self, group_id: i64) -> CommandResult<()> {
+        self.group_call(reqwest::Method::POST, &format!("{group_id}/join"))
+            .await
+    }
+
+    pub async fn invite_to_group(&self, group_id: i64, user_id: i64) -> CommandResult<()> {
+        self.group_call(
+            reqwest::Method::POST,
+            &format!("{group_id}/invites/{user_id}"),
+        )
+        .await
+    }
+
+    pub async fn cancel_group_invite(&self, group_id: i64, user_id: i64) -> CommandResult<()> {
+        self.group_call(
+            reqwest::Method::DELETE,
+            &format!("{group_id}/invites/{user_id}"),
+        )
+        .await
+    }
+
+    pub async fn remove_group_member(&self, group_id: i64, user_id: i64) -> CommandResult<()> {
+        self.group_call(
+            reqwest::Method::DELETE,
+            &format!("{group_id}/members/{user_id}"),
+        )
+        .await
+    }
+
+    pub async fn set_group_role(
+        &self,
+        group_id: i64,
+        user_id: i64,
+        role: GroupRole,
+    ) -> CommandResult<()> {
+        self.send(
+            reqwest::Method::PUT,
+            &format!("/social/groups/{group_id}/members/{user_id}/role"),
+            Some(&GroupRoleUpdate { role }),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn update_group_game(
+        &self,
+        group_id: i64,
+        update: &GroupGameUpdate,
+    ) -> CommandResult<()> {
+        self.send(
+            reqwest::Method::PUT,
+            &format!("/social/groups/{group_id}/games"),
+            Some(update),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn group_messages(
+        &self,
+        group_id: i64,
+        before_id: Option<i64>,
+    ) -> CommandResult<GroupMessagePage> {
+        let path = match before_id {
+            Some(before_id) => format!("/social/groups/{group_id}/messages?before_id={before_id}"),
+            None => format!("/social/groups/{group_id}/messages"),
+        };
+        self.get_json(&path).await
+    }
+
+    pub async fn send_group_message(
+        &self,
+        group_id: i64,
+        message: &NewChatMessage,
+    ) -> CommandResult<GroupMessage> {
+        let response = self
+            .send(
+                reqwest::Method::POST,
+                &format!("/social/groups/{group_id}/messages"),
+                Some(message),
+            )
+            .await?;
+        Ok(response.json().await?)
+    }
+
+    pub async fn mark_group_read(&self, group_id: i64) -> CommandResult<()> {
+        self.group_call(reqwest::Method::PUT, &format!("{group_id}/read"))
+            .await
+    }
+
+    pub async fn delete_group_message(&self, group_id: i64, message_id: i64) -> CommandResult<()> {
+        self.group_call(
+            reqwest::Method::DELETE,
+            &format!("{group_id}/messages/{message_id}"),
+        )
+        .await
     }
 
     pub async fn invites(&self) -> CommandResult<Vec<GameInvite>> {

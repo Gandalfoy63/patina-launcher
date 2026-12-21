@@ -203,6 +203,17 @@ async fn handle(app: &AppHandle, profile_id: &str, event: LiveEvent) {
                 status,
             }
         }
+        LiveEvent::GroupChanged {
+            group_id,
+            is_new_message,
+        } => {
+            crate::groups::handle_event(app, profile_id, group_id, is_new_message).await;
+            return;
+        }
+        LiveEvent::GroupInviteReceived { group_id } => {
+            crate::groups::handle_invite(app, profile_id, group_id).await;
+            return;
+        }
         LiveEvent::Alert { kind } => NotificationBody::DepotAlert { alert: kind },
     };
     if let Err(error) =

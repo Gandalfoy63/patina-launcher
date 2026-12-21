@@ -38,6 +38,12 @@ import type { GameDetail } from "@patina/bindings/GameDetail";
 import type { GameInvite } from "@patina/bindings/GameInvite";
 import type { GameReviews } from "@patina/bindings/GameReviews";
 import type { GameSummary } from "@patina/bindings/GameSummary";
+import type { GroupDetail } from "@patina/bindings/GroupDetail";
+import type { GroupMessage } from "@patina/bindings/GroupMessage";
+import type { GroupMessagePage } from "@patina/bindings/GroupMessagePage";
+import type { GroupRole } from "@patina/bindings/GroupRole";
+import type { GroupSummary } from "@patina/bindings/GroupSummary";
+import type { GroupUpdate } from "@patina/bindings/GroupUpdate";
 import type { ImportReport } from "@patina/bindings/ImportReport";
 import type { ImportSummary } from "@patina/bindings/ImportSummary";
 import type { LaunchOptions } from "@patina/bindings/LaunchOptions";
@@ -58,6 +64,7 @@ import type { PlatformEmulators } from "@patina/bindings/PlatformEmulators";
 import type { PlatformFolderPreset } from "@patina/bindings/PlatformFolderPreset";
 import type { PlatformFoldersReport } from "@patina/bindings/PlatformFoldersReport";
 import type { PowerAction } from "@patina/bindings/PowerAction";
+import type { PresenceGame } from "@patina/bindings/PresenceGame";
 import type { PrivacySettings } from "@patina/bindings/PrivacySettings";
 import type { Profile } from "@patina/bindings/Profile";
 import type { ProfileLimits } from "@patina/bindings/ProfileLimits";
@@ -142,6 +149,30 @@ export const api = {
   deleteReview: (gameKey: string) => call<void>("delete_review", { gameKey }),
   getChatStatus: () => call<ChatStatus>("get_chat_status"),
   getConversations: () => call<Conversation[]>("get_conversations"),
+  getGroups: () => call<GroupSummary[]>("get_groups"),
+  getGroup: (groupId: number) => call<GroupDetail>("get_group", { groupId }),
+  createGroup: (update: GroupUpdate) => call<GroupSummary>("create_group", { update }),
+  updateGroup: (groupId: number, update: GroupUpdate) =>
+    call<void>("update_group", { groupId, update }),
+  deleteGroup: (groupId: number) => call<void>("delete_group", { groupId }),
+  joinGroup: (groupId: number) => call<void>("join_group", { groupId }),
+  inviteToGroup: (groupId: number, userId: number) =>
+    call<void>("invite_to_group", { groupId, userId }),
+  cancelGroupInvite: (groupId: number, userId: number) =>
+    call<void>("cancel_group_invite", { groupId, userId }),
+  removeGroupMember: (groupId: number, userId: number) =>
+    call<void>("remove_group_member", { groupId, userId }),
+  setGroupRole: (groupId: number, userId: number, role: GroupRole) =>
+    call<void>("set_group_role", { groupId, userId, role }),
+  setGroupGame: (groupId: number, game: PresenceGame, isAdded: boolean) =>
+    call<void>("set_group_game", { groupId, game, isAdded }),
+  getGroupMessages: (groupId: number, beforeId: number | null) =>
+    call<GroupMessagePage>("get_group_messages", { groupId, beforeId }),
+  sendGroupMessage: (groupId: number, message: NewChatMessage) =>
+    call<GroupMessage>("send_group_message", { groupId, message }),
+  markGroupRead: (groupId: number) => call<void>("mark_group_read", { groupId }),
+  deleteGroupMessage: (groupId: number, messageId: number) =>
+    call<void>("delete_group_message", { groupId, messageId }),
   getConversation: (userId: number, beforeId: number | null) =>
     call<ChatPage>("get_conversation", { userId, beforeId }),
   sendChatMessage: (userId: number, message: NewChatMessage) =>

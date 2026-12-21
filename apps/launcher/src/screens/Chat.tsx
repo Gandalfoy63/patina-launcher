@@ -1,6 +1,7 @@
 import type { ChatMessage } from "@patina/bindings/ChatMessage";
 import type { ChatPage } from "@patina/bindings/ChatPage";
 import type { Conversation } from "@patina/bindings/Conversation";
+import type { NewChatMessage } from "@patina/bindings/NewChatMessage";
 import { Button, cx, EmptyState, IconButton, Select, Skeleton, Textarea } from "@patina/ui";
 import {
   type InfiniteData,
@@ -293,7 +294,12 @@ function Thread({ conversation }: { conversation: Conversation }) {
         </p>
       )}
       {conversation.can_send ? (
-        <Composer userId={person.id} />
+        <Composer
+          onSend={async (message) => {
+            await api.sendChatMessage(person.id, message);
+            await client.invalidateQueries({ queryKey: ["chat"] });
+          }}
+        />
       ) : (
         <p className="border-border border-t p-4 text-fg-muted">
           {conversation.is_blocked ? t("chat-you-blocked") : t("chat-cannot-send")}
@@ -303,9 +309,9 @@ function Thread({ conversation }: { conversation: Conversation }) {
   );
 }
 
-function Composer({ userId }: { userId: number }) {
+/** The message box of a conversation or a group; `onSend` posts and refreshes. */
+export function Composer({ onSend }: { onSend: (message: NewChatMessage) => Promise<void> }) {
   const { t } = useI18n();
-  const client = useQueryClient();
   const bodyId = useId();
   const recent = useRecentGames();
   const isLimited = Boolean(useChatStatus(true).data?.limit);
@@ -313,12 +319,10 @@ function Composer({ userId }: { userId: number }) {
   const [gameId, setGameId] = useState("");
   const tagged = recent.find((game) => game.id === gameId);
   const send = useMutation({
-    mutationFn: () =>
-      api.sendChatMessage(userId, { body, game: tagged ? toPresenceGame(tagged) : null }),
+    mutationFn: () => onSend({ body, game: tagged ? toPresenceGame(tagged) : null }),
     onSuccess: () => {
       setBody("");
       setGameId("");
-      return client.invalidateQueries({ queryKey: ["chat"] });
     },
   });
   const canSend = body.trim() !== "" && !isLimited && !send.isPending;

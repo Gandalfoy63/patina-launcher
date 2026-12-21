@@ -10,6 +10,7 @@ import {
   Settings,
   Tv,
   Users,
+  UsersRound,
 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
@@ -21,6 +22,7 @@ import {
   useBootstrap,
   useChatStatus,
   useDepotStatus,
+  useGroups,
   useThemes,
 } from "../lib/queries";
 import { installKeyboardNavigation } from "../lib/spatialNavigation";
@@ -74,6 +76,10 @@ export function Shell() {
   useAppearance(settings, useThemes().data);
 
   const unreadChat = useChatStatus(depot.data?.is_linked ?? false).data?.unread ?? 0;
+  const unreadGroups = (useGroups(depot.data?.is_linked ?? false).data ?? []).reduce(
+    (total, group) => total + group.unread + (group.my_role ? 0 : 1),
+    0,
+  );
   const items: NavItem[] = [
     { to: "/", label: t("nav-home"), icon: House },
     { to: "/discover", label: t("nav-discover"), icon: Compass },
@@ -85,6 +91,7 @@ export function Shell() {
           { to: "/requests", label: t("nav-requests"), icon: Inbox },
           { to: "/friends", label: t("nav-friends"), icon: Users },
           { to: "/chat", label: t("nav-chat"), icon: MessageSquare, count: unreadChat },
+          { to: "/groups", label: t("nav-groups"), icon: UsersRound, count: unreadGroups },
         ]
       : []),
     { to: "/settings", label: t("nav-settings"), icon: Settings },

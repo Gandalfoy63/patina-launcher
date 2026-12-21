@@ -1787,3 +1787,172 @@ pub async fn import_backup(
     crate::profiles::ensure_not_child(&state).await?;
     crate::backup::import(&state, PathBuf::from(path)).await
 }
+
+#[tauri::command]
+pub async fn get_groups(
+    state: State<'_, AppState>,
+) -> CommandResult<Vec<patina_core::groups::GroupSummary>> {
+    crate::depot::client(&state).await?.groups().await
+}
+
+#[tauri::command]
+pub async fn get_group(
+    state: State<'_, AppState>,
+    group_id: i64,
+) -> CommandResult<patina_core::groups::GroupDetail> {
+    crate::depot::client(&state).await?.group(group_id).await
+}
+
+#[tauri::command]
+pub async fn create_group(
+    state: State<'_, AppState>,
+    update: patina_core::groups::GroupUpdate,
+) -> CommandResult<patina_core::groups::GroupSummary> {
+    crate::depot::client(&state)
+        .await?
+        .create_group(&update)
+        .await
+}
+
+#[tauri::command]
+pub async fn update_group(
+    state: State<'_, AppState>,
+    group_id: i64,
+    update: patina_core::groups::GroupUpdate,
+) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .update_group(group_id, &update)
+        .await
+}
+
+#[tauri::command]
+pub async fn delete_group(state: State<'_, AppState>, group_id: i64) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .delete_group(group_id)
+        .await?;
+    let profile_id = state.profile_id();
+    crate::notifications::mark_group_read(&state.pool, &profile_id, group_id).await
+}
+
+#[tauri::command]
+pub async fn join_group(state: State<'_, AppState>, group_id: i64) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .join_group(group_id)
+        .await
+}
+
+#[tauri::command]
+pub async fn invite_to_group(
+    state: State<'_, AppState>,
+    group_id: i64,
+    user_id: i64,
+) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .invite_to_group(group_id, user_id)
+        .await
+}
+
+/// Takes an invite back, or declines one when `user_id` is this person.
+#[tauri::command]
+pub async fn cancel_group_invite(
+    state: State<'_, AppState>,
+    group_id: i64,
+    user_id: i64,
+) -> CommandResult<()> {
+    let client = crate::depot::client(&state).await?;
+    client.cancel_group_invite(group_id, user_id).await?;
+    let profile_id = state.profile_id();
+    crate::notifications::mark_group_read(&state.pool, &profile_id, group_id).await
+}
+
+/// Removes a member, or leaves when `user_id` is this person.
+#[tauri::command]
+pub async fn remove_group_member(
+    state: State<'_, AppState>,
+    group_id: i64,
+    user_id: i64,
+) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .remove_group_member(group_id, user_id)
+        .await
+}
+
+#[tauri::command]
+pub async fn set_group_role(
+    state: State<'_, AppState>,
+    group_id: i64,
+    user_id: i64,
+    role: patina_core::groups::GroupRole,
+) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .set_group_role(group_id, user_id, role)
+        .await
+}
+
+/// Adds or removes a library game from the group's list.
+#[tauri::command]
+pub async fn set_group_game(
+    state: State<'_, AppState>,
+    group_id: i64,
+    game: patina_core::social::PresenceGame,
+    is_added: bool,
+) -> CommandResult<()> {
+    let update = patina_core::groups::GroupGameUpdate { game, is_added };
+    crate::depot::client(&state)
+        .await?
+        .update_group_game(group_id, &update)
+        .await
+}
+
+#[tauri::command]
+pub async fn get_group_messages(
+    state: State<'_, AppState>,
+    group_id: i64,
+    before_id: Option<i64>,
+) -> CommandResult<patina_core::groups::GroupMessagePage> {
+    crate::depot::client(&state)
+        .await?
+        .group_messages(group_id, before_id)
+        .await
+}
+
+#[tauri::command]
+pub async fn send_group_message(
+    state: State<'_, AppState>,
+    group_id: i64,
+    message: patina_core::chat::NewChatMessage,
+) -> CommandResult<patina_core::groups::GroupMessage> {
+    crate::depot::client(&state)
+        .await?
+        .send_group_message(group_id, &message)
+        .await
+}
+
+/// Marks the group read on the Depot and its notification here.
+#[tauri::command]
+pub async fn mark_group_read(state: State<'_, AppState>, group_id: i64) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .mark_group_read(group_id)
+        .await?;
+    let profile_id = state.profile_id();
+    crate::notifications::mark_group_read(&state.pool, &profile_id, group_id).await
+}
+
+#[tauri::command]
+pub async fn delete_group_message(
+    state: State<'_, AppState>,
+    group_id: i64,
+    message_id: i64,
+) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .delete_group_message(group_id, message_id)
+        .await
+}

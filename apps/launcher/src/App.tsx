@@ -12,6 +12,7 @@ import { Discover } from "./screens/Discover";
 import { Downloads } from "./screens/Downloads";
 import { Friends } from "./screens/Friends";
 import { GamePage } from "./screens/GamePage";
+import { Groups } from "./screens/Groups";
 import { Home } from "./screens/Home";
 import { Library } from "./screens/Library";
 import { Onboarding } from "./screens/Onboarding";
@@ -58,6 +59,8 @@ const router = createHashRouter([
       { path: "people/:userId", element: <PersonPage /> },
       { path: "chat", element: <Chat /> },
       { path: "chat/:userId", element: <Chat /> },
+      { path: "groups", element: <Groups /> },
+      { path: "groups/:groupId", element: <Groups /> },
       { path: "settings", element: <Settings /> },
     ],
   },

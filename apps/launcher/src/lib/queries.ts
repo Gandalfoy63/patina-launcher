@@ -60,6 +60,10 @@ export const keys = {
   chatStatus: ["chat", "status"] as const,
   conversations: ["chat", "conversations"] as const,
   conversation: (userId: number) => ["chat", "conversation", userId] as const,
+  // Under "groups", so one event refreshes the list, a group and its messages.
+  groups: ["groups", "list"] as const,
+  group: (groupId: number) => ["groups", "detail", groupId] as const,
+  groupMessages: (groupId: number) => ["groups", "messages", groupId] as const,
 };
 
 /** Everything that depends on the catalog, taste or wishlist. */
@@ -87,6 +91,7 @@ const REQUESTS_CHANGED_EVENT = "depot-requests-changed";
 const SOCIAL_CHANGED_EVENT = "social-changed";
 const FEED_CHANGED_EVENT = "feed-changed";
 const CHAT_CHANGED_EVENT = "chat-changed";
+const GROUPS_CHANGED_EVENT = "groups-changed";
 export const DOWNLOAD_PROGRESS_EVENT = "download-progress";
 export const DEPOT_LINK_EVENT = "depot-link";
 export const DISCORD_LOGIN_EVENT = "discord-login";
@@ -161,6 +166,9 @@ export function useBackendEvents() {
     const chatChanged = listen(CHAT_CHANGED_EVENT, () => {
       void client.invalidateQueries({ queryKey: ["chat"] });
     });
+    const groupsChanged = listen(GROUPS_CHANGED_EVENT, () => {
+      void client.invalidateQueries({ queryKey: ["groups"] });
+    });
     const notificationAdded = listen(NOTIFICATION_EVENT, () => {
       void client.invalidateQueries({ queryKey: keys.notifications });
     });
@@ -173,6 +181,7 @@ export function useBackendEvents() {
       void socialChanged.then((unlisten) => unlisten());
       void feedChanged.then((unlisten) => unlisten());
       void chatChanged.then((unlisten) => unlisten());
+      void groupsChanged.then((unlisten) => unlisten());
       void requestsChanged.then((unlisten) => unlisten());
       void downloadsChanged.then((unlisten) => unlisten());
       void catalogChanged.then((unlisten) => unlisten());
@@ -182,6 +191,8 @@ export function useBackendEvents() {
   }, [client]);
 }
 
+export const useGroups = (isLinked: boolean) =>
+  useQuery({ queryKey: keys.groups, queryFn: api.getGroups, enabled: isLinked });
 export const useChatStatus = (isLinked: boolean) =>
   useQuery({ queryKey: keys.chatStatus, queryFn: api.getChatStatus, enabled: isLinked });
 export const useDepotStatus = () => useQuery({ queryKey: keys.depot, queryFn: api.depotStatus });

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE notifications SET read_at = ? WHERE profile_id = ? AND read_at IS NULL\n           AND json_extract(payload, '$.kind') IN ('group_message', 'group_invite')\n           AND json_extract(payload, '$.group_id') = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "b5f7927cff9c3af68296e9ec70951ad00b80bf5834144bcf12fb00c58cd6bbca"
+}
