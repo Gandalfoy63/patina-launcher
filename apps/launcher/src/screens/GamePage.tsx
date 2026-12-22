@@ -40,6 +40,7 @@ import { GameMods } from "../components/GameMods";
 import { GamePerformance } from "../components/GamePerformance";
 import { GameScans } from "../components/GameScans";
 import { GameStorage } from "../components/GameStorage";
+import { GameSystemSettings } from "../components/GameSystemSettings";
 import { GameVersions } from "../components/GameVersions";
 import { LaunchScripts } from "../components/LaunchScripts";
 import { Leaderboard } from "../components/Leaderboard";
@@ -346,6 +347,15 @@ function GameView({ game }: { game: GameDetail }) {
                 {t("section-save-states")}
               </h2>
               <SharedSaveStates gameId={game.summary.id} />
+            </section>
+          )}
+
+          {summary.is_installed && (
+            <section aria-labelledby="system-heading">
+              <h2 id="system-heading" className="mb-4 font-semibold text-fg text-lg">
+                {t("section-system")}
+              </h2>
+              <GameSystemSettings gameId={summary.id} />
             </section>
           )}
 

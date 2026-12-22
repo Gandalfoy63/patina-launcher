@@ -3271,3 +3271,28 @@ pub async fn install_from_drive(
     profiles::ensure_not_child(&state).await?;
     crate::transfer::import_game(&app, PathBuf::from(folder), library_folder_id).await
 }
+
+/// Display modes, HDR and power profiles this computer lets Patina change.
+#[tauri::command]
+pub async fn get_system_capabilities() -> CommandResult<crate::system_profile::SystemCapabilities> {
+    crate::system_profile::capabilities().await
+}
+
+#[tauri::command]
+pub async fn get_game_system_settings(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<crate::system_profile::GameSystemSettings> {
+    crate::system_profile::for_game(&state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn set_game_system_settings(
+    state: State<'_, AppState>,
+    game_id: String,
+    settings: crate::system_profile::GameSystemSettings,
+) -> CommandResult<crate::system_profile::GameSystemSettings> {
+    profiles::ensure_not_child(&state).await?;
+    crate::system_profile::set_for_game(&state, &game_id, &settings).await?;
+    crate::system_profile::for_game(&state, &game_id).await
+}

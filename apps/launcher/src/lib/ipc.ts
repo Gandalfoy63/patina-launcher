@@ -57,6 +57,7 @@ import type { GamePorts } from "@patina/bindings/GamePorts";
 import type { GameReviews } from "@patina/bindings/GameReviews";
 import type { GameSaveStates } from "@patina/bindings/GameSaveStates";
 import type { GameSummary } from "@patina/bindings/GameSummary";
+import type { GameSystemSettings } from "@patina/bindings/GameSystemSettings";
 import type { GroupDetail } from "@patina/bindings/GroupDetail";
 import type { GroupEvent } from "@patina/bindings/GroupEvent";
 import type { GroupMessage } from "@patina/bindings/GroupMessage";
@@ -147,6 +148,7 @@ import type { SharedLayout } from "@patina/bindings/SharedLayout";
 import type { SharedSaveState } from "@patina/bindings/SharedSaveState";
 import type { SmartFilter } from "@patina/bindings/SmartFilter";
 import type { SunshineStatus } from "@patina/bindings/SunshineStatus";
+import type { SystemCapabilities } from "@patina/bindings/SystemCapabilities";
 import type { SystemFileKind } from "@patina/bindings/SystemFileKind";
 import type { SystemInfo } from "@patina/bindings/SystemInfo";
 import type { SystemScan } from "@patina/bindings/SystemScan";
@@ -356,6 +358,11 @@ export const api = {
   inspectDriveGame: (folder: string) => call<DriveGame>("inspect_drive_game", { folder }),
   installFromDrive: (folder: string, libraryFolderId: number) =>
     call<void>("install_from_drive", { folder, libraryFolderId }),
+  getSystemCapabilities: () => call<SystemCapabilities>("get_system_capabilities"),
+  getGameSystemSettings: (gameId: string) =>
+    call<GameSystemSettings>("get_game_system_settings", { gameId }),
+  setGameSystemSettings: (gameId: string, settings: GameSystemSettings) =>
+    call<GameSystemSettings>("set_game_system_settings", { gameId, settings }),
   getGameArchive: (gameId: string) => call<GameArchive | null>("get_game_archive", { gameId }),
   archiveGame: (gameId: string, libraryFolderId: number) =>
     call<GameArchive>("archive_game", { gameId, libraryFolderId }),

@@ -109,6 +109,23 @@ pub async fn launch_with(
         tracing::warn!(%error, "could not check the Depot for newer saves");
     }
     crate::launch_scripts::before_launch(&state.pool, game_id).await?;
+    // The display mode and power profile change before the game opens, and
+    // go back if it does not start.
+    crate::system_profile::before_launch(&state, game_id).await;
+    let started = start(app, game_id, netplay, is_resume).await;
+    if started.is_err() {
+        crate::system_profile::after_session(&state, game_id).await;
+    }
+    started
+}
+
+async fn start(
+    app: &AppHandle,
+    game_id: &str,
+    netplay: Option<NetplaySession>,
+    is_resume: bool,
+) -> CommandResult<()> {
+    let state = app.state::<AppState>();
     let options = library::load_launch_options(&state.pool, game_id).await?;
     let source = pick_source(&state, game_id, &options).await?;
     let kind = source.launch_kind.as_deref().unwrap_or_default();
@@ -617,6 +634,7 @@ async fn finish_session(app: &AppHandle, game_id: &str, played_from: Option<i64>
         tracing::error!(?error, "could not record a play session");
     }
     crate::emulator_data::after_session(&state).await;
+    crate::system_profile::after_session(&state, game_id).await;
     crate::obs::game_stopped(app);
     crate::progression::push_soon(app, true);
     let backup_app = app.clone();

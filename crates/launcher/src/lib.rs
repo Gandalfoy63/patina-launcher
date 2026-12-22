@@ -87,6 +87,7 @@ pub mod stats;
 pub mod storage;
 pub mod sunshine;
 pub mod system;
+pub mod system_profile;
 pub mod themes;
 pub mod transfer;
 pub mod tray;
@@ -422,6 +423,9 @@ pub fn run() -> anyhow::Result<()> {
             commands::get_movable_game,
             commands::move_game,
             commands::get_game_archive,
+            commands::get_system_capabilities,
+            commands::get_game_system_settings,
+            commands::set_game_system_settings,
             commands::export_game_to_drive,
             commands::inspect_drive_game,
             commands::install_from_drive,
@@ -564,6 +568,10 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
     register_deep_links(app);
     controller::start_quit_combo_watcher(app.clone());
     tauri::async_runtime::spawn(downloads::run_worker(app.clone()));
+    let recover_app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        crate::system_profile::recover(&recover_app.state::<AppState>()).await;
+    });
     tauri::async_runtime::spawn(depot_sync_loop(app.clone()));
     tauri::async_runtime::spawn(live::run(app.clone()));
     tauri::async_runtime::spawn(lan_share::run(app.clone()));

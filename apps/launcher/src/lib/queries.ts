@@ -78,6 +78,8 @@ export const keys = {
   moveSuggestions: ["storage", "move-suggestions"] as const,
   movableGame: (gameId: string) => ["storage", "movable", gameId] as const,
   gameArchive: (gameId: string) => ["storage", "archive", gameId] as const,
+  systemCapabilities: ["system", "capabilities"] as const,
+  gameSystemSettings: (gameId: string) => ["system", "game", gameId] as const,
   nowPlayingPath: ["streaming", "now-playing-path"] as const,
   scanFile: (mediaId: number) => ["scans", "file", mediaId] as const,
   depotBuilds: (depotGameId: string) => ["depot", "builds", depotGameId] as const,
