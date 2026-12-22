@@ -31,6 +31,8 @@ export const keys = {
   taste: ["taste"] as const,
   favouriteCandidates: ["favourite-candidates"] as const,
   stats: ["stats"] as const,
+  recentUnlocks: ["achievements", "recent"] as const,
+  homeFeed: ["feed", "home"] as const,
   completion: (gameId: string) => ["completion", gameId] as const,
   feedback: (itemKey: string) => ["feedback", itemKey] as const,
   gameHistory: (gameId: string) => ["game-history", gameId] as const,

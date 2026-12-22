@@ -127,6 +127,7 @@ import type { PublishModpack } from "@patina/bindings/PublishModpack";
 import type { QuickResumeStatus } from "@patina/bindings/QuickResumeStatus";
 import type { QuotaUsage } from "@patina/bindings/QuotaUsage";
 import type { ReactionUpdate } from "@patina/bindings/ReactionUpdate";
+import type { RecentUnlock } from "@patina/bindings/RecentUnlock";
 import type { RecorderStatus } from "@patina/bindings/RecorderStatus";
 import type { RemapStatus } from "@patina/bindings/RemapStatus";
 import type { ReorganizePlan } from "@patina/bindings/ReorganizePlan";
@@ -638,6 +639,7 @@ export const api = {
     call<LibraryStats>("get_library_stats", { utcOffsetMinutes: utcOffsetMinutes() }),
   getGameHistory: (gameId: string) =>
     call<MonthTime[]>("get_game_history", { gameId, utcOffsetMinutes: utcOffsetMinutes() }),
+  getRecentUnlocks: () => call<RecentUnlock[]>("get_recent_unlocks"),
   getAchievements: (gameId: string, isRefresh: boolean) =>
     call<AchievementsOverview>("get_achievements", { gameId, isRefresh }),
   setSelfReportedAchievement: (gameId: string, apiName: string, isUnlocked: boolean) =>

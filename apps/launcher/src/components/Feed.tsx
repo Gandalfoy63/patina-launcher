@@ -89,7 +89,7 @@ function names(locale: string, people: PersonRef[]): string {
   );
 }
 
-function headline(t: Translate, locale: string, activity: Activity): ReactNode {
+export function headline(t: Translate, locale: string, activity: Activity): ReactNode {
   const kind = activity.kind;
   const author = activity.author;
   switch (kind.kind) {
