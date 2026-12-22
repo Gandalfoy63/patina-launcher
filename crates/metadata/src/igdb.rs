@@ -218,6 +218,7 @@ pub fn parse_games(body: &str, title: &str) -> Result<Option<(FoundMetadata, Art
         |size: &str, reference: &ImageRef| format!("{IMAGE_URL}/{size}/{}.jpg", reference.image_id);
     let wide = game.artworks.first().or(game.screenshots.first());
     let artwork = ArtworkUrls {
+        icon: None,
         cover: game
             .cover
             .as_ref()

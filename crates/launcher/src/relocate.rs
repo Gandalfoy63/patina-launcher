@@ -156,23 +156,25 @@ async fn rewrite_paths(
         .await?;
     }
     let art = sqlx::query!(
-        "SELECT cover_path, hero_path, logo_path, header_path FROM games WHERE id = ?",
+        "SELECT cover_path, hero_path, logo_path, header_path, icon_path FROM games WHERE id = ?",
         game_id
     )
     .fetch_one(&mut *transaction)
     .await?;
-    let (cover, hero, logo, header) = (
+    let (cover, hero, logo, header, icon) = (
         swap(art.cover_path),
         swap(art.hero_path),
         swap(art.logo_path),
         swap(art.header_path),
+        swap(art.icon_path),
     );
     sqlx::query!(
-        "UPDATE games SET cover_path = ?, hero_path = ?, logo_path = ?, header_path = ? WHERE id = ?",
+        "UPDATE games SET cover_path = ?, hero_path = ?, logo_path = ?, header_path = ?, icon_path = ? WHERE id = ?",
         cover,
         hero,
         logo,
         header,
+        icon,
         game_id
     )
     .execute(&mut *transaction)

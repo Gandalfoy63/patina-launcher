@@ -4,7 +4,7 @@ import type { GameNightSeat } from "@patina/bindings/GameNightSeat";
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import { Button, buttonClasses, cx, EmptyState, Field, Select, Skeleton } from "@patina/ui";
 import { useQuery } from "@tanstack/react-query";
-import { Gamepad2, Info, PartyPopper, RefreshCw } from "lucide-react";
+import { Gamepad2, Info, Moon, RefreshCw } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { CardRow, CardRowSkeleton } from "../components/CardRow";
@@ -97,7 +97,7 @@ function GameNightBar({ isOn, seats }: { isOn: boolean; seats: GameNightSeat[] }
   const setGameNight = useSetGameNight();
   return (
     <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-surface px-6 py-4">
-      <PartyPopper aria-hidden className="size-6 text-accent" />
+      <Moon aria-hidden className="size-6 text-accent" />
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="font-semibold text-fg">
           {isOn ? t("game-night-on") : t("game-night-title")}

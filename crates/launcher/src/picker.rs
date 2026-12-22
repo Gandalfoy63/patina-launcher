@@ -411,6 +411,7 @@ mod tests {
                 cover_path: None,
                 hero_path: None,
                 header_path: None,
+                icon_path: None,
                 playtime_minutes: 0,
                 last_played: None,
                 added_at: 0,

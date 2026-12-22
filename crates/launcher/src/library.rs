@@ -382,13 +382,32 @@ pub async fn fill_artwork(
     Ok(())
 }
 
+/// Sets the game's list icon when it has none.
+pub async fn fill_icon(
+    pool: &SqlitePool,
+    game_id: &str,
+    icon: Option<String>,
+) -> CommandResult<()> {
+    if icon.is_none() {
+        return Ok(());
+    }
+    sqlx::query!(
+        "UPDATE games SET icon_path = coalesce(icon_path, ?) WHERE id = ?",
+        icon,
+        game_id
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
 pub async fn list_summaries(
     pool: &SqlitePool,
     profile_id: &str,
 ) -> CommandResult<Vec<GameSummary>> {
     let rows = sqlx::query!(
         r#"SELECT
-             g.id AS "id!", g.merge_key, g.title, g.sort_title, g.platform, g.cover_path, g.hero_path, g.header_path, g.added_at,
+             g.id AS "id!", g.merge_key, g.title, g.sort_title, g.platform, g.cover_path, g.hero_path, g.header_path, g.icon_path, g.added_at,
              g.genres, g.release_year AS "release_year: i32", g.is_adult AS "is_adult: bool", g.age_rating,
              g.multiplayer, g.series,
              (SELECT group_concat(DISTINCT s.store) FROM game_sources s WHERE s.game_id = g.id) AS "stores: String",
@@ -430,6 +449,7 @@ pub async fn list_summaries(
             cover_path: row.cover_path,
             hero_path: row.hero_path,
             header_path: row.header_path,
+            icon_path: row.icon_path,
             added_at: row.added_at,
             size_bytes: row.size_bytes,
             release_year: row.release_year,

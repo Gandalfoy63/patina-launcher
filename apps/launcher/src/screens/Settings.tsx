@@ -35,7 +35,6 @@ import {
   Shield,
   SlidersHorizontal,
   Trash2,
-  Tv,
   Users,
   Wine,
 } from "lucide-react";
@@ -102,7 +101,7 @@ export function Settings() {
     { id: "library", label: t("settings-library"), icon: HardDrive },
     { id: "depot", label: t("settings-depot"), icon: Server },
     { id: "emulators", label: t("settings-emulators"), icon: Gamepad2 },
-    { id: "big-picture", label: t("settings-big-picture"), icon: Tv },
+    { id: "big-picture", label: t("settings-big-picture"), icon: Gamepad2 },
     { id: "metadata", label: t("settings-metadata"), icon: Images },
     ...(isLinux
       ? [{ id: "compatibility" as const, label: t("settings-compatibility"), icon: Layers }]

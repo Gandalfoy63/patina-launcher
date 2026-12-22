@@ -24,6 +24,8 @@ const PAUSE_BETWEEN_GAMES: Duration = Duration::from_millis(1600);
 const NOTIFY_EVERY: usize = 10;
 const MAX_ARTWORK_BYTES: u64 = 20 * 1024 * 1024;
 const HEADER_FILE: &str = "header.jpg";
+/// SteamGridDB icons are PNG.
+const ICON_FILE: &str = "icon.png";
 const STORE_CACHE_SECONDS: i64 = 30 * 24 * 60 * 60;
 
 struct GameRow {
@@ -34,6 +36,7 @@ struct GameRow {
     hero_path: Option<String>,
     logo_path: Option<String>,
     header_path: Option<String>,
+    icon_path: Option<String>,
     steam_app_id: Option<String>,
     verified_name: Option<String>,
 }
@@ -46,7 +49,7 @@ pub async fn refresh_all(app: &AppHandle) -> CommandResult<()> {
     let stale_before = now_seconds() - RECHECK_AFTER_SECONDS;
     let games = sqlx::query_as!(
         GameRow,
-        r#"SELECT g.id AS "id!", g.title, g.platform, g.cover_path, g.hero_path, g.logo_path, g.header_path,
+        r#"SELECT g.id AS "id!", g.title, g.platform, g.cover_path, g.hero_path, g.logo_path, g.header_path, g.icon_path,
                   (SELECT s.external_id FROM game_sources s WHERE s.game_id = g.id AND s.store = 'steam' LIMIT 1) AS steam_app_id,
                   (SELECT s.verified_name FROM game_sources s WHERE s.game_id = g.id AND s.verified_name IS NOT NULL LIMIT 1) AS verified_name
            FROM games g
@@ -141,8 +144,10 @@ async fn refresh_game(
         artwork.hero = artwork.hero.or(extra.hero_url);
     }
 
-    let needs_art =
-        game.cover_path.is_none() || game.hero_path.is_none() || game.logo_path.is_none();
+    let needs_art = game.cover_path.is_none()
+        || game.hero_path.is_none()
+        || game.logo_path.is_none()
+        || game.icon_path.is_none();
     if needs_art && let Some(key) = &keys.steamgriddb {
         let reference = match &game.steam_app_id {
             Some(app_id) => steamgriddb::GameRef::Steam(app_id),
@@ -155,6 +160,7 @@ async fn refresh_game(
             hero: grid.hero.or(artwork.hero),
             logo: grid.logo.or(artwork.logo),
             header: grid.header.or(artwork.header),
+            icon: grid.icon.or(artwork.icon),
         };
     }
     if game.cover_path.is_none() && artwork.cover.is_none() {
@@ -229,7 +235,9 @@ async fn save_artwork(
     let hero = fetch(&artwork.hero, &game.hero_path, HERO_FILE).await;
     let logo = fetch(&artwork.logo, &game.logo_path, LOGO_FILE).await;
     let header = fetch(&artwork.header, &game.header_path, HEADER_FILE).await;
-    library::fill_artwork(&state.pool, &game.id, cover, hero, logo, header).await
+    let icon = fetch(&artwork.icon, &game.icon_path, ICON_FILE).await;
+    library::fill_artwork(&state.pool, &game.id, cover, hero, logo, header).await?;
+    library::fill_icon(&state.pool, &game.id, icon).await
 }
 
 /// Fills empty fields only: details the user or a store gave are kept.

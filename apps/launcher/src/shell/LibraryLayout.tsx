@@ -1,11 +1,12 @@
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import { cx, Skeleton } from "@patina/ui";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Search } from "lucide-react";
+import { Gamepad2, Search } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { NavLink, Outlet } from "react-router";
-import { Cover } from "../components/Cover";
 import { useT } from "../i18n/I18nProvider";
+import { useBigPicture } from "../lib/bigPicture";
+import { fileUrl } from "../lib/ipc";
 import { useGames } from "../lib/queries";
 
 const ROW_HEIGHT = 36;
@@ -16,13 +17,40 @@ const SKELETON_ROWS = 12;
  * left with an instant name filter, the grid or the open game on the right.
  */
 export function LibraryLayout() {
+  // Big Picture shows covers only, like a console: no list beside them.
+  const isBigPicture = useBigPicture().data?.is_on ?? false;
   return (
     <div className="flex h-full min-h-0">
-      <GameListPanel />
+      {!isBigPicture && <GameListPanel />}
       <div className="min-w-0 flex-1 overflow-y-auto">
         <Outlet />
       </div>
     </div>
+  );
+}
+
+/** The store's square icon for the game, like Steam's list; a plain mark when there is none. */
+function GameIcon({ game }: { game: GameSummary }) {
+  const icon = fileUrl(game.icon_path);
+  if (!icon) {
+    return (
+      <span
+        aria-hidden
+        className="flex size-5 shrink-0 items-center justify-center rounded-sm bg-surface-raised text-fg-subtle"
+      >
+        <Gamepad2 size={12} />
+      </span>
+    );
+  }
+  return (
+    <img
+      src={icon}
+      alt=""
+      loading="lazy"
+      width={20}
+      height={20}
+      className="size-5 shrink-0 rounded-sm object-cover"
+    />
   );
 }
 
@@ -107,11 +135,7 @@ function GameListPanel() {
                       )
                     }
                   >
-                    <Cover
-                      game={game}
-                      isThumbnail
-                      className="w-4 shrink-0 rounded-[2px] border-0"
-                    />
+                    <GameIcon game={game} />
                     <span className="truncate text-sm">{game.title}</span>
                   </NavLink>
                 </li>

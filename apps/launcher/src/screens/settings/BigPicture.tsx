@@ -1,7 +1,7 @@
 import type { Settings } from "@patina/bindings/Settings";
 import { Badge, Button, Field, Select, Skeleton, Switch } from "@patina/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AppWindow, LogIn, Trash2, Tv } from "lucide-react";
+import { AppWindow, Gamepad2, LogIn, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { describeError, QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
@@ -37,7 +37,7 @@ export function BigPictureSettings({ settings }: { settings: Settings }) {
   return (
     <div className="flex flex-col gap-10">
       <div>
-        <Button icon={Tv} onClick={() => setBigPicture.mutate(true)}>
+        <Button icon={Gamepad2} onClick={() => setBigPicture.mutate(true)}>
           {t("big-picture-open")}
         </Button>
       </div>

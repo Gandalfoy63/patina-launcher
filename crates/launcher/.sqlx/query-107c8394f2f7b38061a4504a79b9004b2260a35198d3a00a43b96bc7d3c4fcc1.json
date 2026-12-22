@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT cover_path, hero_path, logo_path, header_path FROM games WHERE id = ?",
+  "query": "SELECT cover_path, hero_path, logo_path, header_path, icon_path FROM games WHERE id = ?",
   "describe": {
     "columns": [
       {
@@ -46,6 +46,17 @@
             "name": "header_path"
           }
         }
+      },
+      {
+        "name": "icon_path",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "icon_path"
+          }
+        }
       }
     ],
     "parameters": {
@@ -55,8 +66,9 @@
       true,
       true,
       true,
+      true,
       true
     ]
   },
-  "hash": "10c3823812112c992f0a20c6a35f1d9059f897b05c8786a3707328a0da62efbc"
+  "hash": "107c8394f2f7b38061a4504a79b9004b2260a35198d3a00a43b96bc7d3c4fcc1"
 }

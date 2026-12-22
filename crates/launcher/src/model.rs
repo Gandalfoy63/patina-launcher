@@ -25,6 +25,8 @@ pub struct GameSummary {
     pub hero_path: Option<String>,
     /// Wide store capsule, used in search results.
     pub header_path: Option<String>,
+    /// Small square icon for the game list.
+    pub icon_path: Option<String>,
     pub playtime_minutes: i32,
     /// Unix seconds.
     #[ts(type = "number | null")]

@@ -1,4 +1,4 @@
-//! SteamGridDB artwork (covers, heroes, logos), with the user's own API key
+//! SteamGridDB artwork (covers, heroes, logos, icons), with the user's own API key
 //! from steamgriddb.com/profile/preferences/api.
 //! API: `https://www.steamgriddb.com/api/v2`, bearer key.
 
@@ -98,11 +98,21 @@ pub async fn find_artwork(
         )
         .await?,
     )?;
+    // PNG only: Windows .ico files do not show in the webview everywhere.
+    let icon = first_image(
+        &get(
+            http,
+            key,
+            &format!("{API}/icons/{route}/{id}?mimes=image/png&{filters}"),
+        )
+        .await?,
+    )?;
     Ok(ArtworkUrls {
         cover,
         hero,
         logo,
         header,
+        icon,
     })
 }
 

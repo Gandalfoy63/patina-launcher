@@ -121,7 +121,7 @@ export function BigPictureShell({ items }: { items: NavItem[] }) {
           <SearchBox />
           <NotificationCenter />
           <div className="w-56">
-            <ProfileMenu />
+            <ProfileMenu opens="down" />
           </div>
           <Clock />
           <IconButton

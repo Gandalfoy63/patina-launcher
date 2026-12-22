@@ -2,13 +2,13 @@ import { cx, IconButton, Logo } from "@patina/ui";
 import {
   Compass,
   Download,
+  Gamepad2,
   House,
   Inbox,
   Library,
   type LucideIcon,
   MessageSquare,
   Settings,
-  Tv,
   Users,
   UsersRound,
 } from "lucide-react";
@@ -171,7 +171,7 @@ export function Shell() {
           <div className="flex items-center gap-2">
             <TrackingPaused />
             <IconButton
-              icon={Tv}
+              icon={Gamepad2}
               label={t("big-picture-open")}
               isLoading={setBigPicture.isPending}
               onClick={() => setBigPicture.mutate(true)}

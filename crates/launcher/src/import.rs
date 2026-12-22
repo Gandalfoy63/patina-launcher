@@ -18,6 +18,8 @@ use crate::state::{AppPaths, AppState};
 
 pub const LIBRARY_CHANGED_EVENT: &str = "library-changed";
 const HEADER_FILE: &str = "header.jpg";
+/// Steam's list icons are JPEG.
+const ICON_FILE: &str = "icon.jpg";
 const MAX_ARTWORK_BYTES: u64 = 20 * 1024 * 1024;
 const STEAM_CDN: &str = "https://shared.steamstatic.com/store_item_assets/steam/apps";
 
@@ -181,6 +183,7 @@ async fn import_source(
             path_string(artwork.header),
         )
         .await?;
+        library::fill_icon(&state.pool, &game_id, path_string(artwork.icon)).await?;
     }
     Ok(())
 }
@@ -236,6 +239,7 @@ fn copy_artwork(paths: &AppPaths, game_id: &str, source: &Artwork) -> Artwork {
         hero: copy(&source.hero, HERO_FILE),
         logo: copy(&source.logo, LOGO_FILE),
         header: copy(&source.header, HEADER_FILE),
+        icon: copy(&source.icon, ICON_FILE),
     }
 }
 

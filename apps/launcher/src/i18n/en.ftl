@@ -61,6 +61,8 @@ library-list-heading = { $count ->
 library-list-empty = No game has that name
 library-query = Results for "{ $query }"
 library-title = Library
+library-filters = Filters
+library-filters-active = Filters ({ $count })
 library-count = { $count ->
     [one] 1 game
    *[other] { $count } games

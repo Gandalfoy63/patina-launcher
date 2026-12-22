@@ -3,9 +3,18 @@ import type { GameSummary } from "@patina/bindings/GameSummary";
 import type { Platform } from "@patina/bindings/Platform";
 import type { SmartFilter } from "@patina/bindings/SmartFilter";
 import type { Store } from "@patina/bindings/Store";
-import { Button, cx, EmptyState, IconButton, Select, Skeleton } from "@patina/ui";
+import { Button, cx, Dialog, EmptyState, IconButton, Select, Skeleton } from "@patina/ui";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { FilterX, FolderOpen, Gamepad2, LayoutGrid, List, Timer, X } from "lucide-react";
+import {
+  FilterX,
+  FolderOpen,
+  Gamepad2,
+  LayoutGrid,
+  List,
+  SlidersHorizontal,
+  Timer,
+  X,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { PlatformIcon, StoreIcon } from "../components/BrandIcon";
@@ -14,6 +23,7 @@ import { QueryError } from "../components/ErrorMessage";
 import { GameCard } from "../components/GameCard";
 import { isSameFilter, LibraryCollections } from "../components/LibraryCollections";
 import { useI18n } from "../i18n/I18nProvider";
+import { useBigPicture } from "../lib/bigPicture";
 import { formatBytes, formatPlaytime, formatRelativeTime } from "../lib/format";
 import { platformLabel, storeLabel } from "../lib/labels";
 import { hasPlayMode, isPlayMode, PLAY_MODES } from "../lib/multiplayer";
@@ -97,6 +107,8 @@ export function Library() {
   const games = useGames();
   const bootstrap = useBootstrap();
   const filters = useLibraryParams();
+  const isBigPicture = useBigPicture().data?.is_on ?? false;
+  const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(false);
   const collections = useCollections();
   const currentFilter: SmartFilter = {
     installed: filters.installed === "all" ? null : filters.installed === "yes",
@@ -185,6 +197,108 @@ export function Library() {
     filters.isShort ||
     members !== null;
 
+  const filterControls = (
+    <>
+      <fieldset className="flex gap-1">
+        <legend className="sr-only">{t("view-label")}</legend>
+        <IconButton
+          icon={LayoutGrid}
+          label={t("view-grid")}
+          aria-pressed={filters.view === "grid"}
+          variant={filters.view === "grid" ? "secondary" : "ghost"}
+          onClick={() => filters.update({ view: null })}
+        />
+        <IconButton
+          icon={List}
+          label={t("view-list")}
+          aria-pressed={filters.view === "list"}
+          variant={filters.view === "list" ? "secondary" : "ghost"}
+          onClick={() => filters.update({ view: "list" })}
+        />
+      </fieldset>
+      <Select
+        aria-label={t("filter-installed-label")}
+        value={filters.installed}
+        onChange={(value) => filters.update({ installed: value === "all" ? null : value })}
+        options={[
+          { value: "all", label: t("filter-all-games") },
+          { value: "yes", label: t("filter-installed") },
+          { value: "no", label: t("filter-not-installed") },
+        ]}
+      />
+      <Select
+        aria-label={t("filter-store-label")}
+        value={filters.store ?? ""}
+        onChange={(value) => filters.update({ store: value || null })}
+        options={[
+          { value: "", label: t("filter-all-stores") },
+          ...stores.map((store) => ({
+            value: store,
+            label: storeLabel(t, store),
+            icon: <StoreIcon store={store} size={14} />,
+          })),
+        ]}
+      />
+      <Select
+        aria-label={t("filter-platform-label")}
+        value={filters.platform ?? ""}
+        onChange={(value) => filters.update({ platform: value || null })}
+        options={[
+          { value: "", label: t("filter-all-platforms") },
+          ...platforms.map((platform) => ({
+            value: platform,
+            label: platformLabel(t, platform),
+            icon: <PlatformIcon platform={platform} size={14} />,
+          })),
+        ]}
+      />
+      <Select
+        aria-label={t("filter-players-label")}
+        value={filters.players ?? ""}
+        onChange={(value) => filters.update({ players: value || null })}
+        options={[
+          { value: "", label: t("filter-any-players") },
+          ...PLAY_MODES.map((mode) => ({ value: mode, label: t(`play-mode-${mode}`) })),
+        ]}
+      />
+      <Button
+        variant={filters.isShort ? "secondary" : "ghost"}
+        icon={Timer}
+        aria-pressed={filters.isShort}
+        className={cx(filters.isShort && "ring-1 ring-accent")}
+        onClick={() => filters.update({ short: filters.isShort ? null : "yes" })}
+      >
+        {t("filter-short-sessions", { minutes: SHORT_SESSION_MINUTES })}
+      </Button>
+      <LibraryCollections
+        collections={collections.data ?? []}
+        selected={selectedCollection}
+        current={currentFilter}
+        hasFilters={
+          filters.installed !== "all" ||
+          filters.store !== null ||
+          filters.platform !== null ||
+          filters.query !== ""
+        }
+        onSelect={selectCollection}
+      />
+      <Select
+        aria-label={t("sort-label")}
+        value={filters.sort}
+        onChange={(value) => filters.update({ sort: value === "title" ? null : value })}
+        options={SORTS.map((sort) => ({ value: sort, label: t(`sort-${sort}`) }))}
+      />
+    </>
+  );
+  const activeFilterCount = [
+    filters.installed !== "all",
+    filters.store !== null,
+    filters.platform !== null,
+    filters.players !== null,
+    filters.isShort,
+    members !== null,
+  ].filter(Boolean).length;
+
   return (
     <div className="flex h-full flex-col">
       <div className="flex flex-col gap-3 border-border border-b px-8 py-4">
@@ -207,6 +321,18 @@ export function Library() {
               {t("library-query", { query: filters.query })}
             </Button>
           )}
+          {isBigPicture && (
+            <Button
+              variant="secondary"
+              icon={SlidersHorizontal}
+              className="ml-auto"
+              onClick={() => setIsFilterPanelOpen(true)}
+            >
+              {activeFilterCount > 0
+                ? t("library-filters-active", { count: activeFilterCount })
+                : t("library-filters")}
+            </Button>
+          )}
           {filters.series && (
             <Button
               variant="secondary"
@@ -218,98 +344,20 @@ export function Library() {
             </Button>
           )}
         </div>
-        {/* View first, then filters: one row, so arrow keys and the controller move along it. */}
-        <div className="flex flex-wrap items-center gap-3">
-          <fieldset className="flex gap-1">
-            <legend className="sr-only">{t("view-label")}</legend>
-            <IconButton
-              icon={LayoutGrid}
-              label={t("view-grid")}
-              aria-pressed={filters.view === "grid"}
-              variant={filters.view === "grid" ? "secondary" : "ghost"}
-              onClick={() => filters.update({ view: null })}
-            />
-            <IconButton
-              icon={List}
-              label={t("view-list")}
-              aria-pressed={filters.view === "list"}
-              variant={filters.view === "list" ? "secondary" : "ghost"}
-              onClick={() => filters.update({ view: "list" })}
-            />
-          </fieldset>
-          <Select
-            aria-label={t("filter-installed-label")}
-            value={filters.installed}
-            onChange={(value) => filters.update({ installed: value === "all" ? null : value })}
-            options={[
-              { value: "all", label: t("filter-all-games") },
-              { value: "yes", label: t("filter-installed") },
-              { value: "no", label: t("filter-not-installed") },
-            ]}
-          />
-          <Select
-            aria-label={t("filter-store-label")}
-            value={filters.store ?? ""}
-            onChange={(value) => filters.update({ store: value || null })}
-            options={[
-              { value: "", label: t("filter-all-stores") },
-              ...stores.map((store) => ({
-                value: store,
-                label: storeLabel(t, store),
-                icon: <StoreIcon store={store} size={14} />,
-              })),
-            ]}
-          />
-          <Select
-            aria-label={t("filter-platform-label")}
-            value={filters.platform ?? ""}
-            onChange={(value) => filters.update({ platform: value || null })}
-            options={[
-              { value: "", label: t("filter-all-platforms") },
-              ...platforms.map((platform) => ({
-                value: platform,
-                label: platformLabel(t, platform),
-                icon: <PlatformIcon platform={platform} size={14} />,
-              })),
-            ]}
-          />
-          <Select
-            aria-label={t("filter-players-label")}
-            value={filters.players ?? ""}
-            onChange={(value) => filters.update({ players: value || null })}
-            options={[
-              { value: "", label: t("filter-any-players") },
-              ...PLAY_MODES.map((mode) => ({ value: mode, label: t(`play-mode-${mode}`) })),
-            ]}
-          />
-          <Button
-            variant={filters.isShort ? "secondary" : "ghost"}
-            icon={Timer}
-            aria-pressed={filters.isShort}
-            className={cx(filters.isShort && "ring-1 ring-accent")}
-            onClick={() => filters.update({ short: filters.isShort ? null : "yes" })}
+        {isBigPicture ? (
+          <Dialog
+            isOpen={isFilterPanelOpen}
+            title={t("library-filters")}
+            closeLabel={t("action-close")}
+            onClose={() => setIsFilterPanelOpen(false)}
+            size="side"
           >
-            {t("filter-short-sessions", { minutes: SHORT_SESSION_MINUTES })}
-          </Button>
-          <LibraryCollections
-            collections={collections.data ?? []}
-            selected={selectedCollection}
-            current={currentFilter}
-            hasFilters={
-              filters.installed !== "all" ||
-              filters.store !== null ||
-              filters.platform !== null ||
-              filters.query !== ""
-            }
-            onSelect={selectCollection}
-          />
-          <Select
-            aria-label={t("sort-label")}
-            value={filters.sort}
-            onChange={(value) => filters.update({ sort: value === "title" ? null : value })}
-            options={SORTS.map((sort) => ({ value: sort, label: t(`sort-${sort}`) }))}
-          />
-        </div>
+            <div className="flex flex-col items-stretch gap-3">{filterControls}</div>
+          </Dialog>
+        ) : (
+          // View first, then filters: one row, so arrow keys and the controller move along it.
+          <div className="flex flex-wrap items-center gap-3">{filterControls}</div>
+        )}
       </div>
 
       {games.isPending ? (

@@ -10,11 +10,13 @@ const ITEM =
   "flex h-9 w-full items-center gap-3 rounded-md px-3 text-left text-fg-muted outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus";
 
 /**
- * The active profile at the bottom of the sidebar. It opens upward with the
- * profile's stats and taste, and the other profiles to switch to. Escape, a click
- * outside or moving focus out of it closes it.
+ * The active profile, with the profile's stats and taste and the other
+ * profiles to switch to. At the bottom of the sidebar it opens upward; in Big
+ * Picture's top bar it opens downward. Escape, a click outside or moving
+ * focus out of it closes it.
  */
-export function ProfileMenu() {
+export function ProfileMenu({ opens = "up" }: { opens?: "up" | "down" }) {
+  const isDown = opens === "down";
   const t = useT();
   const bootstrap = useBootstrap();
   const [isOpen, setIsOpen] = useState(false);
@@ -56,13 +58,16 @@ export function ProfileMenu() {
     <div
       ref={rootRef}
       data-focus-scope={isOpen ? "" : undefined}
-      className="relative border-border border-t p-2"
+      className={cx("relative", isDown ? "z-30" : "border-border border-t p-2")}
     >
       {isOpen && (
         <div
           id="profile-menu"
           ref={menuRef}
-          className="absolute right-2 bottom-full left-2 mb-1 flex min-w-48 flex-col gap-1 rounded-md border border-border bg-surface-raised p-1 shadow-overlay"
+          className={cx(
+            "absolute flex min-w-48 flex-col gap-1 rounded-md border border-border bg-surface-raised p-1 shadow-overlay",
+            isDown ? "top-full right-0 left-0 mt-2" : "right-2 bottom-full left-2 mb-1",
+          )}
         >
           <Link to="/stats" className={ITEM} onClick={close}>
             <BarChart3 aria-hidden size={16} />

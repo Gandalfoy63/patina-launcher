@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE games SET icon_path = coalesce(icon_path, ?) WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "20e90cd6e0e684940126d23f18cbea948028a0df365a2e56097a7f5d26633840"
+}

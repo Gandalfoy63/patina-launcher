@@ -58,6 +58,8 @@ library-list-heading = Tous les jeux ({ $count })
 library-list-empty = Aucun jeu ne porte ce nom
 library-query = Résultats pour « { $query } »
 library-title = Bibliothèque
+library-filters = Filtres
+library-filters-active = Filtres ({ $count })
 library-count = { $count ->
     [one] { $count } jeu
    *[other] { $count } jeux

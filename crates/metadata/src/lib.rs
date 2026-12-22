@@ -47,6 +47,8 @@ pub struct ArtworkUrls {
     pub logo: Option<String>,
     /// Wide store capsule.
     pub header: Option<String>,
+    /// Small square icon for game lists.
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, thiserror::Error)]

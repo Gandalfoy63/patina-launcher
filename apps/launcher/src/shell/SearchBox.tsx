@@ -5,6 +5,7 @@ import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 
 import { useNavigate } from "react-router";
 import { PlatformIcon, StoreIcon } from "../components/BrandIcon";
 import { useI18n } from "../i18n/I18nProvider";
+import { useBigPicture } from "../lib/bigPicture";
 import { formatPlaytime } from "../lib/format";
 import { fileUrl } from "../lib/ipc";
 import { platformLabel } from "../lib/labels";
@@ -18,6 +19,7 @@ const MAX_SUGGESTIONS = 6;
  * Ctrl+K focuses it from anywhere.
  */
 export function SearchBox() {
+  const isBigPicture = useBigPicture().data?.is_on ?? false;
   const { locale, t } = useI18n();
   const navigate = useNavigate();
   const listId = useId();
@@ -114,9 +116,12 @@ export function SearchBox() {
         onKeyDown={onKeyDown}
         className="h-9 w-full rounded-sm border border-border bg-surface-raised pr-16 pl-9 text-fg placeholder:text-fg-subtle focus:border-focus focus:outline-none"
       />
-      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2">
-        <Kbd>Ctrl K</Kbd>
-      </span>
+      {/* Big Picture shows the controller's Y button in the hint bar instead. */}
+      {!isBigPicture && (
+        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2">
+          <Kbd>Ctrl K</Kbd>
+        </span>
+      )}
       {isListVisible && (
         <div
           id={listId}
