@@ -2,7 +2,17 @@ import type { Bootstrap } from "@patina/bindings/Bootstrap";
 import type { Profile } from "@patina/bindings/Profile";
 import { Badge, Button, Dialog, Field, Input, Select, Switch } from "@patina/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Baby, KeyRound, Lock, Pencil, Trash2, UserPlus } from "lucide-react";
+import {
+  Baby,
+  KeyRound,
+  Lock,
+  Pencil,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  UserPlus,
+  UserRound,
+} from "lucide-react";
 import { useState } from "react";
 import { describeError } from "../../components/ErrorMessage";
 import { useProfileSwitch } from "../../components/ProfileSwitch";
@@ -54,6 +64,7 @@ export function Profiles({ bootstrap }: { bootstrap: Bootstrap }) {
         </p>
       )}
       <Switch
+        icon={ShieldAlert}
         label={t("setting-hide-adult")}
         description={t("setting-hide-adult-help")}
         checked={bootstrap.settings.hide_adult_content}
@@ -152,7 +163,7 @@ export function Profiles({ bootstrap }: { bootstrap: Bootstrap }) {
           </>
         }
       >
-        <Field label={t("profile-name")}>
+        <Field icon={UserRound} label={t("profile-name")}>
           {(id) => (
             <Input
               id={id}
@@ -256,7 +267,7 @@ function EditProfileDialog({ profile, isActive, onClose }: EditProfileDialogProp
       }
     >
       <div className="flex flex-col gap-5">
-        <Field label={t("profile-name")}>
+        <Field icon={UserRound} label={t("profile-name")}>
           {(id) => (
             <Input
               id={id}
@@ -267,7 +278,11 @@ function EditProfileDialog({ profile, isActive, onClose }: EditProfileDialogProp
             />
           )}
         </Field>
-        <Field label={t("profile-age-limit")} description={t("profile-age-limit-help")}>
+        <Field
+          icon={ShieldCheck}
+          label={t("profile-age-limit")}
+          description={t("profile-age-limit-help")}
+        >
           {(id) => (
             <Select
               id={id}
@@ -284,6 +299,7 @@ function EditProfileDialog({ profile, isActive, onClose }: EditProfileDialogProp
           )}
         </Field>
         <Switch
+          icon={Baby}
           label={t("profile-child")}
           description={isActive ? t("profile-child-active-help") : t("profile-child-help")}
           checked={isChild}
@@ -313,6 +329,7 @@ function EditProfileDialog({ profile, isActive, onClose }: EditProfileDialogProp
         )}
         {!isChild && profile.has_pin && (
           <Switch
+            icon={KeyRound}
             label={t("profile-remove-pin")}
             checked={isRemovingPin}
             onChange={(checked) => {

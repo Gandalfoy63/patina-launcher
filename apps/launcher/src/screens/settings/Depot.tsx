@@ -2,7 +2,30 @@ import type { DepotStatus } from "@patina/bindings/DepotStatus";
 import type { Settings } from "@patina/bindings/Settings";
 import { Badge, Button, Dialog, Field, Input, Select, Skeleton, Switch } from "@patina/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, Link2, Link2Off, LockKeyhole, LogIn, RefreshCw, Server } from "lucide-react";
+import {
+  AtSign,
+  BellRing,
+  CalendarClock,
+  CircleAlert,
+  CirclePause,
+  CloudDownload,
+  Gauge,
+  Images,
+  Inbox,
+  Link,
+  Link2,
+  Link2Off,
+  LockKeyhole,
+  LogIn,
+  MessageSquare,
+  Network,
+  RefreshCw,
+  Save,
+  Server,
+  Share2,
+  TriangleAlert,
+  UserPlus,
+} from "lucide-react";
 import { useState } from "react";
 import { describeError, QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
@@ -63,13 +86,14 @@ function LanSharing({ settings }: { settings: Settings }) {
         <p className="text-fg-muted">{t("settings-lan-hint")}</p>
       </div>
       <Switch
+        icon={Share2}
         label={t("settings-lan-sharing")}
         description={t("settings-lan-sharing-hint")}
         checked={settings.lan_sharing}
         onChange={(checked) => update.mutate({ ...settings, lan_sharing: checked })}
       />
       {settings.lan_sharing && (
-        <Field label={t("settings-lan-scope")}>
+        <Field icon={Network} label={t("settings-lan-scope")}>
           {(id) => (
             <Select
               id={id}
@@ -107,42 +131,49 @@ function DesktopNotifications({ settings }: { settings: Settings }) {
         <p className="text-fg-muted">{t("settings-notifications-hint")}</p>
       </div>
       <Switch
+        icon={Inbox}
         label={t("settings-notify-requests")}
         description={t("settings-notify-requests-hint")}
         checked={settings.notify_requests}
         onChange={(checked) => update.mutate({ ...settings, notify_requests: checked })}
       />
       <Switch
+        icon={BellRing}
         label={t("settings-notify-updates")}
         description={t("settings-notify-updates-hint")}
         checked={settings.notify_updates}
         onChange={(checked) => update.mutate({ ...settings, notify_updates: checked })}
       />
       <Switch
+        icon={Save}
         label={t("settings-sync-saves")}
         description={t("settings-sync-saves-hint")}
         checked={settings.sync_saves}
         onChange={(checked) => update.mutate({ ...settings, sync_saves: checked })}
       />
       <Switch
+        icon={Images}
         label={t("settings-sync-screenshots")}
         description={t("settings-sync-screenshots-hint")}
         checked={settings.sync_screenshots}
         onChange={(checked) => update.mutate({ ...settings, sync_screenshots: checked })}
       />
       <Switch
+        icon={TriangleAlert}
         label={t("settings-notify-alerts")}
         description={t("settings-notify-alerts-hint")}
         checked={settings.notify_alerts}
         onChange={(checked) => update.mutate({ ...settings, notify_alerts: checked })}
       />
       <Switch
+        icon={UserPlus}
         label={t("settings-notify-friends")}
         description={t("settings-notify-friends-hint")}
         checked={settings.notify_friends}
         onChange={(checked) => update.mutate({ ...settings, notify_friends: checked })}
       />
       <Switch
+        icon={MessageSquare}
         label={t("settings-notify-chat")}
         description={t("settings-notify-chat-hint")}
         checked={settings.notify_chat}
@@ -185,7 +216,7 @@ export function LinkForm({ onLinked }: { onLinked?: () => void }) {
       }}
     >
       <p className="text-fg-muted">{t("depot-link-help")}</p>
-      <Field label={t("depot-link-label")}>
+      <Field icon={Link} label={t("depot-link-label")}>
         {(id) => (
           <Input
             id={id}
@@ -234,7 +265,7 @@ function DiscordSignIn() {
         {t("discord-sign-in-heading")}
       </h4>
       <p className="text-fg-muted">{t("discord-sign-in-help")}</p>
-      <Field label={t("discord-sign-in-address")}>
+      <Field icon={AtSign} label={t("discord-sign-in-address")}>
         {(id) => (
           <Input
             id={id}
@@ -384,7 +415,7 @@ function DownloadSchedule({ settings }: { settings: Settings }) {
         <p className="mt-1 text-fg-muted">{t("download-schedule-help")}</p>
       </div>
       <div className="flex flex-wrap gap-6">
-        <Field label={t("download-window-start")}>
+        <Field icon={CalendarClock} label={t("download-window-start")}>
           {(id) => (
             <Select
               id={id}
@@ -396,7 +427,7 @@ function DownloadSchedule({ settings }: { settings: Settings }) {
             />
           )}
         </Field>
-        <Field label={t("download-window-end")}>
+        <Field icon={CalendarClock} label={t("download-window-end")}>
           {(id) => (
             <Select
               id={id}
@@ -411,12 +442,14 @@ function DownloadSchedule({ settings }: { settings: Settings }) {
       </div>
       {isAnyTime && <p className="text-fg-muted">{t("download-window-any-time")}</p>}
       <Switch
+        icon={CloudDownload}
         label={t("setting-predownload-updates")}
         description={t("setting-predownload-updates-help")}
         checked={settings.predownload_updates}
         onChange={(checked) => update.mutate({ ...settings, predownload_updates: checked })}
       />
       <Switch
+        icon={CirclePause}
         label={t("setting-pause-while-playing")}
         description={t("setting-pause-while-playing-help")}
         checked={settings.pause_downloads_while_playing}
@@ -424,7 +457,11 @@ function DownloadSchedule({ settings }: { settings: Settings }) {
           update.mutate({ ...settings, pause_downloads_while_playing: checked })
         }
       />
-      <Field label={t("download-speed-limit")} description={t("download-speed-limit-help")}>
+      <Field
+        icon={Gauge}
+        label={t("download-speed-limit")}
+        description={t("download-speed-limit-help")}
+      >
         {(id) => (
           <Select
             id={id}

@@ -2,7 +2,7 @@ import type { Settings } from "@patina/bindings/Settings";
 import type { UpdateChannel } from "@patina/bindings/UpdateChannel";
 import { Button, Field, Select, Skeleton, Switch } from "@patina/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CircleAlert, CircleCheck, Download, RefreshCw } from "lucide-react";
+import { CircleAlert, CircleCheck, Download, GitBranch, RefreshCw } from "lucide-react";
 import { describeError, QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
 import { api } from "../../lib/ipc";
@@ -24,7 +24,11 @@ export function AppUpdates({ settings }: { settings: Settings }) {
       <h3 id="app-updates-heading" className="font-semibold text-fg">
         {t("app-updates-heading")}
       </h3>
-      <Field label={t("app-updates-channel")} description={t("app-updates-channel-hint")}>
+      <Field
+        icon={GitBranch}
+        label={t("app-updates-channel")}
+        description={t("app-updates-channel-hint")}
+      >
         {(id) => (
           <Select
             id={id}
@@ -37,6 +41,7 @@ export function AppUpdates({ settings }: { settings: Settings }) {
         )}
       </Field>
       <Switch
+        icon={RefreshCw}
         label={t("app-updates-automatic")}
         checked={settings.check_app_updates}
         onChange={(checked) => update.mutate({ ...settings, check_app_updates: checked })}

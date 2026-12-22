@@ -4,7 +4,16 @@ import type { Settings } from "@patina/bindings/Settings";
 import { Badge, Button, Field, Input, Skeleton, Switch } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { CircleAlert, CircleCheck, ExternalLink, KeyRound, RefreshCw, Trash2 } from "lucide-react";
+import {
+  CircleAlert,
+  CircleCheck,
+  Database,
+  ExternalLink,
+  Globe,
+  KeyRound,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
 import { useState } from "react";
 import { describeError, QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
@@ -28,6 +37,7 @@ export function Metadata({ settings }: { settings: Settings }) {
     <div className="flex flex-col gap-6">
       <p className="text-fg-muted">{t("metadata-description")}</p>
       <Switch
+        icon={Database}
         label={t("setting-fetch-metadata")}
         description={t("setting-fetch-metadata-help")}
         checked={settings.fetch_metadata}
@@ -127,7 +137,11 @@ function PriceCountry({ settings }: { settings: Settings }) {
         if (isValid) update.mutate({ ...settings, price_country: country });
       }}
     >
-      <Field label={t("setting-price-country")} description={t("setting-price-country-help")}>
+      <Field
+        icon={Globe}
+        label={t("setting-price-country")}
+        description={t("setting-price-country-help")}
+      >
         {(id) => (
           <Input
             id={id}

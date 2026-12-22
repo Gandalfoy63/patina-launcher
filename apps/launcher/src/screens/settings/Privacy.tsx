@@ -3,7 +3,7 @@ import type { Settings } from "@patina/bindings/Settings";
 import type { Visibility } from "@patina/bindings/Visibility";
 import { Button, Field, Input, Select, Skeleton, Switch } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, RefreshCw } from "lucide-react";
+import { CirclePause, Copy, EyeOff, Globe, Link, MessageCircle, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { describeError, QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
@@ -23,6 +23,7 @@ export function PrivacySettingsSection({ settings }: { settings: Settings }) {
     <div className="flex flex-col gap-10">
       <div className="flex flex-col gap-2">
         <Switch
+          icon={CirclePause}
           label={t("privacy-pause-tracking")}
           description={t("privacy-pause-tracking-hint")}
           checked={settings.pause_tracking}
@@ -59,6 +60,7 @@ function DiscordSwitch({
   if (!hasDiscord) return null;
   return (
     <Switch
+      icon={MessageCircle}
       label={t("privacy-discord")}
       description={t("privacy-discord-hint")}
       checked={settings.discord_presence}
@@ -108,6 +110,7 @@ function DepotPrivacy() {
         </Field>
       ))}
       <Switch
+        icon={EyeOff}
         label={t("privacy-invisible")}
         description={t("privacy-invisible-hint")}
         checked={privacy.is_invisible}
@@ -166,6 +169,7 @@ function PublicPage() {
       {status.isError && <QueryError error={status.error} onRetry={() => void status.refetch()} />}
       {status.data && (
         <Switch
+          icon={Globe}
           label={t("privacy-public-page-on")}
           checked={status.data.is_on}
           disabled={create.isPending || turnOff.isPending}
@@ -174,7 +178,11 @@ function PublicPage() {
       )}
       {link && (
         <div className="flex flex-col gap-2">
-          <Field label={t("privacy-public-link")} description={t("privacy-public-link-once")}>
+          <Field
+            icon={Link}
+            label={t("privacy-public-link")}
+            description={t("privacy-public-link-once")}
+          >
             {(id) => (
               <Input id={id} readOnly value={link} onFocus={(event) => event.target.select()} />
             )}

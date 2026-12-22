@@ -1,7 +1,22 @@
 import type { Settings } from "@patina/bindings/Settings";
 import { Badge, Button, Field, Select, Skeleton, Switch } from "@patina/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AppWindow, Gamepad2, LogIn, Trash2 } from "lucide-react";
+import {
+  AppWindow,
+  BedDouble,
+  Clock,
+  Gamepad2,
+  House,
+  LogIn,
+  MonitorUp,
+  Move,
+  Ruler,
+  ShieldCheck,
+  Trash2,
+  Users,
+  Vibrate,
+  Volume2,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { describeError, QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
@@ -43,30 +58,35 @@ export function BigPictureSettings({ settings }: { settings: Settings }) {
       </div>
       <Section id="big-picture-start" title={t("big-picture-start")}>
         <Switch
+          icon={House}
           label={t("big-picture-home-button")}
           description={t("big-picture-home-button-hint")}
           checked={settings.big_picture_home_button}
           onChange={(checked) => change({ big_picture_home_button: checked })}
         />
         <Switch
+          icon={Gamepad2}
           label={t("big-picture-combo")}
           description={t("big-picture-combo-hint")}
           checked={settings.big_picture_combo}
           onChange={(checked) => change({ big_picture_combo: checked })}
         />
         <Switch
+          icon={LogIn}
           label={t("big-picture-at-login")}
           description={t("big-picture-at-login-hint")}
           checked={settings.big_picture_at_login}
           onChange={(checked) => change({ big_picture_at_login: checked })}
         />
         <Switch
+          icon={MonitorUp}
           label={t("big-picture-new-display")}
           description={t("big-picture-new-display-hint")}
           checked={settings.big_picture_on_new_display}
           onChange={(checked) => change({ big_picture_on_new_display: checked })}
         />
         <Switch
+          icon={BedDouble}
           label={t("big-picture-after-sleep")}
           checked={settings.big_picture_after_sleep}
           onChange={(checked) => change({ big_picture_after_sleep: checked })}
@@ -76,22 +96,29 @@ export function BigPictureSettings({ settings }: { settings: Settings }) {
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-1 text-fg-muted text-sm">{t("big-picture-card-pill")}</legend>
           <Switch
+            icon={Clock}
             label={t("big-picture-card-playtime")}
             checked={settings.big_picture_card_playtime}
             onChange={(checked) => change({ big_picture_card_playtime: checked })}
           />
           <Switch
+            icon={ShieldCheck}
             label={t("big-picture-card-age")}
             checked={settings.big_picture_card_age}
             onChange={(checked) => change({ big_picture_card_age: checked })}
           />
           <Switch
+            icon={Users}
             label={t("big-picture-card-players")}
             checked={settings.big_picture_card_players}
             onChange={(checked) => change({ big_picture_card_players: checked })}
           />
         </fieldset>
-        <Field label={t("big-picture-distance")} description={t("big-picture-distance-hint")}>
+        <Field
+          icon={Ruler}
+          label={t("big-picture-distance")}
+          description={t("big-picture-distance-hint")}
+        >
           {(id) => (
             <Select
               id={id}
@@ -108,12 +135,13 @@ export function BigPictureSettings({ settings }: { settings: Settings }) {
           )}
         </Field>
         <Switch
+          icon={Move}
           label={t("big-picture-motion")}
           description={t("big-picture-motion-hint")}
           checked={settings.big_picture_motion}
           onChange={(checked) => change({ big_picture_motion: checked })}
         />
-        <Field label={t("big-picture-sounds")}>
+        <Field icon={Volume2} label={t("big-picture-sounds")}>
           {(id) => (
             <Select
               id={id}
@@ -123,7 +151,11 @@ export function BigPictureSettings({ settings }: { settings: Settings }) {
             />
           )}
         </Field>
-        <Field label={t("big-picture-rumble")} description={t("big-picture-rumble-hint")}>
+        <Field
+          icon={Vibrate}
+          label={t("big-picture-rumble")}
+          description={t("big-picture-rumble-hint")}
+        >
           {(id) => (
             <Select
               id={id}

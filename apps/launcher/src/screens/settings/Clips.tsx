@@ -2,7 +2,19 @@ import type { RecorderStatus } from "@patina/bindings/RecorderStatus";
 import type { Settings } from "@patina/bindings/Settings";
 import { Button, Field, Input, Select, Skeleton, Switch } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, Download, TriangleAlert } from "lucide-react";
+import {
+  AudioLines,
+  ChartColumn,
+  CircleCheck,
+  Clapperboard,
+  Download,
+  Gauge,
+  Keyboard,
+  Layers,
+  Timer,
+  TriangleAlert,
+  Trophy,
+} from "lucide-react";
 import { useState } from "react";
 import { describeError, QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
@@ -35,6 +47,7 @@ function OverlaySettings({ settings }: { settings: Settings }) {
       </h2>
       <p className="text-fg-muted">{t("overlay-settings-hint")}</p>
       <Switch
+        icon={Layers}
         label={t("overlay-enabled")}
         checked={settings.overlay_enabled}
         onChange={(checked) => update.mutate({ ...settings, overlay_enabled: checked })}
@@ -46,7 +59,7 @@ function OverlaySettings({ settings }: { settings: Settings }) {
           update.mutate({ ...settings, overlay_hotkey: hotkey.trim() });
         }}
       >
-        <Field label={t("overlay-hotkey")} description={t("overlay-hotkey-hint")}>
+        <Field icon={Keyboard} label={t("overlay-hotkey")} description={t("overlay-hotkey-hint")}>
           {(id) => (
             <Input id={id} value={hotkey} onChange={(event) => setHotkey(event.target.value)} />
           )}
@@ -81,7 +94,7 @@ function SplitHotkeySettings({ settings }: { settings: Settings }) {
           update.mutate({ ...settings, split_hotkey: hotkey.trim() });
         }}
       >
-        <Field label={t("speedrun-hotkey")} description={t("speedrun-hotkey-hint")}>
+        <Field icon={Keyboard} label={t("speedrun-hotkey")} description={t("speedrun-hotkey-hint")}>
           {(id) => (
             <Input
               id={id}
@@ -155,12 +168,14 @@ function PerformanceSettings({ settings }: { settings: Settings }) {
         </p>
       )}
       <Switch
+        icon={Gauge}
         label={t("performance-overlay")}
         description={t("performance-overlay-hint")}
         checked={settings.performance_overlay}
         onChange={(checked) => update.mutate({ ...settings, performance_overlay: checked })}
       />
       <Switch
+        icon={ChartColumn}
         label={t("performance-reports-setting")}
         description={t("performance-reports-setting-hint")}
         checked={settings.performance_reports}
@@ -188,12 +203,13 @@ function ClipSettings({ settings }: { settings: Settings }) {
       <p className="text-fg-muted">{t("clips-hint")}</p>
       <Recorder />
       <Switch
+        icon={Clapperboard}
         label={t("clips-enabled")}
         description={t("clips-enabled-hint")}
         checked={settings.clips_enabled}
         onChange={(checked) => change({ clips_enabled: checked })}
       />
-      <Field label={t("clips-length")}>
+      <Field icon={Timer} label={t("clips-length")}>
         {(id) => (
           <Select
             id={id}
@@ -207,12 +223,14 @@ function ClipSettings({ settings }: { settings: Settings }) {
         )}
       </Field>
       <Switch
+        icon={Trophy}
         label={t("clips-on-achievement")}
         description={t("clips-on-achievement-hint")}
         checked={settings.clip_on_achievement}
         onChange={(checked) => change({ clip_on_achievement: checked })}
       />
       <Switch
+        icon={AudioLines}
         label={t("clips-audio")}
         description={t("clips-audio-hint")}
         checked={settings.clip_audio}
@@ -225,7 +243,7 @@ function ClipSettings({ settings }: { settings: Settings }) {
           change({ clip_hotkey: hotkey.trim() });
         }}
       >
-        <Field label={t("clips-hotkey")} description={t("clips-hotkey-hint")}>
+        <Field icon={Keyboard} label={t("clips-hotkey")} description={t("clips-hotkey-hint")}>
           {(id) => (
             <Input id={id} value={hotkey} onChange={(event) => setHotkey(event.target.value)} />
           )}

@@ -26,14 +26,21 @@ import {
   HardDrive,
   Images,
   Info,
+  Joystick,
+  Languages,
   Layers,
   type LucideIcon,
   Palette,
+  PanelBottomClose,
+  Power,
   Puzzle,
   Radio,
+  Save,
+  ScanSearch,
   Server,
   Shield,
   SlidersHorizontal,
+  Timer,
   Trash2,
   Users,
   Wine,
@@ -100,7 +107,7 @@ export function Settings() {
     { id: "appearance", label: t("settings-appearance"), icon: Palette },
     { id: "library", label: t("settings-library"), icon: HardDrive },
     { id: "depot", label: t("settings-depot"), icon: Server },
-    { id: "emulators", label: t("settings-emulators"), icon: Gamepad2 },
+    { id: "emulators", label: t("settings-emulators"), icon: Joystick },
     { id: "big-picture", label: t("settings-big-picture"), icon: Gamepad2 },
     { id: "metadata", label: t("settings-metadata"), icon: Images },
     ...(isLinux
@@ -126,7 +133,7 @@ export function Settings() {
     <div className="flex h-full min-h-0">
       <nav
         aria-label={t("settings-title")}
-        className="w-64 shrink-0 border-border border-r bg-surface/60 px-3 py-6"
+        className="h-full min-h-0 w-64 shrink-0 overflow-y-auto border-border border-r bg-surface/60 px-3 py-6"
       >
         <h1 className="mb-4 px-3 font-semibold text-fg text-lg">{t("settings-title")}</h1>
         <ul className="flex flex-col gap-1">
@@ -249,7 +256,7 @@ function GeneralSettings({ settings }: { settings: SettingsValue }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <Field label={t("setting-language")}>
+      <Field icon={Languages} label={t("setting-language")}>
         {(id) => (
           <Select
             id={id}
@@ -264,30 +271,34 @@ function GeneralSettings({ settings }: { settings: SettingsValue }) {
         )}
       </Field>
       <Switch
+        icon={Power}
         label={t("setting-start-with-os")}
         description={t("setting-start-with-os-help")}
         checked={settings.start_with_os}
         onChange={(checked) => change({ start_with_os: checked })}
       />
       <Switch
+        icon={PanelBottomClose}
         label={t("setting-close-to-tray")}
         description={t("setting-close-to-tray-help")}
         checked={settings.close_to_tray}
         onChange={(checked) => change({ close_to_tray: checked })}
       />
       <Switch
+        icon={Save}
         label={t("setting-back-up-saves")}
         description={t("setting-back-up-saves-help")}
         checked={settings.back_up_saves}
         onChange={(checked) => change({ back_up_saves: checked })}
       />
       <Switch
+        icon={ScanSearch}
         label={t("setting-auto-scan")}
         checked={settings.auto_scan}
         onChange={(checked) => change({ auto_scan: checked })}
       />
       {settings.auto_scan && (
-        <Field label={t("setting-auto-scan-interval")}>
+        <Field icon={Timer} label={t("setting-auto-scan-interval")}>
           {(id) => (
             <Select
               id={id}

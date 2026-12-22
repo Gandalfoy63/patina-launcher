@@ -4,7 +4,7 @@ import type { ThemeBase } from "@patina/bindings/ThemeBase";
 import { Button, Field, IconButton, Select, Skeleton } from "@patina/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Check, FileUp, Trash2 } from "lucide-react";
+import { Check, FileUp, LayoutGrid, Palette, SunMoon, Trash2 } from "lucide-react";
 import { describeError, QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
 import { api } from "../../lib/ipc";
@@ -46,7 +46,7 @@ export function Appearance({ settings }: { settings: Settings }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <Field label={t("appearance-theme")}>
+      <Field icon={SunMoon} label={t("appearance-theme")}>
         {(id) => (
           <Select
             id={id}
@@ -84,7 +84,7 @@ export function Appearance({ settings }: { settings: Settings }) {
         <p className="text-fg-subtle text-sm">{t("appearance-accent-help")}</p>
       </fieldset>
 
-      <Field label={t("setting-grid-density")}>
+      <Field icon={LayoutGrid} label={t("setting-grid-density")}>
         {(id) => (
           <Select
             id={id}
@@ -111,7 +111,7 @@ export function Appearance({ settings }: { settings: Settings }) {
           <p className="text-fg-muted">{t("appearance-no-themes")}</p>
         )}
         {themes.isSuccess && themes.data.length > 0 && (
-          <Field label={t("appearance-active-theme")}>
+          <Field icon={Palette} label={t("appearance-active-theme")}>
             {(id) => (
               <Select
                 id={id}

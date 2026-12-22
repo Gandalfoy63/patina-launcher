@@ -12,14 +12,17 @@ import { open } from "@tauri-apps/plugin-dialog";
 import {
   CircleAlert,
   CircleCheck,
+  Cpu,
   Download,
   FileUp,
+  Gamepad,
   Gamepad2,
   Inbox,
   Send,
   Server,
   ThumbsUp,
   Trash2,
+  Wrench,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
@@ -98,6 +101,7 @@ function NativePortsSetting({ settings }: { settings: Settings }) {
         {t("ports-setting-heading")}
       </h3>
       <Switch
+        icon={Wrench}
         label={t("ports-setting")}
         description={t("ports-setting-help")}
         checked={settings.native_ports_enabled}
@@ -122,7 +126,11 @@ function GamepadDriverSetting({ settings }: { settings: Settings }) {
       <h3 id="gamepad-driver-heading" className="font-semibold text-fg">
         {t("gamepad-driver")}
       </h3>
-      <Field label={t("gamepad-driver-label")} description={t("gamepad-driver-hint")}>
+      <Field
+        icon={Gamepad}
+        label={t("gamepad-driver-label")}
+        description={t("gamepad-driver-hint")}
+      >
         {(id) => (
           <Select
             id={id}
@@ -205,7 +213,7 @@ function PlatformCard({
         <PlatformIcon platform={platform.platform} size={20} className="text-fg-muted" />
         {platformLabel(t, platform.platform)}
       </h3>
-      <Field label={t("emulator-label")}>
+      <Field icon={Cpu} label={t("emulator-label")}>
         {(id) => (
           <Select
             id={id}

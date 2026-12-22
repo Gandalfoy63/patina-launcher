@@ -126,6 +126,7 @@ function PluginRow({ plugin, onReview }: { plugin: PluginInfo; onReview: () => v
         </div>
       ) : (
         <Switch
+          icon={Puzzle}
           label={t("plugins-enabled")}
           checked={plugin.is_enabled}
           disabled={toggle.isPending}

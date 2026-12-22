@@ -4,11 +4,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CircleCheck,
   CircleSlash,
+  Coffee,
+  FileText,
+  Gamepad2,
   KeyRound,
   ListRestart,
+  Lock,
   Monitor,
   MonitorPlay,
   Power,
+  Radio,
+  Server,
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
@@ -174,6 +180,7 @@ function ObsSettings({ settings }: { settings: Settings }) {
       </h3>
       <p className="text-fg-muted text-sm">{t("obs-description")}</p>
       <Switch
+        icon={Radio}
         label={t("obs-enabled")}
         checked={settings.obs_enabled}
         onChange={(checked) => change({ obs_enabled: checked })}
@@ -185,7 +192,12 @@ function ObsSettings({ settings }: { settings: Settings }) {
           change({ obs_url: address.trim() });
         }}
       >
-        <Field label={t("obs-address")} description={t("obs-address-hint")} className="flex-1">
+        <Field
+          icon={Server}
+          label={t("obs-address")}
+          description={t("obs-address-hint")}
+          className="flex-1"
+        >
           {(id) => (
             <Input
               id={id}
@@ -222,7 +234,12 @@ function ObsSettings({ settings }: { settings: Settings }) {
             savePassword.mutate();
           }}
         >
-          <Field label={t("obs-password")} description={t("obs-password-hint")} className="flex-1">
+          <Field
+            icon={Lock}
+            label={t("obs-password")}
+            description={t("obs-password-hint")}
+            className="flex-1"
+          >
             {(id) => (
               <Input
                 id={id}
@@ -265,7 +282,7 @@ function ObsSettings({ settings }: { settings: Settings }) {
         </p>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={t("obs-game-scene")}>
+        <Field icon={Gamepad2} label={t("obs-game-scene")}>
           {(id) => (
             <Select
               id={id}
@@ -275,7 +292,7 @@ function ObsSettings({ settings }: { settings: Settings }) {
             />
           )}
         </Field>
-        <Field label={t("obs-idle-scene")}>
+        <Field icon={Coffee} label={t("obs-idle-scene")}>
           {(id) => (
             <Select
               id={id}
@@ -287,6 +304,7 @@ function ObsSettings({ settings }: { settings: Settings }) {
         </Field>
       </div>
       <Switch
+        icon={FileText}
         label={t("now-playing-file")}
         description={t("now-playing-file-hint")}
         checked={settings.now_playing_file}
