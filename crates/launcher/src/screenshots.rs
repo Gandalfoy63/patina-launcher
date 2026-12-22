@@ -325,6 +325,40 @@ async fn find_local(
         .ok_or_else(|| CommandError::not_found("screenshot"))
 }
 
+/// A gallery picture's bytes, for the editor: a page canvas cannot export
+/// pictures loaded from the asset protocol.
+pub async fn read_bytes(
+    app: &AppHandle,
+    state: &AppState,
+    game_id: &str,
+    path: &str,
+) -> CommandResult<Vec<u8>> {
+    let (item, _) = find_local(app, state, game_id, path).await?;
+    if item.size_bytes > MAX_SCREENSHOT_BYTES {
+        return Err(CommandError::new(
+            ErrorCode::WrongFile,
+            "the picture is too large",
+        ));
+    }
+    Ok(tokio::fs::read(&item.path).await?)
+}
+
+/// Saves an edited picture from the editor as a new picture in Patina's
+/// folder for the game; the original stays. Only PNG, JPEG or WebP.
+pub async fn save_edited(state: &AppState, game_id: &str, bytes: Vec<u8>) -> CommandResult<String> {
+    game_ref(state, game_id).await?;
+    let format = ImageFormat::sniff(&bytes[..bytes.len().min(SNIFF_BYTES)])
+        .filter(|_| u64::try_from(bytes.len()).is_ok_and(|size| size <= MAX_SCREENSHOT_BYTES))
+        .ok_or_else(|| {
+            CommandError::new(ErrorCode::WrongFile, "the edited picture is not valid")
+        })?;
+    let folder = patina_folder(state, game_id)?;
+    tokio::fs::create_dir_all(&folder).await?;
+    let path = folder.join(format!("{}.{}", uuid::Uuid::new_v4(), format.extension()));
+    tokio::fs::write(&path, bytes).await?;
+    Ok(path.display().to_string())
+}
+
 /// Copies picked pictures into Patina's folder for the game. Not a picture,
 /// or too large: refused, and nothing is copied.
 pub async fn add(state: &AppState, game_id: &str, paths: Vec<String>) -> CommandResult<()> {

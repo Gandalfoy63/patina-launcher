@@ -177,9 +177,13 @@ export class PatinaError extends Error {
   }
 }
 
-async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+async function call<T>(
+  command: string,
+  args?: Record<string, unknown> | Uint8Array,
+  headers?: Record<string, string>,
+): Promise<T> {
   try {
-    return await invoke<T>(command, args);
+    return await invoke<T>(command, args, headers ? { headers } : undefined);
   } catch (error) {
     if (isCommandError(error)) throw new PatinaError(error);
     throw error instanceof Error ? error : new Error(String(error));
@@ -368,6 +372,10 @@ export const api = {
     call<SpeedrunView>("import_splits", { gameId, path }),
   speedrunAction: (gameId: string, action: TimerAction) =>
     call<SpeedrunView>("speedrun_action", { gameId, action }),
+  readScreenshot: (gameId: string, path: string) =>
+    call<ArrayBuffer>("read_screenshot", { gameId, path }),
+  saveEditedScreenshot: (gameId: string, bytes: Uint8Array) =>
+    call<string>("save_edited_screenshot", bytes, { "x-patina-game-id": gameId }),
   getSoundtrack: (gameId: string) => call<Track[]>("get_soundtrack", { gameId }),
   sendQuickState: (gameId: string, isSave: boolean) =>
     call<void>("send_quick_state", { gameId, isSave }),

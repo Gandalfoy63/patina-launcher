@@ -427,6 +427,8 @@ pub fn run() -> anyhow::Result<()> {
             commands::get_game_archive,
             commands::get_system_capabilities,
             commands::get_soundtrack,
+            commands::read_screenshot,
+            commands::save_edited_screenshot,
             commands::get_speedrun,
             commands::create_splits,
             commands::import_splits,

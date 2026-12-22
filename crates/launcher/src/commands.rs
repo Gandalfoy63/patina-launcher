@@ -3377,3 +3377,37 @@ pub async fn speedrun_action(
 ) -> CommandResult<crate::speedrun::SpeedrunView> {
     crate::speedrun::act(&app, &game_id, action).await
 }
+
+/// A gallery picture's bytes, for the screenshot editor.
+#[tauri::command]
+pub async fn read_screenshot(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    game_id: String,
+    path: String,
+) -> CommandResult<tauri::ipc::Response> {
+    let bytes = crate::screenshots::read_bytes(&app, &state, &game_id, &path).await?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// The editor's result: raw image bytes, with the game in the
+/// `x-patina-game-id` header.
+#[tauri::command]
+pub async fn save_edited_screenshot(
+    state: State<'_, AppState>,
+    request: tauri::ipc::Request<'_>,
+) -> CommandResult<String> {
+    let game_id = request
+        .headers()
+        .get("x-patina-game-id")
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned)
+        .ok_or_else(|| CommandError::new(ErrorCode::InvalidInput, "no game given"))?;
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "no picture given",
+        ));
+    };
+    crate::screenshots::save_edited(&state, &game_id, bytes.clone()).await
+}

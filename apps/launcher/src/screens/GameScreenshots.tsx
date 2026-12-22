@@ -1,4 +1,5 @@
 import type { LocalScreenshot } from "@patina/bindings/LocalScreenshot";
+import type { ScreenshotGallery } from "@patina/bindings/ScreenshotGallery";
 import { Badge, Button, Dialog, EmptyState, IconButton, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -12,11 +13,13 @@ import {
   FolderOpen,
   ImagePlus,
   Images,
+  PenLine,
   Server,
   Trash2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { describeError, QueryError } from "../components/ErrorMessage";
+import { ScreenshotEditor } from "../components/ScreenshotEditor";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatDate } from "../lib/format";
 import { api, fileUrl } from "../lib/ipc";
@@ -33,6 +36,15 @@ export function GameScreenshots({ gameId }: { gameId: string }) {
     queryFn: () => api.getScreenshots(gameId),
   });
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  // The edited copy opens in the viewer, where it can go to the Depot feed.
+  const showSaved = async (path: string) => {
+    setEditing(null);
+    await client.invalidateQueries({ queryKey: keys.screenshots(gameId) });
+    const fresh = client.getQueryData<ScreenshotGallery>(keys.screenshots(gameId));
+    const index = fresh?.local.findIndex((item) => item.path === path) ?? -1;
+    setOpenIndex(index >= 0 ? index : null);
+  };
   const refresh = () => void client.invalidateQueries({ queryKey: keys.screenshots(gameId) });
   const add = useMutation({
     mutationFn: async () => {
@@ -196,6 +208,16 @@ export function GameScreenshots({ gameId }: { gameId: string }) {
               >
                 {t("action-show-in-folder")}
               </Button>
+              <Button
+                variant="ghost"
+                icon={PenLine}
+                onClick={() => {
+                  setEditing(shown.path);
+                  setOpenIndex(null);
+                }}
+              >
+                {t("editor-open")}
+              </Button>
               {is_depot_linked && !shown.depot_id && (
                 <Button
                   variant="secondary"
@@ -257,6 +279,14 @@ export function GameScreenshots({ gameId }: { gameId: string }) {
           <p className="mt-3 text-fg-subtle text-sm">{t("screenshots-from-steam")}</p>
         )}
       </Dialog>
+      {editing && (
+        <ScreenshotEditor
+          gameId={gameId}
+          path={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(path) => void showSaved(path)}
+        />
+      )}
     </div>
   );
 }
