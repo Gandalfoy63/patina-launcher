@@ -38,7 +38,8 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libsoup-3.0-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libsoup-3.0-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev patchelf \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-pulseaudio
       - name: Install the toolchain from rust-toolchain.toml
         run: rustup show active-toolchain || rustup toolchain install
       # A cache saved by a tag is out of reach for the next tag, so
@@ -125,7 +126,7 @@ jobs:
           args: --bundles ${{ matrix.bundles }} ${{ steps.updater.outputs.args }} ${{ steps.overlay.outputs.args }}
       # Without its tray library the launcher starts with no tray icon, and
       # v0.1.0 crashed. The draft must not be published if this fails.
-      - name: Check the Linux packages carry the tray library
+      - name: Check the Linux packages carry the tray and media libraries
         if: runner.os == 'Linux'
         run: |
           appimage=$(find "$PWD/target/release/bundle/appimage" -maxdepth 1 -name 'Patina_*.AppImage')
@@ -133,7 +134,14 @@ jobs:
           cd "$RUNNER_TEMP"
           "$appimage" --appimage-extract 'usr/lib/lib*' > /dev/null
           ls squashfs-root/usr/lib/libayatana-appindicator3.so.1 squashfs-root/usr/lib/libdbusmenu-gtk3.so.4
-          dpkg-deb --field "$deb" Depends | grep libayatana-appindicator3-1
+          # Without these the web view aborts at the first sound or video.
+          "$appimage" --appimage-extract 'usr/lib/gstreamer-1.0/*' > /dev/null
+          for plugin in app audioconvert audioresample autodetect coreelements isomp4 libav playback pulseaudio; do
+            ls "squashfs-root/usr/lib/gstreamer-1.0/libgst$plugin.so"
+          done
+          depends=$(dpkg-deb --field "$deb" Depends)
+          grep libayatana-appindicator3-1 <<< "$depends"
+          grep gstreamer1.0-plugins-good <<< "$depends"
 
   # SignPath Foundation signs the Windows installer once the owner's project
   # is approved. Set the repository variables SIGNPATH_ORGANIZATION_ID,

@@ -9,12 +9,13 @@ use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::process::Command;
 
 /// Set by the AppImage's start scripts without naming its folder.
-const OWN_VARIABLES: [&str; 6] = [
+const OWN_VARIABLES: [&str; 7] = [
     "APPDIR",
     "APPIMAGE",
     "ARGV0",
     "OWD",
     "GTK_THEME",
+    "GST_REGISTRY_REUSE_PLUGIN_SCANNER",
     "PYTHONDONTWRITEBYTECODE",
 ];
 
