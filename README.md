@@ -1,3 +1,19 @@
+<div align="center">
+
+<img src="https://raw.githubusercontent.com/Gandalfoy63/patina/main/brand/intro/full.gif" alt="Patina launcher" width="360">
+
+### Every game you own, in one library.
+
+[![Windows, Linux, Steam Deck](https://img.shields.io/badge/runs%20on-Windows%20%7C%20Linux%20%7C%20Steam%20Deck-63bdf5?style=flat-square&labelColor=16202c)](https://github.com/Gandalfoy63/patina-launcher) [![CI](https://img.shields.io/github/actions/workflow/status/Gandalfoy63/patina-launcher/ci.yml?branch=main&label=checks&style=flat-square&labelColor=16202c)](https://github.com/Gandalfoy63/patina-launcher/actions) [![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-63bdf5?style=flat-square&labelColor=16202c)](LICENSE)
+
+[Patina home](https://github.com/Gandalfoy63/patina) &nbsp;|&nbsp; [Launcher](https://github.com/Gandalfoy63/patina-launcher) &nbsp;|&nbsp; [Depot](https://github.com/Gandalfoy63/patina-depot) &nbsp;|&nbsp; [Companion](https://github.com/Gandalfoy63/patina-companion)
+
+</div>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Gandalfoy63/patina/main/docs/images/home.webp" alt="The launcher's Home page" width="800">
+</p>
+
 # Patina launcher
 
 The desktop launcher of [Patina](https://github.com/Gandalfoy63/patina): PC store games and emulated console games in one library, for Windows, Linux and the Steam Deck.
