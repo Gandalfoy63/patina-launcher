@@ -450,6 +450,7 @@ pub async fn list_summaries(
             hero_path: row.hero_path,
             header_path: row.header_path,
             icon_path: row.icon_path,
+            age_rating: row.age_rating.and_then(|age| i32::try_from(age).ok()),
             added_at: row.added_at,
             size_bytes: row.size_bytes,
             release_year: row.release_year,

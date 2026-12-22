@@ -4,7 +4,7 @@ import type { Ownership } from "@patina/bindings/Ownership";
 import type { Platform } from "@patina/bindings/Platform";
 import { Button, EmptyState, Select, Tabs } from "@patina/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Compass, FilterX, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
+import { Compass, FilterX, Fingerprint, RefreshCw, ShieldCheck } from "lucide-react";
 import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router";
 import { PlatformIcon } from "../components/BrandIcon";
@@ -167,7 +167,7 @@ function ForYou({ filters, hasFilters, update }: ForYouProps) {
       />
       {!feed.data.has_taste && (
         <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-surface/85 p-4">
-          <Sparkles aria-hidden size={20} className="text-accent" />
+          <Fingerprint aria-hidden size={20} className="text-accent" />
           <div className="min-w-0 flex-1">
             <p className="font-semibold text-fg">{t("discover-taste-prompt-title")}</p>
             <p className="text-fg-muted">{t("discover-taste-prompt-body")}</p>

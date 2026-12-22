@@ -73,6 +73,24 @@ export function BigPictureSettings({ settings }: { settings: Settings }) {
         />
       </Section>
       <Section id="big-picture-look" title={t("big-picture-look")}>
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-1 text-fg-muted text-sm">{t("big-picture-card-pill")}</legend>
+          <Switch
+            label={t("big-picture-card-playtime")}
+            checked={settings.big_picture_card_playtime}
+            onChange={(checked) => change({ big_picture_card_playtime: checked })}
+          />
+          <Switch
+            label={t("big-picture-card-age")}
+            checked={settings.big_picture_card_age}
+            onChange={(checked) => change({ big_picture_card_age: checked })}
+          />
+          <Switch
+            label={t("big-picture-card-players")}
+            checked={settings.big_picture_card_players}
+            onChange={(checked) => change({ big_picture_card_players: checked })}
+          />
+        </fieldset>
         <Field label={t("big-picture-distance")} description={t("big-picture-distance-hint")}>
           {(id) => (
             <Select

@@ -7,6 +7,7 @@ nav-downloads = Téléchargements
 nav-settings = Paramètres
 search-label = Rechercher dans la bibliothèque
 search-placeholder = Rechercher dans la bibliothèque
+search-short = Rechercher
 search-see-all = { $count ->
     [one] Voir le résultat pour « { $query } »
    *[other] Voir les { $count } résultats pour « { $query } »
@@ -817,6 +818,13 @@ settings-lan-scope-depot_people = Toute personne autorisée par le Depot
 big-picture-open = Ouvrir Big Picture
 big-picture-leave = Quitter Big Picture
 big-picture-leave-hint = Quitter Big Picture (F11)
+big-picture-card-pill = Sur une carte sélectionnée, afficher
+big-picture-card-playtime = Temps de jeu
+big-picture-card-age = Classification par âge
+big-picture-card-players = Coopération ou solo
+card-age = { $age }+
+card-coop = Coop
+card-solo = Solo
 big-picture-hint-select = Choisir
 big-picture-hint-back = Retour
 big-picture-hint-search = Rechercher

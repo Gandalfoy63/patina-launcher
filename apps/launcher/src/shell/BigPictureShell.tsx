@@ -84,7 +84,7 @@ export function BigPictureShell({ items }: { items: NavItem[] }) {
       <Backdrop />
       <DepotLinkPrompt />
       <DiscordLoginResult />
-      <header className="flex h-20 shrink-0 items-center gap-6 border-border border-b bg-surface/85 px-8">
+      <header className="flex h-20 min-w-0 shrink-0 items-center gap-4 border-border border-b bg-surface/85 px-8">
         <Logo variant="mark" />
         <nav aria-label={t("nav-label")} className="flex items-center gap-2">
           <ButtonGlyph button="lb" />
@@ -94,6 +94,7 @@ export function BigPictureShell({ items }: { items: NavItem[] }) {
                 <NavLink
                   to={to}
                   end={to === "/"}
+                  title={label}
                   className={({ isActive }) =>
                     cx(
                       "flex h-11 items-center gap-2 rounded-md px-4 outline-none",
@@ -110,7 +111,8 @@ export function BigPictureShell({ items }: { items: NavItem[] }) {
                         size={20}
                         className={isActive ? "text-accent" : undefined}
                       />
-                      <span>{label}</span>
+                      {/* Only the current tab names itself, like a console: the bar fits any width. */}
+                      <span className={isActive ? undefined : "sr-only"}>{label}</span>
                     </>
                   )}
                 </NavLink>
@@ -123,7 +125,7 @@ export function BigPictureShell({ items }: { items: NavItem[] }) {
           <TrackingPaused />
           <SearchBox />
           <NotificationCenter />
-          <div className="w-56">
+          <div className="w-44">
             <ProfileMenu opens="down" />
           </div>
           <Clock />

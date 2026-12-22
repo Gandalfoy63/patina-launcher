@@ -9,7 +9,7 @@ import { useBigPicture } from "../lib/bigPicture";
 import { fileUrl } from "../lib/ipc";
 import { useGames } from "../lib/queries";
 
-const ROW_HEIGHT = 36;
+const ROW_HEIGHT = 40;
 const SKELETON_ROWS = 12;
 
 /**
@@ -36,9 +36,9 @@ function GameIcon({ game }: { game: GameSummary }) {
     return (
       <span
         aria-hidden
-        className="flex size-5 shrink-0 items-center justify-center rounded-sm bg-surface-raised text-fg-subtle"
+        className="flex size-7 shrink-0 items-center justify-center rounded-sm bg-surface-raised text-fg-subtle"
       >
-        <Gamepad2 size={12} />
+        <Gamepad2 size={16} />
       </span>
     );
   }
@@ -47,9 +47,9 @@ function GameIcon({ game }: { game: GameSummary }) {
       src={icon}
       alt=""
       loading="lazy"
-      width={20}
-      height={20}
-      className="size-5 shrink-0 rounded-sm object-cover"
+      width={28}
+      height={28}
+      className="size-7 shrink-0 rounded-sm object-cover"
     />
   );
 }
@@ -77,7 +77,7 @@ function GameListPanel() {
   return (
     <aside
       aria-label={t("library-list-label")}
-      className="hidden w-64 shrink-0 flex-col border-border border-r bg-surface/70 md:flex"
+      className="hidden w-72 shrink-0 flex-col border-border border-r bg-surface/70 md:flex"
     >
       <div className="relative p-3">
         <Search
@@ -128,7 +128,7 @@ function GameListPanel() {
                     to={`/game/${game.id}`}
                     className={({ isActive }) =>
                       cx(
-                        "flex h-full items-center gap-2 rounded-sm px-2 outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                        "flex h-full items-center gap-3 rounded-sm px-2 outline-none focus-visible:ring-2 focus-visible:ring-focus",
                         isActive ? "bg-surface-raised text-fg" : "hover:bg-surface-hover",
                         !isActive &&
                           (game.is_installed ? "text-fg-muted hover:text-fg" : "text-fg-subtle"),
@@ -136,7 +136,7 @@ function GameListPanel() {
                     }
                   >
                     <GameIcon game={game} />
-                    <span className="truncate text-sm">{game.title}</span>
+                    <span className="truncate text-base">{game.title}</span>
                   </NavLink>
                 </li>
               );

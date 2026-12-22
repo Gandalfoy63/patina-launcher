@@ -104,7 +104,7 @@ export function SearchBox() {
         aria-autocomplete="list"
         aria-activedescendant={isListVisible && optionCount > 0 ? optionId(activeIndex) : undefined}
         aria-label={t("search-label")}
-        placeholder={t("search-placeholder")}
+        placeholder={isBigPicture ? t("search-short") : t("search-placeholder")}
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);

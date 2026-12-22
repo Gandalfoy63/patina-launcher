@@ -158,6 +158,10 @@ pub struct Settings {
     pub big_picture_distance: ViewingDistance,
     /// A slow pan on the focused game's art, Big Picture only.
     pub big_picture_motion: bool,
+    /// What the pill on a hovered or focused Big Picture card shows.
+    pub big_picture_card_playtime: bool,
+    pub big_picture_card_age: bool,
+    pub big_picture_card_players: bool,
     /// 0 to 100, 0 for off.
     pub menu_sound_volume: u8,
     /// 0 to 100, 0 for off.
@@ -251,6 +255,9 @@ impl Default for Settings {
             big_picture_after_sleep: true,
             big_picture_distance: ViewingDistance::Normal,
             big_picture_motion: true,
+            big_picture_card_playtime: true,
+            big_picture_card_age: true,
+            big_picture_card_players: true,
             menu_sound_volume: 40,
             rumble_strength: 40,
             pause_tracking: false,

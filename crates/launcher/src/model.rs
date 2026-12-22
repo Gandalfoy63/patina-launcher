@@ -27,6 +27,8 @@ pub struct GameSummary {
     pub header_path: Option<String>,
     /// Small square icon for the game list.
     pub icon_path: Option<String>,
+    /// The youngest age the game is rated for, in years.
+    pub age_rating: Option<i32>,
     pub playtime_minutes: i32,
     /// Unix seconds.
     #[ts(type = "number | null")]

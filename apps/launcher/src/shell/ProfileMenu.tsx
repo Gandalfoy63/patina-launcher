@@ -1,5 +1,5 @@
 import { cx } from "@patina/ui";
-import { BarChart3, Check, ChevronUp, Sparkles, UserRound, Users } from "lucide-react";
+import { BarChart3, Check, ChevronUp, Fingerprint, UserRound, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useProfileSwitch } from "../components/ProfileSwitch";
@@ -74,7 +74,7 @@ export function ProfileMenu({ opens = "up" }: { opens?: "up" | "down" }) {
             {t("nav-stats")}
           </Link>
           <Link to="/discover?tab=taste" className={ITEM} onClick={close}>
-            <Sparkles aria-hidden size={16} />
+            <Fingerprint aria-hidden size={16} />
             {t("discover-tab-taste")}
           </Link>
           {profiles.length > 1 && <div className="my-1 border-border border-t" />}

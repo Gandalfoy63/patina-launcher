@@ -4,7 +4,7 @@ import type { Platform } from "@patina/bindings/Platform";
 import type { TasteEntry } from "@patina/bindings/TasteEntry";
 import { Button, cx, EmptyState, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Heart, Plus, RotateCcw, Sparkles } from "lucide-react";
+import { Ban, Fingerprint, Heart, Plus, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { DiscoverCard } from "../../components/DiscoverCard";
 import { describeError, QueryError } from "../../components/ErrorMessage";
@@ -91,7 +91,7 @@ export function TasteProfile() {
         </div>
         {entries.length === 0 ? (
           <EmptyState
-            icon={Sparkles}
+            icon={Fingerprint}
             title={t("taste-empty-title")}
             description={t("taste-empty-description")}
           />
