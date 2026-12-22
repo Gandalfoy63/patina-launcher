@@ -1,313 +1,229 @@
-import type { SystemScan } from "@patina/bindings/SystemScan";
-import { Badge, Button, ErrorState, Logo, Skeleton } from "@patina/ui";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { listen } from "@tauri-apps/api/event";
-import { open } from "@tauri-apps/plugin-dialog";
-import { ArrowLeft, CircleCheck, FolderOpen, HardDrive, RotateCw, Server } from "lucide-react";
-import { useEffect, useState } from "react";
-import { StoreIcon } from "../components/BrandIcon";
-import { describeError, QueryError } from "../components/ErrorMessage";
+import { cx, waitForMotion } from "@patina/ui";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { QueryError } from "../components/ErrorMessage";
 import { ReorganizeDialog } from "../components/ReorganizeRoms";
 import { useI18n } from "../i18n/I18nProvider";
-import { formatBytes } from "../lib/format";
+import { installGamepadNavigation } from "../lib/gamepad";
 import { api } from "../lib/ipc";
-import { storeLabel } from "../lib/labels";
-import { invalidateDiscover, keys, useDepotStatus } from "../lib/queries";
-import { FavouriteGrid } from "./discover/FavouritePicker";
-import { LinkForm } from "./settings/Depot";
+import { keys } from "../lib/queries";
+import { installKeyboardNavigation } from "../lib/spatialNavigation";
+import { OnScreenKeyboard } from "../shell/OnScreenKeyboard";
+import { DepotStep } from "./onboarding/DepotStep";
+import { DriveStep, type FolderChoice, NO_FOLDER_CHOICE } from "./onboarding/DriveStep";
+import { Gather } from "./onboarding/Gather";
+import { Progress } from "./onboarding/Progress";
+import { StageLogo } from "./onboarding/StageLogo";
+import {
+  INITIAL_LOGO,
+  PREVIOUS_STEP,
+  STEP_LOGO,
+  STEP_ORDER,
+  StageContext,
+  type StageLogoState,
+  type StepId,
+  type StepPhase,
+  type StepProps,
+  TIMING,
+} from "./onboarding/stage";
+import { TasteStep } from "./onboarding/TasteStep";
+import { Welcome } from "./onboarding/Welcome";
 
-type Step = "welcome" | "stores" | "depot" | "folder" | "taste";
-
-const CATALOG_CHANGED_EVENT = "catalog-changed";
-
+/**
+ * First run, as one continuous scene: steps come and go on a full-window
+ * stage while a single logo stays and moves between them.
+ */
 export function Onboarding() {
   const { t } = useI18n();
   const client = useQueryClient();
-  const [step, setStep] = useState<Step>("welcome");
-  const [libraryPath, setLibraryPath] = useState<string | null>(null);
-  const scan = useQuery({ queryKey: keys.system, queryFn: api.scanSystem });
+  const { step, phase, goTo, stage } = useStage();
   const [isOrganizing, setIsOrganizing] = useState(false);
-  const enterLibrary = async () => {
-    await client.invalidateQueries({ queryKey: keys.bootstrap });
-    await client.invalidateQueries({ queryKey: keys.games });
-  };
-  const finish = useMutation({
+  // Kept here, so going back to the Depot step does not lose the chosen folder.
+  const [folderChoice, setFolderChoice] = useState<FolderChoice>(NO_FOLDER_CHOICE);
+  // The finale emptied the stage: no step may come back after it, even on a retry.
+  const [hasFinished, setHasFinished] = useState(false);
+
+  const complete = useMutation({
     mutationFn: (path: string | null) => api.completeOnboarding(path),
     onSuccess: async () => {
       // ROMs found outside the library layout: offer to organize them first.
+      // Without a plan setup goes on; Settings offers the same thing later.
       const plan = await api.planReorganization().catch(() => null);
       if (plan && plan.items.length > 0) {
         client.setQueryData(keys.reorganizePlan, plan);
         setIsOrganizing(true);
         return;
       }
-      setStep("taste");
+      void goTo("drive", "taste");
     },
   });
-  const chosenPath = libraryPath ?? scan.data?.suggested_library_path ?? null;
+  // Stays true once saved, so nothing can save twice while the step leaves.
+  const isCompleting = complete.isPending || complete.isSuccess;
 
-  return (
-    <div className="flex h-full items-center justify-center p-8">
-      <div className="w-full max-w-xl rounded-lg border border-border bg-surface p-8">
-        <Logo size={56} className="mb-8" />
-        {step === "welcome" && (
-          <>
-            <h1 className="font-semibold text-2xl text-fg">{t("onboarding-welcome-title")}</h1>
-            <p className="mt-3 text-fg-muted">{t("onboarding-welcome-body")}</p>
-            <div className="mt-8 flex justify-end">
-              <Button onClick={() => setStep("stores")} autoFocus>
-                {t("action-get-started")}
-              </Button>
-            </div>
-          </>
-        )}
-        {step === "stores" && (
-          <>
-            <h1 className="font-semibold text-2xl text-fg">{t("onboarding-stores-title")}</h1>
-            <div className="mt-6">
-              <StoreList
-                scan={scan.data}
-                isPending={scan.isPending}
-                error={scan.error}
-                onRetry={() => void scan.refetch()}
-              />
-            </div>
-            <Footer
-              onBack={() => setStep("welcome")}
-              onNext={() => setStep("depot")}
-              nextLabel={t("action-continue")}
-            />
-          </>
-        )}
-        {step === "depot" && (
-          <>
-            <h1 className="font-semibold text-2xl text-fg">{t("onboarding-depot-title")}</h1>
-            <p className="mt-3 text-fg-muted">{t("onboarding-depot-body")}</p>
-            <div className="mt-6">
-              <DepotStep />
-            </div>
-            <Footer
-              onBack={() => setStep("stores")}
-              onNext={() => setStep("folder")}
-              nextLabel={t("action-continue")}
-            />
-          </>
-        )}
-        {step === "taste" && (
-          <>
-            <h1 className="font-semibold text-2xl text-fg">{t("onboarding-taste-title")}</h1>
-            <p className="mt-3 text-fg-muted">{t("onboarding-taste-body")}</p>
-            <TasteStep />
-            <div className="mt-8 flex justify-between">
-              <Button variant="ghost" onClick={() => void enterLibrary()}>
-                {t("action-skip")}
-              </Button>
-              <Button onClick={() => void enterLibrary()}>{t("action-finish-setup")}</Button>
-            </div>
-          </>
-        )}
-        {step === "folder" && (
-          <>
-            <h1 className="font-semibold text-2xl text-fg">{t("onboarding-folder-title")}</h1>
-            <p className="mt-3 text-fg-muted">{t("onboarding-folder-body")}</p>
-            <div className="mt-6 rounded-md border border-border bg-surface-raised p-4">
-              {chosenPath ? (
-                <p className="break-all font-mono text-fg text-sm">{chosenPath}</p>
-              ) : (
-                <p className="text-fg-muted">{t("onboarding-folder-none")}</p>
-              )}
-              <DriveSummary scan={scan.data} path={chosenPath} />
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={FolderOpen}
-                onClick={async () => {
-                  const picked = await open({
-                    directory: true,
-                    multiple: false,
-                    title: t("onboarding-folder-title"),
-                  });
-                  if (typeof picked === "string") setLibraryPath(picked);
-                }}
-              >
-                {t("action-choose-folder")}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                isLoading={finish.isPending && finish.variables === null}
-                onClick={() => finish.mutate(null)}
-              >
-                {t("action-skip-folder")}
-              </Button>
-            </div>
-            {finish.isError && (
-              <p role="alert" className="mt-4 text-danger">
-                {describeError(t, finish.error)}
-              </p>
-            )}
-            <Footer
-              onBack={() => setStep("depot")}
-              onNext={() => finish.mutate(chosenPath)}
-              nextLabel={finish.isPending ? t("onboarding-importing") : t("action-finish-setup")}
-              isNextLoading={finish.isPending && finish.variables !== null}
-              isNextDisabled={!chosenPath}
-            />
-          </>
-        )}
-      </div>
-      <ReorganizeDialog
-        isOpen={isOrganizing}
-        onClose={() => {
-          setIsOrganizing(false);
-          setStep("taste");
+  const enterLibrary = useMutation({
+    mutationFn: async () => {
+      await client.invalidateQueries({ queryKey: keys.games });
+      await client.refetchQueries({ queryKey: keys.bootstrap }, { throwOnError: true });
+    },
+  });
+
+  const next = STEP_ORDER[STEP_ORDER.indexOf(step) + 1];
+  const previous = PREVIOUS_STEP[step];
+  const stepProps: StepProps = {
+    phase,
+    onNext: () => {
+      if (next) void goTo(step, next);
+    },
+    onBack: previous ? () => void goTo(step, previous) : undefined,
+  };
+
+  useFocusNavigation(() => {
+    // Setup is being saved: the drive step locks its own Back too.
+    if (previous && !isCompleting) void goTo(step, previous);
+  });
+
+  const steps: Record<StepId, () => ReactNode> = {
+    welcome: () => <Welcome {...stepProps} />,
+    gather: () => <Gather {...stepProps} />,
+    depot: () => <DepotStep {...stepProps} />,
+    drive: () => (
+      <DriveStep
+        {...stepProps}
+        folderChoice={folderChoice}
+        onFolderChoice={setFolderChoice}
+        onComplete={(path) => {
+          if (!isCompleting) complete.mutate(path);
+        }}
+        isCompleting={isCompleting}
+        completeError={complete.error}
+      />
+    ),
+    taste: () => (
+      <TasteStep
+        {...stepProps}
+        onFinished={() => {
+          setHasFinished(true);
+          enterLibrary.mutate();
         }}
       />
-    </div>
-  );
-}
+    ),
+  };
 
-/** Optional: linking now lets the first library include the Depot's games. */
-function DepotStep() {
-  const { t } = useI18n();
-  const status = useDepotStatus();
-  if (status.isPending) return <Skeleton className="h-24" />;
-  if (status.isError) {
-    return <QueryError error={status.error} onRetry={() => void status.refetch()} />;
-  }
-  if (status.data.is_linked) {
-    return (
-      <div className="flex items-center gap-3 rounded-md border border-border bg-surface-raised p-4">
-        <Server aria-hidden size={20} className="text-accent" />
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold text-fg">{status.data.depot_name}</p>
-          <p className="truncate text-fg-muted">{status.data.url}</p>
-        </div>
-        <Badge tone="success" icon={CircleCheck}>
-          {t("onboarding-depot-linked")}
-        </Badge>
-      </div>
-    );
-  }
-  return <LinkForm />;
-}
-
-function StoreList({
-  scan,
-  isPending,
-  error,
-  onRetry,
-}: {
-  scan?: SystemScan;
-  isPending: boolean;
-  error: unknown;
-  onRetry: () => void;
-}) {
-  const { t } = useI18n();
-  if (isPending) {
-    return (
-      <div className="flex flex-col gap-2" aria-busy="true">
-        <Skeleton className="h-14" />
-        <Skeleton className="h-14" />
-      </div>
-    );
-  }
-  if (error || !scan) {
-    return (
-      <ErrorState
-        title={t("error-title")}
-        message={describeError(t, error)}
-        action={
-          <Button variant="secondary" icon={RotateCw} onClick={onRetry}>
-            {t("action-retry")}
-          </Button>
-        }
-      />
-    );
-  }
-  if (scan.stores.length === 0)
-    return <p className="text-fg-muted">{t("onboarding-stores-empty")}</p>;
   return (
-    <ul className="flex flex-col gap-2">
-      {scan.stores.map((store) => (
-        <li
-          key={`${store.store}-${store.location}`}
-          className="flex items-center gap-3 rounded-md border border-border bg-surface-raised p-3"
-        >
-          <StoreIcon store={store.store} size={20} className="text-fg" />
-          <div className="min-w-0 flex-1">
-            <p className="text-fg">{storeLabel(t, store.store)}</p>
-            <p className="truncate font-mono text-fg-subtle text-xs">{store.location}</p>
+    <StageContext value={stage}>
+      <main className="relative h-full overflow-hidden bg-canvas">
+        {hasFinished ? (
+          <div
+            className="absolute inset-0 flex items-center justify-center p-8"
+            aria-busy={!enterLibrary.isError}
+          >
+            {enterLibrary.isError ? (
+              <QueryError error={enterLibrary.error} onRetry={() => enterLibrary.mutate()} />
+            ) : (
+              // Shows late: the library usually opens before it is needed.
+              <p role="status" className="launch-late text-fg-muted text-lg">
+                {t("onboarding-opening")}
+              </p>
+            )}
           </div>
-          {store.game_count !== null && (
-            <Badge tone="success" icon={CircleCheck}>
-              {t("game-count", { count: store.game_count })}
-            </Badge>
-          )}
-        </li>
-      ))}
-    </ul>
+        ) : (
+          <>
+            {/* First, so a step's own layers (the finale's box) can cover it. */}
+            {/* The finale hides the logo and draws its own; the pips go with it. */}
+            <div
+              className={cx(
+                "transition-opacity duration-(--duration-slow)",
+                stage.logo.placement === "hidden" && "opacity-0",
+              )}
+            >
+              <Progress step={step} />
+            </div>
+            {/* Not wrapped: a wrapper with its own stacking context would trap a step's layers. */}
+            {steps[step]()}
+            <StageLogo />
+          </>
+        )}
+        {/* For the Depot link, the only text field of setup. It reads the games for its
+            suggestions, so it must not mount before the first import. */}
+        {step === "depot" && <OnScreenKeyboard />}
+        <ReorganizeDialog
+          isOpen={isOrganizing}
+          onClose={() => {
+            setIsOrganizing(false);
+            void goTo("drive", "taste");
+          }}
+        />
+      </main>
+    </StageContext>
   );
 }
 
-function DriveSummary({ scan, path }: { scan?: SystemScan; path: string | null }) {
-  const { locale, t } = useI18n();
-  if (!scan || !path) return null;
-  const drive = scan.drives
-    .filter((candidate) => path.startsWith(candidate.mount_point))
-    .sort((left, right) => right.mount_point.length - left.mount_point.length)[0];
-  if (!drive) return null;
-  return (
-    <p className="mt-2 flex items-center gap-2 text-fg-muted text-xs tabular-nums">
-      <HardDrive aria-hidden size={14} />
-      {t("drive-free", {
-        free: formatBytes(locale, drive.free_bytes),
-        total: formatBytes(locale, drive.total_bytes),
-      })}
-    </p>
-  );
+/** Arrow keys and controllers, which the shell only installs once setup is over. */
+function useFocusNavigation(onBack: () => void) {
+  const goBack = useEffectEvent(onBack);
+  useEffect(() => installKeyboardNavigation(), []);
+  useEffect(() => installGamepadNavigation({ onBack: () => goBack() }), []);
 }
 
-type FooterProps = {
-  onBack: () => void;
-  onNext: () => void;
-  nextLabel: string;
-  isNextLoading?: boolean;
-  isNextDisabled?: boolean;
-};
+/** The current step, its phase, the logo's state, and the way from one step to the next. */
+function useStage() {
+  const [step, setStep] = useState<StepId>("welcome");
+  const [phase, setPhase] = useState<StepPhase>("enter");
+  const [logo, setLogoState] = useState<StageLogoState>(INITIAL_LOGO);
+  // Refs, not state: two calls in the same tick must see each other.
+  const shownStep = useRef<StepId>("welcome");
+  const isLeaving = useRef(false);
+  const spinEndWaiters = useRef(new Set<() => void>());
 
-function Footer({ onBack, onNext, nextLabel, isNextLoading, isNextDisabled }: FooterProps) {
-  const { t } = useI18n();
-  return (
-    <div className="mt-8 flex justify-between">
-      <Button variant="ghost" icon={ArrowLeft} onClick={onBack}>
-        {t("action-back")}
-      </Button>
-      <Button onClick={onNext} isLoading={isNextLoading} disabled={isNextDisabled} autoFocus>
-        {nextLabel}
-      </Button>
-    </div>
+  const setLogo = useCallback(
+    (change: Partial<StageLogoState>) => setLogoState((current) => ({ ...current, ...change })),
+    [],
   );
-}
 
-/**
- * Favourites to seed recommendations. Store games arrive while the first
- * catalog refresh runs, so the grid refreshes when the catalog changes.
- */
-function TasteStep() {
-  const client = useQueryClient();
-  useEffect(() => {
-    void api.refreshCatalog();
-    const unlisten = listen(CATALOG_CHANGED_EVENT, () => invalidateDiscover(client));
-    return () => {
-      void unlisten.then((stop) => stop());
-    };
-  }, [client]);
-  return (
-    <div className="mt-6 max-h-[50vh] overflow-y-auto p-1">
-      <FavouriteGrid />
-    </div>
+  const goTo = useCallback(
+    async (from: StepId, target: StepId) => {
+      // A second click while the step leaves changes nothing, and neither does
+      // a step that is already gone. Leaving during the entrance is fine:
+      // nobody has to wait for an animation to end.
+      if (isLeaving.current || from !== shownStep.current) return;
+      isLeaving.current = true;
+      setPhase("exit");
+      await waitForMotion(TIMING.stepExit);
+      isLeaving.current = false;
+      shownStep.current = target;
+      setStep(target);
+      setPhase("enter");
+      setLogo(STEP_LOGO[target]);
+      await waitForMotion(TIMING.stepEnter);
+      if (shownStep.current === target && !isLeaving.current) setPhase("idle");
+    },
+    [setLogo],
   );
+
+  const waitForSpinEnd = useCallback(
+    () =>
+      Promise.race([
+        new Promise<void>((resolve) => spinEndWaiters.current.add(resolve)),
+        waitForMotion(TIMING.spinEnd),
+      ]),
+    [],
+  );
+  const reportSpinEnd = useCallback(() => {
+    for (const resolve of spinEndWaiters.current) resolve();
+    spinEndWaiters.current.clear();
+  }, []);
+
+  const stage = useMemo(
+    () => ({ logo, setLogo, waitForSpinEnd, reportSpinEnd }),
+    [logo, setLogo, waitForSpinEnd, reportSpinEnd],
+  );
+  return { step, phase, goTo, stage };
 }

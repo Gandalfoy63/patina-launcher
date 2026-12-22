@@ -67,6 +67,52 @@ export function controllerFamily(id: string): ControllerFamily {
   return "xbox";
 }
 
+// WebKitGTK may see no controller; the backend's gilrs then stands in. It only
+// reports changes, so the last state is kept for as long as the window lives:
+// whoever starts reading later needs it to tell a new press from a held one.
+let bridged: Pad | null = null;
+const bridgeListeners = new Set<() => void>();
+void listen<ControllerState | null>(CONTROLLER_STATE_EVENT, (event) => {
+  const state = event.payload;
+  bridged = state && {
+    id: state.id,
+    buttons: state.buttons.map((isPressed) => ({ pressed: isPressed })),
+    axes: state.axes,
+  };
+  for (const listener of bridgeListeners) listener();
+});
+
+/** The controller as the backend last reported it. */
+export const bridgedPad = (): Pad | null => bridged;
+
+/** Runs `listener` each time the backend reports a change. Returns the way to stop. */
+export function onBridgedPadChange(listener: () => void): () => void {
+  bridgeListeners.add(listener);
+  return () => {
+    bridgeListeners.delete(listener);
+  };
+}
+
+let suspendCount = 0;
+
+/**
+ * Keeps controllers from acting on the app while something covers it. Buttons
+ * are still followed, so one held past the end is not a new press. Returns
+ * the way to resume.
+ */
+export function suspendGamepadNavigation(): () => void {
+  suspendCount += 1;
+  let isResumed = false;
+  return () => {
+    if (isResumed) return;
+    isResumed = true;
+    suspendCount -= 1;
+  };
+}
+
+/** Shared by successive installs, so a button held from one screen to the next is not a new press. */
+const pressed = new Set<number>();
+
 let family: ControllerFamily = "xbox";
 const familyListeners = new Set<() => void>();
 
@@ -165,9 +211,6 @@ export function installGamepadNavigation(options: GamepadOptions): () => void {
   let lastDirection: Direction | null = null;
   let nextRepeatAt = 0;
   let longPress: { element: HTMLElement; startedAt: number; hasFired: boolean } | null = null;
-  const pressed = new Set<number>();
-  // WebKitGTK may see no controller; the backend's gilrs then stands in.
-  let bridged: Pad | null = null;
 
   const isNewPress = (pad: Pad, button: number) => {
     const isDown = pad.buttons[button]?.pressed ?? false;
@@ -218,13 +261,26 @@ export function installGamepadNavigation(options: GamepadOptions): () => void {
     if (hasMoved) playCue(name, pad);
   };
 
+  /** Records what is held without acting on it. */
+  const follow = (pad: Pad, now: number) => {
+    longPress = null;
+    lastDirection = heldDirection(pad);
+    nextRepeatAt = now + FIRST_REPEAT_MS;
+    for (const [button, { pressed: isDown }] of pad.buttons.entries()) {
+      if (isDown) pressed.add(button);
+      else pressed.delete(button);
+    }
+  };
+
   const poll = (now: number) => {
     const pad =
       navigator.getGamepads().find((candidate) => candidate?.connected) ??
       // Like the browser, react only while the window has focus.
       (document.hasFocus() ? bridged : null);
-    if (pad) {
-      setFamily(controllerFamily(pad.id));
+    if (pad) setFamily(controllerFamily(pad.id));
+    if (pad && suspendCount > 0) {
+      follow(pad, now);
+    } else if (pad) {
       const direction = heldDirection(pad);
       if (direction && (direction !== lastDirection || now >= nextRepeatAt)) {
         cue("move", pad, moveFocus(direction));
@@ -259,19 +315,13 @@ export function installGamepadNavigation(options: GamepadOptions): () => void {
     if (frame === 0) frame = requestAnimationFrame(poll);
   };
   window.addEventListener("gamepadconnected", start);
-  if (navigator.getGamepads().some((pad) => pad?.connected)) start();
-  const unlisten = listen<ControllerState | null>(CONTROLLER_STATE_EVENT, (event) => {
-    const state = event.payload;
-    bridged = state && {
-      id: state.id,
-      buttons: state.buttons.map((isPressed) => ({ pressed: isPressed })),
-      axes: state.axes,
-    };
+  if (bridged || navigator.getGamepads().some((pad) => pad?.connected)) start();
+  const stopBridge = onBridgedPadChange(() => {
     if (bridged) start();
   });
 
   return () => {
-    void unlisten.then((stop) => stop());
+    stopBridge();
     window.removeEventListener("gamepadconnected", start);
     cancelAnimationFrame(frame);
     frame = 0;

@@ -1,0 +1,221 @@
+/*
+ * The Depot step. Entrance and leave are transitions between data-state
+ * values on the step root, so a leave started mid-entrance turns around
+ * from wherever each element is instead of jumping. The idle drift is an
+ * animation on an inner element, so it never fights the entrance transform.
+ * Reduced motion collapses all of it (tokens.css).
+ */
+.depot-step {
+  --depot-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --depot-ease-in: cubic-bezier(0.55, 0, 0.75, 0.2);
+  --depot-ease-drift: cubic-bezier(0.37, 0, 0.63, 1);
+}
+
+/* The stage logo sits at 10% of the height, 56 px tall: start below it. */
+.depot-logo-room {
+  height: calc(10% + 3rem);
+}
+
+/* Short windows scroll the middle; the header and footer stay put. */
+.depot-scroll {
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-block: calc(var(--spacing) * 2);
+}
+
+/* Short windows, 720p for one: closer together, so all three cards of a side fit. */
+@media (max-height: 790px) {
+  .depot-scroll {
+    margin-top: calc(var(--spacing) * 3);
+    padding-block: var(--spacing);
+  }
+  .depot-card {
+    padding: calc(var(--spacing) * 3);
+  }
+}
+
+/* Narrow: the panel on top, the two feature columns side by side under it. */
+.depot-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    "panel panel"
+    "left right";
+  gap: calc(var(--spacing) * 6);
+  max-width: 44rem;
+}
+.depot-panel-area {
+  grid-area: panel;
+}
+.depot-column-left {
+  grid-area: left;
+}
+.depot-column-right {
+  grid-area: right;
+}
+
+/* Wide: the columns flank the panel. */
+@media (min-width: 1100px) {
+  .depot-layout {
+    grid-template-columns: minmax(0, 20rem) minmax(0, 26rem) minmax(0, 20rem);
+    grid-template-areas: "left panel right";
+    justify-content: center;
+    align-items: center;
+    column-gap: clamp(calc(var(--spacing) * 6), 3vw, calc(var(--spacing) * 12));
+    max-width: 72rem;
+  }
+}
+
+/* Entrance and leave. Each element says where it comes from and goes to. */
+.depot-from-below {
+  --from: translate3d(0, 12px, 0);
+  --to: translate3d(0, -6px, 0);
+  --leave-duration: 260ms;
+}
+.depot-from-panel {
+  --from: translate3d(0, 16px, 0) scale(0.97);
+  --to: scale(0.97);
+  --enter-duration: 700ms;
+  --leave-duration: 300ms;
+}
+.depot-from-left {
+  --from: translate3d(-72px, 0, 0);
+  --to: translate3d(-96px, 0, 0);
+  --enter-duration: 780ms;
+  --leave-duration: 380ms;
+}
+.depot-from-right {
+  --from: translate3d(72px, 0, 0);
+  --to: translate3d(96px, 0, 0);
+  --enter-duration: 780ms;
+  --leave-duration: 380ms;
+}
+
+.depot-reveal {
+  transition-property: transform, opacity;
+}
+.depot-step[data-state="before"] .depot-reveal {
+  opacity: 0;
+  transform: var(--from);
+  transition-duration: 0s;
+  will-change: transform, opacity;
+}
+.depot-step[data-state="shown"] .depot-reveal {
+  transition-duration: var(--enter-duration, 600ms);
+  transition-timing-function: var(--depot-ease-out);
+  transition-delay: var(--enter-delay, 0ms);
+  will-change: transform, opacity;
+}
+.depot-step[data-state="leaving"] {
+  pointer-events: none;
+}
+.depot-step[data-state="leaving"] .depot-reveal {
+  opacity: 0;
+  transform: var(--to);
+  transition-duration: var(--leave-duration, 340ms);
+  transition-timing-function: var(--depot-ease-in);
+  transition-delay: var(--leave-delay, 0ms);
+  will-change: transform, opacity;
+}
+
+/*
+ * Idle drift, wide layout only (narrow stacks the cards, where drifting
+ * would only look loose). Each card has its own period, offset and travel.
+ */
+@keyframes depot-drift {
+  from {
+    transform: translate3d(0, calc(var(--drift-distance) / -2), 0);
+  }
+  to {
+    transform: translate3d(0, calc(var(--drift-distance) / 2), 0);
+  }
+}
+@media (min-width: 1100px) {
+  .depot-card {
+    animation: depot-drift var(--drift-half) var(--depot-ease-drift) var(--drift-offset) infinite
+      alternate;
+    will-change: transform;
+  }
+}
+
+/* A link made here: each feature's icon pings, top to bottom on both sides. */
+@keyframes depot-ping {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+.depot-card-ping {
+  pointer-events: none;
+  opacity: 0;
+  animation: depot-ping 820ms var(--depot-ease-out) var(--wake-delay) both;
+}
+@keyframes depot-bump {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.depot-card-bump {
+  animation: depot-bump 520ms var(--depot-ease-out) var(--wake-delay) both;
+}
+
+/* The linked card replaces the form, and its badge stamps in. */
+@keyframes depot-swap-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.depot-swap-in {
+  animation: depot-swap-in 460ms var(--depot-ease-out) both;
+}
+@keyframes depot-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.6) rotate(-8deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.92) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.depot-stamp {
+  animation: depot-stamp 520ms var(--depot-ease-out) 220ms both;
+}
+
+/*
+ * tokens.css collapses durations but not delays: without this the staggered
+ * parts would still pop in one after another under reduced motion.
+ */
+:root[data-motion="reduce"] .depot-step .depot-reveal {
+  transition-delay: 0s;
+}
+:root[data-motion="reduce"] .depot-step :is(.depot-card-ping, .depot-card-bump, .depot-stamp) {
+  animation-delay: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .depot-step[data-state] .depot-reveal {
+    transition-delay: 0s;
+  }
+  .depot-step :is(.depot-card-ping, .depot-card-bump, .depot-stamp) {
+    animation-delay: 0s;
+  }
+}

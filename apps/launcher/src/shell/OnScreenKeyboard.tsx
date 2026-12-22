@@ -78,7 +78,7 @@ function suggest(dictionary: string[], prefix: string): string[] {
 }
 
 /**
- * Big Picture's on-screen keyboard. A on a text field opens it docked at the
+ * The on-screen keyboard of Big Picture and onboarding. A on a text field opens it docked at the
  * bottom; D-pad, stick, a trackpad or touch pick keys. Long press on a letter
  * offers its accents. X deletes, Y types a space, Start or B closes it and
  * gives focus back to the field.

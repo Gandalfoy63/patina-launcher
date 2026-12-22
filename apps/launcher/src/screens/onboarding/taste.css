@@ -1,0 +1,188 @@
+/*
+ * The taste step. Each tile is three nested layers so no two motions share
+ * a transform: the slot (refits when the grid changes), the button (slides
+ * in, falls out) and the shell (the cartridge cut and the badge's knock).
+ *
+ * Delays go through --taste-tick, set to 0 under reduced motion: tokens.css
+ * collapses durations but not delays, and a tile must not wait unseen.
+ */
+.taste-step {
+  --taste-tick: 1ms;
+  --taste-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --taste-ease-fall: cubic-bezier(0.5, 0, 0.9, 0.45);
+}
+:root[data-motion="reduce"] .taste-step {
+  --taste-tick: 0ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .taste-step {
+    --taste-tick: 0ms;
+  }
+}
+
+/* The stage logo sits at 10% of the height, 56 px tall: start below it. */
+.taste-logo-room {
+  height: calc(10% + 3rem);
+}
+
+/* Title, body and footer: rise in, sink out. */
+.taste-reveal {
+  animation: taste-rise 520ms var(--taste-ease-out) backwards;
+  animation-delay: calc(var(--taste-delay, 0) * var(--taste-tick));
+}
+.taste-step[data-leaving="true"] .taste-reveal {
+  animation: taste-sink 300ms var(--taste-ease-fall) both;
+  animation-delay: calc(var(--taste-leave-delay, 0) * var(--taste-tick));
+}
+
+/* Tiles: a diagonal wave in from below, then column by column into the void. */
+.taste-tile {
+  animation: taste-tile-in 500ms var(--taste-ease-out) backwards;
+  animation-delay: calc(var(--taste-wave) * 18 * var(--taste-tick));
+}
+.taste-step[data-leaving="true"] .taste-tile {
+  animation: taste-tile-fall 620ms var(--taste-ease-fall) both;
+  animation-delay: calc(var(--taste-drop) * var(--taste-tick));
+}
+
+/*
+ * The marker: the tile becomes a cartridge. The corner cut and the frame are
+ * the same shape; both polygons keep their number of points between states,
+ * so the browser can morph one into the other.
+ */
+.taste-shell {
+  --cut: 0px;
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+  transition: clip-path 240ms var(--taste-ease-out);
+}
+/* A small cut on hover hints at what a press does. */
+.taste-tile:hover .taste-shell {
+  --cut: calc(var(--notch) * 0.4);
+}
+.taste-tile[aria-pressed="true"] .taste-shell {
+  --cut: var(--notch);
+}
+
+/* Outer cartridge outline, then the same outline inset by --frame, wound back. */
+.taste-frame {
+  --frame: 0px;
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% 100%,
+    0 100%,
+    0 0,
+    var(--frame) var(--frame),
+    var(--frame) calc(100% - var(--frame)),
+    calc(100% - var(--frame)) calc(100% - var(--frame)),
+    calc(100% - var(--frame)) calc(var(--cut) + var(--frame) * 0.414),
+    calc(100% - var(--cut) - var(--frame) * 0.414) var(--frame),
+    var(--frame) var(--frame)
+  );
+  transition: clip-path 240ms var(--taste-ease-out);
+}
+.taste-tile[aria-pressed="true"] .taste-frame {
+  --frame: 3px;
+}
+
+.taste-scrim {
+  opacity: 0;
+  transition: opacity 240ms var(--ease-standard);
+}
+.taste-tile[aria-pressed="true"] .taste-scrim {
+  opacity: 1;
+}
+
+/* The corner that was cut off flies away from the tile. */
+.taste-chip {
+  width: var(--notch);
+  height: var(--notch);
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+  animation: taste-chip-off 420ms var(--taste-ease-out) both;
+}
+
+/* The badge stamps down, its P flies in, and the tile takes the hit. */
+.taste-badge[data-badge="stamped"] {
+  animation: taste-stamp 220ms var(--taste-ease-out) both;
+}
+.taste-badge[data-badge="dropping"] {
+  animation: taste-badge-drop 240ms var(--taste-ease-fall) both;
+}
+.taste-shell[data-badge="stamped"] {
+  animation: taste-knock 360ms var(--ease-standard) backwards;
+  animation-delay: calc(400 * var(--taste-tick));
+}
+
+/* The counter: one cartridge per pick, the words slide along to make room. */
+.taste-pip {
+  opacity: 0;
+  transform: translateY(8px) rotate(-18deg) scale(0.5);
+  transition:
+    transform 280ms cubic-bezier(0.3, 1.5, 0.5, 1),
+    opacity 140ms var(--ease-standard);
+}
+.taste-pip[data-on="true"] {
+  opacity: 1;
+  transform: none;
+}
+.taste-count {
+  transition: transform 280ms var(--taste-ease-out);
+}
+
+@keyframes taste-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes taste-sink {
+  to {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+}
+@keyframes taste-tile-in {
+  from {
+    opacity: 0;
+    transform: translateY(72px) rotate(var(--taste-lean));
+  }
+  45% {
+    opacity: 1;
+  }
+}
+@keyframes taste-tile-fall {
+  to {
+    transform: translateY(110vh) rotate(var(--taste-tumble));
+  }
+}
+@keyframes taste-chip-off {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translate(14px, -14px) rotate(35deg);
+  }
+}
+@keyframes taste-stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+@keyframes taste-badge-drop {
+  to {
+    opacity: 0;
+    transform: translateY(28px) rotate(-16deg);
+  }
+}
+@keyframes taste-knock {
+  20% {
+    transform: translateX(3px) rotate(1deg);
+  }
+  55% {
+    transform: translateX(-1px) rotate(-0.4deg);
+  }
+}

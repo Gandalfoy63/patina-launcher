@@ -1,0 +1,297 @@
+/*
+ * The drive bay. Slots rise into the console, their gauges fill, then the
+ * cartridge drops from above and seats with the logo's streaks and knock.
+ * Position changes are transitions, so choosing another drive mid-flight
+ * turns the cartridge around instead of jumping; only the impact is made of
+ * keyframes. Transform and opacity only; reduced motion collapses all of it.
+ */
+.drive-step {
+  --drive-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --drive-ease-in: cubic-bezier(0.55, 0, 0.75, 0.2);
+  /* The logo's own flight curve: accelerates all the way, so it lands as a hit. */
+  --drive-ease-fall: cubic-bezier(0.55, 0, 1, 0.45);
+  /* The old cartridge starts leaving before the new one falls. */
+  --seat-start: 140ms;
+  --seat-fall: 380ms;
+  /* Start plus fall. SEAT_HIT_MS in DriveStep.tsx is the same number. */
+  --seat-hit: 520ms;
+  /* Every other delay is multiplied by this. */
+  --drive-wait: 1;
+}
+/* tokens.css collapses durations, not delays: nothing may wait unseen. */
+:root[data-motion="reduce"] .drive-step {
+  --seat-start: 0ms;
+  --seat-hit: 0ms;
+  --drive-wait: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .drive-step {
+    --seat-start: 0ms;
+    --seat-hit: 0ms;
+    --drive-wait: 0;
+  }
+}
+
+/* The stage logo sits at 10% of the height, 56 px tall: start below it. */
+.drive-logo-room {
+  height: calc(10% + 3rem);
+}
+
+/* Header, folder line and footer. */
+.drive-reveal {
+  transition-property: transform, opacity;
+}
+.drive-step[data-state="before"] .drive-reveal {
+  opacity: 0;
+  transform: translate3d(0, 12px, 0);
+  transition-duration: 0s;
+}
+.drive-step[data-state="shown"] .drive-reveal {
+  transition-duration: 600ms;
+  transition-timing-function: var(--drive-ease-out);
+  transition-delay: calc(var(--enter-delay, 0ms) * var(--drive-wait));
+}
+.drive-step[data-state="leaving"] .drive-reveal {
+  opacity: 0;
+  transform: translate3d(0, -6px, 0);
+  transition-duration: 260ms;
+  transition-timing-function: var(--drive-ease-in);
+}
+@keyframes drive-path {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.drive-path {
+  animation: drive-path 320ms var(--drive-ease-out) both;
+}
+
+/*
+ * Slot size: as tall as the window allows beside the header and footer
+ * (33rem of them), and narrow enough that one row holds every drive.
+ */
+.drive-bay {
+  --slot-room: calc((min(100vw, 72rem) - 8rem) / var(--slots) - 1rem);
+  --slot-height: min(clamp(6rem, 100vh - 33rem, 13rem), var(--slot-room) * 216 / 152);
+  --slot-width: calc(var(--slot-height) * 152 / 216);
+}
+/* More drives than a row holds: smaller slots, and the bay scrolls. */
+.drive-bay[data-many] {
+  --slot-height: 6rem;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.drive-slot-shape {
+  width: var(--slot-width);
+  height: var(--slot-height);
+}
+.drive-slot,
+.drive-slot-width {
+  width: calc(min(max(var(--slot-width), 8rem), var(--slot-room)) + 1rem);
+}
+
+/* The cartridge silhouette, as fractions of the slot's 152 by 216 box. */
+.drive-slot-well {
+  border-radius: 0;
+  clip-path: polygon(
+    2.63% 1.85%,
+    76.32% 1.85%,
+    97.37% 16.67%,
+    97.37% 83.33%,
+    86.84% 83.33%,
+    86.84% 98.15%,
+    13.16% 98.15%,
+    13.16% 83.33%,
+    2.63% 83.33%
+  );
+}
+
+/* Entrance: the console fades in, then the slots rise into it in turn. */
+.drive-panel-back {
+  transition: opacity 400ms var(--drive-ease-out);
+}
+.drive-slot {
+  transition-property: transform, opacity;
+}
+.drive-bay[data-state="before"] .drive-panel-back {
+  opacity: 0;
+}
+.drive-bay[data-state="before"] .drive-slot {
+  opacity: 0;
+  transform: translate3d(0, 48px, 0);
+  transition-duration: 0s;
+}
+.drive-bay[data-state="shown"] .drive-slot {
+  transition-duration: 620ms;
+  transition-timing-function: var(--drive-ease-out);
+  transition-delay: calc((140ms + var(--slot-index) * 70ms) * var(--drive-wait));
+}
+/* Leaving: the cartridge pops out first, then the console sinks away. */
+.drive-bay[data-state="leaving"] .drive-panel-back {
+  opacity: 0;
+  transition: opacity 260ms var(--drive-ease-in) calc(120ms * var(--drive-wait));
+}
+.drive-bay[data-state="leaving"] .drive-slot {
+  opacity: 0;
+  transform: translate3d(0, 40px, 0);
+  transition-duration: 280ms;
+  transition-timing-function: var(--drive-ease-in);
+  transition-delay: calc((100ms + var(--slot-index) * 7ms) * var(--drive-wait));
+}
+
+/*
+ * Used space. A full-height level moved up from below rather than scaled,
+ * so its top line keeps its thickness. It moves inside the clipped well.
+ */
+.drive-gauge {
+  transform: translate3d(0, calc((1 - var(--used)) * 100%), 0);
+  transition: transform 900ms var(--drive-ease-out)
+    calc((360ms + var(--slot-index) * 70ms) * var(--drive-wait));
+}
+.drive-bay[data-state="before"] .drive-gauge {
+  transform: translate3d(0, 101%, 0);
+}
+
+/* What turns brand when the cartridge makes contact. */
+.drive-lit,
+.drive-pin,
+.drive-outline-hover {
+  opacity: 0;
+  transition: opacity 160ms var(--ease-standard);
+}
+.drive-slot[data-seated] .drive-lit {
+  opacity: 1;
+  transition-delay: var(--seat-hit);
+}
+.drive-slot[data-seated] .drive-pin {
+  opacity: 1;
+  transition-delay: calc(var(--seat-hit) + (60ms + var(--pin) * 45ms) * var(--drive-wait));
+}
+.drive-slot:hover .drive-outline-hover,
+.drive-slot:focus-visible .drive-outline-hover {
+  opacity: 1;
+}
+
+/*
+ * The cartridge, at 0.72 of the slot, its connector resting on the contacts.
+ * At rest it waits above the slot, invisible. Taking `data-seated` away
+ * pulls it out upwards; adding it drops it in.
+ */
+.drive-cartridge {
+  left: -10.6%;
+  top: 11.6%;
+  width: 121.3%;
+  aspect-ratio: 1;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(0, -130%, 0);
+  transition:
+    transform 340ms var(--drive-ease-in),
+    opacity 160ms linear calc(120ms * var(--drive-wait));
+}
+.drive-slot[data-seated] .drive-cartridge {
+  opacity: 1;
+  transform: none;
+  transition:
+    transform var(--seat-fall) var(--drive-ease-fall) var(--seat-start),
+    opacity 120ms linear var(--seat-start);
+}
+.drive-slot[data-seated] {
+  /* The falling cartridge passes in front of its neighbours. */
+  z-index: 1;
+}
+
+/* Streaks above it, stretching in the fall and snapping in on impact. */
+.drive-streaks {
+  left: 22%;
+  bottom: 91%;
+  width: 56%;
+  height: 46%;
+  opacity: 0;
+  transform-origin: 50% 100%;
+}
+.drive-streaks > span {
+  bottom: 0;
+  width: 4%;
+}
+.drive-streaks > span:nth-child(1) {
+  left: 12%;
+  height: 72%;
+}
+.drive-streaks > span:nth-child(2) {
+  left: 44%;
+  height: 100%;
+  opacity: 0.7;
+}
+.drive-streaks > span:nth-child(3) {
+  /* Over the shoulder, left of the chamfer. */
+  left: 74%;
+  height: 56%;
+  opacity: 0.5;
+}
+.drive-slot[data-seated] .drive-streaks {
+  animation: drive-streak 540ms linear var(--seat-start) both;
+}
+@keyframes drive-streak {
+  from {
+    transform: scaleY(0.4);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  70% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  to {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+}
+
+/* Knock: driven past the contacts, one rebound with a slight tip, then home. */
+.drive-cartridge-bounce {
+  transform-origin: 50% 90%;
+}
+.drive-slot[data-seated] .drive-cartridge-bounce {
+  animation: drive-knock 480ms var(--ease-standard) var(--seat-hit) both;
+}
+@keyframes drive-knock {
+  from {
+    transform: none;
+  }
+  16% {
+    transform: translate3d(0, 3%, 0);
+  }
+  46% {
+    transform: translate3d(0, -5%, 0) rotate(2deg);
+  }
+  72% {
+    transform: translate3d(0, 1%, 0) rotate(-0.5deg);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* Setup is running: the contacts light in turn, like a console reading. */
+.drive-bay[data-busy] .drive-slot[data-seated] .drive-pin {
+  animation: drive-read 1000ms var(--ease-standard) calc(var(--pin) * 110ms) infinite;
+}
+@keyframes drive-read {
+  0%,
+  60%,
+  100% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 0.15;
+  }
+}

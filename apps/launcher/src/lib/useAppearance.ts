@@ -1,6 +1,17 @@
 import type { Settings } from "@patina/bindings/Settings";
 import type { Theme } from "@patina/bindings/Theme";
-import { useEffect } from "react";
+import { setMotionReduced } from "@patina/ui";
+import { useEffect, useLayoutEffect } from "react";
+
+/**
+ * Applies Patina's own "Reduce motion" on top of the system setting. Used at
+ * the root, because onboarding and the overlay have motion too; before paint,
+ * so nothing starts moving first.
+ */
+export function useReduceMotionSetting(settings: Settings | undefined) {
+  const isReduced = settings?.reduce_motion ?? false;
+  useLayoutEffect(() => setMotionReduced(isReduced), [isReduced]);
+}
 
 /**
  * Applies the base theme and accent as data attributes the tokens read, then

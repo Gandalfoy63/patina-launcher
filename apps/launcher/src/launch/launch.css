@@ -1,0 +1,347 @@
+/*
+ * The launch scene (owner's choice, 2026-12-22): the logo drops from high up,
+ * the camera follows it down, and it lands in the one empty slot of a box
+ * holding the user's games in straight rows. Transform and opacity only. The
+ * start times come from the timeline in LaunchScene.tsx; durations here match
+ * its constants.
+ *
+ * The logo stays near the middle of the window all along, because the camera
+ * follows it: what moves is the world, first the lines, then the box.
+ */
+.launch-scene {
+  --launch-play: running;
+  /* A slot's height: three rows high at most, and never wider than the window. */
+  --launch-slot: min(20vh, calc(90vw / var(--launch-box-width)));
+  /* The logo is drawn at its largest and scaled down, so it stays sharp. */
+  --launch-logo-scale: 0.62;
+  animation: launch-leave 320ms cubic-bezier(0.5, 0, 0.9, 0.5) var(--launch-leave-at) forwards;
+  animation-play-state: var(--launch-play);
+}
+/* Every move holds its first frame until the window shows. */
+.launch-scene[data-running="false"] {
+  --launch-play: paused;
+}
+
+/* The box, centred in the window so its middle slot is where the logo comes to rest. */
+.launch-camera {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: launch-arrive 400ms cubic-bezier(0.12, 0.7, 0.2, 1) var(--launch-box-at) backwards;
+  animation-play-state: var(--launch-play);
+}
+/* The brand edge, with the cartridge's cut; the face repeats it just inside. */
+.launch-box {
+  --launch-cut: calc(var(--launch-slot) * 0.3);
+  --launch-line: 3px;
+  padding: var(--launch-line);
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--launch-cut)) 0,
+    100% var(--launch-cut),
+    100% 100%,
+    0 100%
+  );
+  animation: launch-jolt 420ms linear var(--launch-impact-at);
+  animation-play-state: var(--launch-play);
+}
+.launch-box-face {
+  display: grid;
+  grid-template-columns: repeat(var(--launch-columns), calc(var(--launch-slot) * 2 / 3));
+  grid-auto-rows: var(--launch-slot);
+  gap: calc(var(--launch-slot) * 0.07);
+  padding: calc(var(--launch-slot) * 0.16);
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--launch-cut) + var(--launch-line) * 0.59) 0,
+    100% calc(var(--launch-cut) - var(--launch-line) * 0.59),
+    100% 100%,
+    0 100%
+  );
+}
+/* The landing pushes the games around the logo aside; they spring back. */
+.launch-slot {
+  min-width: 0;
+  animation: launch-push 420ms linear calc(var(--launch-impact-at) + var(--launch-push-delay, 0ms));
+  animation-play-state: var(--launch-play);
+}
+.launch-ring {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: launch-ring 520ms cubic-bezier(0.1, 0.7, 0.3, 1) var(--launch-impact-at);
+  animation-play-state: var(--launch-play);
+}
+
+/* The way down: lines rush up past the camera. */
+.launch-lines {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation: launch-lines 1150ms linear var(--launch-fall-at);
+  animation-play-state: var(--launch-play);
+}
+.launch-lines > span {
+  position: absolute;
+  top: 0;
+  border-radius: 2px;
+  animation-name: launch-rush;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-play-state: var(--launch-play);
+}
+
+/* The logo. Nested, so each move has a transform of its own. */
+.launch-fall {
+  position: absolute;
+  inset: 0;
+  animation: launch-fall 1150ms linear var(--launch-fall-at);
+  animation-play-state: var(--launch-play);
+}
+.launch-logo {
+  /* The cartridge is 208/256 of the drawing, and fills the slot once scaled down. */
+  --launch-logo-size: calc(var(--launch-slot) * 256 / 208 / var(--launch-logo-scale));
+  position: absolute;
+  top: calc(50% - var(--launch-logo-size) / 2);
+  left: 50%;
+  width: var(--launch-logo-size);
+  height: var(--launch-logo-size);
+  /* Centred without a transform, which the travel animates. */
+  translate: -50% 0;
+}
+.launch-scene[data-mode="finale"] .launch-logo {
+  animation: launch-travel 600ms cubic-bezier(0.45, 0, 0.15, 1) var(--launch-travel-at) backwards;
+  animation-play-state: var(--launch-play);
+}
+.launch-size {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  animation:
+    launch-lift 280ms cubic-bezier(0.3, 0, 0.3, 1) var(--launch-lift-at) forwards,
+    launch-shrink 1150ms linear var(--launch-fall-at) forwards,
+    launch-seat 480ms linear var(--launch-impact-at) forwards;
+  animation-play-state: var(--launch-play);
+}
+/* Streaks above the logo, the ones of its intro turned upright. */
+.launch-trail {
+  position: absolute;
+  inset: -62% 27% 88%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  opacity: 0;
+  transform-origin: 50% 100%;
+  animation: launch-trail 1150ms linear var(--launch-fall-at);
+  animation-play-state: var(--launch-play);
+}
+.launch-trail > span {
+  width: 6%;
+  height: 72%;
+  border-radius: 999px;
+}
+.launch-trail > span:nth-child(2) {
+  height: 100%;
+  opacity: 0.7;
+}
+.launch-trail > span:nth-child(3) {
+  height: 54%;
+  opacity: 0.5;
+}
+
+/* App start: the skeleton only shows when loading is slow, so a quick start goes straight to the scene. */
+.launch-late {
+  animation: launch-appear 150ms var(--ease-standard) 400ms backwards;
+}
+
+/* After onboarding's finale the app fades in from the same canvas. */
+.launch-app-enter {
+  animation: launch-appear 320ms var(--ease-standard) backwards;
+}
+
+@keyframes launch-appear {
+  from {
+    opacity: 0;
+  }
+}
+/* Into the box: the camera goes on through the logo. */
+@keyframes launch-leave {
+  to {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+@keyframes launch-travel {
+  from {
+    transform: translate(var(--launch-from-x, 0), var(--launch-from-y, -90%))
+      scale(var(--launch-from-scale, 0.25));
+  }
+}
+/* Gathers itself before the drop. */
+@keyframes launch-lift {
+  to {
+    transform: translateY(-14%) scale(1.06);
+  }
+}
+/*
+ * Seen from the camera: the logo drops ahead, the camera catches up and
+ * passes it, looking down at the box, then the logo comes down into it.
+ */
+@keyframes launch-fall {
+  from {
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.8, 0.6);
+  }
+  18% {
+    transform: translateY(13%);
+    animation-timing-function: cubic-bezier(0.3, 0.4, 0.4, 1);
+  }
+  62% {
+    transform: translateY(-13%);
+    animation-timing-function: ease-in-out;
+  }
+  80% {
+    transform: translateY(-15%);
+    animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+/* It rattles in the wind, then shrinks to its slot as it goes down into it. */
+@keyframes launch-shrink {
+  from {
+    transform: translateY(-14%) scale(1.06) rotate(0);
+  }
+  20% {
+    transform: translateY(0) scale(1) rotate(-3deg);
+  }
+  32% {
+    transform: translateY(0) scale(1) rotate(2.5deg);
+  }
+  44% {
+    transform: translateY(0) scale(1) rotate(-2deg);
+  }
+  56% {
+    transform: translateY(0) scale(1) rotate(1.5deg);
+  }
+  80% {
+    transform: translateY(0) scale(1.04) rotate(0);
+    animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6);
+  }
+  to {
+    transform: translateY(0) scale(var(--launch-logo-scale)) rotate(0);
+  }
+}
+/* Bottoms out in the slot, springs back once, and sits. */
+@keyframes launch-seat {
+  from {
+    transform: scale(var(--launch-logo-scale));
+    animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1);
+  }
+  18% {
+    transform: scale(calc(var(--launch-logo-scale) * 0.9));
+    animation-timing-function: ease-in-out;
+  }
+  48% {
+    transform: scale(calc(var(--launch-logo-scale) * 1.05));
+    animation-timing-function: ease-in-out;
+  }
+  to {
+    transform: scale(var(--launch-logo-scale));
+  }
+}
+@keyframes launch-trail {
+  from {
+    opacity: 0;
+    transform: scaleY(0.2);
+  }
+  20% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  85% {
+    opacity: 1;
+    transform: scaleY(0.9);
+  }
+  to {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+}
+@keyframes launch-lines {
+  from {
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  65% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes launch-rush {
+  from {
+    transform: translateY(110vh);
+  }
+  to {
+    transform: translateY(-60vh);
+  }
+}
+@keyframes launch-arrive {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes launch-jolt {
+  from {
+    transform: translateY(0) scale(1);
+    animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1);
+  }
+  20% {
+    transform: translateY(10px) scale(0.985);
+    animation-timing-function: ease-in-out;
+  }
+  55% {
+    transform: translateY(-3px) scale(1.004);
+    animation-timing-function: ease-in-out;
+  }
+  to {
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes launch-push {
+  from {
+    transform: translate(0, 0);
+    animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1);
+  }
+  25% {
+    transform: translate(var(--launch-push-x, 0), var(--launch-push-y, 0));
+    animation-timing-function: ease-in-out;
+  }
+  60% {
+    transform: translate(
+      calc(var(--launch-push-x, 0%) * -0.25),
+      calc(var(--launch-push-y, 0%) * -0.25)
+    );
+    animation-timing-function: ease-in-out;
+  }
+  to {
+    transform: translate(0, 0);
+  }
+}
+@keyframes launch-ring {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}

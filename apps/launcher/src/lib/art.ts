@@ -25,3 +25,21 @@ const SOFTWARE_GENRES = new Set(
 export function isSoftware(game: GameSummary): boolean {
   return game.genres.some((genre) => SOFTWARE_GENRES.has(genre.trim().toLowerCase()));
 }
+
+/**
+ * Keeps the first of each title. The same game from two stores, or its demo,
+ * shows the same art, which looks like a mistake in a wall of covers.
+ */
+export function onePerTitle<T extends { title: string }>(games: T[]): T[] {
+  const titles = new Set<string>();
+  return games.filter(({ title }) => {
+    const key = title
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim()
+      .replace(/ (demo|playtest)$/, "");
+    if (titles.has(key)) return false;
+    titles.add(key);
+    return true;
+  });
+}

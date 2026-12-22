@@ -1,0 +1,28 @@
+/*
+ * The arrow waits below the button's bottom edge, clipped, and slides up
+ * into place on hover or keyboard focus while the label makes room.
+ */
+.arrow-button {
+  overflow: hidden;
+}
+.arrow-button-label {
+  transition: transform 260ms var(--ease-standard);
+  transform: translateX(10px);
+}
+.arrow-button-arrow {
+  display: inline-flex;
+  transition:
+    transform 320ms var(--ease-standard),
+    opacity 200ms var(--ease-standard);
+  transform: translateY(28px);
+  opacity: 0;
+}
+.arrow-button:hover .arrow-button-label,
+.arrow-button:focus-visible .arrow-button-label {
+  transform: translateX(0);
+}
+.arrow-button:hover .arrow-button-arrow,
+.arrow-button:focus-visible .arrow-button-arrow {
+  transform: translateY(0);
+  opacity: 1;
+}

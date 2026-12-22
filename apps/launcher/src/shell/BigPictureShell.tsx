@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router";
 import { ButtonGlyph, type GlyphButton } from "../components/ButtonGlyph";
 import { useI18n } from "../i18n/I18nProvider";
+import { LaunchOverlay } from "../launch/LaunchOverlay";
 import { useBigPicture, useSetBigPicture } from "../lib/bigPicture";
 import { TEXT_ENTRY_EVENT } from "../lib/gamepad";
 import { useGamepadAction, useGamepadActionLabels } from "../lib/gamepadActions";
@@ -153,6 +154,7 @@ export function BigPictureShell({ items }: { items: NavItem[] }) {
       <HintBar />
       <OnScreenKeyboard />
       <PowerMenu isOpen={isPowerOpen} onClose={() => setIsPowerOpen(false)} />
+      <LaunchOverlay trigger="big-picture" />
     </div>
   );
 }

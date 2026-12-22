@@ -229,11 +229,7 @@ about-visit-studio = Visit the studio
 
 ## Onboarding
 
-onboarding-welcome-title = Welcome to Patina
-onboarding-welcome-body = One library for your PC and console games. Patina starts with what is already installed on this computer.
 action-get-started = Get started
-onboarding-stores-title = Found on this computer
-onboarding-stores-empty = No stores found. You can still add games from a library folder.
 onboarding-depot-title = Link a Depot
 onboarding-depot-body = A Depot is a game server run by you or a friend. Paste the link its owner sent you, or continue without one: you can link it later in Settings.
 onboarding-depot-linked = Linked
@@ -241,10 +237,55 @@ onboarding-folder-title = Choose a library folder
 onboarding-folder-body = Games you add or download go here, sorted by platform. Pick a drive with room to grow.
 onboarding-folder-none = No folder chosen
 onboarding-importing = Importing
+
+# Onboarding scenes. onboarding-welcome-to is drawn in the logo's own lowercase letters.
+onboarding-welcome-to = welcome to
+onboarding-welcome-label = Welcome to Patina
+onboarding-progress = Step { $current } of { $total }
+onboarding-gather-scanning = Looking for your games
+onboarding-gather-found = { $count ->
+    [one] One game found
+   *[other] { $count } games found
+}
+onboarding-gather-stores = { $count ->
+    [one] From one store on this computer
+   *[other] From { $count } stores on this computer
+}
+onboarding-gather-none = No games found yet. You can add a library folder in a moment, or later in Settings.
+onboarding-gather-title = Your games
+onboarding-gather-unread = Could not read { $stores }
+onboarding-depot-features-left = Your games on a Depot
+onboarding-depot-features-right = Play with friends
+onboarding-depot-collection-title = Your game collection
+onboarding-depot-collection-body = Install the games you host on every PC you link.
+onboarding-depot-requests-title = Requests
+onboarding-depot-requests-body = Ask for a game, and the Depot finds and downloads it.
+onboarding-depot-saves-title = Saves that follow you
+onboarding-depot-saves-body = PC saves go to the Depot after each session and come back on your other PCs.
+onboarding-depot-friends-title = Friends and chat
+onboarding-depot-friends-body = See what friends play, chat and send invites.
+onboarding-depot-groups-title = Groups and events
+onboarding-depot-groups-body = Plan game nights, challenges and leaderboards.
+onboarding-depot-lan-title = LAN downloads
+onboarding-depot-lan-body = Install from a PC on your network at full speed, checked by the Depot.
+onboarding-drive-label = Drives on this computer
+onboarding-drive-suggested = Suggested
+onboarding-drive-removable = Removable
+onboarding-drive-free = { $free } free
+onboarding-drive-chosen = New games go to { $path }
+onboarding-drive-none = No drives found. Choose a folder instead.
+onboarding-taste-picked = { $count ->
+    [0] None picked yet
+    [one] One picked
+   *[other] { $count } picked
+}
+onboarding-opening = Opening your library
+launch-label = Patina is starting
+settings-reduce-motion = Reduce motion
+settings-reduce-motion-help = Turns off animations, including the launch scene and onboarding. Patina also follows your system's setting.
 action-choose-folder = Choose another folder
 action-skip-folder = Skip for now
 action-finish-setup = Open my library
-drive-free = { $free } free of { $total }
 
 ## Errors
 

@@ -1,0 +1,91 @@
+/*
+ * The onboarding's frame: the stage logo, the welcome and the progress
+ * pips. Each step has its own file. Transform and opacity only; reduced
+ * motion collapses every duration (tokens.css).
+ */
+
+/* The logo's box is the cartridge; it scales around its own centre. */
+.stage-logo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 50% 50%;
+}
+/* Leaves with a little weight, then glides in: it is a heavy cartridge. */
+.stage-logo-moving {
+  transition: transform var(--stage-logo-move) cubic-bezier(0.5, 0, 0.1, 1);
+  will-change: transform;
+}
+
+/*
+ * The welcome hangs around the hero logo (--hero-half is half its height):
+ * the words' baseline about 40 px above it, since their drawing keeps 17 px
+ * under the baseline, and the button 64 px below.
+ */
+.welcome-words {
+  bottom: calc(50% + var(--hero-half) + 24px);
+}
+.welcome-button {
+  top: calc(50% + var(--hero-half) + 64px);
+  transition:
+    transform 260ms cubic-bezier(0.55, 0, 0.75, 0.2),
+    opacity 220ms var(--ease-standard);
+}
+/* On the outer element, so leaving in the middle of the entrance never snaps. */
+[data-leaving] > .welcome-button {
+  transform: translateY(20px);
+  opacity: 0;
+  pointer-events: none;
+}
+.welcome-button-in {
+  animation: welcome-button-in 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes welcome-button-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.progress-in {
+  animation: progress-in 400ms var(--ease-standard) both;
+}
+@keyframes progress-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.progress-layer {
+  transition: opacity 250ms var(--ease-standard);
+}
+/* The step's cartridge takes the logo's knock as it lights up. */
+.progress-pip-current {
+  transform-origin: 50% 100%;
+  animation: progress-knock 560ms var(--ease-standard) 80ms both;
+}
+@keyframes progress-knock {
+  from {
+    transform: translateX(0) rotate(0);
+  }
+  16% {
+    transform: translateX(2px) rotate(12deg);
+  }
+  44% {
+    transform: translateX(-1px) rotate(-4deg);
+  }
+  70% {
+    transform: translateX(0) rotate(1.5deg);
+  }
+  to {
+    transform: translateX(0) rotate(0);
+  }
+}

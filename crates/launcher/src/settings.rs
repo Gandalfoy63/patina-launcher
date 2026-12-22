@@ -219,6 +219,9 @@ pub struct Settings {
     pub update_channel: UpdateChannel,
     /// Look for a new Patina at start and once a day.
     pub check_app_updates: bool,
+    /// Turn off the onboarding scenes, the launch scene and other motion,
+    /// on top of the system's own reduced motion setting.
+    pub reduce_motion: bool,
 }
 
 impl Default for Settings {
@@ -291,6 +294,7 @@ impl Default for Settings {
             discord_presence: false,
             update_channel: UpdateChannel::Stable,
             check_app_updates: true,
+            reduce_motion: false,
         }
     }
 }
@@ -337,6 +341,7 @@ mod tests {
         assert!(settings.is_onboarded);
         assert_eq!(settings.auto_scan_minutes, DEFAULT_AUTO_SCAN_MINUTES);
         assert!(settings.hide_adult_content);
+        assert!(!settings.reduce_motion);
     }
 
     #[test]

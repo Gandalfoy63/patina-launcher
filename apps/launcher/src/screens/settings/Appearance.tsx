@@ -4,7 +4,16 @@ import type { ThemeBase } from "@patina/bindings/ThemeBase";
 import { Button, Field, IconButton, Select, Skeleton, Switch } from "@patina/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Check, FileUp, FolderClosed, LayoutGrid, Palette, SunMoon, Trash2 } from "lucide-react";
+import {
+  Check,
+  FileUp,
+  FolderClosed,
+  LayoutGrid,
+  Palette,
+  SunMoon,
+  Trash2,
+  Wind,
+} from "lucide-react";
 import { describeError, QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
 import { api } from "../../lib/ipc";
@@ -104,6 +113,14 @@ export function Appearance({ settings }: { settings: Settings }) {
         description={t("setting-hide-games-without-art-help")}
         checked={settings.hide_games_without_art}
         onChange={(checked) => change({ hide_games_without_art: checked })}
+      />
+
+      <Switch
+        icon={Wind}
+        label={t("settings-reduce-motion")}
+        description={t("settings-reduce-motion-help")}
+        checked={settings.reduce_motion}
+        onChange={(checked) => change({ reduce_motion: checked })}
       />
 
       <section aria-labelledby="themes-heading" className="flex flex-col gap-3">

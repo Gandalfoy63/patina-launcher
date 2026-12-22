@@ -1,0 +1,226 @@
+/*
+ * The gather step. Everything hangs from the stage logo's centre
+ * (--gather-x, --gather-y): the ring of stores, the stream of covers and
+ * the caption. The covers' flights are keyframes built in Gather.tsx. The
+ * stage logo is painted above this layer, so covers show through its P as
+ * they go in. Transform and opacity only.
+ */
+.gather {
+  --gather-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --gather-ease-in: cubic-bezier(0.55, 0, 0.85, 0.3);
+  /* Overshoots a little, so each store seats itself on the ring. */
+  --gather-ease-pop: cubic-bezier(0.3, 1.45, 0.5, 1);
+  /* Every delay is multiplied by this. */
+  --gather-wait: 1;
+}
+/* tokens.css collapses durations, not delays: nothing may wait unseen. */
+:root[data-motion="reduce"] .gather {
+  --gather-wait: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gather {
+    --gather-wait: 0;
+  }
+}
+
+/* Zero-sized at the logo's centre: scaling it pulls all it holds into the logo. */
+.gather-stream,
+.gather-ring {
+  position: absolute;
+  top: var(--gather-y);
+  left: var(--gather-x);
+  width: 0;
+  height: 0;
+}
+.gather-stream {
+  pointer-events: none;
+  transition:
+    transform 400ms var(--gather-ease-in),
+    opacity 400ms var(--gather-ease-in);
+}
+.gather[data-leaving] .gather-stream {
+  transform: scale(0.1);
+  opacity: 0;
+}
+
+.gather-ripple {
+  position: absolute;
+  max-width: none;
+  /* Centres the drawing without a transform, which the ripple animates. */
+  translate: -50% -50%;
+  opacity: 0;
+}
+.gather-cover {
+  position: absolute;
+  top: -33px;
+  left: -22px;
+  width: 44px;
+  max-width: none;
+  height: 66px;
+  object-fit: cover;
+  opacity: 0;
+}
+/* Ends at the cover's centre and trails behind it, like the streaks of the logo's intro. */
+.gather-trail {
+  position: absolute;
+  top: -22px;
+  left: -92px;
+  width: 92px;
+  height: 44px;
+  transform-origin: 100% 50%;
+  opacity: 0;
+}
+.gather-trail > span {
+  position: absolute;
+  right: 0;
+  height: 4px;
+  border-radius: 2px;
+}
+.gather-trail > span:nth-child(1) {
+  top: 6px;
+  width: 74px;
+  opacity: 0.9;
+}
+.gather-trail > span:nth-child(2) {
+  top: 20px;
+  width: 92px;
+  opacity: 0.6;
+}
+.gather-trail > span:nth-child(3) {
+  top: 34px;
+  width: 62px;
+  opacity: 0.4;
+}
+
+/* A store waits behind the logo, pops out to its spot, and is pulled back in. */
+.gather-store {
+  position: absolute;
+  top: -30px;
+  left: -30px;
+  display: flex;
+  width: 60px;
+  height: 60px;
+  align-items: center;
+  justify-content: center;
+  transform: translate3d(0, 0, 0) scale(0.2);
+  opacity: 0;
+}
+.gather-ring[data-out] .gather-store {
+  transform: translate3d(var(--x), var(--y), 0);
+  opacity: 1;
+  transition:
+    transform 680ms var(--gather-ease-pop) calc(var(--delay) * var(--gather-wait)),
+    opacity 200ms var(--ease-standard) calc(var(--delay) * var(--gather-wait));
+}
+.gather[data-leaving] .gather-ring .gather-store {
+  transform: translate3d(0, 0, 0) scale(0.2);
+  opacity: 0;
+  transition:
+    transform 380ms var(--gather-ease-in) calc(var(--delay) / 5 * var(--gather-wait)),
+    opacity 160ms var(--gather-ease-in) calc((220ms + var(--delay) / 5) * var(--gather-wait));
+}
+.gather-tile {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+.gather-store-name {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.gather-store-name[data-above] {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+/* Under the logo, which is 136 px tall at the centre. */
+.gather-caption {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--gather-y) + 88px);
+  display: flex;
+  justify-content: center;
+  padding-inline: calc(var(--spacing) * 8);
+  text-align: center;
+  transition:
+    transform 260ms var(--gather-ease-in),
+    opacity 220ms var(--ease-standard);
+}
+.gather[data-leaving] .gather-caption {
+  transform: translateY(-16px);
+  opacity: 0;
+}
+/* Three layers, so the entrance, the breathing and the way out never fight over opacity. */
+.gather-scanning {
+  transition: opacity 300ms var(--ease-standard);
+}
+.gather-scanning[data-done] {
+  opacity: 0;
+}
+.gather-breathe {
+  animation: gather-breathe 1100ms cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+}
+.gather-rise {
+  animation: gather-rise 520ms var(--gather-ease-out) both;
+}
+/* The shared error block is spaced for a whole page; here it sits under the logo. */
+.gather-error > [role="alert"] {
+  padding-block: 0;
+}
+
+.gather-continue {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(var(--spacing) * 16);
+  display: flex;
+  justify-content: center;
+  transition:
+    transform 260ms var(--gather-ease-in),
+    opacity 220ms var(--ease-standard);
+}
+.gather[data-leaving] .gather-continue {
+  transform: translateY(20px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Low windows: the error drops its icon to stay clear of Continue. */
+@media (max-height: 720px) {
+  .gather-error > [role="alert"] {
+    gap: calc(var(--spacing) * 1);
+  }
+  .gather-error > [role="alert"] > svg {
+    display: none;
+  }
+  .gather-continue {
+    bottom: calc(var(--spacing) * 12);
+  }
+}
+
+@keyframes gather-rise {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes gather-breathe {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.5;
+  }
+}
