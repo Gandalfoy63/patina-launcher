@@ -1,0 +1,25 @@
+[package]
+name = "patina-input"
+description = "Controller remapping for Patina: layouts, action sets, gyro and the virtual devices that carry them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+patina-core.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+evdev.workspace = true
+rustix = { workspace = true, features = ["event"] }
+
+[target.'cfg(windows)'.dependencies]
+vigem-client.workspace = true
+gilrs.workspace = true
+windows-sys = { workspace = true, features = ["Win32_UI_Input_KeyboardAndMouse"] }
+
+[lints]
+workspace = true

@@ -44,6 +44,7 @@ import type { GameCombos } from "@patina/bindings/GameCombos";
 import type { GameCommunity } from "@patina/bindings/GameCommunity";
 import type { GameDetail } from "@patina/bindings/GameDetail";
 import type { GameInvite } from "@patina/bindings/GameInvite";
+import type { GameLayout } from "@patina/bindings/GameLayout";
 import type { GameMods } from "@patina/bindings/GameMods";
 import type { GamePerformance } from "@patina/bindings/GamePerformance";
 import type { GameReviews } from "@patina/bindings/GameReviews";
@@ -110,6 +111,7 @@ import type { PublishModpack } from "@patina/bindings/PublishModpack";
 import type { QuotaUsage } from "@patina/bindings/QuotaUsage";
 import type { ReactionUpdate } from "@patina/bindings/ReactionUpdate";
 import type { RecorderStatus } from "@patina/bindings/RecorderStatus";
+import type { RemapStatus } from "@patina/bindings/RemapStatus";
 import type { ReorganizePlan } from "@patina/bindings/ReorganizePlan";
 import type { ReorganizeReport } from "@patina/bindings/ReorganizeReport";
 import type { ReviewUpdate } from "@patina/bindings/ReviewUpdate";
@@ -125,6 +127,7 @@ import type { SessionStatus } from "@patina/bindings/SessionStatus";
 import type { Settings } from "@patina/bindings/Settings";
 import type { SetupPlan } from "@patina/bindings/SetupPlan";
 import type { ShaderCache } from "@patina/bindings/ShaderCache";
+import type { SharedLayout } from "@patina/bindings/SharedLayout";
 import type { SmartFilter } from "@patina/bindings/SmartFilter";
 import type { SystemFileKind } from "@patina/bindings/SystemFileKind";
 import type { SystemInfo } from "@patina/bindings/SystemInfo";
@@ -314,6 +317,18 @@ export const api = {
   nexusSignOut: () => call<void>("nexus_sign_out"),
   linkNexusGame: (gameId: string, domain: string) =>
     call<void>("link_nexus_game", { gameId, domain }),
+  getRemapStatus: () => call<RemapStatus>("get_remap_status"),
+  getGameLayout: (gameId: string) => call<GameLayout | null>("get_game_layout", { gameId }),
+  saveGameLayout: (gameId: string, layout: GameLayout | null) =>
+    call<void>("save_game_layout", { gameId, layout }),
+  listSharedLayouts: (gameKey: string) => call<SharedLayout[]>("list_shared_layouts", { gameKey }),
+  shareLayout: (gameId: string, gameKey: string, notes: string) =>
+    call<SharedLayout>("share_layout", { gameId, gameKey, notes }),
+  applySharedLayout: (gameId: string, gameKey: string, layoutId: number) =>
+    call<void>("use_shared_layout", { gameId, gameKey, layoutId }),
+  rateSharedLayout: (layoutId: number, isPositive: boolean | null) =>
+    call<SharedLayout>("rate_shared_layout", { layoutId, isPositive }),
+  deleteSharedLayout: (layoutId: number) => call<void>("delete_shared_layout", { layoutId }),
   getControllerCombos: (gameId: string) => call<GameCombos>("get_controller_combos", { gameId }),
   saveGameControllerCombos: (gameId: string, combos: HotkeyCombos | null) =>
     call<void>("save_game_controller_combos", { gameId, combos }),

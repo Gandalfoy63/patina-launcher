@@ -30,7 +30,13 @@ import { useI18n } from "../../i18n/I18nProvider";
 import { formatBytes } from "../../lib/format";
 import { api } from "../../lib/ipc";
 import { platformLabel } from "../../lib/labels";
-import { keys, useDepotRequests, useDepotStatus, useUpdateSettings } from "../../lib/queries";
+import {
+  keys,
+  useBootstrap,
+  useDepotRequests,
+  useDepotStatus,
+  useUpdateSettings,
+} from "../../lib/queries";
 
 const INSTALL_PROGRESS_EVENT = "emulator-install-progress";
 
@@ -74,7 +80,45 @@ export function Emulators({ settings }: { settings: Settings }) {
         />
       ))}
       <GlobalCombos settings={settings} />
+      <GamepadDriverSetting settings={settings} />
     </div>
+  );
+}
+
+/** Windows only: the person chooses a virtual gamepad driver, or none. */
+function GamepadDriverSetting({ settings }: { settings: Settings }) {
+  const { t } = useI18n();
+  const update = useUpdateSettings();
+  if (useBootstrap().data?.platform !== "windows") return null;
+  return (
+    <section aria-labelledby="gamepad-driver-heading" className="flex max-w-xl flex-col gap-3">
+      <h3 id="gamepad-driver-heading" className="font-semibold text-fg">
+        {t("gamepad-driver")}
+      </h3>
+      <Field label={t("gamepad-driver-label")} description={t("gamepad-driver-hint")}>
+        {(id) => (
+          <Select
+            id={id}
+            value={settings.windows_gamepad_driver}
+            onChange={(value) =>
+              update.mutate({
+                ...settings,
+                windows_gamepad_driver: value as Settings["windows_gamepad_driver"],
+              })
+            }
+            options={[
+              { value: "none", label: t("gamepad-driver-none") },
+              { value: "vigem_bus", label: t("gamepad-driver-vigem") },
+            ]}
+          />
+        )}
+      </Field>
+      {update.isError && (
+        <p role="alert" className="text-danger">
+          {describeError(t, update.error)}
+        </p>
+      )}
+    </section>
   );
 }
 

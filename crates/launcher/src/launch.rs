@@ -33,6 +33,21 @@ struct SourceRow {
     launch_working_directory: Option<String>,
 }
 
+/// Stops a remapping started for a launch that then failed.
+struct RemapGuard<'a> {
+    state: &'a AppState,
+    game_id: &'a str,
+    is_armed: bool,
+}
+
+impl Drop for RemapGuard<'_> {
+    fn drop(&mut self) {
+        if self.is_armed {
+            crate::remap::after_session(self.state, self.game_id);
+        }
+    }
+}
+
 enum Tracking {
     Child(tokio::process::Child),
     Folder(PathBuf),
@@ -108,6 +123,17 @@ pub async fn launch_with(
 
     let mut performance = None;
     let mut has_cheats = false;
+    // Store URIs start the game elsewhere, so there is nothing to remap.
+    let remap_environment = if kind == "uri" {
+        Vec::new()
+    } else {
+        crate::remap::before_launch(&state, game_id).await
+    };
+    let mut remap_guard = RemapGuard {
+        state: &state,
+        game_id,
+        is_armed: true,
+    };
     let mut combos = patina_core::controller::HotkeyCombos::default();
     let tracking = match kind {
         "uri" => {
@@ -159,6 +185,7 @@ pub async fn launch_with(
             };
             let mut command = tokio::process::Command::from(command);
             command.envs(&options.environment);
+            command.envs(remap_environment.iter().cloned());
             if let Some(directory) = working_directory {
                 command.current_dir(directory);
             }
@@ -187,6 +214,7 @@ pub async fn launch_with(
             has_cheats = emulator.has_cheats;
             let mut command = tokio::process::Command::from(emulator.command);
             command.envs(&options.environment);
+            command.envs(remap_environment.iter().cloned());
             performance = crate::performance::attach(&state, game_id, &mut command, true).await;
             let mut child = command
                 .spawn()
@@ -206,6 +234,8 @@ pub async fn launch_with(
         }
     };
 
+    // The game is running: its session end stops the remapping from here.
+    remap_guard.is_armed = false;
     let started_at = now_seconds();
     let is_tracked = !db::load_settings(&state.pool).await?.pause_tracking;
     let process_id = match &tracking {
@@ -527,6 +557,7 @@ async fn finish_session(app: &AppHandle, game_id: &str, played_from: Option<i64>
     let is_tracked = running.as_ref().is_none_or(|running| running.is_tracked);
     let has_cheats = running.is_some_and(|running| running.has_cheats);
     state.combos.detach(game_id);
+    crate::remap::after_session(&state, game_id);
     state.social.wake.notify_one();
     let ended_at = now_seconds();
     let duration = played_from.map(|started| ended_at - started).unwrap_or(0);

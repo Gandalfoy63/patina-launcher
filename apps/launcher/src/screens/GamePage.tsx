@@ -26,6 +26,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { BrandMark, PlatformIcon, RUNNER_MARKS, StoreIcon } from "../components/BrandIcon";
 import { MonthlyChart } from "../components/Charts";
 import { GameControllerCombos } from "../components/ControllerCombos";
+import { ControllerLayoutSection } from "../components/ControllerLayout";
 import { FeedbackButtons } from "../components/DiscoverCard";
 import { EditGameDialog } from "../components/EditGameDialog";
 import { EmulatorData } from "../components/EmulatorData";
@@ -300,6 +301,15 @@ function GameView({ game }: { game: GameDetail }) {
                   <OverlayInjection gameId={summary.id} />
                 </div>
               )}
+            </section>
+          )}
+
+          {isLaunchedByPatina && (
+            <section aria-labelledby="controller-heading">
+              <h2 id="controller-heading" className="mb-4 font-semibold text-fg text-lg">
+                {t("section-controller")}
+              </h2>
+              <ControllerLayoutSection gameId={summary.id} gameKey={summary.game_key} />
             </section>
           )}
 

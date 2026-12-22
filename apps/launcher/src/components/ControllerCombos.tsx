@@ -9,7 +9,7 @@ import { api } from "../lib/ipc";
 import { keys } from "../lib/queries";
 import { describeError, QueryError } from "./ErrorMessage";
 
-const BUTTONS: PadButton[] = [
+export const BUTTONS: PadButton[] = [
   "back",
   "start",
   "guide",

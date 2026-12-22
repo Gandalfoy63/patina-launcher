@@ -22,6 +22,7 @@ axum-server.workspace = true
 patina-core.workspace = true
 patina-emulators.workspace = true
 patina-importers.workspace = true
+patina-input.workspace = true
 patina-metadata.workspace = true
 patina-recommend.workspace = true
 patina-saves.workspace = true

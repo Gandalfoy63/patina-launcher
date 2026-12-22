@@ -103,6 +103,7 @@ pub struct AppState {
     pub clips: crate::clips::ClipControl,
     pub discord: crate::discord::DiscordControl,
     pub combos: crate::combos::ComboControl,
+    pub remap: crate::remap::RemapControl,
 }
 
 impl AppState {

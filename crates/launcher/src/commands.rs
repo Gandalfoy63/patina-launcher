@@ -2803,3 +2803,69 @@ pub async fn save_game_controller_combos(
 ) -> CommandResult<()> {
     crate::combos::save_game_combos(&state.pool, &game_id, combos.as_ref()).await
 }
+
+#[tauri::command]
+pub async fn get_remap_status(
+    state: State<'_, AppState>,
+) -> CommandResult<crate::remap::RemapStatus> {
+    crate::remap::status(&state).await
+}
+
+#[tauri::command]
+pub async fn get_game_layout(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<Option<crate::remap::GameLayout>> {
+    crate::remap::game_layout(&state.pool, &game_id).await
+}
+
+#[tauri::command]
+pub async fn save_game_layout(
+    state: State<'_, AppState>,
+    game_id: String,
+    layout: Option<crate::remap::GameLayout>,
+) -> CommandResult<()> {
+    crate::remap::save_game_layout(&state.pool, &game_id, layout.as_ref()).await
+}
+
+#[tauri::command]
+pub async fn list_shared_layouts(
+    state: State<'_, AppState>,
+    game_key: String,
+) -> CommandResult<Vec<patina_core::controller::SharedLayout>> {
+    crate::remap::shared_layouts(&state, &game_key).await
+}
+
+#[tauri::command]
+pub async fn share_layout(
+    state: State<'_, AppState>,
+    game_id: String,
+    game_key: String,
+    notes: String,
+) -> CommandResult<patina_core::controller::SharedLayout> {
+    crate::remap::share(&state, &game_id, &game_key, &notes).await
+}
+
+#[tauri::command]
+pub async fn use_shared_layout(
+    state: State<'_, AppState>,
+    game_id: String,
+    game_key: String,
+    layout_id: i64,
+) -> CommandResult<()> {
+    crate::remap::use_shared(&state, &game_id, &game_key, layout_id).await
+}
+
+#[tauri::command]
+pub async fn rate_shared_layout(
+    state: State<'_, AppState>,
+    layout_id: i64,
+    is_positive: Option<bool>,
+) -> CommandResult<patina_core::controller::SharedLayout> {
+    crate::remap::rate(&state, layout_id, is_positive).await
+}
+
+#[tauri::command]
+pub async fn delete_shared_layout(state: State<'_, AppState>, layout_id: i64) -> CommandResult<()> {
+    crate::remap::delete_shared(&state, layout_id).await
+}

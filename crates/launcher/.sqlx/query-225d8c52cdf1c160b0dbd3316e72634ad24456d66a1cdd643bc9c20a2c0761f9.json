@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM game_controller_layouts WHERE game_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "225d8c52cdf1c160b0dbd3316e72634ad24456d66a1cdd643bc9c20a2c0761f9"
+}

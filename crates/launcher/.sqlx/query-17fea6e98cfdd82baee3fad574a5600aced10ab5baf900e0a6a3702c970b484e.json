@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT title, layout, shared_from, is_enabled FROM game_controller_layouts WHERE game_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "title",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_controller_layouts",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "layout",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_controller_layouts",
+            "name": "layout"
+          }
+        }
+      },
+      {
+        "name": "shared_from",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "game_controller_layouts",
+            "name": "shared_from"
+          }
+        }
+      },
+      {
+        "name": "is_enabled",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "game_controller_layouts",
+            "name": "is_enabled"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "17fea6e98cfdd82baee3fad574a5600aced10ab5baf900e0a6a3702c970b484e"
+}

@@ -1320,6 +1320,52 @@ impl DepotClient {
         .map(|_| ())
     }
 
+    pub async fn controller_layouts(
+        &self,
+        game_key: &str,
+    ) -> CommandResult<Vec<patina_core::controller::SharedLayout>> {
+        self.get_json(&format!(
+            "/controller-layouts?game_key={}",
+            percent_encode(game_key)
+        ))
+        .await
+    }
+
+    pub async fn share_controller_layout(
+        &self,
+        layout: &patina_core::controller::NewSharedLayout,
+    ) -> CommandResult<patina_core::controller::SharedLayout> {
+        let response = self
+            .send(reqwest::Method::POST, "/controller-layouts", Some(layout))
+            .await?;
+        Ok(response.json().await?)
+    }
+
+    pub async fn delete_controller_layout(&self, layout_id: i64) -> CommandResult<()> {
+        self.send::<()>(
+            reqwest::Method::DELETE,
+            &format!("/controller-layouts/{layout_id}"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn rate_controller_layout(
+        &self,
+        layout_id: i64,
+        rating: &Rating,
+    ) -> CommandResult<patina_core::controller::SharedLayout> {
+        let response = self
+            .send(
+                reqwest::Method::PUT,
+                &format!("/controller-layouts/{layout_id}/rating"),
+                Some(rating),
+            )
+            .await?;
+        Ok(response.json().await?)
+    }
+
     pub async fn rate_emulator_config(
         &self,
         config_id: i64,

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO game_controller_layouts (game_id, title, layout, shared_from, is_enabled, updated_at)\n         VALUES (?, ?, ?, ?, ?, ?)\n         ON CONFLICT (game_id) DO UPDATE SET title = excluded.title, layout = excluded.layout,\n             shared_from = excluded.shared_from, is_enabled = excluded.is_enabled,\n             updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "cdd3d40e060643fdf09eac8031516487450d2abf864a051b0a80772bb70b2f6c"
+}

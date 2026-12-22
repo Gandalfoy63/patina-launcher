@@ -80,6 +80,17 @@ pub const DEFAULT_OVERLAY_HOTKEY: &str = "Alt+F9";
 /// The largest menu sound volume and rumble strength.
 pub const MAX_FEEDBACK_LEVEL: u8 = 100;
 
+/// The owner's choice (`docs/decisions.md`, 2026-12-22): no driver by
+/// default, or ViGEmBus, which the person installs themselves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum GamepadDriver {
+    #[default]
+    None,
+    VigemBus,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(default)]
 #[ts(export)]
@@ -160,6 +171,8 @@ pub struct Settings {
     pub clip_hotkey: String,
     /// Controller combos for emulated games, unless a game has its own.
     pub controller_combos: patina_core::controller::HotkeyCombos,
+    /// Windows: the virtual gamepad driver remapping uses; none turns it off.
+    pub windows_gamepad_driver: GamepadDriver,
     /// Record the game's sound with the clip, where the recorder can.
     pub clip_audio: bool,
     /// The in-game overlay opens on its shortcut or the Home button.
@@ -224,6 +237,7 @@ impl Default for Settings {
             clip_on_achievement: true,
             clip_hotkey: DEFAULT_CLIP_HOTKEY.to_owned(),
             controller_combos: patina_core::controller::HotkeyCombos::default(),
+            windows_gamepad_driver: GamepadDriver::None,
             clip_audio: true,
             overlay_enabled: true,
             overlay_hotkey: DEFAULT_OVERLAY_HOTKEY.to_owned(),

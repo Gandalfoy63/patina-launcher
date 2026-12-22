@@ -57,6 +57,7 @@ pub mod progress;
 pub mod progression;
 pub mod protondb;
 pub mod recap;
+pub mod remap;
 pub mod remote;
 pub mod reorganize;
 pub mod run_check;
@@ -391,6 +392,14 @@ pub fn run() -> anyhow::Result<()> {
             commands::save_launch_scripts,
             commands::get_controller_combos,
             commands::save_game_controller_combos,
+            commands::get_remap_status,
+            commands::get_game_layout,
+            commands::save_game_layout,
+            commands::list_shared_layouts,
+            commands::share_layout,
+            commands::use_shared_layout,
+            commands::rate_shared_layout,
+            commands::delete_shared_layout,
             commands::get_modpack_comments,
             commands::add_modpack_comment,
             commands::delete_modpack_comment,
@@ -471,6 +480,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
         discord: discord::DiscordControl::start(),
         clips: clips::ClipControl::default(),
         combos: combos::ComboControl::default(),
+        remap: remap::RemapControl::default(),
     });
     app.state::<AppState>()
         .combos
