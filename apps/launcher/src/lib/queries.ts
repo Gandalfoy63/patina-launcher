@@ -79,6 +79,7 @@ export const keys = {
   movableGame: (gameId: string) => ["storage", "movable", gameId] as const,
   gameArchive: (gameId: string) => ["storage", "archive", gameId] as const,
   systemCapabilities: ["system", "capabilities"] as const,
+  soundtrack: (gameId: string) => ["soundtrack", gameId] as const,
   gameSystemSettings: (gameId: string) => ["system", "game", gameId] as const,
   nowPlayingPath: ["streaming", "now-playing-path"] as const,
   scanFile: (mediaId: number) => ["scans", "file", mediaId] as const,

@@ -3330,3 +3330,12 @@ pub async fn set_quick_power(
     }
     crate::system_profile::set_power_boost(&state, &game_id, is_on).await
 }
+
+/// The game's soundtrack files on this PC, playable in the launcher.
+#[tauri::command]
+pub async fn get_soundtrack(
+    app: AppHandle,
+    game_id: String,
+) -> CommandResult<Vec<crate::soundtrack::Track>> {
+    crate::soundtrack::for_game(&app, &game_id).await
+}
