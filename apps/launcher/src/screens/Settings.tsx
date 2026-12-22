@@ -17,34 +17,19 @@ import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
-  ArchiveRestore,
   CircleAlert,
-  Clapperboard,
   Download,
   ExternalLink,
   FolderPlus,
   FolderTree,
-  Gamepad2,
-  HardDrive,
-  Images,
-  Info,
-  Joystick,
   Languages,
   Layers,
-  type LucideIcon,
-  Palette,
   PanelBottomClose,
   Power,
-  Puzzle,
-  Radio,
   Save,
   ScanSearch,
-  Server,
-  Shield,
-  SlidersHorizontal,
   Timer,
   Trash2,
-  Users,
   Wine,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -60,6 +45,24 @@ import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes } from "../lib/format";
 import { api } from "../lib/ipc";
 import { keys, useBootstrap, useUpdateSettings } from "../lib/queries";
+import {
+  AboutIcon,
+  AppearanceIcon,
+  BackupIcon,
+  BigPictureIcon,
+  ClipsIcon,
+  CompatibilityIcon,
+  DepotIcon,
+  EmulatorsIcon,
+  GeneralIcon,
+  MetadataIcon,
+  type NavIcon,
+  PluginsIcon,
+  PrivacyIcon,
+  ProfilesIcon,
+  StorageIcon,
+  StreamingIcon,
+} from "../shell/navIcons";
 import { Appearance } from "./settings/Appearance";
 import { AppUpdates } from "./settings/AppUpdates";
 import { Backup } from "./settings/Backup";
@@ -94,7 +97,7 @@ type Tab =
 const SCAN_INTERVALS = [5, 15, 30, 60];
 const PROTON_PROGRESS_EVENT = "proton-install-progress";
 
-type Section = { id: Tab; label: string; icon: LucideIcon };
+type Section = { id: Tab; label: string; icon: NavIcon };
 
 /** Settings as a sidebar of sections, each a real link (?tab=) so Back works. */
 export function Settings() {
@@ -106,27 +109,33 @@ export function Settings() {
     bootstrap.data?.profiles.find((profile) => profile.id === bootstrap.data?.active_profile_id)
       ?.is_child ?? false;
   const sections: Section[] = [
-    { id: "general", label: t("settings-general"), icon: SlidersHorizontal },
-    { id: "appearance", label: t("settings-appearance"), icon: Palette },
-    { id: "library", label: t("settings-library"), icon: HardDrive },
-    { id: "depot", label: t("settings-depot"), icon: Server },
-    { id: "emulators", label: t("settings-emulators"), icon: Joystick },
-    { id: "big-picture", label: t("settings-big-picture"), icon: Gamepad2 },
-    { id: "metadata", label: t("settings-metadata"), icon: Images },
+    { id: "general", label: t("settings-general"), icon: GeneralIcon },
+    { id: "appearance", label: t("settings-appearance"), icon: AppearanceIcon },
+    { id: "library", label: t("settings-library"), icon: StorageIcon },
+    { id: "depot", label: t("settings-depot"), icon: DepotIcon },
+    { id: "emulators", label: t("settings-emulators"), icon: EmulatorsIcon },
+    { id: "big-picture", label: t("settings-big-picture"), icon: BigPictureIcon },
+    { id: "metadata", label: t("settings-metadata"), icon: MetadataIcon },
     ...(isLinux
-      ? [{ id: "compatibility" as const, label: t("settings-compatibility"), icon: Layers }]
+      ? [
+          {
+            id: "compatibility" as const,
+            label: t("settings-compatibility"),
+            icon: CompatibilityIcon,
+          },
+        ]
       : []),
-    { id: "profiles", label: t("settings-profiles"), icon: Users },
-    { id: "privacy", label: t("settings-privacy"), icon: Shield },
-    { id: "clips", label: t("settings-overlay-clips"), icon: Clapperboard },
-    { id: "streaming", label: t("settings-streaming"), icon: Radio },
+    { id: "profiles", label: t("settings-profiles"), icon: ProfilesIcon },
+    { id: "privacy", label: t("settings-privacy"), icon: PrivacyIcon },
+    { id: "clips", label: t("settings-overlay-clips"), icon: ClipsIcon },
+    { id: "streaming", label: t("settings-streaming"), icon: StreamingIcon },
     ...(isChild
       ? []
       : [
-          { id: "plugins" as const, label: t("settings-plugins"), icon: Puzzle },
-          { id: "backup" as const, label: t("settings-backup"), icon: ArchiveRestore },
+          { id: "plugins" as const, label: t("settings-plugins"), icon: PluginsIcon },
+          { id: "backup" as const, label: t("settings-backup"), icon: BackupIcon },
         ]),
-    { id: "about", label: t("settings-about"), icon: Info },
+    { id: "about", label: t("settings-about"), icon: AboutIcon },
   ];
   const requested = params.get("tab");
   const selected = sections.find((section) => section.id === requested) ?? sections[0];
@@ -155,7 +164,12 @@ export function Settings() {
                       : "text-fg-muted hover:bg-surface-hover hover:text-fg",
                   )}
                 >
-                  <Icon aria-hidden size={18} className={isSelected ? "text-accent" : undefined} />
+                  <Icon
+                    aria-hidden
+                    size={20}
+                    weight={isSelected ? "fill" : "regular"}
+                    className={cx("shrink-0", isSelected && "text-accent")}
+                  />
                   <span className="truncate">{label}</span>
                 </Link>
               </li>
@@ -173,7 +187,7 @@ export function Settings() {
             id="settings-section-title"
             className="mb-6 flex items-center gap-3 font-semibold text-fg text-xl"
           >
-            <selected.icon aria-hidden size={22} className="text-fg-subtle" />
+            <selected.icon aria-hidden size={24} weight="duotone" className="text-accent" />
             {selected.label}
           </h2>
           {bootstrap.isPending && <Skeleton className="h-64" />}

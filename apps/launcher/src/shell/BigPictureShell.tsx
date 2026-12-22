@@ -108,7 +108,8 @@ export function BigPictureShell({ items }: { items: NavItem[] }) {
                     <>
                       <Icon
                         aria-hidden
-                        size={20}
+                        size={22}
+                        weight={isActive ? "fill" : "regular"}
                         className={isActive ? "text-accent" : undefined}
                       />
                       {/* Only the current tab names itself, like a console: the bar fits any width. */}

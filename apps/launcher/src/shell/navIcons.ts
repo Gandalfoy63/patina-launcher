@@ -1,0 +1,30 @@
+// The sidebars' icons, from Phosphor: each has an outline and a filled
+// weight, so the current page shows filled, like a console's menu. Lucide
+// stays the icon set everywhere else.
+export {
+  Archive as BackupIcon,
+  Books as LibraryIcon,
+  Broadcast as StreamingIcon,
+  ChatCircleDots as ChatIcon,
+  Compass as DiscoverIcon,
+  Cube as DepotIcon,
+  DownloadSimple as DownloadsIcon,
+  FilmSlate as ClipsIcon,
+  GameController as BigPictureIcon,
+  GearSix as SettingsIcon,
+  HardDrives as StorageIcon,
+  House as HomeIcon,
+  type Icon as NavIcon,
+  Images as MetadataIcon,
+  Info as AboutIcon,
+  Joystick as EmulatorsIcon,
+  PaintBrush as AppearanceIcon,
+  PuzzlePiece as PluginsIcon,
+  ShieldCheck as PrivacyIcon,
+  SlidersHorizontal as GeneralIcon,
+  Stack as CompatibilityIcon,
+  Tray as RequestsIcon,
+  UserCircle as ProfilesIcon,
+  Users as FriendsIcon,
+  UsersThree as GroupsIcon,
+} from "@phosphor-icons/react";

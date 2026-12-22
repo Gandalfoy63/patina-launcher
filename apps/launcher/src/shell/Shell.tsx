@@ -1,17 +1,5 @@
 import { cx, IconButton, Logo } from "@patina/ui";
-import {
-  Compass,
-  Download,
-  Gamepad2,
-  House,
-  Inbox,
-  Library,
-  type LucideIcon,
-  MessageSquare,
-  Settings,
-  Users,
-  UsersRound,
-} from "lucide-react";
+import { Gamepad2 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useT } from "../i18n/I18nProvider";
@@ -40,6 +28,18 @@ import { DepotLinkPrompt } from "./DepotLinkPrompt";
 import { DiscordLoginResult } from "./DiscordLoginResult";
 import { DownloadsBar } from "./DownloadsBar";
 import { NotificationCenter } from "./NotificationCenter";
+import {
+  ChatIcon,
+  DiscoverIcon,
+  DownloadsIcon,
+  FriendsIcon,
+  GroupsIcon,
+  HomeIcon,
+  LibraryIcon,
+  type NavIcon,
+  RequestsIcon,
+  SettingsIcon,
+} from "./navIcons";
 import { ProfileMenu } from "./ProfileMenu";
 import { ScanButton } from "./ScanButton";
 import { SearchBox } from "./SearchBox";
@@ -51,7 +51,7 @@ const MAX_NAV_COUNT = 9;
 export type NavItem = {
   to: string;
   label: string;
-  icon: LucideIcon;
+  icon: NavIcon;
   /** Unread or waiting items, shown beside the label. */
   count?: number;
 };
@@ -88,20 +88,20 @@ export function Shell() {
     0,
   );
   const items: NavItem[] = [
-    { to: "/", label: t("nav-home"), icon: House },
-    { to: "/discover", label: t("nav-discover"), icon: Compass },
-    { to: "/library", label: t("nav-library"), icon: Library },
-    { to: "/downloads", label: t("nav-downloads"), icon: Download },
+    { to: "/", label: t("nav-home"), icon: HomeIcon },
+    { to: "/discover", label: t("nav-discover"), icon: DiscoverIcon },
+    { to: "/library", label: t("nav-library"), icon: LibraryIcon },
+    { to: "/downloads", label: t("nav-downloads"), icon: DownloadsIcon },
     // Requests go to the Depot owner, so they need a linked Depot.
     ...(depot.data?.is_linked
       ? [
-          { to: "/requests", label: t("nav-requests"), icon: Inbox },
-          { to: "/friends", label: t("nav-friends"), icon: Users },
-          { to: "/chat", label: t("nav-chat"), icon: MessageSquare, count: unreadChat },
-          { to: "/groups", label: t("nav-groups"), icon: UsersRound, count: unreadGroups },
+          { to: "/requests", label: t("nav-requests"), icon: RequestsIcon },
+          { to: "/friends", label: t("nav-friends"), icon: FriendsIcon },
+          { to: "/chat", label: t("nav-chat"), icon: ChatIcon, count: unreadChat },
+          { to: "/groups", label: t("nav-groups"), icon: GroupsIcon, count: unreadGroups },
         ]
       : []),
-    { to: "/settings", label: t("nav-settings"), icon: Settings },
+    { to: "/settings", label: t("nav-settings"), icon: SettingsIcon },
   ];
 
   // The shoulder buttons read the current tabs and path without reinstalling the poller.
@@ -154,7 +154,12 @@ export function Shell() {
               >
                 {({ isActive }) => (
                   <>
-                    <Icon aria-hidden size={18} className={isActive ? "text-accent" : undefined} />
+                    <Icon
+                      aria-hidden
+                      size={20}
+                      weight={isActive ? "fill" : "regular"}
+                      className={cx("shrink-0", isActive && "text-accent")}
+                    />
                     <span className="hidden truncate lg:inline">{label}</span>
                     {count ? (
                       <span className="ml-auto rounded-sm bg-accent px-1.5 text-on-accent text-xs tabular-nums">
