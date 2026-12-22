@@ -85,6 +85,7 @@ pub async fn update_settings(
         ));
     }
     crate::hotkeys::check(&settings)?;
+    crate::obs::check_settings(&settings)?;
     for (platform, emulator_id) in &settings.emulators {
         let is_valid = patina_emulators::registry::find(emulator_id)
             .is_some_and(|emulator| emulator.platforms.contains(platform));
@@ -934,9 +935,12 @@ pub async fn set_secret(
     value: String,
 ) -> CommandResult<SecretStatus> {
     tokio::task::spawn_blocking(move || secrets::set(secret, &value)).await??;
-    // New keys can fill in what earlier passes could not.
-    reset_metadata_checks(&app).await?;
-    import::start_background_pass(&app);
+    // New keys can fill in what earlier passes could not; the OBS password
+    // has nothing to do with metadata.
+    if secret != Secret::ObsPassword {
+        reset_metadata_checks(&app).await?;
+        import::start_background_pass(&app);
+    }
     Ok(tokio::task::spawn_blocking(secrets::status).await?)
 }
 
@@ -3143,4 +3147,18 @@ pub async fn wake_device(state: State<'_, AppState>, key_id: i64) -> CommandResu
         .await?
         .wake_device(key_id)
         .await
+}
+
+/// OBS's scenes, which also tests the address and password.
+#[tauri::command]
+pub async fn get_obs_scenes(state: State<'_, AppState>) -> CommandResult<Vec<String>> {
+    crate::obs::scenes(&state).await
+}
+
+/// The text file holding the current game's name, for an OBS text source.
+#[tauri::command]
+pub fn get_now_playing_path(state: State<'_, AppState>) -> String {
+    crate::obs::now_playing_path(&state)
+        .to_string_lossy()
+        .into_owned()
 }

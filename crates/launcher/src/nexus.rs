@@ -164,25 +164,8 @@ pub fn parse_link(text: &str) -> Option<ModLink> {
     })
 }
 
-/// Base64 for URLs without padding (RFC 4648, section 5), for PKCE.
-fn base64_url(bytes: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-    let mut encoded = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for chunk in bytes.chunks(3) {
-        let triple = chunk.iter().enumerate().fold(0u32, |value, (index, byte)| {
-            value | (u32::from(*byte) << (16 - 8 * index))
-        });
-        let characters = chunk.len() + 1;
-        for index in 0..characters {
-            let sextet = (triple >> (18 - 6 * index)) & 0x3f;
-            encoded.push(char::from(ALPHABET[sextet as usize]));
-        }
-    }
-    encoded
-}
-
 fn pkce_challenge(verifier: &str) -> String {
-    base64_url(&Sha256::digest(verifier.as_bytes()))
+    crate::encoding::base64_url(&Sha256::digest(verifier.as_bytes()))
 }
 
 /// 244 random bits as 64 hex digits: a valid PKCE verifier.
@@ -704,9 +687,9 @@ mod tests {
             pkce_challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
             "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
         );
-        assert_eq!(base64_url(b"f"), "Zg");
-        assert_eq!(base64_url(b"fo"), "Zm8");
-        assert_eq!(base64_url(b"foo"), "Zm9v");
+        assert_eq!(crate::encoding::base64_url(b"f"), "Zg");
+        assert_eq!(crate::encoding::base64_url(b"fo"), "Zm8");
+        assert_eq!(crate::encoding::base64_url(b"foo"), "Zm9v");
     }
 
     #[test]

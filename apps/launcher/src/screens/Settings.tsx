@@ -175,7 +175,9 @@ export function Settings() {
           {bootstrap.data && selected.id === "clips" && (
             <ClipsSettings settings={bootstrap.data.settings} />
           )}
-          {selected.id === "streaming" && <StreamingSettings />}
+          {bootstrap.data && selected.id === "streaming" && (
+            <StreamingSettings settings={bootstrap.data.settings} />
+          )}
           {selected.id === "plugins" && <PluginsSettings />}
           {bootstrap.data && selected.id === "big-picture" && (
             <BigPictureSettings settings={bootstrap.data.settings} />

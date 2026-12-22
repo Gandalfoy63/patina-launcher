@@ -1,10 +1,21 @@
-import { Badge, Button, EmptyState, Skeleton } from "@patina/ui";
+import type { Settings } from "@patina/bindings/Settings";
+import { Badge, Button, EmptyState, Field, Input, Select, Skeleton, Switch } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, CircleSlash, Monitor, MonitorPlay, Power, Trash2 } from "lucide-react";
+import {
+  CircleCheck,
+  CircleSlash,
+  KeyRound,
+  ListRestart,
+  Monitor,
+  MonitorPlay,
+  Power,
+  Trash2,
+} from "lucide-react";
+import { useState } from "react";
 import { describeError, QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
 import { api } from "../../lib/ipc";
-import { keys } from "../../lib/queries";
+import { keys, useUpdateSettings } from "../../lib/queries";
 
 /** Moonlight sees Patina's installed games through Sunshine on this PC. */
 function SunshineSettings() {
@@ -121,11 +132,184 @@ function WakeSettings() {
   );
 }
 
-export function StreamingSettings() {
+/** OBS scenes follow games, and an overlay text file names the game. */
+function ObsSettings({ settings }: { settings: Settings }) {
+  const { t } = useI18n();
+  const client = useQueryClient();
+  const update = useUpdateSettings();
+  const change = (patch: Partial<Settings>) => update.mutate({ ...settings, ...patch });
+  const [address, setAddress] = useState(settings.obs_url);
+  const [password, setPassword] = useState("");
+  const secrets = useQuery({ queryKey: keys.secrets, queryFn: api.getSecretStatus });
+  const scenes = useQuery({
+    queryKey: keys.obsScenes,
+    queryFn: api.getObsScenes,
+    enabled: false,
+    retry: false,
+  });
+  const nowPlaying = useQuery({ queryKey: keys.nowPlayingPath, queryFn: api.getNowPlayingPath });
+  const savePassword = useMutation({
+    mutationFn: () => api.setSecret("obs_password", password),
+    onSuccess: (status) => {
+      setPassword("");
+      client.setQueryData(keys.secrets, status);
+    },
+  });
+  const removePassword = useMutation({
+    mutationFn: () => api.removeSecret("obs_password"),
+    onSuccess: (status) => client.setQueryData(keys.secrets, status),
+  });
+  const sceneOptions = [
+    { value: "", label: t("obs-scene-none") },
+    ...(scenes.data ?? []).map((scene) => ({ value: scene, label: scene })),
+  ];
+  const keepScene = (scene: string) =>
+    scene && !scenes.data?.includes(scene) ? [{ value: scene, label: scene }] : [];
+  const error = update.error ?? savePassword.error ?? removePassword.error;
+
+  return (
+    <section aria-labelledby="obs-heading" className="flex max-w-xl flex-col gap-4">
+      <h3 id="obs-heading" className="font-semibold text-fg">
+        {t("obs-heading")}
+      </h3>
+      <p className="text-fg-muted text-sm">{t("obs-description")}</p>
+      <Switch
+        label={t("obs-enabled")}
+        checked={settings.obs_enabled}
+        onChange={(checked) => change({ obs_enabled: checked })}
+      />
+      <form
+        className="flex items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          change({ obs_url: address.trim() });
+        }}
+      >
+        <Field label={t("obs-address")} description={t("obs-address-hint")} className="flex-1">
+          {(id) => (
+            <Input
+              id={id}
+              value={address}
+              spellCheck={false}
+              onChange={(event) => setAddress(event.target.value)}
+            />
+          )}
+        </Field>
+        <Button type="submit" variant="secondary" disabled={address.trim() === settings.obs_url}>
+          {t("action-save")}
+        </Button>
+      </form>
+      {secrets.data?.has_obs_password ? (
+        <div className="flex items-center gap-3">
+          <Badge tone="success" icon={KeyRound}>
+            {t("obs-password-saved")}
+          </Badge>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={Trash2}
+            isLoading={removePassword.isPending}
+            onClick={() => removePassword.mutate()}
+          >
+            {t("obs-password-remove")}
+          </Button>
+        </div>
+      ) : (
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            savePassword.mutate();
+          }}
+        >
+          <Field label={t("obs-password")} description={t("obs-password-hint")} className="flex-1">
+            {(id) => (
+              <Input
+                id={id}
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            )}
+          </Field>
+          <Button
+            type="submit"
+            variant="secondary"
+            isLoading={savePassword.isPending}
+            disabled={!password.trim()}
+          >
+            {t("action-save")}
+          </Button>
+        </form>
+      )}
+      <div className="flex items-center gap-3">
+        <Button
+          variant="secondary"
+          icon={ListRestart}
+          isLoading={scenes.isFetching}
+          onClick={() => void scenes.refetch()}
+        >
+          {t("obs-load-scenes")}
+        </Button>
+        {scenes.isSuccess && (
+          <span role="status" className="text-fg-muted text-sm">
+            {t("obs-connected", { count: scenes.data.length })}
+          </span>
+        )}
+      </div>
+      {scenes.isError && (
+        <p role="alert" className="text-danger">
+          {describeError(t, scenes.error)}
+        </p>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label={t("obs-game-scene")}>
+          {(id) => (
+            <Select
+              id={id}
+              value={settings.obs_game_scene}
+              onChange={(value) => change({ obs_game_scene: value })}
+              options={[...sceneOptions, ...keepScene(settings.obs_game_scene)]}
+            />
+          )}
+        </Field>
+        <Field label={t("obs-idle-scene")}>
+          {(id) => (
+            <Select
+              id={id}
+              value={settings.obs_idle_scene}
+              onChange={(value) => change({ obs_idle_scene: value })}
+              options={[...sceneOptions, ...keepScene(settings.obs_idle_scene)]}
+            />
+          )}
+        </Field>
+      </div>
+      <Switch
+        label={t("now-playing-file")}
+        description={t("now-playing-file-hint")}
+        checked={settings.now_playing_file}
+        onChange={(checked) => change({ now_playing_file: checked })}
+      />
+      {settings.now_playing_file && nowPlaying.data && (
+        <p className="break-all font-mono text-fg-muted text-sm">{nowPlaying.data}</p>
+      )}
+      {error && (
+        <p role="alert" className="text-danger">
+          {describeError(t, error)}
+        </p>
+      )}
+    </section>
+  );
+}
+
+export function StreamingSettings({ settings }: { settings: Settings }) {
   return (
     <div className="flex flex-col gap-10">
       <SunshineSettings />
       <WakeSettings />
+      <ObsSettings settings={settings} />
     </div>
   );
 }

@@ -76,6 +76,9 @@ pub const MAX_CLIP_SECONDS: u32 = 300;
 pub const DEFAULT_CLIP_SECONDS: u32 = 30;
 pub const DEFAULT_CLIP_HOTKEY: &str = "Alt+F10";
 pub const DEFAULT_OVERLAY_HOTKEY: &str = "Alt+F9";
+/// OBS WebSocket's default address and port.
+pub const DEFAULT_OBS_URL: &str = "ws://127.0.0.1:4455";
+pub const MAX_SCENE_NAME_CHARS: usize = 256;
 
 /// The largest menu sound volume and rumble strength.
 pub const MAX_FEEDBACK_LEVEL: u8 = 100;
@@ -178,6 +181,16 @@ pub struct Settings {
     /// Install native ports from their projects' GitHub releases. Off until
     /// the user turns it on.
     pub native_ports_enabled: bool,
+    /// Switch OBS scenes when a game starts and ends.
+    pub obs_enabled: bool,
+    /// OBS WebSocket's address, such as `ws://127.0.0.1:4455`.
+    pub obs_url: String,
+    /// The scene while a game runs; empty leaves the scene alone.
+    pub obs_game_scene: String,
+    /// The scene after a game ends; empty leaves the scene alone.
+    pub obs_idle_scene: String,
+    /// Write the current game's name to `now-playing.txt` for overlays.
+    pub now_playing_file: bool,
     /// Record the game's sound with the clip, where the recorder can.
     pub clip_audio: bool,
     /// The in-game overlay opens on its shortcut or the Home button.
@@ -245,6 +258,11 @@ impl Default for Settings {
             windows_gamepad_driver: GamepadDriver::None,
             display_filters: Vec::new(),
             native_ports_enabled: false,
+            obs_enabled: false,
+            obs_url: DEFAULT_OBS_URL.to_owned(),
+            obs_game_scene: String::new(),
+            obs_idle_scene: String::new(),
+            now_playing_file: false,
             clip_audio: true,
             overlay_enabled: true,
             overlay_hotkey: DEFAULT_OVERLAY_HOTKEY.to_owned(),

@@ -29,6 +29,8 @@ pub enum Secret {
     ModioApiKey,
     /// The Nexus Mods sign-in's refresh token; access tokens stay in memory.
     NexusRefreshToken,
+    /// OBS WebSocket's server password, for scene switching.
+    ObsPassword,
 }
 
 impl Secret {
@@ -42,6 +44,7 @@ impl Secret {
             Self::RetroAchievementsKey => "retroachievements-key",
             Self::ModioApiKey => "modio-api-key",
             Self::NexusRefreshToken => "nexus-refresh-token",
+            Self::ObsPassword => "obs-websocket-password",
         }
     }
 }
@@ -54,6 +57,7 @@ pub struct SecretStatus {
     pub has_steam_web_api: bool,
     pub has_retroachievements: bool,
     pub has_modio: bool,
+    pub has_obs_password: bool,
     /// False when the keyring cannot be reached; keys cannot be saved then.
     pub is_keyring_available: bool,
 }
@@ -114,6 +118,7 @@ pub fn status() -> SecretStatus {
         has(Secret::RetroAchievementsUser),
         has(Secret::RetroAchievementsKey),
         has(Secret::ModioApiKey),
+        has(Secret::ObsPassword),
     ) {
         (
             Ok(steamgriddb),
@@ -123,12 +128,14 @@ pub fn status() -> SecretStatus {
             Ok(retro_user),
             Ok(retro_key),
             Ok(modio),
+            Ok(obs),
         ) => SecretStatus {
             has_retroachievements: retro_user && retro_key,
             has_steamgriddb: steamgriddb,
             has_igdb: client_id && client_secret,
             has_steam_web_api: steam,
             has_modio: modio,
+            has_obs_password: obs,
             is_keyring_available: true,
         },
         _ => SecretStatus::default(),

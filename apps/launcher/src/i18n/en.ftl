@@ -2058,3 +2058,23 @@ wake-empty = No other PC of yours has reported to the Depot
 wake-action = Wake
 wake-unavailable = Wake-on-LAN is off on the Depot or this PC has not reported its adapters
 wake-sent = Wake signal sent. The PC may take a minute to start.
+
+obs-heading = OBS
+obs-description = Switch OBS to a scene when a game starts and to another when it ends. Turn on the WebSocket server in OBS under Tools, WebSocket Server Settings.
+obs-enabled = Switch scenes with games
+obs-address = WebSocket address
+obs-address-hint = Usually ws://127.0.0.1:4455, or the streaming PC's address.
+obs-password = WebSocket password
+obs-password-hint = Kept in your system keyring.
+obs-password-saved = Password saved
+obs-password-remove = Remove password
+obs-load-scenes = Load scenes
+obs-connected = { $count ->
+    [one] Connected: one scene
+   *[other] Connected: { $count } scenes
+}
+obs-scene-none = Leave the scene alone
+obs-game-scene = Scene while playing
+obs-idle-scene = Scene after playing
+now-playing-file = Write the current game to a file
+now-playing-file-hint = Point an OBS text source at this file, with Read from file, to show what you play. It is empty when no game runs.

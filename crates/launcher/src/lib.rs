@@ -24,6 +24,7 @@ pub mod display;
 pub mod downloads;
 pub mod emulator_data;
 pub mod emulators;
+pub mod encoding;
 pub mod error;
 pub mod frame_log;
 pub mod groups;
@@ -49,6 +50,7 @@ pub mod mods;
 pub mod netplay;
 pub mod nexus;
 pub mod notifications;
+pub mod obs;
 pub mod overlay;
 pub mod performance;
 pub mod picker;
@@ -411,6 +413,8 @@ pub fn run() -> anyhow::Result<()> {
             commands::list_depot_builds,
             commands::install_depot_version,
             commands::pick_games,
+            commands::get_obs_scenes,
+            commands::get_now_playing_path,
             commands::list_my_devices,
             commands::wake_device,
             commands::get_sunshine_status,

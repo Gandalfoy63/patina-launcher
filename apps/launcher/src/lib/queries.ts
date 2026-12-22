@@ -73,6 +73,8 @@ export const keys = {
   gamePorts: (gameId: string) => ["game", gameId, "ports"] as const,
   sunshine: ["streaming", "sunshine"] as const,
   myDevices: ["streaming", "devices"] as const,
+  obsScenes: ["streaming", "obs-scenes"] as const,
+  nowPlayingPath: ["streaming", "now-playing-path"] as const,
   scanFile: (mediaId: number) => ["scans", "file", mediaId] as const,
   depotBuilds: (depotGameId: string) => ["depot", "builds", depotGameId] as const,
   remapStatus: ["remap", "status"] as const,

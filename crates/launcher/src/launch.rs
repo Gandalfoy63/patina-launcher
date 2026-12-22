@@ -272,6 +272,7 @@ pub async fn launch_with(
             game_id: game_id.to_owned(),
         },
     );
+    crate::obs::game_started(app, game_id);
 
     let app = app.clone();
     let game_id = game_id.to_owned();
@@ -616,6 +617,7 @@ async fn finish_session(app: &AppHandle, game_id: &str, played_from: Option<i64>
         tracing::error!(?error, "could not record a play session");
     }
     crate::emulator_data::after_session(&state).await;
+    crate::obs::game_stopped(app);
     crate::progression::push_soon(app, true);
     let backup_app = app.clone();
     let backup_game = game_id.to_owned();

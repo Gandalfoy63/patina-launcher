@@ -2055,3 +2055,23 @@ wake-empty = Aucun autre de vos PC ne s'est signalé au Depot
 wake-action = Allumer
 wake-unavailable = Le Wake-on-LAN est désactivé sur le Depot ou ce PC n'a pas signalé ses cartes réseau
 wake-sent = Signal de réveil envoyé. Le PC peut mettre une minute à démarrer.
+
+obs-heading = OBS
+obs-description = Passez OBS sur une scène quand un jeu démarre et sur une autre quand il se termine. Activez le serveur WebSocket dans OBS, sous Outils, Paramètres du serveur WebSocket.
+obs-enabled = Changer de scène avec les jeux
+obs-address = Adresse WebSocket
+obs-address-hint = En général ws://127.0.0.1:4455, ou l'adresse du PC de streaming.
+obs-password = Mot de passe WebSocket
+obs-password-hint = Conservé dans le trousseau du système.
+obs-password-saved = Mot de passe enregistré
+obs-password-remove = Supprimer le mot de passe
+obs-load-scenes = Charger les scènes
+obs-connected = { $count ->
+    [one] Connecté : une scène
+   *[other] Connecté : { $count } scènes
+}
+obs-scene-none = Ne pas changer de scène
+obs-game-scene = Scène pendant le jeu
+obs-idle-scene = Scène après le jeu
+now-playing-file = Écrire le jeu en cours dans un fichier
+now-playing-file-hint = Faites lire ce fichier à une source texte OBS, avec Lire depuis un fichier, pour afficher ce que vous jouez. Il est vide quand aucun jeu ne tourne.
