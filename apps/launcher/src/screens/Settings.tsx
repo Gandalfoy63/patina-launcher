@@ -30,6 +30,7 @@ import {
   type LucideIcon,
   Palette,
   Puzzle,
+  Radio,
   Server,
   Shield,
   SlidersHorizontal,
@@ -60,6 +61,7 @@ import { Metadata } from "./settings/Metadata";
 import { PluginsSettings } from "./settings/Plugins";
 import { PrivacySettingsSection } from "./settings/Privacy";
 import { Profiles } from "./settings/Profiles";
+import { StreamingSettings } from "./settings/Streaming";
 
 type Tab =
   | "general"
@@ -75,6 +77,7 @@ type Tab =
   | "appearance"
   | "backup"
   | "clips"
+  | "streaming"
   | "plugins";
 
 const SCAN_INTERVALS = [5, 15, 30, 60];
@@ -105,6 +108,7 @@ export function Settings() {
     { id: "profiles", label: t("settings-profiles"), icon: Users },
     { id: "privacy", label: t("settings-privacy"), icon: Shield },
     { id: "clips", label: t("settings-overlay-clips"), icon: Clapperboard },
+    { id: "streaming", label: t("settings-streaming"), icon: Radio },
     ...(isChild
       ? []
       : [
@@ -171,6 +175,7 @@ export function Settings() {
           {bootstrap.data && selected.id === "clips" && (
             <ClipsSettings settings={bootstrap.data.settings} />
           )}
+          {selected.id === "streaming" && <StreamingSettings />}
           {selected.id === "plugins" && <PluginsSettings />}
           {bootstrap.data && selected.id === "big-picture" && (
             <BigPictureSettings settings={bootstrap.data.settings} />

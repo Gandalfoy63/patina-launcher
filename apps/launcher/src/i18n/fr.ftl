@@ -2036,3 +2036,15 @@ ports-pick-rom = Au premier lancement, le portage demande votre ROM. Choisissez 
 ports-setting-heading = Portages natifs
 ports-setting = Installer les portages natifs
 ports-setting-help = Télécharge les portages depuis les versions GitHub officielles de leurs projets, vérifiées avec la somme de contrôle publiée par GitHub, et leur donne votre propre ROM. Jouer lance alors le portage ; revenez en arrière dans les versions du jeu.
+
+settings-streaming = Streaming
+sunshine-heading = Sunshine et Moonlight
+sunshine-description = Ajoutez vos jeux installés à Sunshine sur ce PC, pour que Moonlight sur un Steam Deck, un téléphone ou une TV les affiche. Chacun se lance via Patina, donc le temps de jeu compte ici. Vos autres applications Sunshine restent inchangées.
+sunshine-not-found = Sunshine n'est pas installé sur ce PC
+sunshine-registered = { $count ->
+    [one] Un jeu enregistré
+   *[other] { $count } jeux enregistrés
+}
+sunshine-register = Enregistrer les jeux installés
+sunshine-unregister = Retirer les jeux de Patina
+sunshine-restart-hint = Enregistrez à nouveau après avoir installé des jeux. Si Moonlight n'affiche pas le changement, redémarrez Sunshine.

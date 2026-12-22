@@ -141,6 +141,7 @@ import type { ShaderPackStatus } from "@patina/bindings/ShaderPackStatus";
 import type { SharedLayout } from "@patina/bindings/SharedLayout";
 import type { SharedSaveState } from "@patina/bindings/SharedSaveState";
 import type { SmartFilter } from "@patina/bindings/SmartFilter";
+import type { SunshineStatus } from "@patina/bindings/SunshineStatus";
 import type { SystemFileKind } from "@patina/bindings/SystemFileKind";
 import type { SystemInfo } from "@patina/bindings/SystemInfo";
 import type { SystemScan } from "@patina/bindings/SystemScan";
@@ -345,6 +346,9 @@ export const api = {
   resumeGame: (gameId: string) => call<void>("resume_game", { gameId }),
   getQuickResume: (gameId: string) => call<QuickResumeStatus>("get_quick_resume", { gameId }),
   deleteQuickResume: (gameId: string) => call<void>("delete_quick_resume", { gameId }),
+  getSunshineStatus: () => call<SunshineStatus>("get_sunshine_status"),
+  registerSunshineGames: () => call<SunshineStatus>("register_sunshine_games"),
+  unregisterSunshineGames: () => call<SunshineStatus>("unregister_sunshine_games"),
   getGamePorts: (gameId: string) => call<GamePorts>("get_game_ports", { gameId }),
   installNativePort: (gameId: string, portId: string) =>
     call<GamePorts>("install_native_port", { gameId, portId }),

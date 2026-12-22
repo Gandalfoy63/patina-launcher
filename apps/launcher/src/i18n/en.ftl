@@ -2039,3 +2039,15 @@ ports-pick-rom = On its first start the port asks for your ROM. Pick this file:
 ports-setting-heading = Native ports
 ports-setting = Install native ports
 ports-setting-help = Downloads ports from their projects' official GitHub releases, checked against the checksum GitHub publishes, and gives them your own ROM. Play then starts the port; switch back in the game's versions.
+
+settings-streaming = Streaming
+sunshine-heading = Sunshine and Moonlight
+sunshine-description = Add your installed games to Sunshine on this PC, so Moonlight on a Steam Deck, phone or TV lists them. Each one starts through Patina, so playtime counts here. Your other Sunshine apps stay as they are.
+sunshine-not-found = Sunshine is not installed on this PC
+sunshine-registered = { $count ->
+    [one] One game registered
+   *[other] { $count } games registered
+}
+sunshine-register = Register installed games
+sunshine-unregister = Remove Patina's games
+sunshine-restart-hint = Register again after installing games. If Moonlight does not show the change, restart Sunshine.

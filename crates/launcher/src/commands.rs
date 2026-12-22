@@ -3105,3 +3105,25 @@ pub async fn uninstall_native_port(
     crate::profiles::ensure_not_child(&state).await?;
     crate::ports::uninstall(&state, &game_id, &port_id).await
 }
+
+#[tauri::command]
+pub async fn get_sunshine_status() -> CommandResult<crate::sunshine::SunshineStatus> {
+    tokio::task::spawn_blocking(crate::sunshine::status).await?
+}
+
+/// Registers every installed game in Sunshine, replacing Patina's entries.
+#[tauri::command]
+pub async fn register_sunshine_games(
+    state: State<'_, AppState>,
+) -> CommandResult<crate::sunshine::SunshineStatus> {
+    crate::profiles::ensure_not_child(&state).await?;
+    crate::sunshine::register_installed(&state).await
+}
+
+#[tauri::command]
+pub async fn unregister_sunshine_games(
+    state: State<'_, AppState>,
+) -> CommandResult<crate::sunshine::SunshineStatus> {
+    crate::profiles::ensure_not_child(&state).await?;
+    crate::sunshine::unregister_all().await
+}

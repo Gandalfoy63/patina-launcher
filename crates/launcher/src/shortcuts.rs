@@ -21,9 +21,21 @@ pub fn game_id_from_url(url: &str) -> Option<&str> {
     is_valid.then_some(id)
 }
 
+/// The program that opens Patina: the AppImage itself when Patina runs
+/// from one (its mount folder changes on every start), else this executable.
+pub fn launcher_program() -> CommandResult<PathBuf> {
+    if let Some(appimage) = std::env::var_os("APPIMAGE").map(PathBuf::from)
+        && appimage.is_absolute()
+        && appimage.is_file()
+    {
+        return Ok(appimage);
+    }
+    Ok(std::env::current_exe()?)
+}
+
 /// Creates the shortcuts and returns their paths.
 pub fn create(game_id: &str, title: &str, icon: Option<&Path>) -> CommandResult<Vec<PathBuf>> {
-    let launcher = std::env::current_exe()?;
+    let launcher = launcher_program()?;
     let file_stem = safe_file_name(title);
     let mut created = Vec::new();
 

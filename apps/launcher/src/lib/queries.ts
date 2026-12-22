@@ -71,6 +71,7 @@ export const keys = {
   gameSaveStates: (gameId: string) => ["game", gameId, "save-states"] as const,
   gameScans: (gameId: string) => ["game", gameId, "scans"] as const,
   gamePorts: (gameId: string) => ["game", gameId, "ports"] as const,
+  sunshine: ["streaming", "sunshine"] as const,
   scanFile: (mediaId: number) => ["scans", "file", mediaId] as const,
   depotBuilds: (depotGameId: string) => ["depot", "builds", depotGameId] as const,
   remapStatus: ["remap", "status"] as const,
