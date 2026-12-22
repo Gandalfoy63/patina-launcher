@@ -3,11 +3,16 @@ import type { ScanMedia } from "@patina/bindings/ScanMedia";
 import { Badge, Button, Dialog, EmptyState, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, CircleAlert, ImageOff, Images } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider";
 import { api, fileUrl } from "../lib/ipc";
 import { keys } from "../lib/queries";
 import { describeError, QueryError } from "./ErrorMessage";
+
+// pdf.js is large: load it when a manual opens.
+const ManualViewer = lazy(() =>
+  import("./ManualViewer").then((module) => ({ default: module.ManualViewer })),
+);
 
 /** Kinds that can stand in for the game's art, and which art. */
 const ART_FIELD: Partial<Record<ScanKind, "cover" | "logo">> = {
@@ -96,7 +101,7 @@ export function GameScans({ gameId }: { gameId: string }) {
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
   });
-  const openManual = useMutation({ mutationFn: (mediaId: number) => api.openScanManual(mediaId) });
+  const [reading, setReading] = useState<ScanMedia | null>(null);
 
   if (scans.isPending) return <Skeleton className="h-24 max-w-xl" />;
   if (scans.isError) {
@@ -137,12 +142,7 @@ export function GameScans({ gameId }: { gameId: string }) {
       {manuals.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {manuals.map((media) => (
-            <Button
-              key={media.id}
-              icon={BookOpen}
-              isLoading={openManual.isPending && openManual.variables === media.id}
-              onClick={() => openManual.mutate(media.id)}
-            >
+            <Button key={media.id} icon={BookOpen} onClick={() => setReading(media)}>
               {t("scans-open-manual", { region: media.region.toUpperCase() })}
             </Button>
           ))}
@@ -159,10 +159,14 @@ export function GameScans({ gameId }: { gameId: string }) {
           ))}
         </ul>
       )}
-      {openManual.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, openManual.error)}
-        </p>
+      {reading && (
+        <Suspense fallback={<Skeleton className="h-24 max-w-xl" />}>
+          <ManualViewer
+            media={reading}
+            title={t("scans-open-manual", { region: reading.region.toUpperCase() })}
+            onClose={() => setReading(null)}
+          />
+        </Suspense>
       )}
       {opened && (
         <ScanDialog

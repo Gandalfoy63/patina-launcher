@@ -470,6 +470,7 @@ pub fn run() -> anyhow::Result<()> {
             commands::get_game_scans,
             commands::get_scan_file,
             commands::open_scan_manual,
+            commands::read_scan_manual,
             commands::get_game_save_states,
             commands::send_save_state,
             commands::install_save_state,

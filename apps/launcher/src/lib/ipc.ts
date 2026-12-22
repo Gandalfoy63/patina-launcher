@@ -432,6 +432,7 @@ export const api = {
   getScanFile: (mediaId: number, format: ScanFormat) =>
     call<string>("get_scan_file", { mediaId, format }),
   openScanManual: (mediaId: number) => call<void>("open_scan_manual", { mediaId }),
+  readScanManual: (mediaId: number) => call<ArrayBuffer>("read_scan_manual", { mediaId }),
   getGameSaveStates: (gameId: string) => call<GameSaveStates>("get_game_save_states", { gameId }),
   sendSaveState: (gameId: string, fileName: string, recipientId: number, note: string) =>
     call<SharedSaveState>("send_save_state", { gameId, fileName, recipientId, note }),

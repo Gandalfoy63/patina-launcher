@@ -3079,6 +3079,16 @@ pub async fn get_scan_file(
     Ok(path.to_string_lossy().into_owned())
 }
 
+/// A PDF manual's bytes, for the in-page viewer.
+#[tauri::command]
+pub async fn read_scan_manual(
+    state: State<'_, AppState>,
+    media_id: i64,
+) -> CommandResult<tauri::ipc::Response> {
+    let bytes = crate::scans::read_manual(&state, media_id).await?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
 #[tauri::command]
 pub async fn open_scan_manual(
     app: AppHandle,

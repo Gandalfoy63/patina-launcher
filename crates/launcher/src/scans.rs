@@ -113,6 +113,20 @@ pub async fn file(state: &AppState, media_id: i64, format: ScanFormat) -> Comman
     Ok(path)
 }
 
+/// A PDF manual's bytes, for the launcher's own viewer. The file was
+/// checked when it was kept: its sum and its `%PDF` start.
+pub async fn read_manual(state: &AppState, media_id: i64) -> CommandResult<Vec<u8>> {
+    let path = file(state, media_id, ScanFormat::Pdf).await?;
+    let size = tokio::fs::metadata(&path).await?.len();
+    if size > MAX_MANUAL_BYTES {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "that manual is too big to show",
+        ));
+    }
+    Ok(tokio::fs::read(&path).await?)
+}
+
 /// Opens a PDF manual in the system's viewer.
 pub async fn open_manual(app: &AppHandle, state: &AppState, media_id: i64) -> CommandResult<()> {
     let path = file(state, media_id, ScanFormat::Pdf).await?;
