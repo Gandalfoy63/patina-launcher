@@ -118,6 +118,17 @@ jobs:
           # vX.Y.Z-beta.N is a beta: only the beta channel gets it.
           prerelease: ${{ contains(github.ref_name, '-') }}
           args: --bundles ${{ matrix.bundles }} ${{ steps.updater.outputs.args }} ${{ steps.overlay.outputs.args }}
+      # Without its tray library the launcher starts with no tray icon, and
+      # v0.1.0 crashed. The draft must not be published if this fails.
+      - name: Check the Linux packages carry the tray library
+        if: runner.os == 'Linux'
+        run: |
+          appimage=$(find "$PWD/target/release/bundle/appimage" -name '*.AppImage')
+          deb=$(find "$PWD/target/release/bundle/deb" -name '*.deb')
+          cd "$RUNNER_TEMP"
+          "$appimage" --appimage-extract 'usr/lib/lib*' > /dev/null
+          ls squashfs-root/usr/lib/libayatana-appindicator3.so.1 squashfs-root/usr/lib/libdbusmenu-gtk3.so.4
+          dpkg-deb --field "$deb" Depends | grep libayatana-appindicator3-1
 
   # SignPath Foundation signs the Windows installer once the owner's project
   # is approved. Set the repository variables SIGNPATH_ORGANIZATION_ID,

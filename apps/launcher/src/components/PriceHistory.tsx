@@ -2,11 +2,11 @@ import type { PriceHistory as History } from "@patina/bindings/PriceHistory";
 import type { PricePoint } from "@patina/bindings/PricePoint";
 import { Badge, Button, Skeleton } from "@patina/ui";
 import { useQuery } from "@tanstack/react-query";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { ExternalLink, TrendingDown } from "lucide-react";
 import { type MouseEvent, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatDate, formatPrice } from "../lib/format";
+import { api } from "../lib/ipc";
 import { QueryError } from "./ErrorMessage";
 
 /** Changes shown in the list; the page on IsThereAnyDeal has the rest. */
@@ -274,7 +274,11 @@ export function PriceHistory({
                 </table>
               )}
               <div>
-                <Button variant="ghost" icon={ExternalLink} onClick={() => void openUrl(page_url)}>
+                <Button
+                  variant="ghost"
+                  icon={ExternalLink}
+                  onClick={() => void api.openLink(page_url)}
+                >
                   {t("prices-source")}
                 </Button>
               </div>

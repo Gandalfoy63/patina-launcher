@@ -160,7 +160,7 @@ async fn has_flatpak_recorder() -> bool {
     let Some(flatpak) = search_path("flatpak") else {
         return false;
     };
-    let mut command = Command::new(flatpak);
+    let mut command = crate::host::async_command(flatpak);
     command
         .args(["info", GSR_FLATPAK])
         .stdout(std::process::Stdio::null())
@@ -268,7 +268,7 @@ fn ffmpeg_arguments(seconds: u32, buffer: &Path, encoder: &str) -> Vec<String> {
 }
 
 fn command(program: &Path) -> Command {
-    let mut command = Command::new(program);
+    let mut command = crate::host::async_command(program);
     command
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())

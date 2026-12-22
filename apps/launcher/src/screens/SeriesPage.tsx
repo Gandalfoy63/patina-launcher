@@ -1,7 +1,6 @@
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import { Badge, Button, EmptyState, Skeleton } from "@patina/ui";
 import { useQuery } from "@tanstack/react-query";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { CircleCheck, Download, ExternalLink, Library } from "lucide-react";
 import { useMemo } from "react";
 import { useParams } from "react-router";
@@ -92,7 +91,7 @@ function ElsewhereInSeries({ name, owned }: { name: string; owned: GameSummary[]
                 size="sm"
                 icon={ExternalLink}
                 className="ml-auto"
-                onClick={() => game.page_url && void openUrl(game.page_url)}
+                onClick={() => game.page_url && void api.openLink(game.page_url)}
               >
                 {t("series-store-open")}
               </Button>

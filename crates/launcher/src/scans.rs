@@ -7,7 +7,6 @@ use std::path::PathBuf;
 
 use patina_core::scans::{ScanFormat, ScanLookup, ScanQuery, screenscraper_system};
 use tauri::AppHandle;
-use tauri_plugin_opener::OpenerExt;
 
 use crate::error::{CommandError, CommandResult, ErrorCode};
 use crate::state::AppState;
@@ -130,7 +129,6 @@ pub async fn read_manual(state: &AppState, media_id: i64) -> CommandResult<Vec<u
 /// Opens a PDF manual in the system's viewer.
 pub async fn open_manual(app: &AppHandle, state: &AppState, media_id: i64) -> CommandResult<()> {
     let path = file(state, media_id, ScanFormat::Pdf).await?;
-    app.opener()
-        .open_path(path.to_string_lossy(), None::<&str>)
+    crate::host::open_path(app, &path)
         .map_err(|error| CommandError::new(ErrorCode::Internal, error.to_string()))
 }

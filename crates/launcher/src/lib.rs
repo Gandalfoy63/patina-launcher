@@ -31,6 +31,7 @@ pub mod error;
 pub mod frame_log;
 pub mod groups;
 pub mod hardware;
+pub mod host;
 pub mod hotkeys;
 pub mod http;
 pub mod i18n;
@@ -190,7 +191,9 @@ pub fn run() -> anyhow::Result<()> {
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let state = window.state::<AppState>();
-                if state.close_to_tray.load(Ordering::Relaxed) {
+                if state.close_to_tray.load(Ordering::Relaxed)
+                    && tray::is_installed(window.app_handle())
+                {
                     api.prevent_close();
                     let _ = window.hide();
                 }
@@ -198,6 +201,7 @@ pub fn run() -> anyhow::Result<()> {
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_bootstrap,
+            commands::open_link,
             commands::update_settings,
             commands::list_games,
             commands::get_game,

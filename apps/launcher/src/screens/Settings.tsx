@@ -16,7 +16,6 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   CircleAlert,
   CircleCheck,
@@ -286,7 +285,11 @@ function About({ version }: { version: string }) {
           </h3>
           <p className="text-fg-muted">GandasDev Studio</p>
         </div>
-        <Button variant="secondary" icon={ExternalLink} onClick={() => void openUrl(STUDIO_URL)}>
+        <Button
+          variant="secondary"
+          icon={ExternalLink}
+          onClick={() => void api.openLink(STUDIO_URL)}
+        >
           {t("about-visit-studio")}
         </Button>
       </section>

@@ -13,7 +13,6 @@ use patina_core::discord::{
 };
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, Manager};
-use tauri_plugin_opener::OpenerExt;
 
 use crate::depot::{DepotLink, is_depot_origin, percent_decode};
 use crate::error::{CommandError, CommandResult, ErrorCode};
@@ -112,8 +111,7 @@ pub async fn start(app: &AppHandle, url: &str) -> CommandResult<()> {
         verifier,
         started: Instant::now(),
     });
-    app.opener()
-        .open_url(&start_url, None::<&str>)
+    crate::host::open_url(app, &start_url)
         .map_err(|error| CommandError::new(ErrorCode::LaunchFailed, error.to_string()))
 }
 

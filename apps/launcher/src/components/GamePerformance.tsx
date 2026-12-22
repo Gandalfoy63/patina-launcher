@@ -14,7 +14,6 @@ import {
   Skeleton,
 } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   Activity,
   CircleAlert,
@@ -117,7 +116,7 @@ function CanIRunIt({ gameId }: { gameId: string }) {
                 size="sm"
                 icon={ExternalLink}
                 onClick={() =>
-                  check.data.source?.kind === "emulator" && void openUrl(check.data.source.url)
+                  check.data.source?.kind === "emulator" && void api.openLink(check.data.source.url)
                 }
               >
                 {t("performance-can-run-open-source")}

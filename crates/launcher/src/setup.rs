@@ -287,7 +287,7 @@ fn winetricks_command(
         .ok_or_else(|| CommandError::new(ErrorCode::RunnerMissing, "install winetricks first"))?;
     let runner = crate::launch::resolve_windows_runner(state, options)?;
     let prefix = state.paths.prefixes_dir.join(game_id);
-    let mut command = std::process::Command::new(winetricks);
+    let mut command = crate::host::command(winetricks);
     match runner.runner {
         Runner::Proton { .. } => {
             let wine_prefix = prefix.join(PROTON_PREFIX_DIR);

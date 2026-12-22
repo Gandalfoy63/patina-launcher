@@ -129,7 +129,7 @@ pub async fn save(pool: &SqlitePool, game_id: &str, scripts: &LaunchScripts) -> 
 /// Runs `script` and waits for it, stopping it past the time limit.
 async fn run(script: &LaunchScript, phase: Phase, game_id: &str, title: &str) -> CommandResult<()> {
     let program = Path::new(&script.program);
-    let mut command = tokio::process::Command::new(program);
+    let mut command = crate::host::async_command(program);
     command
         .args(&script.arguments)
         .env("PATINA_GAME_ID", game_id)

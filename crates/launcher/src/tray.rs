@@ -5,7 +5,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, Wry};
 
 use crate::db;
-use crate::error::CommandResult;
+use crate::error::{CommandError, CommandResult, ErrorCode};
 use crate::i18n::translate;
 use crate::state::AppState;
 
@@ -17,10 +17,35 @@ const RECENT_GAME_COUNT: i64 = 5;
 
 pub async fn install(app: &AppHandle) -> CommandResult<()> {
     let menu = build_menu(app).await?;
-    let icon = app.default_window_icon().cloned();
+    let handle = app.clone();
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    app.run_on_main_thread(move || {
+        // On Linux the tray library is loaded here, and the crate panics when
+        // it is missing or broken: Patina then goes on without a tray icon.
+        let built =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| build(&handle, &menu)));
+        // The receiver is gone only when the app is closing.
+        let _ = sender.send(built);
+    })?;
+    match receiver.await {
+        Ok(Ok(built)) => Ok(built?),
+        Ok(Err(_)) => Err(CommandError::new(
+            ErrorCode::Internal,
+            "the system's tray library did not load",
+        )),
+        Err(_) => Err(CommandError::new(ErrorCode::Internal, "the app is closing")),
+    }
+}
+
+/// Whether the window can come back from the tray once hidden.
+pub fn is_installed(app: &AppHandle) -> bool {
+    app.tray_by_id(TRAY_ID).is_some()
+}
+
+fn build(app: &AppHandle, menu: &Menu<Wry>) -> tauri::Result<()> {
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .tooltip("Patina")
-        .menu(&menu)
+        .menu(menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| handle_menu(app, event.id().as_ref()))
         .on_tray_icon_event(|tray, event| {
@@ -33,8 +58,8 @@ pub async fn install(app: &AppHandle) -> CommandResult<()> {
                 show_main_window(tray.app_handle());
             }
         });
-    if let Some(icon) = icon {
-        builder = builder.icon(icon);
+    if let Some(icon) = app.default_window_icon() {
+        builder = builder.icon(icon.clone());
     }
     builder.build(app)?;
     Ok(())

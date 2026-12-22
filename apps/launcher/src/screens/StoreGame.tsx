@@ -2,7 +2,6 @@ import type { CatalogGameDetail } from "@patina/bindings/CatalogGameDetail";
 import type { DiscoverItem } from "@patina/bindings/DiscoverItem";
 import { Badge, Button, buttonClasses, cx, EmptyState, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   ArrowLeft,
   Bell,
@@ -173,7 +172,7 @@ function StoreGameView({ game }: { game: CatalogGameDetail }) {
             <Button
               size="lg"
               icon={ExternalLink}
-              onClick={() => item.store_url && void openUrl(item.store_url)}
+              onClick={() => item.store_url && void api.openLink(item.store_url)}
             >
               {t("action-view-on-store")}
             </Button>

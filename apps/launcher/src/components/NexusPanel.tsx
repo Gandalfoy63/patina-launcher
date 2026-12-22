@@ -1,6 +1,5 @@
 import { Badge, Button, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { ExternalLink, LogIn, LogOut, Star } from "lucide-react";
 import { useI18n } from "../i18n/I18nProvider";
 import { api } from "../lib/ipc";
@@ -79,7 +78,9 @@ export function NexusPanel({ gameId }: { gameId: string }) {
           <Button
             variant="secondary"
             icon={ExternalLink}
-            onClick={() => void openUrl(`${NEXUS_SITE}/${encodeURIComponent(game.domain)}/mods/`)}
+            onClick={() =>
+              void api.openLink(`${NEXUS_SITE}/${encodeURIComponent(game.domain)}/mods/`)
+            }
           >
             {t("nexus-open", { game: game.name })}
           </Button>

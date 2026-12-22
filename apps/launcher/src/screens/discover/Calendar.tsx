@@ -1,7 +1,6 @@
 import type { CalendarEntry } from "@patina/bindings/CalendarEntry";
 import { Badge, EmptyState, Skeleton } from "@patina/ui";
 import { useQuery } from "@tanstack/react-query";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { CalendarDays, Gift, Rocket } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
@@ -120,7 +119,7 @@ function CalendarRow({ entry }: { entry: CalendarEntry }) {
       className={classes}
       onClick={(event) => {
         event.preventDefault();
-        void openUrl(storeUrl);
+        void api.openLink(storeUrl);
       }}
     >
       {content}

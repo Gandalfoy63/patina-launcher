@@ -14,7 +14,6 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_notification::NotificationExt;
-use tauri_plugin_opener::OpenerExt;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use ts_rs::TS;
 
@@ -244,8 +243,7 @@ pub async fn sign_in(app: &AppHandle) -> CommandResult<NexusAccount> {
         .append_pair("redirect_uri", &redirect_uri)
         .append_pair("state", &login_state)
         .append_pair("code_challenge", &pkce_challenge(&verifier));
-    app.opener()
-        .open_url(authorize.as_str(), None::<&str>)
+    crate::host::open_url(app, authorize.as_str())
         .map_err(|error| CommandError::new(ErrorCode::Internal, error.to_string()))?;
 
     let settings = crate::db::load_settings(&state.pool).await?;

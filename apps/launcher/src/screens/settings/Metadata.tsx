@@ -3,7 +3,6 @@ import type { SecretStatus } from "@patina/bindings/SecretStatus";
 import type { Settings } from "@patina/bindings/Settings";
 import { Badge, Button, Field, Input, Skeleton, Switch } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   CircleAlert,
   CircleCheck,
@@ -288,7 +287,12 @@ function KeyCard({
             </Button>
           </>
         )}
-        <Button size="sm" variant="ghost" icon={ExternalLink} onClick={() => void openUrl(link)}>
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={ExternalLink}
+          onClick={() => void api.openLink(link)}
+        >
           {t("action-get-key")}
         </Button>
       </div>

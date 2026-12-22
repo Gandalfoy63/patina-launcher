@@ -102,7 +102,7 @@ pub fn windows_command(runner: &RunnerInfo, launch: &WindowsLaunch<'_>) -> Comma
     std::fs::create_dir_all(launch.prefix)?;
     let mut command = match &runner.runner {
         Runner::Proton { .. } => {
-            let mut command = Command::new(Path::new(&runner.path).join(PROTON_SCRIPT));
+            let mut command = crate::host::command(Path::new(&runner.path).join(PROTON_SCRIPT));
             command.arg("run");
             command.env("STEAM_COMPAT_DATA_PATH", launch.prefix);
             let client = launch
@@ -113,7 +113,7 @@ pub fn windows_command(runner: &RunnerInfo, launch: &WindowsLaunch<'_>) -> Comma
             command
         }
         Runner::Wine => {
-            let mut command = Command::new(&runner.path);
+            let mut command = crate::host::command(&runner.path);
             command.env("WINEPREFIX", launch.prefix);
             command
         }

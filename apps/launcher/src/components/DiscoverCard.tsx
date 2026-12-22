@@ -2,7 +2,6 @@ import type { DiscoverItem } from "@patina/bindings/DiscoverItem";
 import type { Feedback } from "@patina/bindings/Feedback";
 import { cx } from "@patina/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { Bot, EyeOff, Heart, ThumbsDown, ThumbsUp } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -240,7 +239,7 @@ export function DiscoverCard({ item }: { item: DiscoverItem }) {
             className={linkClasses}
             onClick={(event) => {
               event.preventDefault();
-              if (item.store_url) void openUrl(item.store_url);
+              if (item.store_url) void api.openLink(item.store_url);
             }}
           >
             {body}

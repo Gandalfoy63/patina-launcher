@@ -7,7 +7,6 @@ use std::time::Duration;
 use patina_core::game::{Runner, Store};
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System, UpdateKind};
 use tauri::{AppHandle, Emitter, Manager};
-use tauri_plugin_opener::OpenerExt;
 
 use crate::db::{self, now_seconds};
 use crate::emulators;
@@ -78,8 +77,7 @@ pub async fn install_from_store(app: &AppHandle, game_id: &str) -> CommandResult
         .ok_or_else(|| {
             CommandError::new(ErrorCode::NotInstalled, "no store can install this game")
         })?;
-    app.opener()
-        .open_url(&uri, None::<&str>)
+    crate::host::open_url(app, &uri)
         .map_err(|error| CommandError::new(ErrorCode::LaunchFailed, error.to_string()))
 }
 
@@ -157,8 +155,7 @@ async fn start(
     let mut quits_on_combo = false;
     let tracking = match kind {
         "uri" => {
-            app.opener()
-                .open_url(&target, None::<&str>)
+            crate::host::open_url(app, &target)
                 .map_err(|error| CommandError::new(ErrorCode::LaunchFailed, error.to_string()))?;
             match source.install_path.as_deref() {
                 Some(path) => Tracking::Folder(PathBuf::from(path)),
@@ -497,7 +494,7 @@ async fn build_emulator_command(
             state_file: state_file.as_deref(),
         },
     );
-    let mut command = std::process::Command::new(&built.program);
+    let mut command = crate::host::command(&built.program);
     command.args(&built.arguments);
     command.args(&options.arguments);
     if let Some(directory) = &built.working_directory {
@@ -525,7 +522,7 @@ pub(crate) fn build_executable_command(
         .extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("exe"));
     if cfg!(windows) || !is_windows_executable || options.runner == Some(Runner::Native) {
-        let mut command = std::process::Command::new(executable);
+        let mut command = crate::host::command(executable);
         command.args(arguments);
         return Ok(command);
     }

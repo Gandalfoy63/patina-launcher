@@ -16,7 +16,6 @@ import {
 } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   CircleAlert,
   CircleCheck,
@@ -347,7 +346,7 @@ function InstallReport({ report }: { report: ModpackInstall }) {
                   variant="ghost"
                   size="sm"
                   icon={ExternalLink}
-                  onClick={() => void openUrl(mod.url)}
+                  onClick={() => void api.openLink(mod.url)}
                 >
                   {t("modpacks-open-nexus")}
                 </Button>

@@ -1,7 +1,6 @@
 import type { ModioMod } from "@patina/bindings/ModioMod";
 import { Badge, Button, Dialog, EmptyState, Input, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { CircleCheck, Download, ExternalLink, KeyRound, PackageSearch, Search } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
@@ -187,7 +186,7 @@ function ModioRow({ gameId, found }: { gameId: string; found: ModioMod }) {
       <Button
         variant="ghost"
         icon={ExternalLink}
-        onClick={() => void openUrl(found.profile_url)}
+        onClick={() => void api.openLink(found.profile_url)}
         aria-label={t("modio-open-page", { name: found.name })}
       >
         {t("modio-page")}

@@ -205,6 +205,8 @@ export function fileUrl(path: string | null | undefined): string | null {
 
 export const api = {
   getBootstrap: () => call<Bootstrap>("get_bootstrap"),
+  /** Opens an `https` page in the system's browser. */
+  openLink: (url: string) => call<void>("open_link", { url }),
   getBigPicture: () => call<BigPictureState>("get_big_picture"),
   getPeople: () => call<People>("get_people"),
   getPerson: (userId: number) => call<PersonProfile>("get_person", { userId }),

@@ -30,7 +30,7 @@ const MAX_HWMON_FILE_BYTES: u64 = 64;
 /// Runs a tool with a timeout and returns its standard output.
 fn run(tool: &'static str, arguments: &[&str]) -> Result<String> {
     let failed = |detail: String| SystemError::Tool { tool, detail };
-    let mut child = Command::new(tool)
+    let mut child = crate::appimage::leave(&mut Command::new(tool))
         .args(arguments)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

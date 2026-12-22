@@ -14,6 +14,11 @@ path = "src/main.rs"
 [build-dependencies]
 tauri-build.workspace = true
 
+[features]
+# Tauri's bundler reads this list, not the dependency's: without it here, the
+# AppImage and the deb ship without the library the tray icon needs.
+default = ["tauri/tray-icon"]
+
 [dependencies]
 discord-rich-presence.workspace = true
 mdns-sd.workspace = true
@@ -50,7 +55,7 @@ sqlx.workspace = true
 sys-locale.workspace = true
 sysinfo.workspace = true
 tar.workspace = true
-tauri = { workspace = true, features = ["tray-icon", "protocol-asset", "image-png"] }
+tauri = { workspace = true, features = ["protocol-asset", "image-png"] }
 tauri-plugin-autostart.workspace = true
 tauri-plugin-deep-link.workspace = true
 tauri-plugin-dialog.workspace = true

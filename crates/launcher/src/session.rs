@@ -172,7 +172,7 @@ fn power_command(action: PowerAction) -> (&'static str, Vec<String>) {
 }
 
 async fn run(program: &str, arguments: &[String], timeout: Duration) -> CommandResult<()> {
-    let child = tokio::process::Command::new(program)
+    let child = crate::host::async_command(program)
         .args(arguments)
         .kill_on_drop(true)
         .output();

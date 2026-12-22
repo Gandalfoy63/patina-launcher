@@ -34,6 +34,8 @@
   },
   "bundle": {
     "active": true,
+    "category": "Game",
+    "shortDescription": "Every game you own, in one library",
     "targets": [
       "appimage",
       "nsis"

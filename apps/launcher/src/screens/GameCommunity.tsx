@@ -4,7 +4,6 @@ import type { CompatReport } from "@patina/bindings/CompatReport";
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import { Badge, type BadgeTone, Button, Field, Select, Skeleton, Textarea } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   CircleAlert,
   CircleCheck,
@@ -69,7 +68,11 @@ export function GameCommunity({ game }: { game: GameSummary }) {
       <ul className="flex flex-wrap gap-2" aria-label={t("community-links")}>
         {links.map((link) => (
           <li key={link.kind}>
-            <Button variant="secondary" icon={ExternalLink} onClick={() => void openUrl(link.url)}>
+            <Button
+              variant="secondary"
+              icon={ExternalLink}
+              onClick={() => void api.openLink(link.url)}
+            >
               {t(`community-link-${link.kind satisfies CommunityLinkKind}`)}
             </Button>
           </li>
@@ -92,7 +95,7 @@ export function GameCommunity({ game }: { game: GameSummary }) {
                 <button
                   type="button"
                   className="flex w-full items-start gap-3 rounded-md px-3 py-2 text-left hover:bg-surface-hover"
-                  onClick={() => void openUrl(item.url)}
+                  onClick={() => void api.openLink(item.url)}
                 >
                   {item.is_patch_notes ? (
                     <Wrench aria-hidden size={16} className="mt-0.5 shrink-0 text-fg-subtle" />

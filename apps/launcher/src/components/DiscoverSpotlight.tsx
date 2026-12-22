@@ -1,13 +1,12 @@
 import type { DiscoverItem } from "@patina/bindings/DiscoverItem";
 import type { DiscoverRow } from "@patina/bindings/DiscoverRow";
 import { Badge, buttonClasses, cx, SelectionMark, Skeleton } from "@patina/ui";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { ArrowRight, Gift, Heart, Minus, ThumbsDown, ThumbsUp } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { type Translate, useI18n } from "../i18n/I18nProvider";
 import { formatPrice } from "../lib/format";
-import { fileUrl } from "../lib/ipc";
+import { api, fileUrl } from "../lib/ipc";
 import { useReducedMotion } from "../lib/motion";
 import { useStoreMedia } from "../lib/queries";
 import { REVIEW_TONE_CLASSES, type ReviewTone, reviewSummary } from "../lib/reviews";
@@ -64,7 +63,7 @@ function ItemLink({
       onMouseEnter={onFocus}
       onClick={(event) => {
         event.preventDefault();
-        if (item.store_url) void openUrl(item.store_url);
+        if (item.store_url) void api.openLink(item.store_url);
       }}
     >
       {children}

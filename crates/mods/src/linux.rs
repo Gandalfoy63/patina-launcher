@@ -132,7 +132,10 @@ pub fn exec_with(plan_path: &Path, program: &OsStr, arguments: &[OsString]) -> M
             return ModError::Mount(error);
         }
     }
-    let error = std::process::Command::new(program).args(arguments).exec();
+    let mut command = std::process::Command::new(program);
+    let error = patina_system::appimage::leave(&mut command)
+        .args(arguments)
+        .exec();
     io_error(program)(error)
 }
 

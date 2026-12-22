@@ -36,6 +36,22 @@ use patina_recommend::{Completion, Feature};
 const SEARCH_RESULT_LIMIT: usize = 50;
 pub const PROTON_PROGRESS_EVENT: &str = "proton-install-progress";
 
+/// Opens a web page in the system's browser. Only `https` addresses: the
+/// interface shows links that come from stores and from other people.
+#[tauri::command]
+pub fn open_link(app: AppHandle, url: String) -> CommandResult<()> {
+    let address = web_address(&url)?;
+    crate::host::open_url(&app, address.as_str())
+        .map_err(|error| CommandError::new(ErrorCode::Internal, error.to_string()))
+}
+
+fn web_address(url: &str) -> CommandResult<url::Url> {
+    url::Url::parse(url)
+        .ok()
+        .filter(|address| address.scheme() == "https" && address.has_host())
+        .ok_or_else(|| CommandError::new(ErrorCode::InvalidInput, "not a web address"))
+}
+
 #[tauri::command]
 pub async fn get_bootstrap(state: State<'_, AppState>) -> CommandResult<Bootstrap> {
     Ok(Bootstrap {
@@ -3610,4 +3626,25 @@ pub async fn get_catalog_prices(
     catalog_id: String,
 ) -> CommandResult<Option<patina_core::prices::PriceHistory>> {
     crate::prices::for_catalog(&state, &catalog_id).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::web_address;
+
+    #[test]
+    fn opens_only_secure_web_pages() {
+        assert!(web_address("https://store.steampowered.com/app/620").is_ok());
+        for refused in [
+            "http://example.org",
+            "file:///etc/passwd",
+            "steam://rungameid/620",
+            "javascript:alert(1)",
+            "/usr/bin/true",
+            "--help",
+            "",
+        ] {
+            assert!(web_address(refused).is_err(), "{refused}");
+        }
+    }
 }
