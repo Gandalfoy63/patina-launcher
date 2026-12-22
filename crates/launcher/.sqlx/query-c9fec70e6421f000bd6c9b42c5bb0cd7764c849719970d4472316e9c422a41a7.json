@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT s.game_id, g.platform, s.started_at, s.duration_seconds, s.has_cheats\n         FROM play_sessions s JOIN games g ON g.id = s.game_id\n         WHERE s.profile_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "game_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "play_sessions",
+            "name": "game_id"
+          }
+        }
+      },
+      {
+        "name": "platform",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "platform"
+          }
+        }
+      },
+      {
+        "name": "started_at",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "play_sessions",
+            "name": "started_at"
+          }
+        }
+      },
+      {
+        "name": "duration_seconds",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "play_sessions",
+            "name": "duration_seconds"
+          }
+        }
+      },
+      {
+        "name": "has_cheats",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "play_sessions",
+            "name": "has_cheats"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "c9fec70e6421f000bd6c9b42c5bb0cd7764c849719970d4472316e9c422a41a7"
+}

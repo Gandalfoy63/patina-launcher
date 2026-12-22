@@ -56,6 +56,8 @@ pub struct YearInReview {
     /// The year's leading genres, and how they stood the year before.
     pub genres: Vec<GenreShift>,
     pub busiest_month: Option<MonthTime>,
+    /// Goals that ran during the year, with their progress.
+    pub goals: Vec<crate::progression::Goal>,
 }
 
 /// A session in local wall-clock seconds.
@@ -223,6 +225,7 @@ fn summarize(
         games_beaten,
         genres,
         busiest_month,
+        goals: Vec::new(),
     }
 }
 

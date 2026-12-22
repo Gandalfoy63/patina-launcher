@@ -10,6 +10,7 @@ import { CalendarRange, ChevronLeft, ChevronRight, CircleCheck, Send, X } from "
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { describeError, QueryError } from "../components/ErrorMessage";
+import { GoalList } from "../components/Progression";
 import { type Translate, useI18n } from "../i18n/I18nProvider";
 import { formatPlaytime } from "../lib/format";
 import { api, fileUrl } from "../lib/ipc";
@@ -133,6 +134,21 @@ function Story({
     }
     if (data.genres.length > 0) {
       slides.push({ id: "taste", content: <Taste review={data} /> });
+    }
+    if (data.goals.length > 0) {
+      slides.push({
+        id: "goals",
+        content: (
+          <Section
+            title={t("recap-goals", {
+              done: data.goals.filter((goal) => goal.progress >= goal.target).length,
+              count: data.goals.length,
+            })}
+          >
+            <GoalList goals={data.goals} />
+          </Section>
+        ),
+      });
     }
     if (isLinked) {
       slides.push({

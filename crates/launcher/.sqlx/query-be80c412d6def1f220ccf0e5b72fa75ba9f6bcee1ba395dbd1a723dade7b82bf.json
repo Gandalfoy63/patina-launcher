@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM goals WHERE id = ? AND profile_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "be80c412d6def1f220ccf0e5b72fa75ba9f6bcee1ba395dbd1a723dade7b82bf"
+}

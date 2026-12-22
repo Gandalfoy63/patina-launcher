@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO together_minutes (profile_id, minutes, updated_at) VALUES (?, ?, ?)\n         ON CONFLICT (profile_id) DO UPDATE SET minutes = excluded.minutes, updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "36db20ad1d0e9080782310297f47a75a0d54386a02bf89d779d20f9e6d224e40"
+}

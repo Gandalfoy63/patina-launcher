@@ -106,6 +106,7 @@ pub async fn launch_with(
         .ok_or_else(|| CommandError::new(ErrorCode::NotInstalled, "no launch target"))?;
 
     let mut performance = None;
+    let mut has_cheats = false;
     let tracking = match kind {
         "uri" => {
             app.opener()
@@ -171,7 +172,7 @@ pub async fn launch_with(
             }
         }
         "rom" => {
-            let command = build_emulator_command(
+            let (command, placed_cheats) = build_emulator_command(
                 &state,
                 game_id,
                 Path::new(&target),
@@ -179,6 +180,7 @@ pub async fn launch_with(
                 netplay.as_ref(),
             )
             .await?;
+            has_cheats = placed_cheats;
             let mut command = tokio::process::Command::from(command);
             command.envs(&options.environment);
             performance = crate::performance::attach(&state, game_id, &mut command, true).await;
@@ -212,6 +214,7 @@ pub async fn launch_with(
                 process_id,
                 is_emulated: kind == "rom",
                 is_tracked,
+                has_cheats,
             },
         );
     state.social.wake.notify_one();
@@ -316,7 +319,7 @@ async fn build_emulator_command(
     rom: &Path,
     options: &LaunchOptions,
     netplay: Option<&NetplaySession>,
-) -> CommandResult<std::process::Command> {
+) -> CommandResult<(std::process::Command, bool)> {
     let settings = crate::db::load_settings(&state.pool).await?;
     let (emulator, installation) = game_emulator(state, game_id, options).await?;
     if netplay.is_some_and(|session| !is_valid_session(session)) {
@@ -346,8 +349,14 @@ async fn build_emulator_command(
             names.join(","),
         ));
     }
-    crate::mods::deploy_for_emulator(state, game_id, emulator, &installation, netplay.is_some())
-        .await?;
+    let has_cheats = crate::mods::deploy_for_emulator(
+        state,
+        game_id,
+        emulator,
+        &installation,
+        netplay.is_some(),
+    )
+    .await?;
     crate::emulator_data::before_launch(state, game_id, emulator, &installation).await?;
     let built = patina_emulators::launch::game_command(
         emulator,
@@ -365,7 +374,7 @@ async fn build_emulator_command(
     if let Some(directory) = &built.working_directory {
         command.current_dir(directory);
     }
-    Ok(command)
+    Ok((command, has_cheats))
 }
 
 pub(crate) fn build_executable_command(
@@ -469,12 +478,13 @@ async fn watch_folder_processes(folder: PathBuf) -> Option<i64> {
 
 async fn finish_session(app: &AppHandle, game_id: &str, played_from: Option<i64>) {
     let state = app.state::<AppState>();
-    let is_tracked = state
+    let running = state
         .running
         .lock()
         .expect("running lock is never poisoned")
-        .remove(game_id)
-        .is_none_or(|running| running.is_tracked);
+        .remove(game_id);
+    let is_tracked = running.as_ref().is_none_or(|running| running.is_tracked);
+    let has_cheats = running.is_some_and(|running| running.has_cheats);
     state.social.wake.notify_one();
     let ended_at = now_seconds();
     let duration = played_from.map(|started| ended_at - started).unwrap_or(0);
@@ -482,13 +492,20 @@ async fn finish_session(app: &AppHandle, game_id: &str, played_from: Option<i64>
     if let Some(started) = played_from
         && is_tracked
         && duration >= MIN_SESSION_SECONDS
-        && let Err(error) =
-            library::record_session(&state.pool, game_id, &state.profile_id(), started, ended_at)
-                .await
+        && let Err(error) = library::record_session(
+            &state.pool,
+            game_id,
+            &state.profile_id(),
+            started,
+            ended_at,
+            has_cheats,
+        )
+        .await
     {
         tracing::error!(?error, "could not record a play session");
     }
     crate::emulator_data::after_session(&state).await;
+    crate::progression::push_soon(app, true);
     let backup_app = app.clone();
     let backup_game = game_id.to_owned();
     tauri::async_runtime::spawn(async move {

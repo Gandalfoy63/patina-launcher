@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT badge, tier, earned_at FROM earned_badges WHERE profile_id = ? ORDER BY earned_at",
+  "describe": {
+    "columns": [
+      {
+        "name": "badge",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "earned_badges",
+            "name": "badge"
+          }
+        }
+      },
+      {
+        "name": "tier",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "earned_badges",
+            "name": "tier"
+          }
+        }
+      },
+      {
+        "name": "earned_at",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "earned_badges",
+            "name": "earned_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "01baa78ea0214505c95d2d40098bcbe47a8c4a4e402866400bbfc4896bd81292"
+}

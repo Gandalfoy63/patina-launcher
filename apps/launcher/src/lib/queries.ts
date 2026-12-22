@@ -63,6 +63,7 @@ export const keys = {
   gameMods: (gameId: string) => ["mods", gameId] as const,
   modioStatus: (gameId: string) => ["mods", gameId, "modio"] as const,
   modpacks: (gameKey: string) => ["modpacks", gameKey] as const,
+  progression: ["progression"] as const,
   performanceTools: ["performance", "tools"] as const,
   performanceReports: (gameId: string) => ["performance", "reports", gameId] as const,
   gamePerformance: (gameKey: string) => ["performance", "community", gameKey] as const,
@@ -184,6 +185,7 @@ export function useBackendEvents() {
       void client.invalidateQueries({ queryKey: keys.game(event.payload.game_id) });
       if (event.payload.state === "stopped") {
         void client.invalidateQueries({ queryKey: keys.games });
+        void client.invalidateQueries({ queryKey: keys.progression });
       }
     });
     const downloadsChanged = listen(DOWNLOADS_CHANGED_EVENT, () => {

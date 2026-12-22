@@ -597,15 +597,17 @@ pub async fn record_session(
     profile_id: &str,
     started_at: i64,
     ended_at: i64,
+    has_cheats: bool,
 ) -> CommandResult<()> {
     let duration = (ended_at - started_at).max(0);
     sqlx::query!(
-        "INSERT INTO play_sessions (game_id, profile_id, started_at, ended_at, duration_seconds) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO play_sessions (game_id, profile_id, started_at, ended_at, duration_seconds, has_cheats) VALUES (?, ?, ?, ?, ?, ?)",
         game_id,
         profile_id,
         started_at,
         ended_at,
-        duration
+        duration,
+        has_cheats
     )
     .execute(pool)
     .await?;
@@ -816,7 +818,7 @@ mod tests {
         let profile = ensure_active_profile(&pool).await.expect("profile");
         let game_id = &outcome.game_ids[0];
 
-        record_session(&pool, game_id, &profile, 1_000, 1_000 + 30 * 60)
+        record_session(&pool, game_id, &profile, 1_000, 1_000 + 30 * 60, false)
             .await
             .expect("session");
         let games = list_summaries(&pool, &profile).await.expect("list");
@@ -825,7 +827,7 @@ mod tests {
             "store playtime already counts the session"
         );
 
-        record_session(&pool, game_id, &profile, 5_000, 5_000 + 120 * 60)
+        record_session(&pool, game_id, &profile, 5_000, 5_000 + 120 * 60, false)
             .await
             .expect("session");
         let detail = get_detail(&pool, &profile, game_id, false)

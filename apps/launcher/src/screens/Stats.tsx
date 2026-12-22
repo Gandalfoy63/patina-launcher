@@ -18,6 +18,7 @@ import { Link } from "react-router";
 import { PlatformIcon } from "../components/BrandIcon";
 import { MonthlyChart, RankedBars } from "../components/Charts";
 import { QueryError } from "../components/ErrorMessage";
+import { MyProgression } from "../components/Progression";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatPlaytime } from "../lib/format";
 import { api, fileUrl } from "../lib/ipc";
@@ -61,6 +62,7 @@ export function Stats() {
       ) : (
         <StatsView stats={stats.data} />
       )}
+      {stats.data && stats.data.game_count > 0 && <MyProgression />}
     </div>
   );
 }

@@ -52,6 +52,7 @@ pub mod platform_folders;
 pub mod plugins;
 pub mod profiles;
 pub mod progress;
+pub mod progression;
 pub mod protondb;
 pub mod recap;
 pub mod remote;
@@ -381,6 +382,9 @@ pub fn run() -> anyhow::Result<()> {
             commands::share_performance_report,
             commands::get_game_performance,
             commands::check_can_run,
+            commands::get_progression,
+            commands::add_goal,
+            commands::delete_goal,
             commands::get_modpack_comments,
             commands::add_modpack_comment,
             commands::delete_modpack_comment,

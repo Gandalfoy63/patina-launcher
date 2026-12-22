@@ -1148,6 +1148,21 @@ impl DepotClient {
         Ok(Self::check(response).await?.json().await?)
     }
 
+    pub async fn together_minutes(
+        &self,
+    ) -> CommandResult<patina_core::progression::TogetherMinutes> {
+        self.get_json("/social/progression/together").await
+    }
+
+    pub async fn save_progression(
+        &self,
+        summary: &patina_core::progression::ProgressionSummary,
+    ) -> CommandResult<()> {
+        self.send(reqwest::Method::PUT, "/social/progression", Some(summary))
+            .await
+            .map(|_| ())
+    }
+
     pub async fn game_performance(
         &self,
         game_key: &str,

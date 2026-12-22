@@ -62,6 +62,8 @@ pub struct RunningGame {
     pub is_emulated: bool,
     /// False while tracking is paused: no playtime, presence or activity.
     pub is_tracked: bool,
+    /// Patina placed cheats for this run, so it earns no XP.
+    pub has_cheats: bool,
 }
 
 pub struct AppState {

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO play_sessions (game_id, profile_id, started_at, ended_at, duration_seconds, has_cheats) VALUES (?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "0595deca8e05cc9591720343b81eddd34261dbf4d1ade0c8f3934580bfe7c976"
+}

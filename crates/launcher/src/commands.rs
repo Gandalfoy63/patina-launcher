@@ -2132,7 +2132,12 @@ pub async fn get_year_in_review(
     year: i32,
     utc_offset_minutes: i32,
 ) -> CommandResult<crate::recap::YearInReview> {
-    crate::recap::year_in_review(&state.pool, &state.profile_id(), year, utc_offset_minutes).await
+    let mut review =
+        crate::recap::year_in_review(&state.pool, &state.profile_id(), year, utc_offset_minutes)
+            .await?;
+    let (start, end) = patina_core::recap::year_bounds(year);
+    review.goals = crate::progression::goals_between(&state, start, end).await?;
+    Ok(review)
 }
 
 #[tauri::command]
@@ -2729,4 +2734,36 @@ pub async fn check_can_run(
     game_id: String,
 ) -> CommandResult<crate::run_check::RunCheck> {
     crate::run_check::check(&state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn get_progression(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> CommandResult<crate::progression::Progression> {
+    let progression = crate::progression::progression(&state).await?;
+    crate::progression::push_soon(&app, false);
+    Ok(progression)
+}
+
+#[tauri::command]
+pub async fn add_goal(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    goal: crate::progression::NewGoal,
+) -> CommandResult<()> {
+    crate::progression::add_goal(&state, goal).await?;
+    crate::progression::push_soon(&app, true);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn delete_goal(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    goal_id: i64,
+) -> CommandResult<()> {
+    crate::progression::delete_goal(&state, goal_id).await?;
+    crate::progression::push_soon(&app, true);
+    Ok(())
 }

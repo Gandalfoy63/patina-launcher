@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR IGNORE INTO earned_badges (profile_id, badge, tier, earned_at)\n                 VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "267f3bf3227e168fe85a2fcc964cdd3cd614a2c62a0f190ed33191df50748f9b"
+}

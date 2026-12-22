@@ -1276,33 +1276,34 @@ fn sync_ryubing_cheats(
 
 /// Fills the emulator's mod folder for this game with the enabled mods
 /// before it starts. Cheats stay out of netplay sessions. Only copies
-/// Patina installed: a system copy keeps its own folders.
+/// Patina installed: a system copy keeps its own folders. Returns whether
+/// cheats were placed.
 pub async fn deploy_for_emulator(
     state: &AppState,
     game_id: &str,
     emulator: &patina_emulators::registry::EmulatorInfo,
     installation: &patina_emulators::launch::Installation,
     is_netplay: bool,
-) -> CommandResult<()> {
+) -> CommandResult<bool> {
     let Some(layout) = emulator_layout(emulator.id) else {
-        return Ok(());
+        return Ok(false);
     };
     let patina_emulators::launch::Installation::Managed { data_dir, .. } = installation else {
-        return Ok(());
+        return Ok(false);
     };
     let Some(serial) = game_folder(state, game_id)
         .await?
         .filter(GameFolder::is_emulated)
         .and_then(|folder| folder.serial)
     else {
-        return Ok(());
+        return Ok(false);
     };
     let is_valid = match layout {
         EmulatorLayout::SwitchLoad | EmulatorLayout::SwitchContents => is_title_id(&serial),
         EmulatorLayout::Pcsx2Textures => is_disc_serial(&serial),
     };
     if !is_valid {
-        return Ok(());
+        return Ok(false);
     }
     // Switch games earn no achievements here and PCSX2 gets no cheats from
     // Patina, so netplay is what keeps cheats out.
@@ -1313,7 +1314,7 @@ pub async fn deploy_for_emulator(
     let manifest = root.join(format!("deployed-{}.json", emulator.id));
     let cheat_record = root.join(format!("cheats-{}.json", emulator.id));
     let data_dir = data_dir.clone();
-    tokio::task::spawn_blocking(move || -> CommandResult<()> {
+    tokio::task::spawn_blocking(move || -> CommandResult<bool> {
         let deployed = patina_mods::deploy::deploy(&target, &manifest, &layers, |file| {
             emulator_place(layout, file, are_cheats_allowed)
         })
@@ -1334,10 +1335,12 @@ pub async fn deploy_for_emulator(
             }
             _ => {}
         }
-        Ok(())
+        Ok(deployed
+            .placed
+            .iter()
+            .any(|file| patina_mods::cheats::is_cheat(file)))
     })
-    .await??;
-    Ok(())
+    .await?
 }
 
 #[cfg(test)]

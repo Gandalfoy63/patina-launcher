@@ -4,9 +4,11 @@ import { ArrowLeft, EyeOff, SearchX } from "lucide-react";
 import { useNavigate, useParams } from "react-router";
 import { QueryError } from "../components/ErrorMessage";
 import { FriendActions, PresenceDot, presenceText } from "../components/People";
+import { BadgeShelf, GoalList, LevelBar } from "../components/Progression";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatDate, formatPlaytime, formatRelativeTime } from "../lib/format";
 import { api, PatinaError } from "../lib/ipc";
+import { levelStartXp } from "../lib/progression";
 import { keys } from "../lib/queries";
 
 /** Someone's profile on the Depot, with what they keep from the viewer left out by the Depot. */
@@ -50,7 +52,7 @@ export function PersonPage() {
       </div>
     );
   }
-  const { person, bio, stats, member_since } = profile.data;
+  const { person, bio, stats, member_since, progression } = profile.data;
   return (
     <article className="mx-auto flex max-w-4xl flex-col gap-8 p-8">
       <header className="flex flex-col gap-3">
@@ -75,6 +77,21 @@ export function PersonPage() {
         <FriendActions person={person} />
       </header>
       {bio && <p className="whitespace-pre-line text-fg">{bio}</p>}
+      {progression && (
+        <section aria-labelledby="person-progression" className="flex flex-col gap-4">
+          <h2 id="person-progression" className="font-semibold text-fg text-lg">
+            {t("progression-title")}
+          </h2>
+          <LevelBar
+            level={progression.level}
+            xp={progression.xp}
+            start={levelStartXp(progression.level)}
+            next={levelStartXp(progression.level + 1)}
+          />
+          <BadgeShelf badges={progression.badges} />
+          {progression.goals.length > 0 && <GoalList goals={progression.goals} />}
+        </section>
+      )}
       <section aria-labelledby="person-stats" className="flex flex-col gap-4">
         <h2 id="person-stats" className="font-semibold text-fg text-lg">
           {t("person-stats")}

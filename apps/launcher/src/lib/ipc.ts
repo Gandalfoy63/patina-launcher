@@ -75,6 +75,7 @@ import type { NetplayHost } from "@patina/bindings/NetplayHost";
 import type { NetplayInfo } from "@patina/bindings/NetplayInfo";
 import type { NewChallenge } from "@patina/bindings/NewChallenge";
 import type { NewChatMessage } from "@patina/bindings/NewChatMessage";
+import type { NewGoal } from "@patina/bindings/NewGoal";
 import type { NewGroupEvent } from "@patina/bindings/NewGroupEvent";
 import type { NewPost } from "@patina/bindings/NewPost";
 import type { NexusAccount } from "@patina/bindings/NexusAccount";
@@ -99,6 +100,7 @@ import type { PrivacySettings } from "@patina/bindings/PrivacySettings";
 import type { Profile } from "@patina/bindings/Profile";
 import type { ProfileLimits } from "@patina/bindings/ProfileLimits";
 import type { ProfileUpdate } from "@patina/bindings/ProfileUpdate";
+import type { Progression } from "@patina/bindings/Progression";
 import type { ProtonDbSummary } from "@patina/bindings/ProtonDbSummary";
 import type { PublicLinkStatus } from "@patina/bindings/PublicLinkStatus";
 import type { PublishModpack } from "@patina/bindings/PublishModpack";
@@ -309,6 +311,9 @@ export const api = {
   nexusSignOut: () => call<void>("nexus_sign_out"),
   linkNexusGame: (gameId: string, domain: string) =>
     call<void>("link_nexus_game", { gameId, domain }),
+  getProgression: () => call<Progression>("get_progression"),
+  addGoal: (goal: NewGoal) => call<void>("add_goal", { goal }),
+  deleteGoal: (goalId: number) => call<void>("delete_goal", { goalId }),
   getPerformanceTools: () => call<PerformanceTools>("get_performance_tools"),
   installMangohud: () => call<PerformanceTools>("install_mangohud"),
   listPerformanceReports: (gameId: string) =>

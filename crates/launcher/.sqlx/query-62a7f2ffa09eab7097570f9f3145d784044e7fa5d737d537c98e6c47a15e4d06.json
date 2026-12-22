@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO goals (profile_id, kind, target, starts_at, ends_at, created_at)\n         VALUES (?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "62a7f2ffa09eab7097570f9f3145d784044e7fa5d737d537c98e6c47a15e4d06"
+}
