@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMatch } from "react-router";
 import { fileUrl } from "../lib/ipc";
 import { useGames } from "../lib/queries";
+import { SoftArt } from "./SoftArt";
 
 function art(game: GameSummary | undefined): string | null {
   return fileUrl(game?.hero_path ?? game?.header_path ?? game?.cover_path);
@@ -56,20 +57,18 @@ export function Backdrop() {
       className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
     >
       {layers.map((layer) => (
-        <img
+        <SoftArt
           key={layer}
           src={layer}
-          alt=""
-          draggable={false}
-          onLoad={(event) => {
+          onReady={(picture) => {
             if (layer !== source || layer === shown) return;
-            // A cached image can load before its first style is computed, and
+            // Cached art can be ready before its first style is computed, and
             // would then skip the fade: computing it here gives it a start.
-            void getComputedStyle(event.currentTarget).opacity;
+            void getComputedStyle(picture).opacity;
             show(layer);
           }}
           className={cx(
-            "absolute inset-0 h-full w-full scale-110 object-cover blur-2xl transition-opacity duration-400 ease-standard",
+            "absolute inset-0 h-full w-full scale-110 object-cover transition-opacity duration-400 ease-standard",
             layer === shown ? "opacity-60" : "opacity-0",
           )}
         />

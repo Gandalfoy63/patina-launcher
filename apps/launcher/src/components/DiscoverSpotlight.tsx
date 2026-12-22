@@ -10,6 +10,7 @@ import { api, fileUrl } from "../lib/ipc";
 import { useReducedMotion } from "../lib/motion";
 import { useStoreMedia } from "../lib/queries";
 import { REVIEW_TONE_CLASSES, type ReviewTone, reviewSummary } from "../lib/reviews";
+import { useIsWatched } from "../lib/useIsWatched";
 import { itemCaption, itemHref, matchExplanation } from "./DiscoverCard";
 import { useLeaving } from "./discoverMotion";
 import { StoreHoverCard } from "./StoreHoverCard";
@@ -284,11 +285,12 @@ function ArtStack({ src, owner }: { src: string | null; owner: string }) {
 function Trailer({ src, isShown }: { src: string; isShown: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const [hasPlayed, setHasPlayed] = useState(false);
+  const isWatched = useIsWatched(video);
   useEffect(() => {
     // A refused play leaves the art in place, which is fine.
-    if (isShown) void video.current?.play().catch(() => undefined);
+    if (isShown && isWatched) void video.current?.play().catch(() => undefined);
     else video.current?.pause();
-  }, [isShown]);
+  }, [isShown, isWatched]);
   return (
     <video
       ref={video}
@@ -417,7 +419,8 @@ export function Spotlight({ items }: { items: DiscoverItem[] }) {
   const [isHovered, setIsHovered] = useState(false);
   const [hasFocus, setHasFocus] = useState(false);
   const isRotating = !isReduced && picks.length > 1;
-  const isPaused = isHovered || hasFocus;
+  const section = useRef<HTMLElement>(null);
+  const isPaused = !useIsWatched(section) || isHovered || hasFocus;
   const selected = picks.find((item) => item.key === selectedKey) ?? picks[0];
   const media = useStoreMedia(selected?.catalog_id ?? null, "featured");
   if (!selected) return null;
@@ -433,6 +436,7 @@ export function Spotlight({ items }: { items: DiscoverItem[] }) {
 
   return (
     <section
+      ref={section}
       aria-labelledby="spotlight-heading"
       className="flex flex-col gap-4"
       onMouseEnter={() => setIsHovered(true)}
