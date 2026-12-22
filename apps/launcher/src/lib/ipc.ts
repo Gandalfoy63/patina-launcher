@@ -59,6 +59,10 @@ import type { LibraryFolder } from "@patina/bindings/LibraryFolder";
 import type { LibraryStats } from "@patina/bindings/LibraryStats";
 import type { ModioMod } from "@patina/bindings/ModioMod";
 import type { ModioStatus } from "@patina/bindings/ModioStatus";
+import type { Modpack } from "@patina/bindings/Modpack";
+import type { ModpackDraft } from "@patina/bindings/ModpackDraft";
+import type { ModpackInstall } from "@patina/bindings/ModpackInstall";
+import type { ModpackSummary } from "@patina/bindings/ModpackSummary";
 import type { MonthTime } from "@patina/bindings/MonthTime";
 import type { MyProfile } from "@patina/bindings/MyProfile";
 import type { NetplayHost } from "@patina/bindings/NetplayHost";
@@ -89,6 +93,7 @@ import type { ProfileLimits } from "@patina/bindings/ProfileLimits";
 import type { ProfileUpdate } from "@patina/bindings/ProfileUpdate";
 import type { ProtonDbSummary } from "@patina/bindings/ProtonDbSummary";
 import type { PublicLinkStatus } from "@patina/bindings/PublicLinkStatus";
+import type { PublishModpack } from "@patina/bindings/PublishModpack";
 import type { QuotaUsage } from "@patina/bindings/QuotaUsage";
 import type { ReactionUpdate } from "@patina/bindings/ReactionUpdate";
 import type { RecorderStatus } from "@patina/bindings/RecorderStatus";
@@ -294,6 +299,20 @@ export const api = {
   nexusSignOut: () => call<void>("nexus_sign_out"),
   linkNexusGame: (gameId: string, domain: string) =>
     call<void>("link_nexus_game", { gameId, domain }),
+  listModpacks: (gameKey: string) => call<ModpackSummary[]>("list_modpacks", { gameKey }),
+  getModpack: (modpackId: number) => call<Modpack>("get_modpack", { modpackId }),
+  getModpackDraft: (gameId: string) => call<ModpackDraft>("get_modpack_draft", { gameId }),
+  publishModpack: (gameId: string, request: PublishModpack) =>
+    call<ModpackSummary>("publish_modpack", { gameId, request }),
+  deleteModpack: (modpackId: number) => call<void>("delete_modpack", { modpackId }),
+  rateModpack: (modpackId: number, isPositive: boolean | null) =>
+    call<ModpackSummary>("rate_modpack", { modpackId, isPositive }),
+  getModpackComments: (modpackId: number) => call<Comment[]>("get_modpack_comments", { modpackId }),
+  addModpackComment: (modpackId: number, body: string) =>
+    call<void>("add_modpack_comment", { modpackId, body }),
+  deleteModpackComment: (commentId: number) => call<void>("delete_modpack_comment", { commentId }),
+  installModpack: (gameId: string, modpackId: number) =>
+    call<ModpackInstall>("install_modpack", { gameId, modpackId }),
   setOverlayInjection: (gameId: string, isOptedIn: boolean) =>
     call<void>("set_overlay_injection", { gameId, isOptedIn }),
   addScreenshots: (gameId: string, paths: string[]) =>

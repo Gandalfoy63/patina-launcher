@@ -22,6 +22,7 @@ use patina_core::groups::{
 };
 use patina_core::lan::{LanPeer, LanRegistration, LanTicketCheck, LanTicketGrant};
 use patina_core::manifest::SetupManifest;
+use patina_core::modpacks::{Modpack, ModpackRating, ModpackSummary, NewModpack};
 use patina_core::netplay::{GameInvite, NewInvite};
 use patina_core::requests::{CreateRequest, DepotRequest, OpenRequest};
 use patina_core::saves::{SAVE_CHECKSUM_HEADER, SaveSnapshot, UploadSaveQuery};
@@ -488,6 +489,92 @@ impl DepotClient {
         self.send(reqwest::Method::PUT, "/social/reviews", Some(review))
             .await
             .map(|_| ())
+    }
+
+    pub async fn modpacks(&self, game_key: &str) -> CommandResult<Vec<ModpackSummary>> {
+        self.get_json(&format!("/modpacks?game_key={}", percent_encode(game_key)))
+            .await
+    }
+
+    pub async fn modpack(&self, modpack_id: i64) -> CommandResult<Modpack> {
+        self.get_json(&format!("/modpacks/{modpack_id}")).await
+    }
+
+    /// Publishes a modpack, or republishes over `replaces`, one of the person's own.
+    pub async fn publish_modpack(
+        &self,
+        modpack: &NewModpack,
+        replaces: Option<i64>,
+    ) -> CommandResult<ModpackSummary> {
+        let response = match replaces {
+            Some(modpack_id) => {
+                self.send(
+                    reqwest::Method::PUT,
+                    &format!("/modpacks/{modpack_id}"),
+                    Some(modpack),
+                )
+                .await?
+            }
+            None => {
+                self.send(reqwest::Method::POST, "/modpacks", Some(modpack))
+                    .await?
+            }
+        };
+        Ok(response.json().await?)
+    }
+
+    pub async fn delete_modpack(&self, modpack_id: i64) -> CommandResult<()> {
+        self.send::<()>(
+            reqwest::Method::DELETE,
+            &format!("/modpacks/{modpack_id}"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn rate_modpack(
+        &self,
+        modpack_id: i64,
+        rating: &ModpackRating,
+    ) -> CommandResult<ModpackSummary> {
+        let response = self
+            .send(
+                reqwest::Method::PUT,
+                &format!("/modpacks/{modpack_id}/rating"),
+                Some(rating),
+            )
+            .await?;
+        Ok(response.json().await?)
+    }
+
+    pub async fn modpack_comments(&self, modpack_id: i64) -> CommandResult<Vec<Comment>> {
+        self.get_json(&format!("/modpacks/{modpack_id}/comments"))
+            .await
+    }
+
+    pub async fn add_modpack_comment(
+        &self,
+        modpack_id: i64,
+        comment: &NewComment,
+    ) -> CommandResult<()> {
+        self.send(
+            reqwest::Method::POST,
+            &format!("/modpacks/{modpack_id}/comments"),
+            Some(comment),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn delete_modpack_comment(&self, comment_id: i64) -> CommandResult<()> {
+        self.send::<()>(
+            reqwest::Method::DELETE,
+            &format!("/modpacks/comments/{comment_id}"),
+            None,
+        )
+        .await
+        .map(|_| ())
     }
 
     pub async fn delete_review(&self, game_key: &str) -> CommandResult<()> {

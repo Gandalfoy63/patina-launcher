@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT modio_game_id FROM mod_game_links WHERE game_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "modio_game_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "mod_game_links",
+            "name": "modio_game_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3942c6fb6e93b9f9246061b438d8e2bb5f04b71ba84ff43b7eae7554c894a322"
+}

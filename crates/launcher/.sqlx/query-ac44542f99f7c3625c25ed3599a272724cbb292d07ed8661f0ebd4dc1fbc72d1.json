@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT mods.name, mods.version, mods.source, mods.source_mod_id,\n                  mods.source_file_id, entries.is_enabled AS \"is_enabled: bool\"\n           FROM mod_profile_entries entries\n           JOIN mod_profiles profiles ON profiles.id = entries.profile_id\n           JOIN mods ON mods.id = entries.mod_id\n           WHERE profiles.game_id = ? AND profiles.is_active = 1\n           ORDER BY entries.position, mods.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "name",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "mods",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "version",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "mods",
+            "name": "version"
+          }
+        }
+      },
+      {
+        "name": "source",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "mods",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "name": "source_mod_id",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "mods",
+            "name": "source_mod_id"
+          }
+        }
+      },
+      {
+        "name": "source_file_id",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "mods",
+            "name": "source_file_id"
+          }
+        }
+      },
+      {
+        "name": "is_enabled: bool",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "mod_profile_entries",
+            "name": "is_enabled"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "ac44542f99f7c3625c25ed3599a272724cbb292d07ed8661f0ebd4dc1fbc72d1"
+}

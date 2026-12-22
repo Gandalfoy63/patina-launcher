@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT merge_key, title, platform,\n                (SELECT version FROM game_sources WHERE game_id = games.id AND is_installed = 1\n                 ORDER BY store LIMIT 1) AS version\n         FROM games WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "merge_key",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "merge_key"
+          }
+        }
+      },
+      {
+        "name": "title",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "platform",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "platform"
+          }
+        }
+      },
+      {
+        "name": "version",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "54ba438b8b9fc1c9375cad931f487ad89a0b37af2509857d29f809f8dfc97b72"
+}

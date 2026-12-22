@@ -1,5 +1,4 @@
 import type { Activity } from "@patina/bindings/Activity";
-import type { Comment } from "@patina/bindings/Comment";
 import type { FeedPage } from "@patina/bindings/FeedPage";
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import type { PersonRef } from "@patina/bindings/PersonRef";
@@ -11,7 +10,6 @@ import {
   type InfiniteData,
   useInfiniteQuery,
   useMutation,
-  useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import {
@@ -28,12 +26,12 @@ import {
   Trophy,
 } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
-import { Link } from "react-router";
 import { type Translate, useI18n } from "../i18n/I18nProvider";
 import { formatPlaytime, formatRelativeTime } from "../lib/format";
 import { api } from "../lib/ipc";
 import { keys, useGames } from "../lib/queries";
 import { InstallButton } from "../screens/Requests";
+import { CommentThread, PersonLink } from "./CommentThread";
 import { describeError, QueryError } from "./ErrorMessage";
 import { Invites } from "./Invites";
 
@@ -49,7 +47,6 @@ const EVENING_SECONDS = 6 * 60 * 60;
 /** Games offered as a post's tag: the most recently played. */
 const TAGGABLE_GAMES = 30;
 const MAX_POST_CHARACTERS = 2000;
-const MAX_COMMENT_CHARACTERS = 500;
 
 type FeedEntry =
   | { type: "single"; activity: Activity }
@@ -84,17 +81,6 @@ export function groupFeed(activities: Activity[]): FeedEntry[] {
     entries.push({ type: "single", activity });
   }
   return entries;
-}
-
-function PersonLink({ person }: { person: PersonRef }) {
-  return (
-    <Link
-      to={`/people/${person.id}`}
-      className="rounded-sm font-semibold text-fg outline-none hover:underline focus-visible:ring-2 focus-visible:ring-focus"
-    >
-      {person.display_name}
-    </Link>
-  );
 }
 
 function names(locale: string, people: PersonRef[]): string {
@@ -196,106 +182,17 @@ function Reactions({ activity }: { activity: Activity }) {
   );
 }
 
-function CommentRow({ comment }: { comment: Comment }) {
-  const { locale, t } = useI18n();
-  const client = useQueryClient();
-  const remove = useMutation({
-    mutationFn: () => api.deleteComment(comment.id),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["feed"] }),
-  });
-  return (
-    <li className="flex items-start gap-3">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm">
-          <PersonLink person={comment.author} />{" "}
-          <span className="text-fg-subtle">{formatRelativeTime(locale, comment.created_at)}</span>
-        </p>
-        <p className="whitespace-pre-line text-fg">{comment.body}</p>
-        {remove.isError && (
-          <p role="alert" className="text-danger text-sm">
-            {describeError(t, remove.error)}
-          </p>
-        )}
-      </div>
-      {comment.can_delete && (
-        <IconButton
-          icon={Trash2}
-          label={t("feed-delete-comment")}
-          size="sm"
-          onClick={() => remove.mutate()}
-          disabled={remove.isPending}
-        />
-      )}
-    </li>
-  );
-}
-
 function Comments({ activityId }: { activityId: number }) {
-  const { t } = useI18n();
-  const client = useQueryClient();
-  const inputId = useId();
-  const [draft, setDraft] = useState("");
-  const comments = useQuery({
-    queryKey: keys.comments(activityId),
-    queryFn: () => api.getComments(activityId),
-  });
-  const add = useMutation({
-    mutationFn: () => api.addComment(activityId, draft),
-    onSuccess: () => {
-      setDraft("");
-      return client.invalidateQueries({ queryKey: ["feed"] });
-    },
-  });
   return (
-    <div className="flex flex-col gap-3 border-border border-t pt-3">
-      {comments.isPending && <Skeleton className="h-10" />}
-      {comments.isError && (
-        <QueryError error={comments.error} onRetry={() => void comments.refetch()} />
-      )}
-      {comments.data && comments.data.length === 0 && (
-        <p className="text-fg-muted text-sm">{t("feed-no-comments")}</p>
-      )}
-      {comments.data && comments.data.length > 0 && (
-        <ul className="flex flex-col gap-3">
-          {comments.data.map((comment) => (
-            <CommentRow key={comment.id} comment={comment} />
-          ))}
-        </ul>
-      )}
-      <form
-        className="flex items-end gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (draft.trim()) add.mutate();
-        }}
-      >
-        <label htmlFor={inputId} className="sr-only">
-          {t("feed-comment")}
-        </label>
-        <Textarea
-          id={inputId}
-          rows={1}
-          value={draft}
-          maxLength={MAX_COMMENT_CHARACTERS}
-          placeholder={t("feed-comment-placeholder")}
-          onChange={(event) => setDraft(event.target.value)}
-        />
-        <Button
-          type="submit"
-          icon={Send}
-          isLoading={add.isPending}
-          disabled={!draft.trim()}
-          variant="secondary"
-        >
-          {t("feed-send")}
-        </Button>
-      </form>
-      {add.isError && (
-        <p role="alert" className="text-danger text-sm">
-          {describeError(t, add.error)}
-        </p>
-      )}
-    </div>
+    <CommentThread
+      source={{
+        queryKey: keys.comments(activityId),
+        invalidateKey: ["feed"],
+        load: () => api.getComments(activityId),
+        add: (body) => api.addComment(activityId, body),
+        remove: (commentId) => api.deleteComment(commentId),
+      }}
+    />
   );
 }
 

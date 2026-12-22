@@ -1541,3 +1541,54 @@ mods-hint-emulated = Patina place les mods activés dans le dossier de mods de l
 mods-cheats-hint = Les codes de triche restent désactivés tant que vous ne les activez pas, et ne s'appliquent jamais en jeu en réseau. Dans Eden et Citron, activez aussi le code dans les propriétés du jeu.
 mods-cheat = Triche
 mods-add-emulated-hint = Choisissez un .zip ou .7z avec des dossiers romfs, exefs ou cheats pour les jeux Switch, ou des textures de remplacement pour les jeux PS2.
+modpacks-title = Modpacks
+modpacks-share = Partager ce profil
+modpacks-empty = Aucun modpack pour l'instant
+modpacks-empty-hint = Partagez votre profil de mods pour que les personnes de ce Depot installent les mêmes mods dans le même ordre.
+modpacks-positive = Recommandé
+modpacks-negative = Pas recommandé
+modpacks-by = Par { $name }
+modpacks-mod-count = { $count ->
+    [one] 1 mod
+   *[other] { $count } mods
+}
+modpacks-game-version = Jeu { $version }
+modpacks-view = Voir
+modpacks-details = Modpack
+modpacks-install = Installer
+modpacks-install-hint = Patina télécharge chaque mod depuis mod.io ou Nexus Mods avec vos propres comptes et ajoute un profil avec l'ordre de chargement du modpack.
+modpacks-rate-up = Recommander ({ $count })
+modpacks-rate-down = Pas pour moi ({ $count })
+modpacks-delete = Supprimer le modpack
+modpacks-mods = { $count ->
+    [one] 1 mod, dans l'ordre de chargement
+   *[other] { $count } mods, dans l'ordre de chargement
+}
+modpacks-mod-off = Désactivé
+modpacks-comments = { $count ->
+    [0] Commentaires
+    [one] 1 commentaire
+   *[other] { $count } commentaires
+}
+modpacks-installed = { $count } mods installés dans le profil { $profile }.
+modpacks-to-open-hint = Nexus Mods ne permet qu'aux comptes Premium de télécharger sans son site. Ouvrez chaque mod et choisissez « Mod manager download » : Patina l'ajoute ici.
+modpacks-open-nexus = Ouvrir sur Nexus Mods
+modpacks-failed = { $name } : { $reason }
+modpacks-share-title = Partager ce profil
+modpacks-share-hint = { $count ->
+    [one] Partage 1 mod par sa page mod.io ou Nexus Mods, jamais les fichiers.
+   *[other] Partage { $count } mods par leurs pages mod.io ou Nexus Mods, jamais les fichiers.
+}
+modpacks-left-out = Ajoutés depuis un fichier, donc non partagés : { $names }
+modpacks-nothing-to-share = Rien à partager
+modpacks-nothing-to-share-hint = Installez des mods depuis mod.io ou Nexus Mods dans ce profil pour le partager. Les mods ajoutés depuis un fichier ne se partagent pas.
+modpacks-replaces = Publier comme
+modpacks-new = Un nouveau modpack
+modpacks-name = Nom
+modpacks-description = Description
+modpacks-config-files = Fichiers de configuration
+modpacks-config-files-hint = Des fichiers texte du dossier du jeu, comme des .ini, que le modpack met en place.
+modpacks-add-config = Ajouter des fichiers de configuration
+modpacks-remove-config = Retirer ce fichier
+modpacks-pick-config = Choisir des fichiers de configuration
+modpacks-publish = Partager

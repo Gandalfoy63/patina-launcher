@@ -553,6 +553,13 @@ async fn installed_from(
     Ok(row.map(|row| (row.id, row.subfolder)))
 }
 
+/// What a new mod is made of.
+pub(crate) enum ModContent {
+    Archive(PathBuf),
+    /// Text files by relative path, such as a modpack's config files.
+    Files(Vec<(String, String)>),
+}
+
 /// Unpacks `archive` as a new mod, or over the mod installed from the same
 /// source page, which keeps its place and state in every profile.
 pub(crate) async fn install_archive(
@@ -562,14 +569,31 @@ pub(crate) async fn install_archive(
     subfolder: Option<&str>,
     origin: ModOrigin,
 ) -> CommandResult<i64> {
-    ensure_ready(state, game_id).await?;
-    ensure_not_running(state, game_id)?;
     if !archive.is_file() {
         return Err(CommandError::new(
             ErrorCode::WrongFile,
             "pick a .zip or .7z file",
         ));
     }
+    install_content(
+        state,
+        game_id,
+        ModContent::Archive(archive.to_path_buf()),
+        subfolder,
+        origin,
+    )
+    .await
+}
+
+pub(crate) async fn install_content(
+    state: &AppState,
+    game_id: &str,
+    content: ModContent,
+    subfolder: Option<&str>,
+    origin: ModOrigin,
+) -> CommandResult<i64> {
+    ensure_ready(state, game_id).await?;
+    ensure_not_running(state, game_id)?;
     let existing = installed_from(state, game_id, &origin).await?;
     let subfolder = subfolder
         .map(str::trim)
@@ -601,16 +625,21 @@ pub(crate) async fn install_archive(
     };
 
     let staging_root = staged_dir(state, game_id);
-    let archive = archive.to_path_buf();
     let staged_subfolder = subfolder.clone();
     let staged = tokio::task::spawn_blocking(move || {
         std::fs::create_dir_all(&staging_root)?;
-        patina_mods::staging::stage(
-            &archive,
-            &staging_root,
-            &mod_id.to_string(),
-            staged_subfolder.as_deref().map(Path::new),
-        )
+        let name = mod_id.to_string();
+        match content {
+            ModContent::Archive(archive) => patina_mods::staging::stage(
+                &archive,
+                &staging_root,
+                &name,
+                staged_subfolder.as_deref().map(Path::new),
+            ),
+            ModContent::Files(files) => {
+                patina_mods::staging::stage_files(&staging_root, &name, &files)
+            }
+        }
         .map_err(std::io::Error::other)
     })
     .await?;
@@ -904,6 +933,76 @@ pub async fn create_profile(state: &AppState, game_id: &str, name: &str) -> Comm
     transaction.commit().await?;
     write_plan(state, game_id).await?;
     Ok(profile_id)
+}
+
+/// Adds an active profile with `order` (mod id and whether it is on,
+/// lowest priority first); the game's other mods follow, off. The name
+/// gets a number when another profile has it.
+pub(crate) async fn create_profile_with(
+    state: &AppState,
+    game_id: &str,
+    name: &str,
+    order: &[(i64, bool)],
+) -> CommandResult<String> {
+    ensure_not_running(state, game_id)?;
+    let base = checked_profile_name(name)?;
+    let taken: Vec<String> =
+        sqlx::query_scalar!("SELECT name FROM mod_profiles WHERE game_id = ?", game_id)
+            .fetch_all(&state.pool)
+            .await?;
+    let name = (1..)
+        .map(|number| {
+            if number == 1 {
+                base.clone()
+            } else {
+                format!("{base} ({number})")
+            }
+        })
+        .find(|candidate| !taken.contains(candidate))
+        .unwrap_or(base);
+    let all_mods: Vec<i64> = sqlx::query_scalar!(
+        r#"SELECT id AS "id!" FROM mods WHERE game_id = ? ORDER BY id"#,
+        game_id
+    )
+    .fetch_all(&state.pool)
+    .await?;
+    let now = now_seconds();
+    let mut transaction = state.pool.begin().await?;
+    sqlx::query!(
+        "UPDATE mod_profiles SET is_active = 0 WHERE game_id = ?",
+        game_id
+    )
+    .execute(&mut *transaction)
+    .await?;
+    let profile_id = sqlx::query_scalar!(
+        "INSERT INTO mod_profiles (game_id, name, is_active, created_at) VALUES (?, ?, 1, ?)
+         RETURNING id AS \"id!\"",
+        game_id,
+        name,
+        now
+    )
+    .fetch_one(&mut *transaction)
+    .await?;
+    let rest = all_mods
+        .iter()
+        .filter(|mod_id| !order.iter().any(|(ordered, _)| ordered == *mod_id))
+        .map(|mod_id| (*mod_id, false));
+    for (position, (mod_id, is_enabled)) in order.iter().copied().chain(rest).enumerate() {
+        let position = i64::try_from(position).unwrap_or(i64::MAX);
+        sqlx::query!(
+            "INSERT OR IGNORE INTO mod_profile_entries (profile_id, mod_id, position, is_enabled)
+             VALUES (?, ?, ?, ?)",
+            profile_id,
+            mod_id,
+            position,
+            is_enabled
+        )
+        .execute(&mut *transaction)
+        .await?;
+    }
+    transaction.commit().await?;
+    write_plan(state, game_id).await?;
+    Ok(name)
 }
 
 pub async fn rename_profile(

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR IGNORE INTO mod_profile_entries (profile_id, mod_id, position, is_enabled)\n             VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "397423b71967a396a2cbc6a4a313e95c82f8fe979fd8f86d903d62a01b69ab25"
+}

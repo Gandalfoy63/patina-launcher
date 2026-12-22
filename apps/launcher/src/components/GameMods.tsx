@@ -36,6 +36,7 @@ import { api } from "../lib/ipc";
 import { keys } from "../lib/queries";
 import { describeError, QueryError } from "./ErrorMessage";
 import { ModioBrowser } from "./ModioBrowser";
+import { Modpacks } from "./Modpacks";
 import { NexusPanel } from "./NexusPanel";
 
 const ARCHIVE_EXTENSIONS = ["zip", "7z"];
@@ -54,7 +55,7 @@ const UNSUPPORTED_MESSAGES: Record<Exclude<ModSupport, "ready">, string> = {
  * to switch between setups. Patina shows the enabled mods to the game when
  * it starts it; the game folder is never changed.
  */
-export function GameMods({ gameId }: { gameId: string }) {
+export function GameMods({ gameId, gameKey }: { gameId: string; gameKey: string }) {
   const { t } = useI18n();
   const mods = useQuery({
     queryKey: keys.gameMods(gameId),
@@ -76,10 +77,18 @@ export function GameMods({ gameId }: { gameId: string }) {
       </p>
     );
   }
-  return <ReadyMods gameId={gameId} data={mods.data} />;
+  return <ReadyMods gameId={gameId} gameKey={gameKey} data={mods.data} />;
 }
 
-function ReadyMods({ gameId, data }: { gameId: string; data: GameModsData }) {
+function ReadyMods({
+  gameId,
+  gameKey,
+  data,
+}: {
+  gameId: string;
+  gameKey: string;
+  data: GameModsData;
+}) {
   const { t } = useI18n();
   const client = useQueryClient();
   const refresh = () => client.invalidateQueries({ queryKey: keys.gameMods(gameId) });
@@ -161,6 +170,7 @@ function ReadyMods({ gameId, data }: { gameId: string; data: GameModsData }) {
       {data.conflicts.length > 0 && <Conflicts data={data} />}
       {data.steam_launch_option && <SteamLaunchOption option={data.steam_launch_option} />}
       {!data.is_emulated && <NexusPanel gameId={gameId} />}
+      {!data.is_emulated && <Modpacks gameId={gameId} gameKey={gameKey} />}
       <ModioBrowser gameId={gameId} isOpen={isBrowsing} onClose={() => setIsBrowsing(false)} />
       <AddModDialog
         gameId={gameId}

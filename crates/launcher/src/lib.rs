@@ -37,6 +37,7 @@ pub mod live;
 pub mod metadata;
 pub mod model;
 pub mod modio;
+pub mod modpacks;
 pub mod mods;
 pub mod netplay;
 pub mod nexus;
@@ -343,6 +344,16 @@ pub fn run() -> anyhow::Result<()> {
             commands::nexus_sign_in,
             commands::nexus_sign_out,
             commands::link_nexus_game,
+            commands::list_modpacks,
+            commands::get_modpack,
+            commands::get_modpack_draft,
+            commands::publish_modpack,
+            commands::delete_modpack,
+            commands::rate_modpack,
+            commands::get_modpack_comments,
+            commands::add_modpack_comment,
+            commands::delete_modpack_comment,
+            commands::install_modpack,
             commands::get_year_in_review,
             commands::get_review_years,
             commands::get_personal_recap,

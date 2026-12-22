@@ -398,6 +398,13 @@ struct ValidateReply {
     is_premium: bool,
 }
 
+/// Signed in with Premium, which may download without the website's link.
+pub(crate) async fn is_premium(state: &AppState) -> bool {
+    is_available()
+        && matches!(is_signed_in().await, Ok(true))
+        && account(state).await.is_ok_and(|account| account.is_premium)
+}
+
 async fn account(state: &AppState) -> CommandResult<NexusAccount> {
     let reply: ValidateReply = get(state, "/users/validate", &[]).await?;
     Ok(NexusAccount {
@@ -496,6 +503,16 @@ pub async fn status(state: &AppState, game_id: &str) -> CommandResult<NexusStatu
     Ok(status)
 }
 
+/// The website page of a mod's file, where "Mod manager download" sends it to Patina.
+pub(crate) fn file_page(domain: &str, mod_id: &str, file_id: Option<&str>) -> String {
+    let mut page = format!("https://www.nexusmods.com/{domain}/mods/{mod_id}?tab=files");
+    if let Some(file_id) = file_id {
+        page.push_str("&file_id=");
+        page.push_str(file_id);
+    }
+    page
+}
+
 pub async fn link(state: &AppState, game_id: &str, domain: &str) -> CommandResult<()> {
     let found = all_games(state)
         .await?
@@ -536,6 +553,16 @@ async fn game_for_link(state: &AppState, domain: &str) -> CommandResult<String> 
 /// Installs the mod file of an `nxm://` link.
 pub async fn install_link(state: &AppState, link: &ModLink) -> CommandResult<String> {
     let game_id = game_for_link(state, &link.domain).await?;
+    install_file(state, &game_id, link).await
+}
+
+/// Installs a Nexus file into a known game. Without the link's key, only
+/// Premium accounts may download.
+pub(crate) async fn install_file(
+    state: &AppState,
+    game_id: &str,
+    link: &ModLink,
+) -> CommandResult<String> {
     let base = format!("/games/{}/mods/{}", link.domain, link.mod_id);
     let info: ModInfo = get(state, &base, &[]).await?;
     let file: FileInfo = get(state, &format!("{base}/files/{}", link.file_id), &[]).await?;
@@ -580,7 +607,7 @@ pub async fn install_link(state: &AppState, link: &ModLink) -> CommandResult<Str
     };
     crate::mods::install_download(
         state,
-        &game_id,
+        game_id,
         &url,
         &format!("nexus-{}.{extension}", link.file_id),
         &expected,

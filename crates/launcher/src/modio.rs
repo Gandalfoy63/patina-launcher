@@ -331,18 +331,28 @@ pub async fn search(state: &AppState, game_id: &str, query: &str) -> CommandResu
 
 /// Installs a mod's current file, or updates the installed copy.
 pub async fn install(state: &AppState, game_id: &str, modio_mod_id: i64) -> CommandResult<i64> {
-    let key = api_key().await?;
     let game = require_link(state, game_id).await?;
-    let found: Mod = get(
-        state,
-        &key,
-        &format!("/games/{}/mods/{modio_mod_id}", game.id),
-        &[],
-    )
-    .await?;
-    let file = found.modfile.clone().ok_or_else(|| {
-        CommandError::new(ErrorCode::NotFound, "this mod has no file to download")
-    })?;
+    install_from(state, game_id, game.id, modio_mod_id, None).await
+}
+
+/// Installs a mod of `modio_game_id` into a library game: `file_id`, or
+/// the mod's current file.
+pub(crate) async fn install_from(
+    state: &AppState,
+    game_id: &str,
+    modio_game_id: i64,
+    modio_mod_id: i64,
+    file_id: Option<i64>,
+) -> CommandResult<i64> {
+    let key = api_key().await?;
+    let base = format!("/games/{modio_game_id}/mods/{modio_mod_id}");
+    let found: Mod = get(state, &key, &base, &[]).await?;
+    let file = match file_id {
+        Some(file_id) => get(state, &key, &format!("{base}/files/{file_id}"), &[]).await?,
+        None => found.modfile.clone().ok_or_else(|| {
+            CommandError::new(ErrorCode::NotFound, "this mod has no file to download")
+        })?,
+    };
     if file.virus_positive != 0 {
         return Err(CommandError::new(
             ErrorCode::WrongFile,

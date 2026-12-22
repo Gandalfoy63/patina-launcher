@@ -154,6 +154,41 @@ fn stage_into(
     })
 }
 
+/// Writes text files, such as a modpack's config files, as a staged mod
+/// in `staging_root/name`, replacing an earlier copy. Paths are relative
+/// with `/` separators and must stay inside. Blocking.
+pub fn stage_files(
+    staging_root: &Path,
+    name: &str,
+    files: &[(String, String)],
+) -> Result<StagedMod> {
+    if files.is_empty() {
+        return Err(ModError::Empty);
+    }
+    let partial = staging_root.join(format!(".partial-{name}"));
+    if partial.exists() {
+        std::fs::remove_dir_all(&partial).map_err(io_error(&partial))?;
+    }
+    for (relative, content) in files {
+        let path = partial.join(patina_importers::archive::safe_relative_path(relative)?);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(io_error(parent))?;
+        }
+        std::fs::write(&path, content).map_err(io_error(&path))?;
+    }
+    let (staged_files, size_bytes) = list_files(&partial)?;
+    let folder = staging_root.join(name);
+    if folder.exists() {
+        std::fs::remove_dir_all(&folder).map_err(io_error(&folder))?;
+    }
+    std::fs::rename(&partial, &folder).map_err(io_error(&partial))?;
+    Ok(StagedMod {
+        folder,
+        files: staged_files,
+        size_bytes,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::Write;
@@ -209,6 +244,17 @@ mod tests {
         zip_with(&archive, &[("Data/plugin.esp", b"esp")]);
         let staged = stage(&archive, &temp.path().join("staging"), "2", None).unwrap();
         assert_eq!(staged.files, ["Data/plugin.esp"]);
+    }
+
+    #[test]
+    fn writes_config_files_inside_the_mod_only() {
+        let temp = tempfile::tempdir().unwrap();
+        let files = [("Data/settings.ini".to_owned(), "a=1".to_owned())];
+        let staged = stage_files(temp.path(), "9", &files).unwrap();
+        assert_eq!(staged.files, ["Data/settings.ini"]);
+        let escaping = [("../outside.ini".to_owned(), "x".to_owned())];
+        assert!(stage_files(temp.path(), "10", &escaping).is_err());
+        assert!(!temp.path().join("outside.ini").exists());
     }
 
     #[test]

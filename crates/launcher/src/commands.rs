@@ -2450,3 +2450,108 @@ pub async fn link_nexus_game(
 ) -> CommandResult<()> {
     crate::nexus::link(&state, &game_id, &domain).await
 }
+
+#[tauri::command]
+pub async fn list_modpacks(
+    state: State<'_, AppState>,
+    game_key: String,
+) -> CommandResult<Vec<patina_core::modpacks::ModpackSummary>> {
+    crate::depot::client(&state)
+        .await?
+        .modpacks(&game_key)
+        .await
+}
+
+#[tauri::command]
+pub async fn get_modpack(
+    state: State<'_, AppState>,
+    modpack_id: i64,
+) -> CommandResult<patina_core::modpacks::Modpack> {
+    crate::depot::client(&state)
+        .await?
+        .modpack(modpack_id)
+        .await
+}
+
+#[tauri::command]
+pub async fn get_modpack_draft(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<crate::modpacks::ModpackDraft> {
+    crate::modpacks::draft(&state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn publish_modpack(
+    state: State<'_, AppState>,
+    game_id: String,
+    request: crate::modpacks::PublishModpack,
+) -> CommandResult<patina_core::modpacks::ModpackSummary> {
+    crate::modpacks::publish(&state, &game_id, request).await
+}
+
+#[tauri::command]
+pub async fn delete_modpack(state: State<'_, AppState>, modpack_id: i64) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .delete_modpack(modpack_id)
+        .await
+}
+
+#[tauri::command]
+pub async fn rate_modpack(
+    state: State<'_, AppState>,
+    modpack_id: i64,
+    is_positive: Option<bool>,
+) -> CommandResult<patina_core::modpacks::ModpackSummary> {
+    let rating = patina_core::modpacks::ModpackRating { is_positive };
+    crate::depot::client(&state)
+        .await?
+        .rate_modpack(modpack_id, &rating)
+        .await
+}
+
+#[tauri::command]
+pub async fn get_modpack_comments(
+    state: State<'_, AppState>,
+    modpack_id: i64,
+) -> CommandResult<Vec<patina_core::feed::Comment>> {
+    crate::depot::client(&state)
+        .await?
+        .modpack_comments(modpack_id)
+        .await
+}
+
+#[tauri::command]
+pub async fn add_modpack_comment(
+    state: State<'_, AppState>,
+    modpack_id: i64,
+    body: String,
+) -> CommandResult<()> {
+    let comment = patina_core::feed::NewComment { body };
+    crate::depot::client(&state)
+        .await?
+        .add_modpack_comment(modpack_id, &comment)
+        .await
+}
+
+#[tauri::command]
+pub async fn delete_modpack_comment(
+    state: State<'_, AppState>,
+    comment_id: i64,
+) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .delete_modpack_comment(comment_id)
+        .await
+}
+
+#[tauri::command]
+pub async fn install_modpack(
+    state: State<'_, AppState>,
+    game_id: String,
+    modpack_id: i64,
+) -> CommandResult<crate::modpacks::ModpackInstall> {
+    crate::profiles::ensure_not_child(&state).await?;
+    crate::modpacks::install(&state, &game_id, modpack_id).await
+}

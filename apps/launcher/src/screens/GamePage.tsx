@@ -293,7 +293,7 @@ function GameView({ game }: { game: GameDetail }) {
               <h2 id="mods-heading" className="mb-4 font-semibold text-fg text-lg">
                 {t("section-mods")}
               </h2>
-              <GameMods gameId={summary.id} />
+              <GameMods gameId={summary.id} gameKey={summary.game_key} />
             </section>
           )}
 
