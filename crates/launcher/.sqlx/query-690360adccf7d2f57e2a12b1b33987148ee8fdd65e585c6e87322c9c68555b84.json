@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE mod_profiles SET is_active = 1 WHERE id = ? AND game_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "690360adccf7d2f57e2a12b1b33987148ee8fdd65e585c6e87322c9c68555b84"
+}

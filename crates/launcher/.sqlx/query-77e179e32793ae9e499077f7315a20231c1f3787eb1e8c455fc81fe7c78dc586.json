@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM mod_profiles WHERE id = ? AND game_id = ? RETURNING is_active AS \"is_active: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "is_active: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "mod_profiles",
+            "name": "is_active"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "77e179e32793ae9e499077f7315a20231c1f3787eb1e8c455fc81fe7c78dc586"
+}

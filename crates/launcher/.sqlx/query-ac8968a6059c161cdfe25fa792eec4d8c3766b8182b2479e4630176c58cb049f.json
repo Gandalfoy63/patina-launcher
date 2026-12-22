@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO mod_profiles (game_id, name, is_active, created_at) VALUES (?, ?, 1, ?)\n         ON CONFLICT (game_id, name) DO UPDATE SET is_active = 1\n         RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "mod_profiles",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ac8968a6059c161cdfe25fa792eec4d8c3766b8182b2479e4630176c58cb049f"
+}

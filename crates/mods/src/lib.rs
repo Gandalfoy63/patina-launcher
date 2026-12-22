@@ -10,6 +10,10 @@ pub mod staging;
 
 use std::path::PathBuf;
 
+/// `patina --with-mods <plan> -- <command>` runs a command with the mods
+/// of a plan, for games another app starts (a Steam launch option).
+pub const WITH_MODS_FLAG: &str = "--with-mods";
+
 #[derive(Debug, thiserror::Error)]
 pub enum ModError {
     #[error("could not read or write {path}")]
@@ -26,6 +30,8 @@ pub enum ModError {
     Empty,
     #[error("the overlay plan is not valid: {0}")]
     InvalidPlan(String),
+    #[error("could not show the mods to the game: {0}")]
+    Mount(#[source] std::io::Error),
 }
 
 pub type Result<T> = std::result::Result<T, ModError>;

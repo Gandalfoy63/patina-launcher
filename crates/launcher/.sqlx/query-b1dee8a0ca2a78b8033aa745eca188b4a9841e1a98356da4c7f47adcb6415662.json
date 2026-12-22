@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE mod_profile_entries SET is_enabled = ? WHERE profile_id = ? AND mod_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "b1dee8a0ca2a78b8033aa745eca188b4a9841e1a98356da4c7f47adcb6415662"
+}

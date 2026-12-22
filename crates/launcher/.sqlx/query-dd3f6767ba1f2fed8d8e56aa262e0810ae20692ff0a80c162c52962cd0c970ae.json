@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE mod_profile_entries SET position = ? WHERE profile_id = ? AND mod_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "dd3f6767ba1f2fed8d8e56aa262e0810ae20692ff0a80c162c52962cd0c970ae"
+}

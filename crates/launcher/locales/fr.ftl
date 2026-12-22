@@ -43,3 +43,4 @@ overlay-close = Fermer
 overlay-friend-playing = joue à { $title }
 overlay-friend-online = en ligne
 overlay-friend-away = absent
+mods-default-profile = Par défaut

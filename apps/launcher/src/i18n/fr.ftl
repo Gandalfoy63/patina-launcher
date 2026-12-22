@@ -1464,3 +1464,45 @@ plugins-no-access = Elle n'accède à aucun site et n'ouvre rien.
 plugins-hosts = Sites auxquels elle peut accéder
 plugins-launch-schemes = Liens que ses jeux peuvent ouvrir
 plugins-approve = Autoriser et activer
+section-mods = Mods
+mods-hint = Patina présente les mods activés au jeu quand il le lance ; le dossier du jeu n'est jamais modifié. Tant que des mods sont actifs, les fichiers que le jeu écrit dans son dossier sont gardés avec le profil de mods.
+mods-empty = Aucun mod pour l'instant
+mods-empty-hint = Ajoutez un mod depuis un fichier .zip ou .7z téléchargé.
+mods-add = Ajouter un mod
+mods-pick = Choisir le fichier
+mods-archive = Archive de mod
+mods-subfolder = Dossier du jeu pour le mod
+mods-subfolder-hint = Laissez vide si l'archive reprend le dossier du jeu. Certains jeux chargent les mods depuis un dossier comme Data.
+mods-files = { $count ->
+    [one] 1 fichier
+   *[other] { $count } fichiers
+}
+mods-overrides = { $count ->
+    [one] Remplace 1 fichier
+   *[other] Remplace { $count } fichiers
+}
+mods-overridden = { $count ->
+    [one] 1 fichier remplacé par un mod chargé après
+   *[other] { $count } fichiers remplacés par des mods chargés après
+}
+mods-move-up = Charger plus tôt
+mods-move-down = Charger plus tard
+mods-remove = Retirer { $name }
+mods-profile = Profil de mods
+mods-profile-new = Nouveau profil
+mods-profile-rename = Renommer le profil
+mods-profile-delete = Supprimer le profil
+mods-profile-name = Nom du profil
+mods-conflicts = { $count ->
+    [one] 1 fichier vient de plusieurs mods
+   *[other] { $count } fichiers viennent de plusieurs mods
+}
+mods-conflict-line = { $path } : de { $name }
+mods-steam-hint = Steam lance ce jeu. Pour y jouer avec ses mods, collez ceci dans les options de lancement du jeu dans Steam (Propriétés, Général).
+mods-copy = Copier
+mods-copied = Copié
+mods-not-installed = Installez le jeu pour ajouter des mods.
+mods-emulated = Les mods des jeux émulés passent par l'émulateur.
+mods-store-client = L'application d'une autre boutique lance ce jeu, Patina ne peut donc pas lui appliquer de mods.
+mods-anti-cheat = Ce jeu utilise un anti-triche. Patina ne lui applique pas de mods : des fichiers de jeu modifiés peuvent faire bannir un compte.
+mods-unsupported = Ce système ne permet pas à Patina de présenter des mods aux jeux. Sous Linux, les espaces de noms utilisateur doivent être autorisés.

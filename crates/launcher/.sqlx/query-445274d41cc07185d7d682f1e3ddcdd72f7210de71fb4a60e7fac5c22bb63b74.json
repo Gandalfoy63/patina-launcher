@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO mod_profile_entries (profile_id, mod_id, position, is_enabled)\n         SELECT ?, mod_id, position, is_enabled FROM mod_profile_entries WHERE profile_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "445274d41cc07185d7d682f1e3ddcdd72f7210de71fb4a60e7fac5c22bb63b74"
+}

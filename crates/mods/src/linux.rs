@@ -3,8 +3,10 @@
 //! the real folder. No root and nothing installed; the real folder and the
 //! rest of the system never see it.
 
-use std::ffi::CString;
+use std::ffi::{CString, OsStr, OsString};
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::process::CommandExt;
+use std::path::Path;
 
 use rustix::fs::{Mode, OFlags};
 use rustix::mount::{MountFlags, MountPropagationFlags};
@@ -82,25 +84,68 @@ pub fn enter(prepared: &Prepared) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Whether this system lets a normal user mount an overlay in a private
+/// namespace (kernel 5.11 or later, user namespaces allowed). Mounts a
+/// test overlay under `scratch` in a short-lived child process.
+pub fn is_supported(scratch: &Path) -> bool {
+    let probe = scratch.join("overlay-probe");
+    let checked = probe_in(&probe);
+    let _ = std::fs::remove_dir_all(&probe);
+    checked.is_ok()
+}
+
+fn probe_in(probe: &Path) -> Result<()> {
+    let target = probe.join("target");
+    let layers = probe.join("layers");
+    for folder in [&target, &layers.join("layer")] {
+        std::fs::create_dir_all(folder).map_err(io_error(folder))?;
+    }
+    let plan = Plan::new(
+        target,
+        layers,
+        &["layer".to_owned()],
+        probe.join("upper"),
+        probe.join("work"),
+    );
+    let prepared = prepare(&plan)?;
+    let mut command = std::process::Command::new("true");
+    // SAFETY: `enter` allocates nothing and only makes system calls,
+    // which is what may run between fork and exec.
+    unsafe { command.pre_exec(move || enter(&prepared)) };
+    let status = command.status().map_err(ModError::Mount)?;
+    if !status.success() {
+        return Err(ModError::Mount(std::io::Error::other("the probe failed")));
+    }
+    Ok(())
+}
+
+/// Runs `program` with the overlay of `plan_path`, replacing this process;
+/// without a plan file (no mod enabled) it runs the program as is. Must be
+/// called while the process has one thread. Returns only on failure.
+pub fn exec_with(plan_path: &Path, program: &OsStr, arguments: &[OsString]) -> ModError {
+    if plan_path.exists() {
+        let prepared = match Plan::read(plan_path).and_then(|plan| prepare(&plan)) {
+            Ok(prepared) => prepared,
+            Err(error) => return error,
+        };
+        if let Err(error) = enter(&prepared) {
+            return ModError::Mount(error);
+        }
+    }
+    let error = std::process::Command::new(program).args(arguments).exec();
+    io_error(program)(error)
+}
+
 #[cfg(test)]
 mod tests {
-    use std::os::unix::process::CommandExt;
-    use std::path::Path;
-
     use super::*;
-
-    /// Some kernels and containers forbid unprivileged user namespaces;
-    /// the overlay cannot work there, and this test says so.
-    fn namespaces_allowed() -> bool {
-        std::process::Command::new("unshare")
-            .args(["--user", "--mount", "true"])
-            .status()
-            .is_ok_and(|status| status.success())
-    }
 
     #[test]
     fn the_game_sees_its_mods_and_its_folder_stays_untouched() {
-        if !namespaces_allowed() {
+        let scratch = tempfile::tempdir().unwrap();
+        // Some kernels and containers forbid unprivileged user namespaces;
+        // the overlay cannot work there, and this test says so.
+        if !is_supported(scratch.path()) {
             eprintln!("unprivileged user namespaces are off here: overlay not tested");
             return;
         }

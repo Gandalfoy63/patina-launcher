@@ -84,7 +84,7 @@ fn appimage_path() -> Option<PathBuf> {
 
 /// The file the session and menu entries start: the AppImage itself, not
 /// the copy it unpacks at each start.
-fn patina_executable() -> CommandResult<PathBuf> {
+pub(crate) fn patina_executable() -> CommandResult<PathBuf> {
     match appimage_path() {
         Some(path) => Ok(path),
         None => Ok(std::env::current_exe()?),

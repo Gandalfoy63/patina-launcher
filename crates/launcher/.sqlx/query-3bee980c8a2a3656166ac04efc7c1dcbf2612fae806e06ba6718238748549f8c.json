@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT store, install_path AS \"install_path!\", launch_kind FROM game_sources\n           WHERE game_id = ? AND is_installed = 1 AND install_path IS NOT NULL\n           ORDER BY store",
+  "describe": {
+    "columns": [
+      {
+        "name": "store",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "store"
+          }
+        }
+      },
+      {
+        "name": "install_path!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "install_path"
+          }
+        }
+      },
+      {
+        "name": "launch_kind",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "launch_kind"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "3bee980c8a2a3656166ac04efc7c1dcbf2612fae806e06ba6718238748549f8c"
+}

@@ -39,6 +39,7 @@ import type { Friendship } from "@patina/bindings/Friendship";
 import type { GameCommunity } from "@patina/bindings/GameCommunity";
 import type { GameDetail } from "@patina/bindings/GameDetail";
 import type { GameInvite } from "@patina/bindings/GameInvite";
+import type { GameMods } from "@patina/bindings/GameMods";
 import type { GameReviews } from "@patina/bindings/GameReviews";
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import type { GroupDetail } from "@patina/bindings/GroupDetail";
@@ -261,6 +262,22 @@ export const api = {
   setPluginEnabled: (pluginId: string, isEnabled: boolean) =>
     call<void>("set_plugin_enabled", { pluginId, isEnabled }),
   removePlugin: (pluginId: string) => call<void>("remove_plugin", { pluginId }),
+  getGameMods: (gameId: string) => call<GameMods>("get_game_mods", { gameId }),
+  installModFile: (gameId: string, path: string, subfolder: string | null) =>
+    call<void>("install_mod_file", { gameId, path, subfolder }),
+  setModEnabled: (gameId: string, modId: number, isEnabled: boolean) =>
+    call<void>("set_mod_enabled", { gameId, modId, isEnabled }),
+  setModOrder: (gameId: string, modIds: number[]) =>
+    call<void>("set_mod_order", { gameId, modIds }),
+  removeMod: (gameId: string, modId: number) => call<void>("remove_mod", { gameId, modId }),
+  createModProfile: (gameId: string, name: string) =>
+    call<void>("create_mod_profile", { gameId, name }),
+  renameModProfile: (gameId: string, profileId: number, name: string) =>
+    call<void>("rename_mod_profile", { gameId, profileId, name }),
+  activateModProfile: (gameId: string, profileId: number) =>
+    call<void>("activate_mod_profile", { gameId, profileId }),
+  deleteModProfile: (gameId: string, profileId: number) =>
+    call<void>("delete_mod_profile", { gameId, profileId }),
   setOverlayInjection: (gameId: string, isOptedIn: boolean) =>
     call<void>("set_overlay_injection", { gameId, isOptedIn }),
   addScreenshots: (gameId: string, paths: string[]) =>

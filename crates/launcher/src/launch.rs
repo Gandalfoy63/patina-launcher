@@ -136,6 +136,18 @@ pub async fn launch_with(
                 &arguments,
                 &options,
             )?;
+            #[cfg(target_os = "linux")]
+            let mut command = command;
+            #[cfg(target_os = "linux")]
+            if let Some(plan) = crate::mods::plan_for_launch(&state, game_id).await? {
+                use std::os::unix::process::CommandExt;
+                let prepared = patina_mods::linux::prepare(&plan).map_err(|error| {
+                    CommandError::new(ErrorCode::LaunchFailed, error.to_string())
+                })?;
+                // SAFETY: `enter` allocates nothing and only makes system
+                // calls, which is what may run between fork and exec.
+                unsafe { command.pre_exec(move || patina_mods::linux::enter(&prepared)) };
+            }
             let mut command = tokio::process::Command::from(command);
             command.envs(&options.environment);
             if let Some(directory) = working_directory {

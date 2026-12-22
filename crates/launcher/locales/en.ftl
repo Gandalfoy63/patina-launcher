@@ -43,3 +43,4 @@ overlay-close = Close
 overlay-friend-playing = playing { $title }
 overlay-friend-online = online
 overlay-friend-away = away
+mods-default-profile = Default

@@ -36,6 +36,7 @@ pub mod library;
 pub mod live;
 pub mod metadata;
 pub mod model;
+pub mod mods;
 pub mod netplay;
 pub mod notifications;
 pub mod overlay;
@@ -320,6 +321,15 @@ pub fn run() -> anyhow::Result<()> {
             commands::approve_plugin,
             commands::set_plugin_enabled,
             commands::remove_plugin,
+            commands::get_game_mods,
+            commands::install_mod_file,
+            commands::set_mod_enabled,
+            commands::set_mod_order,
+            commands::remove_mod,
+            commands::create_mod_profile,
+            commands::rename_mod_profile,
+            commands::activate_mod_profile,
+            commands::delete_mod_profile,
             commands::get_year_in_review,
             commands::get_review_years,
             commands::get_personal_recap,

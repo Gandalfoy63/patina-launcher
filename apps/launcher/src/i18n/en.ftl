@@ -1467,3 +1467,45 @@ plugins-no-access = It reaches no website and launches nothing.
 plugins-hosts = Websites it may reach
 plugins-launch-schemes = Links its games may open
 plugins-approve = Allow and turn on
+section-mods = Mods
+mods-hint = Patina shows the enabled mods to the game when it starts it; the game folder is never changed. While mods are on, files the game writes in its folder are kept with the mod profile.
+mods-empty = No mods yet
+mods-empty-hint = Add a mod from a .zip or .7z file you downloaded.
+mods-add = Add mod
+mods-pick = Choose file
+mods-archive = Mod archive
+mods-subfolder = Game folder for the mod
+mods-subfolder-hint = Leave empty when the archive mirrors the game folder. Some games load mods from a folder such as Data.
+mods-files = { $count ->
+    [one] 1 file
+   *[other] { $count } files
+}
+mods-overrides = { $count ->
+    [one] Overrides 1 file
+   *[other] Overrides { $count } files
+}
+mods-overridden = { $count ->
+    [one] 1 file overridden by a later mod
+   *[other] { $count } files overridden by later mods
+}
+mods-move-up = Load earlier
+mods-move-down = Load later
+mods-remove = Remove { $name }
+mods-profile = Mod profile
+mods-profile-new = New profile
+mods-profile-rename = Rename profile
+mods-profile-delete = Delete profile
+mods-profile-name = Profile name
+mods-conflicts = { $count ->
+    [one] 1 file comes from several mods
+   *[other] { $count } files come from several mods
+}
+mods-conflict-line = { $path }: from { $name }
+mods-steam-hint = Steam starts this game. To play it with its mods, paste this into the game's launch options in Steam (Properties, General).
+mods-copy = Copy
+mods-copied = Copied
+mods-not-installed = Install the game to add mods.
+mods-emulated = Mods for emulated games go through the emulator.
+mods-store-client = Another store's app starts this game, so Patina cannot apply mods to it.
+mods-anti-cheat = This game uses anti-cheat. Patina does not apply mods to it: changed game files can get an account banned.
+mods-unsupported = This system does not let Patina show mods to games. On Linux, user namespaces must be allowed.

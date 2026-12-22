@@ -30,6 +30,7 @@ import { EditGameDialog } from "../components/EditGameDialog";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { GameClips } from "../components/GameClips";
 import { GameCollectionsDialog } from "../components/GameCollectionsDialog";
+import { GameMods } from "../components/GameMods";
 import { Leaderboard } from "../components/Leaderboard";
 import { OverlayInjection } from "../components/OverlayInjection";
 import { useI18n } from "../i18n/I18nProvider";
@@ -284,6 +285,15 @@ function GameView({ game }: { game: GameDetail }) {
                   <OverlayInjection gameId={summary.id} />
                 </div>
               )}
+            </section>
+          )}
+
+          {summary.platform === "pc" && installedSource && (
+            <section aria-labelledby="mods-heading">
+              <h2 id="mods-heading" className="mb-4 font-semibold text-fg text-lg">
+                {t("section-mods")}
+              </h2>
+              <GameMods gameId={summary.id} />
             </section>
           )}
 

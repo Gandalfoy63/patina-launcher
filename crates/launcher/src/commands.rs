@@ -2294,3 +2294,90 @@ fn refresh_after_plugin_change(app: &AppHandle) {
         }
     });
 }
+
+#[tauri::command]
+pub async fn get_game_mods(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<crate::mods::GameMods> {
+    crate::mods::list(&state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn install_mod_file(
+    state: State<'_, AppState>,
+    game_id: String,
+    path: String,
+    subfolder: Option<String>,
+) -> CommandResult<()> {
+    crate::profiles::ensure_not_child(&state).await?;
+    crate::mods::install_file(&state, &game_id, Path::new(&path), subfolder.as_deref()).await?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn set_mod_enabled(
+    state: State<'_, AppState>,
+    game_id: String,
+    mod_id: i64,
+    is_enabled: bool,
+) -> CommandResult<()> {
+    crate::mods::set_enabled(&state, &game_id, mod_id, is_enabled).await
+}
+
+#[tauri::command]
+pub async fn set_mod_order(
+    state: State<'_, AppState>,
+    game_id: String,
+    mod_ids: Vec<i64>,
+) -> CommandResult<()> {
+    crate::mods::set_order(&state, &game_id, &mod_ids).await
+}
+
+#[tauri::command]
+pub async fn remove_mod(
+    state: State<'_, AppState>,
+    game_id: String,
+    mod_id: i64,
+) -> CommandResult<()> {
+    crate::profiles::ensure_not_child(&state).await?;
+    crate::mods::remove(&state, &game_id, mod_id).await
+}
+
+#[tauri::command]
+pub async fn create_mod_profile(
+    state: State<'_, AppState>,
+    game_id: String,
+    name: String,
+) -> CommandResult<()> {
+    crate::mods::create_profile(&state, &game_id, &name).await?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn rename_mod_profile(
+    state: State<'_, AppState>,
+    game_id: String,
+    profile_id: i64,
+    name: String,
+) -> CommandResult<()> {
+    crate::mods::rename_profile(&state, &game_id, profile_id, &name).await
+}
+
+#[tauri::command]
+pub async fn activate_mod_profile(
+    state: State<'_, AppState>,
+    game_id: String,
+    profile_id: i64,
+) -> CommandResult<()> {
+    crate::mods::activate_profile(&state, &game_id, profile_id).await
+}
+
+#[tauri::command]
+pub async fn delete_mod_profile(
+    state: State<'_, AppState>,
+    game_id: String,
+    profile_id: i64,
+) -> CommandResult<()> {
+    crate::mods::delete_profile(&state, &game_id, profile_id).await
+}

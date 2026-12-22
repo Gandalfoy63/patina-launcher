@@ -1,0 +1,761 @@
+//! Mods of a game (`crates/mods`): installing them from an archive, mod
+//! profiles with their load order, and the overlay plan Patina applies when
+//! it starts the game. The game folder itself is never changed.
+
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+use patina_core::game::Store;
+use patina_mods::plan::Plan;
+use serde::Serialize;
+use ts_rs::TS;
+
+use crate::db::now_seconds;
+use crate::error::{CommandError, CommandResult, ErrorCode};
+use crate::state::AppState;
+
+const MODS_DIR: &str = "mods";
+const STAGED_DIR: &str = "staged";
+const WRITES_DIR: &str = "writes";
+const WORK_DIR: &str = "work";
+const PLAN_FILE: &str = "plan.json";
+const MAX_PROFILE_NAME_LENGTH: usize = 60;
+const MAX_MOD_NAME_LENGTH: usize = 200;
+
+/// Whether mods can apply to a game on this device, and if not, why.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ModSupport {
+    Ready,
+    /// No installed copy with a game folder.
+    NotInstalled,
+    /// Emulated games get their mods through the emulator.
+    Emulated,
+    /// Another store's app starts the game, so Patina cannot apply mods.
+    StoreClient,
+    /// Changing the files of a game with anti-cheat can get an account banned.
+    AntiCheat,
+    /// This system cannot show mods to a game (no overlay support).
+    Unsupported,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct ModProfile {
+    #[ts(type = "number")]
+    pub id: i64,
+    pub name: String,
+    pub is_active: bool,
+}
+
+/// A mod as the active profile uses it.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct InstalledMod {
+    #[ts(type = "number")]
+    pub id: i64,
+    pub name: String,
+    pub version: Option<String>,
+    #[ts(type = "\"file\" | \"modio\" | \"nexus\"")]
+    pub source: String,
+    #[ts(type = "number")]
+    pub size_bytes: i64,
+    pub file_count: usize,
+    pub is_enabled: bool,
+}
+
+/// A file several enabled mods provide; the winner's copy is used.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct ModConflict {
+    pub path: String,
+    #[ts(type = "number")]
+    pub winner: i64,
+    #[ts(type = "number[]")]
+    pub hidden: Vec<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct GameMods {
+    pub support: ModSupport,
+    pub profiles: Vec<ModProfile>,
+    /// The active profile's mods, in load order: later ones win.
+    pub mods: Vec<InstalledMod>,
+    pub conflicts: Vec<ModConflict>,
+    /// For Steam games: the launch option that applies the mods when Steam
+    /// starts the game.
+    pub steam_launch_option: Option<String>,
+}
+
+struct GameFolder {
+    path: PathBuf,
+    store: String,
+    launch_kind: String,
+}
+
+fn game_dir(state: &AppState, game_id: &str) -> PathBuf {
+    state.paths.data_dir.join(MODS_DIR).join(game_id)
+}
+
+fn staged_dir(state: &AppState, game_id: &str) -> PathBuf {
+    game_dir(state, game_id).join(STAGED_DIR)
+}
+
+pub fn plan_path(state: &AppState, game_id: &str) -> PathBuf {
+    game_dir(state, game_id).join(PLAN_FILE)
+}
+
+/// The installed copy mods apply to: the first one with a folder.
+async fn game_folder(state: &AppState, game_id: &str) -> CommandResult<Option<GameFolder>> {
+    let rows = sqlx::query!(
+        r#"SELECT store, install_path AS "install_path!", launch_kind FROM game_sources
+           WHERE game_id = ? AND is_installed = 1 AND install_path IS NOT NULL
+           ORDER BY store"#,
+        game_id
+    )
+    .fetch_all(&state.pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| GameFolder {
+            path: PathBuf::from(row.install_path),
+            store: row.store,
+            launch_kind: row.launch_kind.unwrap_or_default(),
+        })
+        .find(|folder| folder.path.is_dir()))
+}
+
+/// Whether the overlay works here, checked once per run. Blocking.
+fn is_overlay_supported(data_dir: &Path) -> bool {
+    static SUPPORTED: OnceLock<bool> = OnceLock::new();
+    *SUPPORTED.get_or_init(|| overlay_probe(&data_dir.join(MODS_DIR)))
+}
+
+#[cfg(target_os = "linux")]
+fn overlay_probe(scratch: &Path) -> bool {
+    if std::fs::create_dir_all(scratch).is_err() {
+        return false;
+    }
+    let is_supported = patina_mods::linux::is_supported(scratch);
+    if !is_supported {
+        tracing::warn!(
+            "this system does not let Patina show mods to games (user namespaces or overlays are off)"
+        );
+    }
+    is_supported
+}
+
+/// Windows applies mods through usvfs, which ships with a later release.
+#[cfg(not(target_os = "linux"))]
+fn overlay_probe(_scratch: &Path) -> bool {
+    false
+}
+
+async fn support_for(
+    state: &AppState,
+    game_id: &str,
+    folder: Option<&GameFolder>,
+) -> CommandResult<ModSupport> {
+    let Some(folder) = folder else {
+        return Ok(ModSupport::NotInstalled);
+    };
+    let is_steam = folder.store == Store::Steam.id();
+    match folder.launch_kind.as_str() {
+        "rom" => return Ok(ModSupport::Emulated),
+        "uri" if !is_steam => return Ok(ModSupport::StoreClient),
+        _ => {}
+    }
+    if crate::overlay::anti_cheat_for(state, game_id)
+        .await?
+        .is_some()
+    {
+        return Ok(ModSupport::AntiCheat);
+    }
+    let data_dir = state.paths.data_dir.clone();
+    let checked = tokio::task::spawn_blocking(move || is_overlay_supported(&data_dir)).await?;
+    Ok(if checked {
+        ModSupport::Ready
+    } else {
+        ModSupport::Unsupported
+    })
+}
+
+async fn ensure_ready(state: &AppState, game_id: &str) -> CommandResult<GameFolder> {
+    let folder = game_folder(state, game_id).await?;
+    let support = support_for(state, game_id, folder.as_ref()).await?;
+    match (support, folder) {
+        (ModSupport::Ready, Some(folder)) => Ok(folder),
+        _ => Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "mods cannot apply to this game here",
+        )),
+    }
+}
+
+/// The active profile, created (empty, named in the person's language)
+/// when the game has none yet.
+async fn active_profile(state: &AppState, game_id: &str) -> CommandResult<i64> {
+    let active = sqlx::query_scalar!(
+        "SELECT id FROM mod_profiles WHERE game_id = ? AND is_active = 1",
+        game_id
+    )
+    .fetch_optional(&state.pool)
+    .await?;
+    if let Some(id) = active {
+        return Ok(id);
+    }
+    let settings = crate::db::load_settings(&state.pool).await?;
+    let name = crate::i18n::translate(settings.resolved_language(), "mods-default-profile");
+    let now = now_seconds();
+    let id = sqlx::query_scalar!(
+        "INSERT INTO mod_profiles (game_id, name, is_active, created_at) VALUES (?, ?, 1, ?)
+         ON CONFLICT (game_id, name) DO UPDATE SET is_active = 1
+         RETURNING id",
+        game_id,
+        name,
+        now
+    )
+    .fetch_one(&state.pool)
+    .await?;
+    Ok(id)
+}
+
+struct EntryRow {
+    id: i64,
+    name: String,
+    version: Option<String>,
+    source: String,
+    files: String,
+    size_bytes: i64,
+    is_enabled: bool,
+}
+
+async fn profile_entries(state: &AppState, profile_id: i64) -> CommandResult<Vec<EntryRow>> {
+    Ok(sqlx::query_as!(
+        EntryRow,
+        r#"SELECT mods.id, mods.name, mods.version, mods.source, mods.files, mods.size_bytes,
+                  entries.is_enabled AS "is_enabled: bool"
+           FROM mod_profile_entries entries JOIN mods ON mods.id = entries.mod_id
+           WHERE entries.profile_id = ?
+           ORDER BY entries.position, mods.id"#,
+        profile_id
+    )
+    .fetch_all(&state.pool)
+    .await?)
+}
+
+fn files_of(row: &EntryRow) -> Vec<String> {
+    serde_json::from_str(&row.files).unwrap_or_default()
+}
+
+/// The steam launch option that starts the game through Patina's overlay.
+fn steam_launch_option(state: &AppState, game_id: &str) -> CommandResult<String> {
+    let executable = crate::session::patina_executable()?;
+    Ok(format!(
+        "\"{}\" {} \"{}\" -- %command%",
+        executable.display(),
+        patina_mods::WITH_MODS_FLAG,
+        plan_path(state, game_id).display()
+    ))
+}
+
+pub async fn list(state: &AppState, game_id: &str) -> CommandResult<GameMods> {
+    let folder = game_folder(state, game_id).await?;
+    let support = support_for(state, game_id, folder.as_ref()).await?;
+    let active_id = active_profile(state, game_id).await?;
+    let profiles = sqlx::query!(
+        r#"SELECT id AS "id!", name, is_active AS "is_active: bool" FROM mod_profiles
+           WHERE game_id = ? ORDER BY created_at, id"#,
+        game_id
+    )
+    .fetch_all(&state.pool)
+    .await?
+    .into_iter()
+    .map(|row| ModProfile {
+        id: row.id,
+        name: row.name,
+        is_active: row.is_active,
+    })
+    .collect();
+    let entries = profile_entries(state, active_id).await?;
+    let enabled: Vec<(i64, Vec<String>)> = entries
+        .iter()
+        .filter(|entry| entry.is_enabled)
+        .map(|entry| (entry.id, files_of(entry)))
+        .collect();
+    let conflicts = patina_mods::conflicts::find(&enabled)
+        .into_iter()
+        .map(|conflict| ModConflict {
+            path: conflict.path,
+            winner: conflict.winner,
+            hidden: conflict.hidden,
+        })
+        .collect();
+    let mods = entries
+        .iter()
+        .map(|entry| InstalledMod {
+            id: entry.id,
+            name: entry.name.clone(),
+            version: entry.version.clone(),
+            source: entry.source.clone(),
+            size_bytes: entry.size_bytes,
+            file_count: files_of(entry).len(),
+            is_enabled: entry.is_enabled,
+        })
+        .collect();
+    let is_steam = folder
+        .as_ref()
+        .is_some_and(|folder| folder.store == Store::Steam.id());
+    let steam_launch_option = if is_steam && support == ModSupport::Ready {
+        Some(steam_launch_option(state, game_id)?)
+    } else {
+        None
+    };
+    Ok(GameMods {
+        support,
+        profiles,
+        mods,
+        conflicts,
+        steam_launch_option,
+    })
+}
+
+/// The overlay for the active profile, or `None` when no mod is enabled.
+pub async fn current_plan(state: &AppState, game_id: &str) -> CommandResult<Option<Plan>> {
+    let Some(folder) = game_folder(state, game_id).await? else {
+        return Ok(None);
+    };
+    let Some(profile_id) = sqlx::query_scalar!(
+        "SELECT id FROM mod_profiles WHERE game_id = ? AND is_active = 1",
+        game_id
+    )
+    .fetch_optional(&state.pool)
+    .await?
+    else {
+        return Ok(None);
+    };
+    let layers: Vec<String> = profile_entries(state, profile_id)
+        .await?
+        .into_iter()
+        .filter(|entry| entry.is_enabled)
+        .map(|entry| entry.id.to_string())
+        .collect();
+    if layers.is_empty() {
+        return Ok(None);
+    }
+    let root = game_dir(state, game_id);
+    let profile = profile_id.to_string();
+    Ok(Some(Plan::new(
+        folder.path,
+        root.join(STAGED_DIR),
+        &layers,
+        root.join(WRITES_DIR).join(&profile),
+        root.join(WORK_DIR).join(&profile),
+    )))
+}
+
+/// The overlay to apply when Patina starts the game, checked against
+/// anti-cheat again: a game update may have added it.
+pub async fn plan_for_launch(state: &AppState, game_id: &str) -> CommandResult<Option<Plan>> {
+    let Some(plan) = current_plan(state, game_id).await? else {
+        return Ok(None);
+    };
+    if let Some(anti_cheat) = crate::overlay::anti_cheat_for(state, game_id).await? {
+        tracing::warn!(?anti_cheat, "mods left off: the game now has anti-cheat");
+        return Ok(None);
+    }
+    Ok(Some(plan))
+}
+
+/// Rewrites the plan file the Steam launch option reads; removes it when
+/// no mod is enabled, so the game starts as is.
+async fn write_plan(state: &AppState, game_id: &str) -> CommandResult<()> {
+    let path = plan_path(state, game_id);
+    let plan = current_plan(state, game_id).await?;
+    tokio::task::spawn_blocking(move || -> std::io::Result<()> {
+        let Some(plan) = plan else {
+            return match std::fs::remove_file(&path) {
+                Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+                _ => Ok(()),
+            };
+        };
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let partial = path.with_extension("json.partial");
+        let text = serde_json::to_vec_pretty(&plan).map_err(std::io::Error::other)?;
+        std::fs::write(&partial, text)?;
+        std::fs::rename(&partial, &path)
+    })
+    .await??;
+    Ok(())
+}
+
+fn ensure_not_running(state: &AppState, game_id: &str) -> CommandResult<()> {
+    if state.is_running(game_id) {
+        return Err(CommandError::new(
+            ErrorCode::AlreadyRunning,
+            "close the game before changing its mods",
+        ));
+    }
+    Ok(())
+}
+
+fn mod_name(archive: &Path) -> String {
+    let stem = archive
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().trim().to_owned())
+        .unwrap_or_default();
+    stem.chars().take(MAX_MOD_NAME_LENGTH).collect()
+}
+
+/// Unpacks a mod archive the person picked and adds it at the end of every
+/// profile, enabled in the active one.
+pub async fn install_file(
+    state: &AppState,
+    game_id: &str,
+    archive: &Path,
+    subfolder: Option<&str>,
+) -> CommandResult<i64> {
+    ensure_ready(state, game_id).await?;
+    ensure_not_running(state, game_id)?;
+    if !archive.is_file() {
+        return Err(CommandError::new(
+            ErrorCode::WrongFile,
+            "pick a .zip or .7z file",
+        ));
+    }
+    let subfolder = subfolder
+        .map(str::trim)
+        .filter(|subfolder| !subfolder.is_empty())
+        .map(str::to_owned);
+    let name = mod_name(archive);
+    let active_id = active_profile(state, game_id).await?;
+    let now = now_seconds();
+    let mod_id = sqlx::query_scalar!(
+        "INSERT INTO mods (game_id, name, source, subfolder, installed_at)
+         VALUES (?, ?, 'file', ?, ?) RETURNING id AS \"id!\"",
+        game_id,
+        name,
+        subfolder,
+        now
+    )
+    .fetch_one(&state.pool)
+    .await?;
+
+    let staging_root = staged_dir(state, game_id);
+    let archive = archive.to_path_buf();
+    let staged = tokio::task::spawn_blocking(move || {
+        std::fs::create_dir_all(&staging_root)?;
+        patina_mods::staging::stage(
+            &archive,
+            &staging_root,
+            &mod_id.to_string(),
+            subfolder.as_deref().map(Path::new),
+        )
+        .map_err(std::io::Error::other)
+    })
+    .await?;
+    let staged = match staged {
+        Ok(staged) => staged,
+        Err(error) => {
+            sqlx::query!("DELETE FROM mods WHERE id = ?", mod_id)
+                .execute(&state.pool)
+                .await?;
+            return Err(CommandError::new(ErrorCode::WrongFile, error.to_string()));
+        }
+    };
+
+    let files = serde_json::to_string(&staged.files)
+        .map_err(|error| CommandError::new(ErrorCode::Internal, error.to_string()))?;
+    let size_bytes = i64::try_from(staged.size_bytes).unwrap_or(i64::MAX);
+    let mut transaction = state.pool.begin().await?;
+    sqlx::query!(
+        "UPDATE mods SET files = ?, size_bytes = ? WHERE id = ?",
+        files,
+        size_bytes,
+        mod_id
+    )
+    .execute(&mut *transaction)
+    .await?;
+    sqlx::query!(
+        "INSERT INTO mod_profile_entries (profile_id, mod_id, position, is_enabled)
+         SELECT profiles.id, ?,
+                COALESCE((SELECT MAX(position) + 1 FROM mod_profile_entries WHERE profile_id = profiles.id), 0),
+                profiles.id = ?
+         FROM mod_profiles profiles WHERE profiles.game_id = ?",
+        mod_id,
+        active_id,
+        game_id
+    )
+    .execute(&mut *transaction)
+    .await?;
+    transaction.commit().await?;
+    write_plan(state, game_id).await?;
+    Ok(mod_id)
+}
+
+pub async fn set_enabled(
+    state: &AppState,
+    game_id: &str,
+    mod_id: i64,
+    is_enabled: bool,
+) -> CommandResult<()> {
+    ensure_not_running(state, game_id)?;
+    let profile_id = active_profile(state, game_id).await?;
+    let changed = sqlx::query!(
+        "UPDATE mod_profile_entries SET is_enabled = ? WHERE profile_id = ? AND mod_id = ?",
+        is_enabled,
+        profile_id,
+        mod_id
+    )
+    .execute(&state.pool)
+    .await?
+    .rows_affected();
+    if changed == 0 {
+        return Err(CommandError::not_found("mod"));
+    }
+    write_plan(state, game_id).await
+}
+
+/// Sets the active profile's load order; `mod_ids` lists every one of its
+/// mods, lowest priority first.
+pub async fn set_order(state: &AppState, game_id: &str, mod_ids: &[i64]) -> CommandResult<()> {
+    ensure_not_running(state, game_id)?;
+    let profile_id = active_profile(state, game_id).await?;
+    let mut current: Vec<i64> = profile_entries(state, profile_id)
+        .await?
+        .into_iter()
+        .map(|entry| entry.id)
+        .collect();
+    let mut requested = mod_ids.to_vec();
+    current.sort_unstable();
+    requested.sort_unstable();
+    if current != requested {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "the load order must list every mod of the profile once",
+        ));
+    }
+    let mut transaction = state.pool.begin().await?;
+    for (position, mod_id) in mod_ids.iter().enumerate() {
+        let position = i64::try_from(position).unwrap_or(i64::MAX);
+        sqlx::query!(
+            "UPDATE mod_profile_entries SET position = ? WHERE profile_id = ? AND mod_id = ?",
+            position,
+            profile_id,
+            mod_id
+        )
+        .execute(&mut *transaction)
+        .await?;
+    }
+    transaction.commit().await?;
+    write_plan(state, game_id).await
+}
+
+pub async fn remove(state: &AppState, game_id: &str, mod_id: i64) -> CommandResult<()> {
+    ensure_not_running(state, game_id)?;
+    let removed = sqlx::query!(
+        "DELETE FROM mods WHERE id = ? AND game_id = ?",
+        mod_id,
+        game_id
+    )
+    .execute(&state.pool)
+    .await?
+    .rows_affected();
+    if removed == 0 {
+        return Err(CommandError::not_found("mod"));
+    }
+    write_plan(state, game_id).await?;
+    let folder = staged_dir(state, game_id).join(mod_id.to_string());
+    tokio::task::spawn_blocking(move || match std::fs::remove_dir_all(&folder) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    })
+    .await??;
+    Ok(())
+}
+
+fn checked_profile_name(name: &str) -> CommandResult<String> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > MAX_PROFILE_NAME_LENGTH {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "a profile name has 1 to 60 characters",
+        ));
+    }
+    Ok(name.to_owned())
+}
+
+/// Adds a profile with the active profile's mods and order, and switches
+/// to it.
+pub async fn create_profile(state: &AppState, game_id: &str, name: &str) -> CommandResult<i64> {
+    ensure_not_running(state, game_id)?;
+    let name = checked_profile_name(name)?;
+    let source_id = active_profile(state, game_id).await?;
+    let now = now_seconds();
+    let mut transaction = state.pool.begin().await?;
+    sqlx::query!(
+        "UPDATE mod_profiles SET is_active = 0 WHERE game_id = ?",
+        game_id
+    )
+    .execute(&mut *transaction)
+    .await?;
+    let profile_id = sqlx::query_scalar!(
+        "INSERT INTO mod_profiles (game_id, name, is_active, created_at) VALUES (?, ?, 1, ?)
+         RETURNING id AS \"id!\"",
+        game_id,
+        name,
+        now
+    )
+    .fetch_one(&mut *transaction)
+    .await
+    .map_err(|error| match error {
+        sqlx::Error::Database(database) if database.is_unique_violation() => {
+            CommandError::new(ErrorCode::InvalidInput, "a profile already has this name")
+        }
+        other => other.into(),
+    })?;
+    sqlx::query!(
+        "INSERT INTO mod_profile_entries (profile_id, mod_id, position, is_enabled)
+         SELECT ?, mod_id, position, is_enabled FROM mod_profile_entries WHERE profile_id = ?",
+        profile_id,
+        source_id
+    )
+    .execute(&mut *transaction)
+    .await?;
+    transaction.commit().await?;
+    write_plan(state, game_id).await?;
+    Ok(profile_id)
+}
+
+pub async fn rename_profile(
+    state: &AppState,
+    game_id: &str,
+    profile_id: i64,
+    name: &str,
+) -> CommandResult<()> {
+    let name = checked_profile_name(name)?;
+    let renamed = sqlx::query!(
+        "UPDATE mod_profiles SET name = ? WHERE id = ? AND game_id = ?",
+        name,
+        profile_id,
+        game_id
+    )
+    .execute(&state.pool)
+    .await
+    .map_err(|error| match error {
+        sqlx::Error::Database(database) if database.is_unique_violation() => {
+            CommandError::new(ErrorCode::InvalidInput, "a profile already has this name")
+        }
+        other => other.into(),
+    })?
+    .rows_affected();
+    if renamed == 0 {
+        return Err(CommandError::not_found("mod profile"));
+    }
+    Ok(())
+}
+
+pub async fn activate_profile(
+    state: &AppState,
+    game_id: &str,
+    profile_id: i64,
+) -> CommandResult<()> {
+    ensure_not_running(state, game_id)?;
+    let mut transaction = state.pool.begin().await?;
+    sqlx::query!(
+        "UPDATE mod_profiles SET is_active = 0 WHERE game_id = ?",
+        game_id
+    )
+    .execute(&mut *transaction)
+    .await?;
+    let activated = sqlx::query!(
+        "UPDATE mod_profiles SET is_active = 1 WHERE id = ? AND game_id = ?",
+        profile_id,
+        game_id
+    )
+    .execute(&mut *transaction)
+    .await?
+    .rows_affected();
+    if activated == 0 {
+        return Err(CommandError::not_found("mod profile"));
+    }
+    transaction.commit().await?;
+    write_plan(state, game_id).await
+}
+
+/// Removes a profile and the files the game wrote under it. The last
+/// profile stays.
+pub async fn delete_profile(state: &AppState, game_id: &str, profile_id: i64) -> CommandResult<()> {
+    ensure_not_running(state, game_id)?;
+    let count = sqlx::query_scalar!(
+        "SELECT COUNT(*) FROM mod_profiles WHERE game_id = ?",
+        game_id
+    )
+    .fetch_one(&state.pool)
+    .await?;
+    if count <= 1 {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "a game keeps at least one mod profile",
+        ));
+    }
+    let mut transaction = state.pool.begin().await?;
+    let was_active = sqlx::query_scalar!(
+        r#"DELETE FROM mod_profiles WHERE id = ? AND game_id = ? RETURNING is_active AS "is_active: bool""#,
+        profile_id,
+        game_id
+    )
+    .fetch_optional(&mut *transaction)
+    .await?
+    .ok_or_else(|| CommandError::not_found("mod profile"))?;
+    if was_active {
+        sqlx::query!(
+            "UPDATE mod_profiles SET is_active = 1
+             WHERE id = (SELECT id FROM mod_profiles WHERE game_id = ? ORDER BY created_at, id LIMIT 1)",
+            game_id
+        )
+        .execute(&mut *transaction)
+        .await?;
+    }
+    transaction.commit().await?;
+    write_plan(state, game_id).await?;
+    let root = game_dir(state, game_id);
+    let profile = profile_id.to_string();
+    tokio::task::spawn_blocking(move || -> std::io::Result<()> {
+        for folder in [
+            root.join(WRITES_DIR).join(&profile),
+            root.join(WORK_DIR).join(&profile),
+        ] {
+            match std::fs::remove_dir_all(&folder) {
+                Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error),
+                _ => {}
+            }
+        }
+        Ok(())
+    })
+    .await??;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mod_names_come_from_the_archive_name() {
+        assert_eq!(mod_name(Path::new("/downloads/SkyUI 5.2.7z")), "SkyUI 5.2");
+        let long = PathBuf::from(format!("/downloads/{}.zip", "x".repeat(300)));
+        assert_eq!(mod_name(&long).chars().count(), MAX_MOD_NAME_LENGTH);
+    }
+
+    #[test]
+    fn profile_names_are_trimmed_and_bounded() {
+        assert_eq!(checked_profile_name("  Survival ").unwrap(), "Survival");
+        assert!(checked_profile_name("   ").is_err());
+        assert!(checked_profile_name(&"a".repeat(61)).is_err());
+    }
+}

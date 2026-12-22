@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM mods WHERE id = ? AND game_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "c163284a7e2846bd3ab4cc2b08082e1dc747e9e6f3442d13c163ee0452cfddd3"
+}
