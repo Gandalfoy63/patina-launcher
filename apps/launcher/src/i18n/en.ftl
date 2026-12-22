@@ -2261,3 +2261,6 @@ series-count = { $count ->
 }
 series-empty-title = No games of this series
 series-empty-description = None of your games belongs to this series now. Its details may have changed after a metadata refresh.
+prices-chart = Best price over time, from { $low } to { $high }
+prices-chart-caption = Best price across shops. Point at the line for details.
+prices-chart-point = { $date }: { $price } at { $shop }

@@ -4,12 +4,147 @@ import { Badge, Button, Skeleton } from "@patina/ui";
 import { useQuery } from "@tanstack/react-query";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ExternalLink, TrendingDown } from "lucide-react";
+import { type MouseEvent, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatDate, formatPrice } from "../lib/format";
 import { QueryError } from "./ErrorMessage";
 
 /** Changes shown in the list; the page on IsThereAnyDeal has the rest. */
 const SHOWN_CHANGES = 8;
+
+const CHART_WIDTH = 640;
+const CHART_HEIGHT = 160;
+const CHART_PADDING = { top: 8, right: 8, bottom: 20, left: 56 };
+const MARKER_RADIUS = 4;
+
+type Step = { timestamp: number; point: PricePoint };
+
+/** The best price across shops after each change, oldest first. */
+function bestOverTime(history: PricePoint[]): Step[] {
+  const byShop = new Map<number, PricePoint>();
+  const steps: Step[] = [];
+  for (const point of [...history].reverse()) {
+    byShop.set(point.shop_id, point);
+    const best = [...byShop.values()].reduce((left, right) =>
+      right.price_cents < left.price_cents ? right : left,
+    );
+    if (steps.at(-1)?.point.price_cents === best.price_cents) continue;
+    steps.push({ timestamp: point.timestamp, point: best });
+  }
+  return steps;
+}
+
+/** A step line of the best price; the table below holds the same data as text. */
+function PriceChart({ history, now }: { history: PricePoint[]; now: number }) {
+  const { locale, t } = useI18n();
+  const [hovered, setHovered] = useState<Step | null>(null);
+  const steps = bestOverTime(history);
+  const first = steps[0];
+  if (!first || steps.length < 2) return null;
+  const start = first.timestamp;
+  const end = Math.max(now, steps.at(-1)?.timestamp ?? start);
+  const prices = steps.map((step) => step.point.price_cents);
+  const high = Math.max(...prices);
+  const low = Math.min(0, ...prices);
+  const plotWidth = CHART_WIDTH - CHART_PADDING.left - CHART_PADDING.right;
+  const plotHeight = CHART_HEIGHT - CHART_PADDING.top - CHART_PADDING.bottom;
+  const x = (timestamp: number) =>
+    CHART_PADDING.left + ((timestamp - start) / Math.max(1, end - start)) * plotWidth;
+  const y = (cents: number) =>
+    CHART_PADDING.top + (1 - (cents - low) / Math.max(1, high - low)) * plotHeight;
+  const path = steps
+    .map((step, index) => {
+      const next = steps[index + 1]?.timestamp ?? end;
+      const level = y(step.point.price_cents);
+      return `${index === 0 ? "M" : "L"}${x(step.timestamp)},${level} L${x(next)},${level}`;
+    })
+    .join(" ");
+  const money = (cents: number) => formatPrice(locale, cents, first.point.currency);
+  const onMove = (event: MouseEvent<SVGSVGElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const at =
+      start +
+      ((((event.clientX - box.left) / box.width) * CHART_WIDTH - CHART_PADDING.left) / plotWidth) *
+        (end - start);
+    setHovered(steps.findLast((step) => step.timestamp <= at) ?? first);
+  };
+
+  return (
+    <figure className="flex max-w-2xl flex-col gap-1">
+      <svg
+        viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
+        role="img"
+        aria-label={t("prices-chart", { low: money(Math.min(...prices)), high: money(high) })}
+        className="w-full"
+        onMouseMove={onMove}
+        onMouseLeave={() => setHovered(null)}
+      >
+        <line
+          x1={CHART_PADDING.left}
+          x2={CHART_WIDTH - CHART_PADDING.right}
+          y1={y(low)}
+          y2={y(low)}
+          className="stroke-border"
+        />
+        <text
+          x={CHART_PADDING.left - 8}
+          y={y(high) + 4}
+          textAnchor="end"
+          className="fill-fg-subtle text-xs"
+        >
+          {money(high)}
+        </text>
+        <text
+          x={CHART_PADDING.left - 8}
+          y={y(low) + 4}
+          textAnchor="end"
+          className="fill-fg-subtle text-xs"
+        >
+          {money(low)}
+        </text>
+        <text x={CHART_PADDING.left} y={CHART_HEIGHT - 4} className="fill-fg-subtle text-xs">
+          {formatDate(locale, start)}
+        </text>
+        <text
+          x={CHART_WIDTH - CHART_PADDING.right}
+          y={CHART_HEIGHT - 4}
+          textAnchor="end"
+          className="fill-fg-subtle text-xs"
+        >
+          {formatDate(locale, end)}
+        </text>
+        <path d={path} fill="none" strokeWidth={2} className="stroke-accent" />
+        {hovered && (
+          <>
+            <line
+              x1={x(hovered.timestamp)}
+              x2={x(hovered.timestamp)}
+              y1={CHART_PADDING.top}
+              y2={y(low)}
+              className="stroke-border-strong"
+            />
+            <circle
+              cx={x(hovered.timestamp)}
+              cy={y(hovered.point.price_cents)}
+              r={MARKER_RADIUS}
+              strokeWidth={2}
+              className="fill-accent stroke-surface"
+            />
+          </>
+        )}
+      </svg>
+      <figcaption className="min-h-5 text-fg-muted text-sm tabular-nums" aria-live="polite">
+        {hovered
+          ? t("prices-chart-point", {
+              date: formatDate(locale, hovered.timestamp),
+              price: money(hovered.point.price_cents),
+              shop: hovered.point.shop_name,
+            })
+          : t("prices-chart-caption")}
+      </figcaption>
+    </figure>
+  );
+}
 
 /** The newest price at each shop, cheapest first. */
 function currentByShop(history: PricePoint[]): PricePoint[] {
@@ -91,6 +226,7 @@ export function PriceHistory({
                   </div>
                 )}
               </div>
+              <PriceChart history={history} now={prices.data.fetched_at} />
               {history.length === 0 ? (
                 <p className="text-fg-muted">{t("prices-no-changes")}</p>
               ) : (

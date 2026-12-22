@@ -2258,3 +2258,6 @@ series-count = { $count ->
 }
 series-empty-title = Aucun jeu de cette série
 series-empty-description = Aucun de vos jeux n'appartient à cette série pour l'instant. Ses détails ont pu changer après une mise à jour des métadonnées.
+prices-chart = Meilleur prix au fil du temps, de { $low } à { $high }
+prices-chart-caption = Meilleur prix toutes boutiques confondues. Pointez la courbe pour le détail.
+prices-chart-point = { $date } : { $price } chez { $shop }
