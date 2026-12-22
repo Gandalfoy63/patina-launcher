@@ -39,3 +39,12 @@ export function useSetBigPicture() {
 
 export const useSystemInfo = () =>
   useQuery({ queryKey: systemInfoKey, queryFn: api.getSystemInfo });
+
+/** Game night: guests play in Big Picture, and no playtime is recorded. */
+export function useSetGameNight() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (isOn: boolean) => api.setGameNight(isOn),
+    onSuccess: (state) => client.setQueryData(bigPictureKey, state),
+  });
+}

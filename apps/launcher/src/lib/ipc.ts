@@ -523,6 +523,7 @@ export const api = {
   acceptInvite: (inviteId: number) => call<void>("accept_invite", { inviteId }),
   declineInvite: (inviteId: number) => call<void>("decline_invite", { inviteId }),
   setBigPicture: (isOn: boolean) => call<BigPictureState>("set_big_picture", { isOn }),
+  setGameNight: (isOn: boolean) => call<BigPictureState>("set_game_night", { isOn }),
   getSystemInfo: () => call<SystemInfo>("get_system_info"),
   powerAction: (action: PowerAction) => call<void>("power_action", { action }),
   installSession: () => call<SessionStatus>("install_session"),

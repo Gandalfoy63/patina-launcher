@@ -3411,3 +3411,10 @@ pub async fn save_edited_screenshot(
     };
     crate::screenshots::save_edited(&state, &game_id, bytes.clone()).await
 }
+
+/// Starts or ends game night in Big Picture: no playtime is recorded.
+#[tauri::command]
+pub fn set_game_night(app: AppHandle, is_on: bool) -> crate::big_picture::BigPictureState {
+    crate::big_picture::set_game_night(&app, is_on);
+    crate::big_picture::current(&app)
+}

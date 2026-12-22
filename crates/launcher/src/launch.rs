@@ -261,7 +261,8 @@ async fn start(
     // The game is running: its session end stops the remapping from here.
     remap_guard.is_armed = false;
     let started_at = now_seconds();
-    let is_tracked = !db::load_settings(&state.pool).await?.pause_tracking;
+    let is_tracked =
+        !db::load_settings(&state.pool).await?.pause_tracking && !state.big_picture.is_game_night();
     let process_id = match &tracking {
         Tracking::Child(child) => child.id(),
         Tracking::Folder(_) => None,

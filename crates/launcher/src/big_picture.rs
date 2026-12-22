@@ -52,12 +52,19 @@ pub struct BigPictureControl {
     /// On because another display became the main one, so it goes off when
     /// that display goes away.
     is_for_display: AtomicBool,
+    /// Game night: guests play, so sessions record no playtime, presence or
+    /// activity. In memory only, and it ends with Big Picture.
+    is_game_night: AtomicBool,
     pub triggers: Mutex<Triggers>,
 }
 
 impl BigPictureControl {
     pub fn is_on(&self) -> bool {
         self.is_on.load(Ordering::Relaxed)
+    }
+
+    pub fn is_game_night(&self) -> bool {
+        self.is_game_night.load(Ordering::Relaxed)
     }
 
     pub fn triggers(&self) -> Triggers {
@@ -82,6 +89,7 @@ pub struct BigPictureState {
     /// Patina is the whole session (gamescope on Linux): Big Picture stays
     /// on and the power menu offers Switch to desktop.
     pub is_session: bool,
+    pub is_game_night: bool,
 }
 
 pub fn is_session() -> bool {
@@ -92,6 +100,7 @@ pub fn current(app: &AppHandle) -> BigPictureState {
     BigPictureState {
         is_on: app.state::<AppState>().big_picture.is_on(),
         is_session: is_session(),
+        is_game_night: app.state::<AppState>().big_picture.is_game_night(),
     }
 }
 
@@ -103,6 +112,7 @@ pub fn set(app: &AppHandle, is_on: bool) {
     control.is_on.store(is_on, Ordering::Relaxed);
     if !is_on {
         control.is_for_display.store(false, Ordering::Relaxed);
+        control.is_game_night.store(false, Ordering::Relaxed);
     }
     if let Some(window) = app.get_webview_window("main") {
         if is_on {
@@ -112,6 +122,16 @@ pub fn set(app: &AppHandle, is_on: bool) {
             tracing::warn!(%error, "could not change full screen");
         }
     }
+    let _ = app.emit(BIG_PICTURE_EVENT, current(app));
+}
+
+/// Starts or ends game night. It needs Big Picture; games already running
+/// keep the tracking they started with.
+pub fn set_game_night(app: &AppHandle, is_on: bool) {
+    let control = &app.state::<AppState>().big_picture;
+    control
+        .is_game_night
+        .store(is_on && control.is_on(), Ordering::Relaxed);
     let _ = app.emit(BIG_PICTURE_EVENT, current(app));
 }
 

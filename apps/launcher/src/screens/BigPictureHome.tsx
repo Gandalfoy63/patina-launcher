@@ -3,19 +3,21 @@ import type { DiscoverItem } from "@patina/bindings/DiscoverItem";
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import { Button, buttonClasses, cx, EmptyState, Skeleton } from "@patina/ui";
 import { useQuery } from "@tanstack/react-query";
-import { Gamepad2, Info, RefreshCw } from "lucide-react";
+import { Gamepad2, Info, PartyPopper, RefreshCw } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { CardRow, CardRowSkeleton } from "../components/CardRow";
 import { DiscoverCard, itemHref } from "../components/DiscoverCard";
-import { QueryError } from "../components/ErrorMessage";
+import { describeError, QueryError } from "../components/ErrorMessage";
 import { GameCard } from "../components/GameCard";
 import { useI18n } from "../i18n/I18nProvider";
+import { useBigPicture, useSetGameNight } from "../lib/bigPicture";
 import { platformFamily, setFeedbackFamily } from "../lib/feedback";
 import { formatPlaytime } from "../lib/format";
 import { useGamepadAction } from "../lib/gamepadActions";
 import { api, fileUrl } from "../lib/ipc";
 import { platformLabel } from "../lib/labels";
+import { isLocalParty } from "../lib/multiplayer";
 import { keys, useBootstrap, useGame, useGames, useImportLibrary } from "../lib/queries";
 import { PlayButton } from "./GamePage";
 
@@ -39,6 +41,35 @@ function artOf(focused: Focused | null): string | null {
   return fileUrl(focused.item.header_path ?? focused.item.cover_path);
 }
 
+/** Starts or ends game night, and says what it changes. */
+function GameNightBar({ isOn }: { isOn: boolean }) {
+  const { t } = useI18n();
+  const setGameNight = useSetGameNight();
+  return (
+    <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-surface px-6 py-4">
+      <PartyPopper aria-hidden className="size-6 text-accent" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="font-semibold text-fg">
+          {isOn ? t("game-night-on") : t("game-night-title")}
+        </span>
+        <span className="text-fg-muted text-sm">{t("game-night-description")}</span>
+      </div>
+      <Button
+        variant={isOn ? "secondary" : "ghost"}
+        isLoading={setGameNight.isPending}
+        onClick={() => setGameNight.mutate(!isOn)}
+      >
+        {isOn ? t("game-night-end") : t("game-night-start")}
+      </Button>
+      {setGameNight.isError && (
+        <p role="alert" className="w-full text-danger">
+          {describeError(t, setGameNight.error)}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function useHomeRows(games: GameSummary[] | undefined) {
   return useMemo(() => {
     const all = games ?? [];
@@ -51,6 +82,16 @@ function useHomeRows(games: GameSummary[] | undefined) {
       recentlyAdded: byAdded.slice(0, ROW_LENGTH),
       depotArrivals: byAdded
         .filter((game) => !game.is_installed && game.stores.includes("depot"))
+        .slice(0, ROW_LENGTH),
+      // Most players on one PC first, then the most played.
+      partyGames: all
+        .filter((game) => game.is_installed && isLocalParty(game.multiplayer))
+        .sort(
+          (left, right) =>
+            (right.multiplayer?.max_local_players ?? 0) -
+              (left.multiplayer?.max_local_players ?? 0) ||
+            right.playtime_minutes - left.playtime_minutes,
+        )
         .slice(0, ROW_LENGTH),
     };
   }, [games]);
@@ -66,6 +107,8 @@ export function BigPictureHome() {
   const games = useGames();
   const scan = useImportLibrary();
   const rows = useHomeRows(games.data);
+  const bigPicture = useBigPicture();
+  const isGameNight = bigPicture.data?.is_game_night ?? false;
   const discover = useQuery({
     queryKey: keys.discover(NO_FILTERS),
     queryFn: () => api.getDiscover(NO_FILTERS),
@@ -85,9 +128,12 @@ export function BigPictureHome() {
   // Cards say which entry they show; focus landing in one shows its art.
   const entries = useRef(new Map<string, Focused>());
   entries.current = new Map<string, Focused>([
-    ...[...rows.continuePlaying, ...rows.recentlyAdded, ...rows.depotArrivals].map(
-      (game): [string, Focused] => [`game:${game.id}`, { kind: "game", game }],
-    ),
+    ...[
+      ...rows.partyGames,
+      ...rows.continuePlaying,
+      ...rows.recentlyAdded,
+      ...rows.depotArrivals,
+    ].map((game): [string, Focused] => [`game:${game.id}`, { kind: "game", game }]),
     ...recommended.map((item): [string, Focused] => [`item:${item.key}`, { kind: "item", item }]),
   ]);
   useEffect(() => {
@@ -158,6 +204,13 @@ export function BigPictureHome() {
       <HeroArt source={artOf(shown)} />
       {shown && <Hero focused={shown} />}
       <div ref={rowsRef} className="flex flex-col gap-10 px-12 pb-12">
+        <GameNightBar isOn={isGameNight} />
+        {isGameNight &&
+          (rows.partyGames.length > 0 ? (
+            gameRow(t("game-night-row"), rows.partyGames, "/library?players=local&installed=yes")
+          ) : (
+            <p className="text-fg-muted">{t("game-night-no-party-games")}</p>
+          ))}
         {gameRow(t("home-continue"), rows.continuePlaying, "/library?sort=recent")}
         {gameRow(t("home-recent"), rows.recentlyAdded, "/library?sort=added")}
         {gameRow(t("big-picture-row-depot"), rows.depotArrivals, "/library?store=depot")}
