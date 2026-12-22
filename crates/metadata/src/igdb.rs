@@ -4,6 +4,8 @@
 use patina_core::platform::Platform;
 use serde::Deserialize;
 
+use patina_core::multiplayer::{MAX_RELATED, MAX_SERIES, Multiplayer, RelatedGame, RelatedKind};
+
 use crate::{ArtworkUrls, FoundMetadata, MetadataError, Result, check_status};
 
 const TOKEN_URL: &str = "https://id.twitch.tv/oauth2/token";
@@ -86,7 +88,11 @@ pub fn search_query(title: &str, platform: Platform) -> String {
     format!(
         "search \"{escaped}\"; fields name,summary,first_release_date,genres.name,themes.id,themes.name,\
          involved_companies.developer,involved_companies.publisher,involved_companies.company.name,\
-         cover.image_id,artworks.image_id,screenshots.image_id;{filter} limit 5;"
+         cover.image_id,artworks.image_id,screenshots.image_id,game_modes.name,\
+         multiplayer_modes.offlinecoop,multiplayer_modes.offlinecoopmax,multiplayer_modes.offlinemax,\
+         multiplayer_modes.onlinecoop,multiplayer_modes.onlinemax,multiplayer_modes.lancoop,\
+         multiplayer_modes.splitscreen,collections.name,franchise.name,franchises.name,\
+         remakes.name,remasters.name,ports.name;{filter} limit 5;"
     )
 }
 
@@ -107,6 +113,39 @@ struct Game {
     artworks: Vec<ImageRef>,
     #[serde(default)]
     screenshots: Vec<ImageRef>,
+    #[serde(default)]
+    game_modes: Vec<GameMode>,
+    #[serde(default)]
+    multiplayer_modes: Vec<MultiplayerMode>,
+    #[serde(default)]
+    collections: Vec<Named>,
+    franchise: Option<Named>,
+    #[serde(default)]
+    franchises: Vec<Named>,
+    #[serde(default)]
+    remakes: Vec<Named>,
+    #[serde(default)]
+    remasters: Vec<Named>,
+    #[serde(default)]
+    ports: Vec<Named>,
+}
+
+#[derive(Debug, Deserialize)]
+struct GameMode {
+    name: Option<String>,
+}
+
+/// One platform's multiplayer details. Counts are absent when unknown.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct MultiplayerMode {
+    offlinecoop: bool,
+    offlinecoopmax: Option<u16>,
+    offlinemax: Option<u16>,
+    onlinecoop: bool,
+    onlinemax: Option<u16>,
+    lancoop: bool,
+    splitscreen: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -171,6 +210,9 @@ pub fn parse_games(body: &str, title: &str) -> Result<Option<(FoundMetadata, Art
         // The search query does not ask for age ratings.
         age_rating: None,
         is_adult: game.themes.iter().any(|theme| theme.id == EROTIC_THEME),
+        multiplayer: multiplayer_of(&game),
+        series: series_of(&game),
+        related: related_of(&game),
     };
     let image =
         |size: &str, reference: &ImageRef| format!("{IMAGE_URL}/{size}/{}.jpg", reference.image_id);
@@ -185,6 +227,88 @@ pub fn parse_games(body: &str, title: &str) -> Result<Option<(FoundMetadata, Art
         header: wide.map(|art| image("t_screenshot_big", art)),
     };
     Ok(Some((metadata, artwork)))
+}
+
+/// Words in IGDB's game mode names ("Split screen", "Co-operative" and so
+/// on), matched loosely: the detailed multiplayer modes are the main source.
+const SPLIT_SCREEN_WORD: &str = "split";
+const ONLINE_WORDS: &[&str] = &["mmo", "massively", "battle royale"];
+const TOGETHER_WORDS: &[&str] = &["multiplayer", "co-op", "cooperative"];
+
+fn multiplayer_of(game: &Game) -> Option<Multiplayer> {
+    let mode_names: Vec<String> = game
+        .game_modes
+        .iter()
+        .filter_map(|mode| mode.name.as_deref())
+        .map(|name| name.to_lowercase().replace('-', ""))
+        .collect();
+    let has_word = |word: &str| {
+        let word = word.replace('-', "");
+        mode_names.iter().any(|name| name.contains(&word))
+    };
+    let from_modes = Multiplayer {
+        split_screen: has_word(SPLIT_SCREEN_WORD),
+        online: ONLINE_WORDS.iter().any(|word| has_word(word)),
+        ..Multiplayer::default()
+    };
+    let detailed = game
+        .multiplayer_modes
+        .iter()
+        .map(|mode| Multiplayer {
+            local_coop: mode.offlinecoop,
+            split_screen: mode.splitscreen,
+            online: mode.onlinecoop || mode.onlinemax.is_some_and(|players| players > 1),
+            online_coop: mode.onlinecoop,
+            lan: mode.lancoop,
+            max_local_players: mode
+                .offlinemax
+                .max(mode.offlinecoopmax)
+                .filter(|players| *players > 0),
+            max_online_players: mode.onlinemax.filter(|players| *players > 0),
+            ..Multiplayer::default()
+        })
+        .fold(from_modes, Multiplayer::merge);
+    // A game listed as multiplayer or co-op without details still counts.
+    let mut modes = detailed;
+    if modes.is_empty() && TOGETHER_WORDS.iter().any(|word| has_word(word)) {
+        modes.online = true;
+    }
+    let says_anything = !game.game_modes.is_empty() || !game.multiplayer_modes.is_empty();
+    says_anything.then_some(modes)
+}
+
+fn series_of(game: &Game) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    let all = game
+        .franchise
+        .iter()
+        .chain(&game.franchises)
+        .chain(&game.collections);
+    for named in all {
+        let name = named.name.trim();
+        if !name.is_empty() && !names.iter().any(|known| known.eq_ignore_ascii_case(name)) {
+            names.push(name.to_owned());
+        }
+    }
+    names.truncate(MAX_SERIES);
+    names
+}
+
+fn related_of(game: &Game) -> Vec<RelatedGame> {
+    let tagged = |list: &[Named], kind: RelatedKind| {
+        list.iter()
+            .map(move |named| RelatedGame {
+                title: named.name.clone(),
+                kind,
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut related = tagged(&game.remakes, RelatedKind::Remake);
+    related.extend(tagged(&game.remasters, RelatedKind::Remaster));
+    related.extend(tagged(&game.ports, RelatedKind::Port));
+    related.retain(|other| !other.title.eq_ignore_ascii_case(&game.name));
+    related.truncate(MAX_RELATED);
+    related
 }
 
 fn year_of_timestamp(seconds: i64) -> i32 {
@@ -252,6 +376,50 @@ mod tests {
         assert_eq!(
             artwork.hero.as_deref(),
             Some("https://images.igdb.com/igdb/image/upload/t_1080p/ar2xyz.jpg")
+        );
+    }
+
+    #[test]
+    fn reads_who_plays_together_and_other_releases() {
+        let body = r#"[{"id":7,"name":"Halo","game_modes":[{"id":1,"name":"Single player"},{"id":4,"name":"Split screen"}],
+           "multiplayer_modes":[{"id":1,"offlinecoop":true,"offlinecoopmax":2,"offlinemax":4,"onlinecoop":false,"lancoop":true},
+                                {"id":2,"onlinecoop":true,"onlinemax":16}],
+           "franchise":{"id":3,"name":"Halo"},"collections":[{"id":4,"name":"halo"},{"id":5,"name":"Master Chief Collection"}],
+           "remasters":[{"id":8,"name":"Halo: Anniversary"}],"ports":[{"id":9,"name":"Halo"}]}]"#;
+        let metadata = parse_games(body, "Halo").unwrap().unwrap().0;
+        let modes = metadata.multiplayer.unwrap();
+        assert!(modes.local_coop && modes.split_screen && modes.lan && modes.online_coop);
+        assert_eq!(modes.max_local_players, Some(4));
+        assert_eq!(modes.max_online_players, Some(16));
+        assert_eq!(metadata.series, ["Halo", "Master Chief Collection"]);
+        assert_eq!(
+            metadata.related,
+            [RelatedGame {
+                title: "Halo: Anniversary".into(),
+                kind: RelatedKind::Remaster
+            }]
+        );
+    }
+
+    #[test]
+    fn single_player_only_is_known_and_silence_is_unknown() {
+        let solo = r#"[{"id":1,"name":"X","game_modes":[{"id":1,"name":"Single player"}]}]"#;
+        let modes = parse_games(solo, "X").unwrap().unwrap().0.multiplayer;
+        assert_eq!(modes, Some(Multiplayer::default()));
+        let silent = r#"[{"id":1,"name":"X"}]"#;
+        assert_eq!(
+            parse_games(silent, "X").unwrap().unwrap().0.multiplayer,
+            None
+        );
+        let vague = r#"[{"id":1,"name":"X","game_modes":[{"id":3,"name":"Co-operative"}]}]"#;
+        assert!(
+            parse_games(vague, "X")
+                .unwrap()
+                .unwrap()
+                .0
+                .multiplayer
+                .unwrap()
+                .online
         );
     }
 

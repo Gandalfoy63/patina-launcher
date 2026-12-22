@@ -16,6 +16,7 @@ import { isSameFilter, LibraryCollections } from "../components/LibraryCollectio
 import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes, formatPlaytime, formatRelativeTime } from "../lib/format";
 import { platformLabel, storeLabel } from "../lib/labels";
+import { hasPlayMode, isPlayMode, PLAY_MODES, type PlayMode } from "../lib/multiplayer";
 import { useBootstrap, useCollections, useGames, useSearch } from "../lib/queries";
 import { SHORT_SESSION_MINUTES } from "../lib/sessions";
 
@@ -72,6 +73,8 @@ function useLibraryParams() {
     query: params.get("q")?.trim() ?? "",
     collection: params.get("collection"),
     isShort: params.get("short") === "yes",
+    players: isPlayMode(params.get("players")) ? (params.get("players") as PlayMode) : null,
+    series: params.get("series"),
   };
   const update = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -138,6 +141,8 @@ export function Library() {
         (filters.installed === "all" || game.is_installed === (filters.installed === "yes")) &&
         (filters.store === null || game.stores.includes(filters.store)) &&
         (filters.platform === null || game.platform === filters.platform) &&
+        (filters.players === null || hasPlayMode(game.multiplayer, filters.players)) &&
+        (filters.series === null || game.series.includes(filters.series)) &&
         (!filters.isShort ||
           (game.average_session_minutes !== null &&
             game.average_session_minutes <= SHORT_SESSION_MINUTES)) &&
@@ -152,6 +157,8 @@ export function Library() {
     filters.store,
     filters.platform,
     filters.isShort,
+    filters.players,
+    filters.series,
     filters.sort,
     members,
   ]);
@@ -169,6 +176,8 @@ export function Library() {
     filters.installed !== "all" ||
     filters.store !== null ||
     filters.platform !== null ||
+    filters.players !== null ||
+    filters.series !== null ||
     filters.isShort ||
     members !== null;
 
@@ -192,6 +201,16 @@ export function Library() {
               onClick={() => filters.update({ q: null })}
             >
               {t("library-query", { query: filters.query })}
+            </Button>
+          )}
+          {filters.series && (
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={X}
+              onClick={() => filters.update({ series: null })}
+            >
+              {t("library-series", { series: filters.series })}
             </Button>
           )}
         </div>
@@ -248,6 +267,15 @@ export function Library() {
                 label: platformLabel(t, platform),
                 icon: <PlatformIcon platform={platform} size={14} />,
               })),
+            ]}
+          />
+          <Select
+            aria-label={t("filter-players-label")}
+            value={filters.players ?? ""}
+            onChange={(value) => filters.update({ players: value || null })}
+            options={[
+              { value: "", label: t("filter-any-players") },
+              ...PLAY_MODES.map((mode) => ({ value: mode, label: t(`play-mode-${mode}`) })),
             ]}
           />
           <Button
@@ -315,6 +343,8 @@ export function Library() {
                     installed: null,
                     store: null,
                     platform: null,
+                    players: null,
+                    series: null,
                     short: null,
                     collection: null,
                   })

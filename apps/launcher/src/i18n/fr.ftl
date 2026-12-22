@@ -1940,7 +1940,6 @@ home-quick = Sessions courtes, { $minutes } minutes ou moins
 filter-short-sessions = Sessions de { $minutes } min ou moins
 
 ## Reprise rapide
-action-resume = Reprendre
 quick-resume-saved = Enregistré { $when }
 quick-resume-delete = Supprimer l'état de reprise rapide
 
@@ -2192,3 +2191,35 @@ editor-hint-crop = Faites glisser sur la partie à garder.
 editor-hint-box = Faites glisser pour encadrer une zone.
 editor-hint-pen = Faites glisser pour dessiner.
 editor-hint-blur = Faites glisser sur les noms, le chat ou tout ce qu'il faut masquer.
+section-multiplayer = Multijoueur et série
+play-modes = Façons de jouer ensemble
+play-mode-solo = Un seul joueur.
+play-badge-local_coop = Coop locale
+play-badge-local_versus = Versus local
+play-badge-split_screen = Écran partagé
+play-badge-online_coop = Coop en ligne
+play-badge-online = En ligne
+play-badge-lan = Réseau local
+play-badge-crossplay = Multiplateforme
+play-local-players = { $count ->
+    [one] { $count } joueur sur un PC
+   *[other] Jusqu'à { $count } joueurs sur un PC
+}
+play-online-players = { $count ->
+    [one] { $count } joueur en ligne
+   *[other] Jusqu'à { $count } joueurs en ligne
+}
+game-series = Série
+game-other-releases = Autres versions
+related-remake = Remake
+related-remaster = Remaster
+related-port = Portage
+related-owned = Dans votre bibliothèque
+library-series = Série : { $series }
+filter-players-label = Jouer ensemble
+filter-any-players = Toutes les façons de jouer
+play-mode-local = Coop ou versus local
+play-mode-split_screen = Écran partagé
+play-mode-online = En ligne
+play-mode-online_coop = Coop en ligne
+play-mode-lan = Réseau local

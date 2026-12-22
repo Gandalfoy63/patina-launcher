@@ -12,7 +12,7 @@ use sqlx::SqlitePool;
 use crate::content::ContentFilter;
 use crate::db::now_seconds;
 use crate::error::{CommandError, CommandResult};
-use crate::model::{GameDetail, GameSource, GameSummary, LaunchOptions, PlayStats};
+use crate::model::{GameDetail, GameSource, GameSummary, LaunchOptions, PlayStats, RelatedEntry};
 
 const SECONDS_PER_MINUTE: i64 = 60;
 /// Leading articles ignored when sorting by title.
@@ -390,6 +390,7 @@ pub async fn list_summaries(
         r#"SELECT
              g.id AS "id!", g.merge_key, g.title, g.sort_title, g.platform, g.cover_path, g.hero_path, g.header_path, g.added_at,
              g.genres, g.release_year AS "release_year: i32", g.is_adult AS "is_adult: bool", g.age_rating,
+             g.multiplayer, g.series,
              (SELECT group_concat(DISTINCT s.store) FROM game_sources s WHERE s.game_id = g.id) AS "stores: String",
              (SELECT max(s.is_installed) FROM game_sources s WHERE s.game_id = g.id) AS "is_installed: bool",
              (SELECT max(s.store_playtime_minutes) FROM game_sources s WHERE s.game_id = g.id) AS "store_minutes: i64",
@@ -418,6 +419,11 @@ pub async fn list_summaries(
             platform: Platform::from_folder(&row.platform).unwrap_or(Platform::Pc),
             is_installed: row.is_installed.unwrap_or(false),
             genres: serde_json::from_str(&row.genres).unwrap_or_default(),
+            multiplayer: row
+                .multiplayer
+                .as_deref()
+                .and_then(|text| serde_json::from_str(text).ok()),
+            series: serde_json::from_str(&row.series).unwrap_or_default(),
             id: row.id,
             title: row.title,
             sort_title: row.sort_title,
@@ -460,20 +466,48 @@ fn parse_stores(joined: Option<&str>) -> Vec<Store> {
     stores
 }
 
+/// Lowercase letters and digits only, so "Halo: Anniversary" matches
+/// "HALO Anniversary".
+fn title_key(title: &str) -> String {
+    title
+        .chars()
+        .filter(|character| character.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+/// Other releases, each linked to the library game of the same title.
+fn link_related(text: &str, library: &[GameSummary], game_id: &str) -> Vec<RelatedEntry> {
+    let related: Vec<patina_core::multiplayer::RelatedGame> =
+        serde_json::from_str(text).unwrap_or_default();
+    related
+        .into_iter()
+        .map(|game| {
+            let key = title_key(&game.title);
+            let library_id = library
+                .iter()
+                .find(|owned| owned.id != game_id && title_key(&owned.title) == key)
+                .map(|owned| owned.id.clone());
+            RelatedEntry { game, library_id }
+        })
+        .collect()
+}
+
 pub async fn get_detail(
     pool: &SqlitePool,
     profile_id: &str,
     game_id: &str,
     is_running: bool,
 ) -> CommandResult<GameDetail> {
-    let summary = list_summaries(pool, profile_id)
-        .await?
-        .into_iter()
+    let library = list_summaries(pool, profile_id).await?;
+    let summary = library
+        .iter()
         .find(|game| game.id == game_id)
+        .cloned()
         .ok_or_else(|| CommandError::not_found("game"))?;
 
     let game = sqlx::query!(
-        "SELECT description, developer, publisher, tags, logo_path FROM games WHERE id = ?",
+        "SELECT description, developer, publisher, tags, related, logo_path FROM games WHERE id = ?",
         game_id
     )
     .fetch_one(pool)
@@ -531,6 +565,7 @@ pub async fn get_detail(
         developer: game.developer,
         publisher: game.publisher,
         tags: parse_tags(&game.tags),
+        related: link_related(&game.related, &library, game_id),
         logo_path: game.logo_path,
         sources,
         launch_options: load_launch_options(pool, game_id).await?,
@@ -714,6 +749,40 @@ mod tests {
         let games = list_summaries(&pool, &profile).await.expect("list");
         assert_eq!(games.len(), 1);
         assert_eq!(games[0].stores, vec![Store::Steam, Store::Gog]);
+    }
+
+    #[tokio::test]
+    async fn other_releases_link_to_the_library_game_of_that_title() {
+        let pool = test_pool().await;
+        merge_scan(
+            &pool,
+            Store::Steam,
+            Scope::Store,
+            &[
+                imported(Store::Steam, "1", "Halo"),
+                imported(Store::Steam, "2", "HALO Anniversary"),
+            ],
+        )
+        .await
+        .expect("scan");
+        let profile = ensure_active_profile(&pool).await.expect("profile");
+        let library = list_summaries(&pool, &profile).await.expect("list");
+        let halo = library
+            .iter()
+            .find(|game| game.title == "Halo")
+            .expect("halo");
+        let remaster = library
+            .iter()
+            .find(|game| game.title != "Halo")
+            .expect("remaster");
+        let related = link_related(
+            r#"[{"title":"Halo: Anniversary","kind":"remaster"},{"title":"Halo 2","kind":"port"}]"#,
+            &library,
+            &halo.id,
+        );
+        assert_eq!(related[0].library_id.as_deref(), Some(remaster.id.as_str()));
+        assert_eq!(related[1].library_id, None);
+        assert!(link_related("not json", &library, &halo.id).is_empty());
     }
 
     #[tokio::test]

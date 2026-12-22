@@ -38,6 +38,7 @@ import { GameClips } from "../components/GameClips";
 import { GameCollectionsDialog } from "../components/GameCollectionsDialog";
 import { GameMods } from "../components/GameMods";
 import { GamePerformance } from "../components/GamePerformance";
+import { GamePlayTogether } from "../components/GamePlayTogether";
 import { GameScans } from "../components/GameScans";
 import { GameSoundtrack } from "../components/GameSoundtrack";
 import { GameSpeedrun } from "../components/GameSpeedrun";
@@ -271,6 +272,8 @@ function GameView({ game }: { game: GameDetail }) {
               </ul>
             )}
           </section>
+
+          <GamePlayTogether game={game} />
 
           <GameHistory gameId={summary.id} />
 

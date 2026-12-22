@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT description, developer, publisher, tags, logo_path FROM games WHERE id = ?",
+  "query": "SELECT description, developer, publisher, tags, related, logo_path FROM games WHERE id = ?",
   "describe": {
     "columns": [
       {
@@ -48,8 +48,19 @@
         }
       },
       {
-        "name": "logo_path",
+        "name": "related",
         "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "related"
+          }
+        }
+      },
+      {
+        "name": "logo_path",
+        "ordinal": 5,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -67,8 +78,9 @@
       true,
       true,
       false,
+      false,
       true
     ]
   },
-  "hash": "acc0f8a623b5174064b18adab9ef72226eb36c1bce5539bab6a8c0d245bded4e"
+  "hash": "fb43d972bd14d1da7408acbcafa0cf729290f73b3ad6df99c1b24cebbba17bf6"
 }

@@ -37,6 +37,10 @@ pub struct GameSummary {
     pub release_year: Option<i32>,
     /// From the user's own sessions, once there are a few of them.
     pub average_session_minutes: Option<i32>,
+    /// `None` until a source says how the game is played together.
+    pub multiplayer: Option<patina_core::multiplayer::Multiplayer>,
+    /// Series and franchises, by name.
+    pub series: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -47,6 +51,8 @@ pub struct GameDetail {
     pub developer: Option<String>,
     pub publisher: Option<String>,
     pub tags: Vec<String>,
+    /// Remakes, remasters and ports, with the library game of that name.
+    pub related: Vec<RelatedEntry>,
     pub logo_path: Option<String>,
     pub sources: Vec<GameSource>,
     pub launch_options: LaunchOptions,
@@ -56,6 +62,14 @@ pub struct GameDetail {
     pub depot_update: Option<crate::updates::GameUpdate>,
     /// Fields the user changed, which metadata refreshes leave alone.
     pub edited: Vec<crate::customize::EditedField>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct RelatedEntry {
+    pub game: patina_core::multiplayer::RelatedGame,
+    /// The game in this library with that title, when there is one.
+    pub library_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]

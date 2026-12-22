@@ -243,6 +243,13 @@ async fn save_metadata(
     let has_genres = !found.genres.is_empty();
     let has_tags = !found.tags.is_empty();
     let age_rating = found.age_rating.map(i64::from);
+    let multiplayer = found
+        .multiplayer
+        .map(|modes| serde_json::to_string(&modes).expect("modes serialize"));
+    let series = serde_json::to_string(&found.series).expect("strings serialize");
+    let has_series = !found.series.is_empty();
+    let related = serde_json::to_string(&found.related).expect("titles serialize");
+    let has_related = !found.related.is_empty();
     let now = now_seconds();
     sqlx::query!(
         "UPDATE games SET
@@ -255,6 +262,9 @@ async fn save_metadata(
              is_adult = max(is_adult, ?),
              age_rating = coalesce(age_rating, ?),
              release_date = coalesce(release_date, ?),
+             multiplayer = coalesce(multiplayer, ?),
+             series = CASE WHEN series = '[]' AND ? THEN ? ELSE series END,
+             related = CASE WHEN related = '[]' AND ? THEN ? ELSE related END,
              metadata_checked_at = ?
          WHERE id = ?",
         found.description,
@@ -268,6 +278,11 @@ async fn save_metadata(
         found.is_adult,
         age_rating,
         found.release_date,
+        multiplayer,
+        has_series,
+        series,
+        has_related,
+        related,
         now,
         game_id
     )

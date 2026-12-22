@@ -29,6 +29,11 @@ pub struct FoundMetadata {
     pub age_rating: Option<u8>,
     /// Adult or erotic content, for the content filter.
     pub is_adult: bool,
+    /// `None` when the source says nothing about playing together.
+    pub multiplayer: Option<patina_core::multiplayer::Multiplayer>,
+    /// Series and franchises, by name.
+    pub series: Vec<String>,
+    pub related: Vec<patina_core::multiplayer::RelatedGame>,
 }
 
 /// Image addresses a source offers.

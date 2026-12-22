@@ -418,6 +418,8 @@ mod tests {
                 genres: Vec::new(),
                 release_year: None,
                 average_session_minutes: None,
+                multiplayer: None,
+                series: Vec::new(),
             },
             words: words.iter().map(|word| word.to_string()).collect(),
             completion,

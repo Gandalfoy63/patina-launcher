@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE games SET\n             description = coalesce(description, ?),\n             developer = coalesce(developer, ?),\n             publisher = coalesce(publisher, ?),\n             release_year = coalesce(release_year, ?),\n             genres = CASE WHEN genres = '[]' AND ? THEN ? ELSE genres END,\n             tags = CASE WHEN tags = '[]' AND ? AND NOT EXISTS (SELECT 1 FROM game_edits e WHERE e.game_id = games.id AND e.field = 'tags') THEN ? ELSE tags END,\n             is_adult = max(is_adult, ?),\n             age_rating = coalesce(age_rating, ?),\n             release_date = coalesce(release_date, ?),\n             multiplayer = coalesce(multiplayer, ?),\n             series = CASE WHEN series = '[]' AND ? THEN ? ELSE series END,\n             related = CASE WHEN related = '[]' AND ? THEN ? ELSE related END,\n             metadata_checked_at = ?\n         WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 18
+    },
+    "nullable": []
+  },
+  "hash": "2aba772b2de6e107f600335f1934156745a0d3c756eca7b61790ca6aecb217d0"
+}

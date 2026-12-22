@@ -295,6 +295,15 @@ pub fn parse_listing(app_id: &str, body: &str) -> Result<Option<StoreListing>> {
             .into_iter()
             .map(|genre| genre.description)
             .collect(),
+        multiplayer: Some(
+            patina_core::multiplayer::Multiplayer::from_steam_categories(
+                details
+                    .categories
+                    .iter()
+                    .map(|category| category.description.as_str()),
+            ),
+        )
+        .filter(|modes| !modes.is_empty()),
         tags: details
             .categories
             .into_iter()
@@ -313,6 +322,9 @@ pub fn parse_listing(app_id: &str, body: &str) -> Result<Option<StoreListing>> {
                 .iter()
                 .any(|id| ADULT_DESCRIPTORS.contains(id))
         }),
+        // The store names no series or other releases.
+        series: Vec::new(),
+        related: Vec::new(),
     };
     Ok(Some(StoreListing {
         title: details.name,

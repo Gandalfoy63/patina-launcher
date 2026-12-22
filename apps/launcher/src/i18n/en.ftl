@@ -1943,7 +1943,6 @@ home-quick = Quick sessions, { $minutes } minutes or less
 filter-short-sessions = Sessions of { $minutes } min or less
 
 ## Quick resume
-action-resume = Resume
 quick-resume-saved = Saved { $when }
 quick-resume-delete = Delete the quick-resume state
 
@@ -2195,3 +2194,35 @@ editor-hint-crop = Drag over the part to keep.
 editor-hint-box = Drag to outline an area.
 editor-hint-pen = Drag to draw.
 editor-hint-blur = Drag over names, chat or anything to hide.
+section-multiplayer = Multiplayer and series
+play-modes = Ways to play together
+play-mode-solo = Single player only.
+play-badge-local_coop = Local co-op
+play-badge-local_versus = Local versus
+play-badge-split_screen = Split screen
+play-badge-online_coop = Online co-op
+play-badge-online = Online
+play-badge-lan = LAN
+play-badge-crossplay = Crossplay
+play-local-players = { $count ->
+    [one] { $count } player on one PC
+   *[other] Up to { $count } players on one PC
+}
+play-online-players = { $count ->
+    [one] { $count } player online
+   *[other] Up to { $count } players online
+}
+game-series = Series
+game-other-releases = Other releases
+related-remake = Remake
+related-remaster = Remaster
+related-port = Port
+related-owned = In your library
+library-series = Series: { $series }
+filter-players-label = Played together
+filter-any-players = Any way to play
+play-mode-local = Local co-op or versus
+play-mode-split_screen = Split screen
+play-mode-online = Online
+play-mode-online_coop = Online co-op
+play-mode-lan = LAN
