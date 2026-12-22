@@ -18,7 +18,7 @@ const MAX_VALUE_CHARS: usize = 64;
 const MAX_THEMES: i64 = 50;
 const COLOR_FUNCTIONS: [&str; 7] = ["oklch", "oklab", "lch", "lab", "rgb", "rgba", "hsl"];
 
-/// The semantic colours of `packages/ui/src/tokens.css` a theme may set.
+/// The semantic colours of `shared/packages/ui/src/tokens.css` a theme may set.
 pub const THEME_TOKENS: [&str; 21] = [
     "canvas",
     "surface",

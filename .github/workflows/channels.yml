@@ -1,0 +1,98 @@
+name: Channels
+
+# Publishing a release draft moves the update channels to it: the update
+# manifest (latest.json) is copied to the updater-beta release, and to
+# updater-stable for a stable release.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  launcher:
+    name: Launcher update channels
+    if: startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.event.release.tag_name }}
+      IS_PRERELEASE: ${{ github.event.release.prerelease }}
+    steps:
+      - name: Copy the manifest to the channels
+        run: |
+          folder="$RUNNER_TEMP/manifest"
+          mkdir -p "$folder"
+          if ! gh release download "$TAG" --pattern latest.json --dir "$folder"; then
+            echo "No latest.json: the release was built without the updater key"
+            exit 0
+          fi
+          channels=(updater-beta)
+          [[ "$IS_PRERELEASE" == "true" ]] || channels+=(updater-stable)
+          for channel in "${channels[@]}"; do
+            gh release view "$channel" > /dev/null 2>&1 \
+              || gh release create "$channel" --prerelease --title "Update channel $channel" \
+                   --notes "Holds the update manifest Patina reads. Not a release."
+            gh release upload "$channel" "$folder/latest.json" --clobber
+          done
+
+  # The AUR package patina-bin follows stable releases. It needs the
+  # repository secret AUR_SSH_PRIVATE_KEY (the key of the AUR account that
+  # maintains patina-bin) and the variable AUR_MAINTAINER (as shown in the
+  # PKGBUILD, such as "Name <name at example dot org>"). Without them, the job
+  # renders the package and stops.
+  aur:
+    name: AUR package
+    if: startsWith(github.event.release.tag_name, 'v') && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.event.release.tag_name }}
+      REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
+      AUR_MAINTAINER: ${{ vars.AUR_MAINTAINER }}
+      # Published on https://aur.archlinux.org/ (Ed25519).
+      AUR_HOST_KEY_FINGERPRINT: SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - name: Render the package from the release's deb
+        run: |
+          version=${TAG#v}
+          gh release download "$TAG" --pattern "Patina_${version}_amd64.deb" --dir "$RUNNER_TEMP"
+          scripts/aur-package.sh "$version" "$RUNNER_TEMP/Patina_${version}_amd64.deb" \
+            "$REPOSITORY_URL" "${AUR_MAINTAINER:-Patina contributors}" "$RUNNER_TEMP/aur-render"
+      - name: Push to the AUR
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: |
+          [[ -n "$AUR_SSH_PRIVATE_KEY" ]] || { echo "No AUR key: the package was rendered but not pushed"; exit 0; }
+          ssh_dir="$RUNNER_TEMP/aur-ssh"
+          mkdir -m 700 "$ssh_dir"
+          (umask 077 && printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > "$ssh_dir/key")
+          ssh-keyscan -t ed25519 aur.archlinux.org > "$ssh_dir/known_hosts" 2>/dev/null
+          ssh-keygen -lf "$ssh_dir/known_hosts" | grep -qF "$AUR_HOST_KEY_FINGERPRINT" \
+            || { echo "The AUR host key does not match the published fingerprint"; exit 1; }
+          export GIT_SSH_COMMAND="ssh -i $ssh_dir/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$ssh_dir/known_hosts -o StrictHostKeyChecking=yes"
+          git clone ssh://aur@aur.archlinux.org/patina-bin.git "$RUNNER_TEMP/aur-repo"
+          cp "$RUNNER_TEMP/aur-render/PKGBUILD" "$RUNNER_TEMP/aur-render/.SRCINFO" "$RUNNER_TEMP/aur-repo/"
+          cd "$RUNNER_TEMP/aur-repo"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add PKGBUILD .SRCINFO
+          if git diff --cached --quiet; then
+            echo "The AUR package is already at $TAG"
+          else
+            git commit -m "Update to ${TAG#v}"
+            git push origin HEAD:master
+          fi
+          rm -rf "$ssh_dir"

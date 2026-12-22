@@ -1,5 +1,5 @@
 /*
- * The game page's motion, on top of the shared layer (packages/ui/src/motion.css).
+ * The game page's motion, on top of the shared layer (shared/packages/ui/src/motion.css).
  * Outside any cascade layer, so it also beats the page rule there: the hero
  * and the columns bring their parts in themselves instead of rising as blocks.
  */

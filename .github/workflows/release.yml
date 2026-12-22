@@ -32,6 +32,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - name: Install Tauri system libraries
         if: runner.os == 'Linux'
         run: |
@@ -140,6 +142,8 @@ jobs:
       TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:

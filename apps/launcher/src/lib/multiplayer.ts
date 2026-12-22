@@ -1,7 +1,7 @@
 import type { Multiplayer } from "@patina/bindings/Multiplayer";
 import type { PlayMode } from "@patina/bindings/PlayMode";
 
-/** In the order the filters list them; matches `PlayMode` in `crates/core`. */
+/** In the order the filters list them; matches `PlayMode` in `shared/crates/core`. */
 export const PLAY_MODES: PlayMode[] = [
   "local",
   "local_four",

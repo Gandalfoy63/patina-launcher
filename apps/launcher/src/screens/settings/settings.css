@@ -1,5 +1,5 @@
 /*
- * Settings' own motion, on top of the shared vocabulary (packages/ui/src/motion.css).
+ * Settings' own motion, on top of the shared vocabulary (shared/packages/ui/src/motion.css).
  * Transform and opacity only. Outside any layer, so these win over the page's
  * entrance: an answer to a press must not wait for its turn in the stagger.
  */

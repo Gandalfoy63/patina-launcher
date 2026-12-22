@@ -1,6 +1,6 @@
 /*
  * Motion of the social screens (friends, chat, groups, requests, the feed), on
- * top of packages/ui/src/motion.css. What moves when a value changes is in
+ * top of shared/packages/ui/src/motion.css. What moves when a value changes is in
  * useChangeMotion.ts, conversations in useThreadMotion.ts.
  */
 
