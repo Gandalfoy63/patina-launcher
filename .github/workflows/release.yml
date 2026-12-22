@@ -62,14 +62,31 @@ jobs:
           echo "PATINA_UPDATE_BASE=https://github.com/$GITHUB_REPOSITORY/releases/download" >> "$GITHUB_ENV"
       # The overlay drawn inside games ships as a resource of the Windows
       # installer; it needs the Windows SDK, so it is built only there.
-      - name: Build the in-game overlay
+      # usvfs (Mod Organizer 2's virtual file system, GPL-3.0-or-later) shows
+      # games their mods on Windows; its release archive is pinned by hash.
+      - name: Build the in-game overlay and fetch usvfs
         id: overlay
         if: runner.os == 'Windows'
         shell: bash
+        env:
+          USVFS_URL: https://github.com/ModOrganizer2/usvfs/releases/download/v0.5.7.2/usvfs_v0.5.7.2.7z
+          USVFS_SHA256: c6252eed78ee1c307733a4412cb68522cffc48107be4795c4e38b2b8d7c76d01
         run: |
           cargo build --release -p patina-overlay-hook
+          usvfs="$RUNNER_TEMP/usvfs"
+          mkdir -p "$usvfs"
+          curl --fail --location --max-time 300 --output "$usvfs/usvfs.7z" "$USVFS_URL"
+          echo "$USVFS_SHA256  $usvfs/usvfs.7z" | sha256sum --check
+          7z x -y -o"$usvfs" "$usvfs/usvfs.7z" bin/usvfs_x64.dll bin/usvfs_x86.dll bin/usvfs_proxy_x64.exe bin/usvfs_proxy_x86.exe
           config="$RUNNER_TEMP/overlay.conf.json"
-          node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ bundle: { resources: { "../../target/release/patina_overlay.dll": "overlay/patina_overlay.dll" } } }))' "$config"
+          node -e '
+            const usvfs = process.argv[2];
+            const resources = { "../../target/release/patina_overlay.dll": "overlay/patina_overlay.dll" };
+            for (const file of ["usvfs_x64.dll", "usvfs_x86.dll", "usvfs_proxy_x64.exe", "usvfs_proxy_x86.exe"]) {
+              resources[`${usvfs}/bin/${file}`] = `usvfs/${file}`;
+            }
+            require("fs").writeFileSync(process.argv[1], JSON.stringify({ bundle: { resources } }));
+          ' "$config" "$(cygpath -m "$usvfs")"
           echo "args=--config $config" >> "$GITHUB_OUTPUT"
       - name: Check the tag matches the workspace version
         shell: bash

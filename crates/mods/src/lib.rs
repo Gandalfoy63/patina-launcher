@@ -3,12 +3,15 @@
 //! to a game without touching its folder (`docs/decisions.md`).
 
 pub mod cheats;
+pub mod command_line;
 pub mod conflicts;
 pub mod deploy;
 #[cfg(target_os = "linux")]
 pub mod linux;
 pub mod plan;
 pub mod staging;
+#[cfg(windows)]
+pub mod windows;
 
 use std::path::PathBuf;
 

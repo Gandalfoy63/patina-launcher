@@ -148,6 +148,11 @@ pub async fn launch_with(
                 // calls, which is what may run between fork and exec.
                 unsafe { command.pre_exec(move || patina_mods::linux::enter(&prepared)) };
             }
+            #[cfg(windows)]
+            let command = match crate::mods::plan_for_launch(&state, game_id).await? {
+                Some(_) => crate::mods::through_usvfs(&state, game_id, command).await?,
+                None => command,
+            };
             let mut command = tokio::process::Command::from(command);
             command.envs(&options.environment);
             if let Some(directory) = working_directory {

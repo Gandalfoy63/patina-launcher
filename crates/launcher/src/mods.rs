@@ -212,10 +212,61 @@ fn overlay_probe(scratch: &Path) -> bool {
     is_supported
 }
 
-/// Windows applies mods through usvfs, which ships with a later release.
-#[cfg(not(target_os = "linux"))]
+/// Where usvfs ships on Windows: `usvfs/` next to Patina, where the
+/// installer puts resources. `patina --with-mods` finds it there too.
+#[cfg(windows)]
+pub fn usvfs_dir() -> std::io::Result<PathBuf> {
+    let executable = std::env::current_exe()?;
+    let folder = executable
+        .parent()
+        .ok_or_else(|| std::io::Error::other("Patina's own folder is unknown"))?;
+    Ok(folder.join(USVFS_DIR))
+}
+
+#[cfg(windows)]
+const USVFS_DIR: &str = "usvfs";
+
+#[cfg(windows)]
+fn overlay_probe(_scratch: &Path) -> bool {
+    let is_supported = usvfs_dir().is_ok_and(|folder| patina_mods::windows::is_supported(&folder));
+    if !is_supported {
+        tracing::warn!("usvfs is not next to Patina, so mods cannot be shown to games");
+    }
+    is_supported
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
 fn overlay_probe(_scratch: &Path) -> bool {
     false
+}
+
+/// On Windows, the game starts through `patina --with-mods`, which holds
+/// usvfs's virtual folder until the game and its helpers end. The plan
+/// file is rewritten first so it matches the profile.
+#[cfg(windows)]
+pub(crate) async fn through_usvfs(
+    state: &AppState,
+    game_id: &str,
+    command: std::process::Command,
+) -> CommandResult<std::process::Command> {
+    write_plan(state, game_id).await?;
+    let mut wrapped = std::process::Command::new(crate::session::patina_executable()?);
+    wrapped
+        .arg(patina_mods::WITH_MODS_FLAG)
+        .arg(plan_path(state, game_id))
+        .arg("--")
+        .arg(command.get_program())
+        .args(command.get_args());
+    for (name, value) in command.get_envs() {
+        match value {
+            Some(value) => wrapped.env(name, value),
+            None => wrapped.env_remove(name),
+        };
+    }
+    if let Some(folder) = command.get_current_dir() {
+        wrapped.current_dir(folder);
+    }
+    Ok(wrapped)
 }
 
 async fn support_for(

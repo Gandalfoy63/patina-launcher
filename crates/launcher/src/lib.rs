@@ -84,6 +84,9 @@ const MINIMIZED_FLAG: &str = "--minimized";
 const AUTO_SCAN_CHECK_INTERVAL: Duration = Duration::from_secs(60);
 
 /// Builds and runs the launcher until the user quits.
+#[cfg(windows)]
+pub use mods::usvfs_dir;
+
 pub fn run() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
