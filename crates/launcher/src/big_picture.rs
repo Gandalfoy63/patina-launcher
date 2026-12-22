@@ -3,6 +3,7 @@
 //! button, a new main display, waking from sleep or the Linux session can
 //! switch it as well as the UI.
 
+use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
@@ -11,6 +12,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 use ts_rs::TS;
 
+use crate::error::{CommandError, CommandResult, ErrorCode};
 use crate::settings::Settings;
 use crate::state::AppState;
 
@@ -56,6 +58,42 @@ pub struct BigPictureControl {
     /// activity. In memory only, and it ends with Big Picture.
     is_game_night: AtomicBool,
     pub triggers: Mutex<Triggers>,
+    /// Controllers connected now, from the controller thread.
+    controllers: Mutex<Vec<Controller>>,
+    /// Game night seats: a controller held by someone with a local profile,
+    /// whose playtime is recorded. Other controllers are guests.
+    seats: Mutex<HashMap<usize, String>>,
+}
+
+/// A connected controller: gilrs' id, kept while it stays connected.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Controller {
+    pub key: usize,
+    pub name: String,
+}
+
+/// One controller at game night and who holds it.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct GameNightSeat {
+    #[ts(type = "number")]
+    pub controller: usize,
+    pub name: String,
+    /// None: a guest, whose play is not recorded.
+    pub profile_id: Option<String>,
+}
+
+/// The profiles seated on connected controllers, each once, in controller order.
+fn seated_profiles_of(controllers: &[Controller], seats: &HashMap<usize, String>) -> Vec<String> {
+    let mut profiles: Vec<String> = Vec::new();
+    for controller in controllers {
+        if let Some(profile) = seats.get(&controller.key)
+            && !profiles.contains(profile)
+        {
+            profiles.push(profile.clone());
+        }
+    }
+    profiles
 }
 
 impl BigPictureControl {
@@ -65,6 +103,40 @@ impl BigPictureControl {
 
     pub fn is_game_night(&self) -> bool {
         self.is_game_night.load(Ordering::Relaxed)
+    }
+
+    /// Who plays this game night with a profile of their own: their
+    /// playtime is recorded, the guests' is not.
+    pub fn seated_profiles(&self) -> Vec<String> {
+        let controllers = self
+            .controllers
+            .lock()
+            .expect("controllers lock is never poisoned");
+        let seats = self.seats.lock().expect("seats lock is never poisoned");
+        seated_profiles_of(&controllers, &seats)
+    }
+
+    fn seat_views(&self) -> Vec<GameNightSeat> {
+        let controllers = self
+            .controllers
+            .lock()
+            .expect("controllers lock is never poisoned");
+        let seats = self.seats.lock().expect("seats lock is never poisoned");
+        controllers
+            .iter()
+            .map(|controller| GameNightSeat {
+                controller: controller.key,
+                name: controller.name.clone(),
+                profile_id: seats.get(&controller.key).cloned(),
+            })
+            .collect()
+    }
+
+    fn clear_seats(&self) {
+        self.seats
+            .lock()
+            .expect("seats lock is never poisoned")
+            .clear();
     }
 
     pub fn triggers(&self) -> Triggers {
@@ -90,6 +162,8 @@ pub struct BigPictureState {
     /// on and the power menu offers Switch to desktop.
     pub is_session: bool,
     pub is_game_night: bool,
+    /// Connected controllers and who holds each, while game night is on.
+    pub seats: Vec<GameNightSeat>,
 }
 
 pub fn is_session() -> bool {
@@ -101,6 +175,11 @@ pub fn current(app: &AppHandle) -> BigPictureState {
         is_on: app.state::<AppState>().big_picture.is_on(),
         is_session: is_session(),
         is_game_night: app.state::<AppState>().big_picture.is_game_night(),
+        seats: if app.state::<AppState>().big_picture.is_game_night() {
+            app.state::<AppState>().big_picture.seat_views()
+        } else {
+            Vec::new()
+        },
     }
 }
 
@@ -113,6 +192,7 @@ pub fn set(app: &AppHandle, is_on: bool) {
     if !is_on {
         control.is_for_display.store(false, Ordering::Relaxed);
         control.is_game_night.store(false, Ordering::Relaxed);
+        control.clear_seats();
     }
     if let Some(window) = app.get_webview_window("main") {
         if is_on {
@@ -132,7 +212,66 @@ pub fn set_game_night(app: &AppHandle, is_on: bool) {
     control
         .is_game_night
         .store(is_on && control.is_on(), Ordering::Relaxed);
+    if !control.is_game_night() {
+        control.clear_seats();
+    }
     let _ = app.emit(BIG_PICTURE_EVENT, current(app));
+}
+
+/// From the controller thread: the controllers connected now. A seat goes
+/// with its controller, so a reconnected one starts as a guest.
+pub fn set_controllers(app: &AppHandle, connected: Vec<Controller>) {
+    let control = &app.state::<AppState>().big_picture;
+    {
+        let mut controllers = control
+            .controllers
+            .lock()
+            .expect("controllers lock is never poisoned");
+        if *controllers == connected {
+            return;
+        }
+        control
+            .seats
+            .lock()
+            .expect("seats lock is never poisoned")
+            .retain(|key, _| connected.iter().any(|controller| controller.key == *key));
+        *controllers = connected;
+    }
+    if control.is_game_night() {
+        let _ = app.emit(BIG_PICTURE_EVENT, current(app));
+    }
+}
+
+/// Seats a local profile on a connected controller, or makes it a guest.
+/// The caller has checked that the profile exists.
+pub fn seat(app: &AppHandle, controller: usize, profile_id: Option<String>) -> CommandResult<()> {
+    let control = &app.state::<AppState>().big_picture;
+    if !control.is_game_night() {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "game night is not on",
+        ));
+    }
+    let is_connected = control
+        .controllers
+        .lock()
+        .expect("controllers lock is never poisoned")
+        .iter()
+        .any(|connected| connected.key == controller);
+    if !is_connected {
+        return Err(CommandError::new(
+            ErrorCode::NotFound,
+            "that controller is not connected",
+        ));
+    }
+    let mut seats = control.seats.lock().expect("seats lock is never poisoned");
+    match profile_id {
+        Some(profile_id) => seats.insert(controller, profile_id),
+        None => seats.remove(&controller),
+    };
+    drop(seats);
+    let _ = app.emit(BIG_PICTURE_EVENT, current(app));
+    Ok(())
 }
 
 /// True when no game runs: the controller buttons belong to the game then.
@@ -254,6 +393,31 @@ async fn watch_sleep(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_connected_seats_count_and_each_profile_once() {
+        let controllers = vec![
+            Controller {
+                key: 0,
+                name: "Pad".into(),
+            },
+            Controller {
+                key: 2,
+                name: "Pad".into(),
+            },
+            Controller {
+                key: 3,
+                name: "Pad".into(),
+            },
+        ];
+        let seats = HashMap::from([
+            (0, "ana".to_owned()),
+            (1, "gone".to_owned()),
+            (2, "ana".to_owned()),
+            (3, "ben".to_owned()),
+        ]);
+        assert_eq!(seated_profiles_of(&controllers, &seats), vec!["ana", "ben"]);
+    }
 
     #[test]
     fn a_new_main_display_enters_and_the_desktop_one_leaves() {

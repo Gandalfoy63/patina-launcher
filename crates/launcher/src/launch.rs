@@ -261,8 +261,14 @@ async fn start(
     // The game is running: its session end stops the remapping from here.
     remap_guard.is_armed = false;
     let started_at = now_seconds();
-    let is_tracked =
-        !db::load_settings(&state.pool).await?.pause_tracking && !state.big_picture.is_game_night();
+    let is_game_night = state.big_picture.is_game_night();
+    let is_paused = db::load_settings(&state.pool).await?.pause_tracking;
+    let is_tracked = !is_paused && !is_game_night;
+    let seated_profiles = if is_game_night && !is_paused {
+        state.big_picture.seated_profiles()
+    } else {
+        Vec::new()
+    };
     let (process_id, folder) = match &tracking {
         Tracking::Child(child) => (child.id(), None),
         Tracking::Folder(folder) => (None, Some(folder.clone())),
@@ -279,6 +285,7 @@ async fn start(
                 folder,
                 is_emulated: kind == "rom",
                 is_tracked,
+                seated_profiles,
                 has_cheats,
                 combos,
                 quits_on_combo,
@@ -614,7 +621,14 @@ async fn finish_session(app: &AppHandle, game_id: &str, played_from: Option<i64>
         .expect("running lock is never poisoned")
         .remove(game_id);
     let is_tracked = running.as_ref().is_none_or(|running| running.is_tracked);
-    let has_cheats = running.is_some_and(|running| running.has_cheats);
+    let has_cheats = running.as_ref().is_some_and(|running| running.has_cheats);
+    let players = if is_tracked {
+        vec![state.profile_id()]
+    } else {
+        running
+            .map(|running| running.seated_profiles)
+            .unwrap_or_default()
+    };
     state.combos.detach(game_id);
     crate::autosplit::game_stopped(app, game_id);
     crate::remap::after_session(&state, game_id);
@@ -623,19 +637,22 @@ async fn finish_session(app: &AppHandle, game_id: &str, played_from: Option<i64>
     let duration = played_from.map(|started| ended_at - started).unwrap_or(0);
 
     if let Some(started) = played_from
-        && is_tracked
         && duration >= MIN_SESSION_SECONDS
-        && let Err(error) = library::record_session(
-            &state.pool,
-            game_id,
-            &state.profile_id(),
-            started,
-            ended_at,
-            has_cheats,
-        )
-        .await
     {
-        tracing::error!(?error, "could not record a play session");
+        for profile_id in &players {
+            if let Err(error) = library::record_session(
+                &state.pool,
+                game_id,
+                profile_id,
+                started,
+                ended_at,
+                has_cheats,
+            )
+            .await
+            {
+                tracing::error!(?error, "could not record a play session");
+            }
+        }
     }
     crate::emulator_data::after_session(&state).await;
     crate::system_profile::after_session(&state, game_id).await;

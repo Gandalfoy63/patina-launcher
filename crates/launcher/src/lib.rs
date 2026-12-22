@@ -432,6 +432,7 @@ pub fn run() -> anyhow::Result<()> {
             commands::get_soundtrack,
             commands::read_screenshot,
             commands::set_game_night,
+            commands::set_game_night_seat,
             commands::get_game_prices,
             commands::get_catalog_prices,
             commands::save_edited_screenshot,

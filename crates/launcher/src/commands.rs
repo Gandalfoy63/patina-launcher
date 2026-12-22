@@ -3542,6 +3542,27 @@ pub fn set_game_night(app: AppHandle, is_on: bool) -> crate::big_picture::BigPic
     crate::big_picture::current(&app)
 }
 
+/// Seats a local profile on a controller at game night, or makes it a guest.
+#[tauri::command]
+pub async fn set_game_night_seat(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    controller: usize,
+    profile_id: Option<String>,
+) -> CommandResult<crate::big_picture::BigPictureState> {
+    if let Some(profile_id) = &profile_id {
+        let exists = sqlx::query_scalar!("SELECT 1 FROM profiles WHERE id = ?", profile_id)
+            .fetch_optional(&state.pool)
+            .await?
+            .is_some();
+        if !exists {
+            return Err(CommandError::not_found("profile"));
+        }
+    }
+    crate::big_picture::seat(&app, controller, profile_id)?;
+    Ok(crate::big_picture::current(&app))
+}
+
 /// A library game's price history from the Depot's IsThereAnyDeal key.
 #[tauri::command]
 pub async fn get_game_prices(

@@ -163,6 +163,14 @@ fn watch(app: &AppHandle) {
             .gamepads()
             .next()
             .map(|(_, pad)| controller_state(&pad));
+        let connected = gilrs
+            .gamepads()
+            .map(|(id, pad)| crate::big_picture::Controller {
+                key: id.into(),
+                name: pad.name().to_owned(),
+            })
+            .collect();
+        crate::big_picture::set_controllers(app, connected);
         if state != last_state {
             let _ = app.emit(CONTROLLER_STATE_EVENT, &state);
             last_state = state;

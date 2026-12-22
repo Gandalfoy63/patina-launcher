@@ -40,6 +40,16 @@ export function useSetBigPicture() {
 export const useSystemInfo = () =>
   useQuery({ queryKey: systemInfoKey, queryFn: api.getSystemInfo });
 
+/** Seats a local profile on a controller at game night, or makes it a guest. */
+export function useSetGameNightSeat() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ controller, profileId }: { controller: number; profileId: string | null }) =>
+      api.setGameNightSeat(controller, profileId),
+    onSuccess: (state) => client.setQueryData(bigPictureKey, state),
+  });
+}
+
 /** Game night: guests play in Big Picture, and no playtime is recorded. */
 export function useSetGameNight() {
   const client = useQueryClient();

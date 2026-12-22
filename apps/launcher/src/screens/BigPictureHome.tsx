@@ -1,7 +1,8 @@
 import type { DiscoverFilters } from "@patina/bindings/DiscoverFilters";
 import type { DiscoverItem } from "@patina/bindings/DiscoverItem";
+import type { GameNightSeat } from "@patina/bindings/GameNightSeat";
 import type { GameSummary } from "@patina/bindings/GameSummary";
-import { Button, buttonClasses, cx, EmptyState, Skeleton } from "@patina/ui";
+import { Button, buttonClasses, cx, EmptyState, Field, Select, Skeleton } from "@patina/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Gamepad2, Info, PartyPopper, RefreshCw } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -11,7 +12,7 @@ import { DiscoverCard, itemHref } from "../components/DiscoverCard";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { GameCard } from "../components/GameCard";
 import { useI18n } from "../i18n/I18nProvider";
-import { useBigPicture, useSetGameNight } from "../lib/bigPicture";
+import { useBigPicture, useSetGameNight, useSetGameNightSeat } from "../lib/bigPicture";
 import { platformFamily, setFeedbackFamily } from "../lib/feedback";
 import { formatPlaytime } from "../lib/format";
 import { useGamepadAction } from "../lib/gamepadActions";
@@ -42,8 +43,56 @@ function artOf(focused: Focused | null): string | null {
   return fileUrl(focused.item.header_path ?? focused.item.cover_path);
 }
 
+const GUEST = "guest";
+
+/** Who holds each connected controller: a local profile, or a guest. */
+function GameNightSeats({ seats }: { seats: GameNightSeat[] }) {
+  const { t } = useI18n();
+  const bootstrap = useBootstrap();
+  const setSeat = useSetGameNightSeat();
+  const profiles = bootstrap.data?.profiles ?? [];
+  if (seats.length === 0) {
+    return <p className="w-full text-fg-muted text-sm">{t("game-night-no-controllers")}</p>;
+  }
+  return (
+    <fieldset className="flex w-full flex-col gap-3">
+      <legend className="mb-2 text-fg-muted text-sm">{t("game-night-seats-hint")}</legend>
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
+        {seats.map((seat, index) => (
+          <li key={seat.controller}>
+            <Field label={t("game-night-controller", { number: index + 1, name: seat.name })}>
+              {(id) => (
+                <Select
+                  id={id}
+                  value={seat.profile_id ?? GUEST}
+                  disabled={setSeat.isPending || bootstrap.isPending}
+                  onChange={(value) =>
+                    setSeat.mutate({
+                      controller: seat.controller,
+                      profileId: value === GUEST ? null : value,
+                    })
+                  }
+                  options={[
+                    { value: GUEST, label: t("game-night-guest") },
+                    ...profiles.map((profile) => ({ value: profile.id, label: profile.name })),
+                  ]}
+                />
+              )}
+            </Field>
+          </li>
+        ))}
+      </ul>
+      {setSeat.isError && (
+        <p role="alert" className="text-danger">
+          {describeError(t, setSeat.error)}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
 /** Starts or ends game night, and says what it changes. */
-function GameNightBar({ isOn }: { isOn: boolean }) {
+function GameNightBar({ isOn, seats }: { isOn: boolean; seats: GameNightSeat[] }) {
   const { t } = useI18n();
   const setGameNight = useSetGameNight();
   return (
@@ -67,6 +116,7 @@ function GameNightBar({ isOn }: { isOn: boolean }) {
           {describeError(t, setGameNight.error)}
         </p>
       )}
+      {isOn && <GameNightSeats seats={seats} />}
     </div>
   );
 }
@@ -205,7 +255,7 @@ export function BigPictureHome() {
       <HeroArt source={artOf(shown)} />
       {shown && <Hero focused={shown} />}
       <div ref={rowsRef} className="flex flex-col gap-10 px-12 pb-12">
-        <GameNightBar isOn={isGameNight} />
+        <GameNightBar isOn={isGameNight} seats={bigPicture.data?.seats ?? []} />
         {isGameNight &&
           (rows.partyGames.length > 0 ? (
             gameRow(t("game-night-row"), rows.partyGames, "/library?players=local&installed=yes")

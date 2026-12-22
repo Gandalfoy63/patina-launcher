@@ -551,6 +551,8 @@ export const api = {
   getCatalogPrices: (catalogId: string) =>
     call<PriceHistory | null>("get_catalog_prices", { catalogId }),
   setGameNight: (isOn: boolean) => call<BigPictureState>("set_game_night", { isOn }),
+  setGameNightSeat: (controller: number, profileId: string | null) =>
+    call<BigPictureState>("set_game_night_seat", { controller, profileId }),
   getSystemInfo: () => call<SystemInfo>("get_system_info"),
   powerAction: (action: PowerAction) => call<void>("power_action", { action }),
   installSession: () => call<SessionStatus>("install_session"),

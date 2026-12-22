@@ -64,6 +64,9 @@ pub struct RunningGame {
     pub is_emulated: bool,
     /// False while tracking is paused: no playtime, presence or activity.
     pub is_tracked: bool,
+    /// Game night: the profiles seated on a controller when the game
+    /// started, whose playtime is recorded although `is_tracked` is false.
+    pub seated_profiles: Vec<String>,
     /// Patina placed cheats for this run, so it earns no XP.
     pub has_cheats: bool,
     /// The controller combos for this run.
