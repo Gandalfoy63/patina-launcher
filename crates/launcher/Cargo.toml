@@ -70,6 +70,7 @@ unic-langid.workspace = true
 tower.workspace = true
 tower-http.workspace = true
 uuid.workspace = true
+url.workspace = true
 walkdir.workspace = true
 zip.workspace = true
 

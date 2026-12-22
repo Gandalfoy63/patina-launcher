@@ -82,6 +82,9 @@ jobs:
           # Public Discord application id for Rich Presence (a repository variable, not a secret).
           # Unset, the build offers no Discord switch.
           PATINA_DISCORD_APPLICATION_ID: ${{ vars.PATINA_DISCORD_APPLICATION_ID }}
+          # OAuth client id Nexus Mods issues to Patina (a repository variable).
+          # Unset, Nexus Mods shows as links only.
+          PATINA_NEXUS_CLIENT_ID: ${{ vars.PATINA_NEXUS_CLIENT_ID }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO nexus_game_links (game_id, domain, name) VALUES (?, ?, ?)\n         ON CONFLICT (game_id) DO UPDATE SET domain = excluded.domain, name = excluded.name",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "59cdc59ede144f129057bd2572fe75e3d9b475d7825971b857b6bfa0ce7d4791"
+}

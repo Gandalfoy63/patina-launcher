@@ -67,6 +67,8 @@ import type { NewChallenge } from "@patina/bindings/NewChallenge";
 import type { NewChatMessage } from "@patina/bindings/NewChatMessage";
 import type { NewGroupEvent } from "@patina/bindings/NewGroupEvent";
 import type { NewPost } from "@patina/bindings/NewPost";
+import type { NexusAccount } from "@patina/bindings/NexusAccount";
+import type { NexusStatus } from "@patina/bindings/NexusStatus";
 import type { Notification } from "@patina/bindings/Notification";
 import type { OpenRequest } from "@patina/bindings/OpenRequest";
 import type { OverlayState } from "@patina/bindings/OverlayState";
@@ -287,6 +289,11 @@ export const api = {
     call<ModioMod[]>("search_modio_mods", { gameId, query }),
   installModioMod: (gameId: string, modioModId: number) =>
     call<void>("install_modio_mod", { gameId, modioModId }),
+  getNexusStatus: (gameId: string) => call<NexusStatus>("get_nexus_status", { gameId }),
+  nexusSignIn: () => call<NexusAccount>("nexus_sign_in"),
+  nexusSignOut: () => call<void>("nexus_sign_out"),
+  linkNexusGame: (gameId: string, domain: string) =>
+    call<void>("link_nexus_game", { gameId, domain }),
   setOverlayInjection: (gameId: string, isOptedIn: boolean) =>
     call<void>("set_overlay_injection", { gameId, isOptedIn }),
   addScreenshots: (gameId: string, paths: string[]) =>

@@ -3,17 +3,11 @@
 //! game on mod.io is matched by name once, and the person confirms it when
 //! the name is not an exact match.
 
-use std::path::Path;
-use std::time::Duration;
-
-use futures_util::StreamExt;
-use md5::{Digest, Md5};
 use serde::{Deserialize, Serialize};
-use tokio::io::AsyncWriteExt;
 use ts_rs::TS;
 
 use crate::error::{CommandError, CommandResult, ErrorCode};
-use crate::mods::ModOrigin;
+use crate::mods::{ExpectedFile, ModOrigin, archive_extension};
 use crate::secrets::{self, Secret};
 use crate::state::AppState;
 
@@ -21,11 +15,6 @@ const API: &str = "https://api.mod.io/v1";
 const SOURCE: &str = "modio";
 const RESULTS_PER_PAGE: u32 = 20;
 const MAX_QUERY_LENGTH: usize = 100;
-/// Mod archives can be large; the shared client's short timeout is for API calls.
-const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(60 * 60);
-const MAX_DOWNLOAD_BYTES: u64 = 32 * 1024 * 1024 * 1024;
-const DOWNLOADS_DIR: &str = "mod-downloads";
-const ARCHIVE_EXTENSIONS: [&str; 2] = ["zip", "7z"];
 
 #[derive(Debug, Clone, Deserialize)]
 struct Page<T> {
@@ -340,67 +329,6 @@ pub async fn search(state: &AppState, game_id: &str, query: &str) -> CommandResu
         .collect())
 }
 
-fn archive_extension(filename: &str) -> Option<&'static str> {
-    let extension = Path::new(filename)
-        .extension()?
-        .to_string_lossy()
-        .to_ascii_lowercase();
-    ARCHIVE_EXTENSIONS
-        .into_iter()
-        .find(|candidate| *candidate == extension)
-}
-
-/// Streams the file to `destination`, checking its size and MD5 hash.
-async fn download(state: &AppState, file: &ModFile, destination: &Path) -> CommandResult<()> {
-    if file.filesize > MAX_DOWNLOAD_BYTES {
-        return Err(CommandError::new(
-            ErrorCode::Network,
-            "the mod is larger than allowed",
-        ));
-    }
-    if let Some(parent) = destination.parent() {
-        tokio::fs::create_dir_all(parent).await?;
-    }
-    let response = state
-        .http
-        .get(&file.download.binary_url)
-        .timeout(DOWNLOAD_TIMEOUT)
-        .send()
-        .await
-        .map_err(|error| error.without_url())?
-        .error_for_status()
-        .map_err(|error| error.without_url())?;
-    let mut output = tokio::fs::File::create(destination).await?;
-    let mut hasher = Md5::new();
-    let mut received: u64 = 0;
-    let mut stream = response.bytes_stream();
-    while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|error| error.without_url())?;
-        received += chunk.len() as u64;
-        if received > file.filesize {
-            return Err(CommandError::new(
-                ErrorCode::ChecksumMismatch,
-                "the mod file is not the size mod.io lists",
-            ));
-        }
-        hasher.update(&chunk);
-        output.write_all(&chunk).await?;
-    }
-    output.flush().await?;
-    let hash: String = hasher
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
-    if received != file.filesize || !hash.eq_ignore_ascii_case(file.filehash.md5.trim()) {
-        return Err(CommandError::new(
-            ErrorCode::ChecksumMismatch,
-            "the mod file does not match mod.io's checksum",
-        ));
-    }
-    Ok(())
-}
-
 /// Installs a mod's current file, or updates the installed copy.
 pub async fn install(state: &AppState, game_id: &str, modio_mod_id: i64) -> CommandResult<i64> {
     let key = api_key().await?;
@@ -427,31 +355,26 @@ pub async fn install(state: &AppState, game_id: &str, modio_mod_id: i64) -> Comm
             "this mod is not a .zip or .7z archive",
         )
     })?;
-    let destination = state
-        .paths
-        .data_dir
-        .join(DOWNLOADS_DIR)
-        .join(format!("modio-{}.{extension}", file.id));
-    let downloaded = download(state, &file, &destination).await;
-    let installed = match downloaded {
-        Ok(()) => {
-            let origin = ModOrigin {
-                source: SOURCE,
-                source_mod_id: Some(found.id.to_string()),
-                source_file_id: Some(file.id.to_string()),
-                name: found.name.clone(),
-                version: file.version.clone(),
-            };
-            crate::mods::install_archive(state, game_id, &destination, None, origin).await
-        }
-        Err(error) => Err(error),
+    let origin = ModOrigin {
+        source: SOURCE,
+        source_mod_id: Some(found.id.to_string()),
+        source_file_id: Some(file.id.to_string()),
+        name: found.name.clone(),
+        version: file.version.clone(),
     };
-    if let Err(error) = tokio::fs::remove_file(&destination).await
-        && error.kind() != std::io::ErrorKind::NotFound
-    {
-        tracing::warn!(%error, "could not remove a downloaded mod archive");
-    }
-    installed
+    let expected = ExpectedFile {
+        size: Some(file.filesize),
+        md5: Some(file.filehash.md5.trim()),
+    };
+    crate::mods::install_download(
+        state,
+        game_id,
+        &file.download.binary_url,
+        &format!("modio-{}.{extension}", file.id),
+        &expected,
+        origin,
+    )
+    .await
 }
 
 #[cfg(test)]

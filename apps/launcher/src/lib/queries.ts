@@ -61,6 +61,7 @@ export const keys = {
   plugins: ["plugins"] as const,
   gameMods: (gameId: string) => ["mods", gameId] as const,
   modioStatus: (gameId: string) => ["mods", gameId, "modio"] as const,
+  nexusStatus: (gameId: string) => ["mods", gameId, "nexus"] as const,
   modioMods: (gameId: string, query: string) => ["mods", gameId, "modio", "search", query] as const,
   overlaySupport: (gameId: string) => ["overlay", "support", gameId] as const,
   community: (gameId: string) => ["community", gameId] as const,
@@ -108,6 +109,7 @@ const CHAT_CHANGED_EVENT = "chat-changed";
 const GROUPS_CHANGED_EVENT = "groups-changed";
 const CLIPS_CHANGED_EVENT = "clips-changed";
 const SCREENSHOTS_CHANGED_EVENT = "screenshots-changed";
+const MODS_CHANGED_EVENT = "mods-changed";
 const CHALLENGES_CHANGED_EVENT = "challenges-changed";
 export const DOWNLOAD_PROGRESS_EVENT = "download-progress";
 export const DEPOT_LINK_EVENT = "depot-link";
@@ -195,6 +197,9 @@ export function useBackendEvents() {
     const screenshotsChanged = listen<string>(SCREENSHOTS_CHANGED_EVENT, (event) => {
       void client.invalidateQueries({ queryKey: keys.screenshots(event.payload) });
     });
+    const modsChanged = listen(MODS_CHANGED_EVENT, () => {
+      void client.invalidateQueries({ queryKey: ["mods"] });
+    });
     const notificationAdded = listen(NOTIFICATION_EVENT, () => {
       void client.invalidateQueries({ queryKey: keys.notifications });
     });
@@ -206,6 +211,7 @@ export function useBackendEvents() {
       void notificationAdded.then((unlisten) => unlisten());
       void clipsChanged.then((unlisten) => unlisten());
       void screenshotsChanged.then((unlisten) => unlisten());
+      void modsChanged.then((unlisten) => unlisten());
       void socialChanged.then((unlisten) => unlisten());
       void feedChanged.then((unlisten) => unlisten());
       void chatChanged.then((unlisten) => unlisten());

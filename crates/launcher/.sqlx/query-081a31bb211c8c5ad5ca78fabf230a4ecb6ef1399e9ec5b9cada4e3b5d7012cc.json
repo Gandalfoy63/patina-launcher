@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT domain, name FROM nexus_game_links WHERE game_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "domain",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nexus_game_links",
+            "name": "domain"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nexus_game_links",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "081a31bb211c8c5ad5ca78fabf230a4ecb6ef1399e9ec5b9cada4e3b5d7012cc"
+}

@@ -4,6 +4,11 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
+use std::time::Duration;
+
+use futures_util::StreamExt;
+use md5::{Digest, Md5};
+use tokio::io::AsyncWriteExt;
 
 use patina_core::game::Store;
 use patina_mods::plan::Plan;
@@ -21,6 +26,11 @@ const WORK_DIR: &str = "work";
 const PLAN_FILE: &str = "plan.json";
 const MAX_PROFILE_NAME_LENGTH: usize = 60;
 const MAX_MOD_NAME_LENGTH: usize = 200;
+const DOWNLOADS_DIR: &str = "mod-downloads";
+/// Mod archives can be large; the shared client's short timeout is for API calls.
+const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(60 * 60);
+const MAX_DOWNLOAD_BYTES: u64 = 32 * 1024 * 1024 * 1024;
+const ARCHIVE_EXTENSIONS: [&str; 2] = ["zip", "7z"];
 
 /// Whether mods can apply to a game on this device, and if not, why.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -567,6 +577,109 @@ pub(crate) async fn install_archive(
     transaction.commit().await?;
     write_plan(state, game_id).await?;
     Ok(mod_id)
+}
+
+/// What a downloaded mod archive must match, as its source lists it.
+pub(crate) struct ExpectedFile<'a> {
+    pub size: Option<u64>,
+    pub md5: Option<&'a str>,
+}
+
+/// The archive extensions Patina unpacks, from a file name.
+pub(crate) fn archive_extension(filename: &str) -> Option<&'static str> {
+    let extension = Path::new(filename)
+        .extension()?
+        .to_string_lossy()
+        .to_ascii_lowercase();
+    ARCHIVE_EXTENSIONS
+        .into_iter()
+        .find(|candidate| *candidate == extension)
+}
+
+fn mismatch(detail: &str) -> CommandError {
+    CommandError::new(ErrorCode::ChecksumMismatch, detail)
+}
+
+/// Streams a mod archive to `destination`, checking it against `expected`.
+async fn download_archive(
+    state: &AppState,
+    url: &str,
+    destination: &Path,
+    expected: &ExpectedFile<'_>,
+) -> CommandResult<()> {
+    let max_bytes = expected.size.unwrap_or(MAX_DOWNLOAD_BYTES);
+    if max_bytes > MAX_DOWNLOAD_BYTES {
+        return Err(CommandError::new(
+            ErrorCode::Network,
+            "the mod is larger than allowed",
+        ));
+    }
+    if let Some(parent) = destination.parent() {
+        tokio::fs::create_dir_all(parent).await?;
+    }
+    let response = state
+        .http
+        .get(url)
+        .timeout(DOWNLOAD_TIMEOUT)
+        .send()
+        .await
+        .map_err(|error| error.without_url())?
+        .error_for_status()
+        .map_err(|error| error.without_url())?;
+    let mut output = tokio::fs::File::create(destination).await?;
+    let mut hasher = Md5::new();
+    let mut received: u64 = 0;
+    let mut stream = response.bytes_stream();
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|error| error.without_url())?;
+        received += chunk.len() as u64;
+        if received > max_bytes {
+            return Err(mismatch("the mod file is larger than its source lists"));
+        }
+        hasher.update(&chunk);
+        output.write_all(&chunk).await?;
+    }
+    output.flush().await?;
+    if expected.size.is_some_and(|size| size != received) {
+        return Err(mismatch("the mod file is not the size its source lists"));
+    }
+    let hash: String = hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    if expected
+        .md5
+        .is_some_and(|md5| !hash.eq_ignore_ascii_case(md5))
+    {
+        return Err(mismatch(
+            "the mod file does not match its source's checksum",
+        ));
+    }
+    Ok(())
+}
+
+/// Downloads a mod archive, installs it, and removes the download.
+pub(crate) async fn install_download(
+    state: &AppState,
+    game_id: &str,
+    url: &str,
+    file_name: &str,
+    expected: &ExpectedFile<'_>,
+    origin: ModOrigin,
+) -> CommandResult<i64> {
+    ensure_ready(state, game_id).await?;
+    let destination = state.paths.data_dir.join(DOWNLOADS_DIR).join(file_name);
+    let installed = match download_archive(state, url, &destination, expected).await {
+        Ok(()) => install_archive(state, game_id, &destination, None, origin).await,
+        Err(error) => Err(error),
+    };
+    if let Err(error) = tokio::fs::remove_file(&destination).await
+        && error.kind() != std::io::ErrorKind::NotFound
+    {
+        tracing::warn!(%error, "could not remove a downloaded mod archive");
+    }
+    installed
 }
 
 pub async fn set_enabled(

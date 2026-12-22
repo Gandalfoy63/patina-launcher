@@ -44,3 +44,6 @@ overlay-friend-playing = playing { $title }
 overlay-friend-online = online
 overlay-friend-away = away
 mods-default-profile = Default
+nexus-signed-in-page = You are signed in to Nexus Mods. You can close this tab and go back to Patina.
+nexus-installed = { $name } is installed. Turn it on in the game's mods.
+nexus-install-failed = Could not install the mod from Nexus Mods: { $reason }

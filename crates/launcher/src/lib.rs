@@ -39,6 +39,7 @@ pub mod model;
 pub mod modio;
 pub mod mods;
 pub mod netplay;
+pub mod nexus;
 pub mod notifications;
 pub mod overlay;
 pub mod platform_folders;
@@ -96,7 +97,10 @@ pub fn run() -> anyhow::Result<()> {
     let app = builder
         .plugin(tauri_plugin_single_instance::init(
             |app, arguments, _cwd| {
-                if arguments
+                if let Some(link) = arguments.iter().find(|argument| nexus::is_link(argument)) {
+                    // "Mod manager download" on the Nexus Mods website.
+                    nexus::open_link(app, link);
+                } else if arguments
                     .iter()
                     .any(|argument| argument == clips::SAVE_CLIP_FLAG)
                 {
@@ -335,6 +339,10 @@ pub fn run() -> anyhow::Result<()> {
             commands::link_modio_game,
             commands::search_modio_mods,
             commands::install_modio_mod,
+            commands::get_nexus_status,
+            commands::nexus_sign_in,
+            commands::nexus_sign_out,
+            commands::link_nexus_game,
             commands::get_year_in_review,
             commands::get_review_years,
             commands::get_personal_recap,
@@ -562,6 +570,11 @@ fn register_deep_links(app: &AppHandle) {
     #[cfg(all(not(debug_assertions), any(windows, target_os = "linux")))]
     if let Err(error) = app.deep_link().register_all() {
         tracing::warn!(%error, "could not register the patina:// link handler");
+    }
+
+    // nxm:// is registered at run time, so the plugin leaves its links to us.
+    if let Some(link) = std::env::args().find(|argument| nexus::is_link(argument)) {
+        nexus::open_link(app, &link);
     }
 
     let handle = app.clone();

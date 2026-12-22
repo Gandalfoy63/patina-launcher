@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT links.game_id AS \"game_id!\" FROM nexus_game_links links\n           WHERE links.domain = ?\n             AND EXISTS (SELECT 1 FROM game_sources WHERE game_id = links.game_id AND is_installed = 1)",
+  "describe": {
+    "columns": [
+      {
+        "name": "game_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nexus_game_links",
+            "name": "game_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2baea02ee26ce2ab0211025b3ba05bdb6927c7595125dfa514fc1181ea4cd88d"
+}

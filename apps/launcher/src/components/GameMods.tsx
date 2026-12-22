@@ -35,6 +35,7 @@ import { api } from "../lib/ipc";
 import { keys } from "../lib/queries";
 import { describeError, QueryError } from "./ErrorMessage";
 import { ModioBrowser } from "./ModioBrowser";
+import { NexusPanel } from "./NexusPanel";
 
 const ARCHIVE_EXTENSIONS = ["zip", "7z"];
 
@@ -146,6 +147,7 @@ function ReadyMods({ gameId, data }: { gameId: string; data: GameModsData }) {
       )}
       {data.conflicts.length > 0 && <Conflicts data={data} />}
       {data.steam_launch_option && <SteamLaunchOption option={data.steam_launch_option} />}
+      <NexusPanel gameId={gameId} />
       <ModioBrowser gameId={gameId} isOpen={isBrowsing} onClose={() => setIsBrowsing(false)} />
       <AddModDialog
         gameId={gameId}

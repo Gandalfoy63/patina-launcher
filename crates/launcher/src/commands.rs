@@ -2418,3 +2418,35 @@ pub async fn install_modio_mod(
     crate::modio::install(&state, &game_id, modio_mod_id).await?;
     Ok(())
 }
+
+#[tauri::command]
+pub async fn get_nexus_status(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<crate::nexus::NexusStatus> {
+    crate::nexus::status(&state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn nexus_sign_in(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> CommandResult<crate::nexus::NexusAccount> {
+    crate::profiles::ensure_not_child(&state).await?;
+    crate::nexus::sign_in(&app).await
+}
+
+#[tauri::command]
+pub async fn nexus_sign_out(app: AppHandle, state: State<'_, AppState>) -> CommandResult<()> {
+    crate::profiles::ensure_not_child(&state).await?;
+    crate::nexus::sign_out(&app).await
+}
+
+#[tauri::command]
+pub async fn link_nexus_game(
+    state: State<'_, AppState>,
+    game_id: String,
+    domain: String,
+) -> CommandResult<()> {
+    crate::nexus::link(&state, &game_id, &domain).await
+}

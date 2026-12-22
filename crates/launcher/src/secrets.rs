@@ -10,6 +10,8 @@ use crate::error::{CommandError, CommandResult, ErrorCode};
 const SERVICE: &str = "app.patina.launcher";
 /// Keys are short; refuse anything that is clearly not one.
 const MAX_SECRET_LENGTH: usize = 512;
+/// OAuth refresh tokens can be longer than API keys.
+const MAX_TOKEN_LENGTH: usize = 2048;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -25,6 +27,8 @@ pub enum Secret {
     RetroAchievementsKey,
     /// The user's own mod.io API key, for finding and downloading mods.
     ModioApiKey,
+    /// The Nexus Mods sign-in's refresh token; access tokens stay in memory.
+    NexusRefreshToken,
 }
 
 impl Secret {
@@ -37,6 +41,7 @@ impl Secret {
             Self::RetroAchievementsUser => "retroachievements-user",
             Self::RetroAchievementsKey => "retroachievements-key",
             Self::ModioApiKey => "modio-api-key",
+            Self::NexusRefreshToken => "nexus-refresh-token",
         }
     }
 }
@@ -77,8 +82,11 @@ pub fn get(secret: Secret) -> CommandResult<Option<String>> {
 /// Blocking: call from `spawn_blocking`.
 pub fn set(secret: Secret, value: &str) -> CommandResult<()> {
     let value = value.trim();
-    if value.is_empty() || value.len() > MAX_SECRET_LENGTH || value.chars().any(char::is_whitespace)
-    {
+    let max_length = match secret {
+        Secret::NexusRefreshToken => MAX_TOKEN_LENGTH,
+        _ => MAX_SECRET_LENGTH,
+    };
+    if value.is_empty() || value.len() > max_length || value.chars().any(char::is_whitespace) {
         return Err(CommandError::new(
             ErrorCode::InvalidInput,
             "that does not look like a key",
