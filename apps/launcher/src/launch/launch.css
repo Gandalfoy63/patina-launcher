@@ -94,6 +94,18 @@
 }
 
 /* The logo. Nested, so each move has a transform of its own. */
+/*
+ * Each keeps its layer from the start. WebKit gives one to an element when it
+ * begins to move, and shows it empty for a frame: the logo blinked as it fell.
+ */
+.launch-fall,
+.launch-size,
+.launch-size > svg,
+.launch-trail,
+.launch-camera,
+.launch-box {
+  will-change: transform;
+}
 .launch-fall {
   position: absolute;
   inset: 0;

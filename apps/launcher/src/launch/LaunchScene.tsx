@@ -163,9 +163,6 @@ function Scene({ mode, covers, fromRect, isWaiting = false, onDone }: LaunchScen
   const logoRef = useRef<HTMLDivElement>(null);
   const isRunning = !isWaiting;
   const [broken, setBroken] = useState<ReadonlySet<string>>(() => new Set());
-  // The intro cuts the P out with a mask, which WebKit does not scale with the
-  // logo. Its last frame is the still logo, so that one takes the fall.
-  const [isIntroOver, setIsIntroOver] = useState(mode === "finale");
   // Once the box is in view it keeps its covers: a change would reshuffle the rows.
   const [frozen, setFrozen] = useState<string | null>(null);
   // Compared by content: a caller may well build a new array on each render.
@@ -208,18 +205,16 @@ function Scene({ mode, covers, fromRect, isWaiting = false, onDone }: LaunchScen
     }
   }, [packed]);
 
-  const { lift, box: boxAt, leave } = times;
+  const { box: boxAt, leave } = times;
   useEffect(() => {
     if (!isRunning) return;
-    const introEnd = window.setTimeout(() => setIsIntroOver(true), lift);
     const freeze = window.setTimeout(() => setFrozen(latestCovers.current), boxAt);
     const backstop = window.setTimeout(finish, leave + LEAVE_MS + BACKSTOP_MS);
     return () => {
-      window.clearTimeout(introEnd);
       window.clearTimeout(freeze);
       window.clearTimeout(backstop);
     };
-  }, [isRunning, lift, boxAt, leave, finish]);
+  }, [isRunning, boxAt, leave, finish]);
 
   // Where the onboarding's logo is, seen from this one's resting place.
   useLayoutEffect(() => {
@@ -310,7 +305,12 @@ function Scene({ mode, covers, fromRect, isWaiting = false, onDone }: LaunchScen
               </div>
               {/* Mounting starts the logo's intro, so it waits for the scene. */}
               {(mode === "finale" || isRunning) && (
-                <Logo variant="mark" isAnimated={!isIntroOver} className="relative h-full w-full" />
+                <Logo
+                  variant="mark"
+                  isAnimated={mode === "launch"}
+                  isLetterFilled
+                  className="relative h-full w-full"
+                />
               )}
             </div>
           </div>
