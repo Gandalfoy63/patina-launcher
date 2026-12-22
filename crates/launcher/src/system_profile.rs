@@ -186,6 +186,79 @@ async fn try_before_launch(state: &AppState, game_id: &str) -> CommandResult<()>
     Ok(())
 }
 
+async fn read_record(state: &AppState) -> CommandResult<Option<RestoreRecord>> {
+    match tokio::fs::read_to_string(restore_path(state)).await {
+        Ok(text) => Ok(serde_json::from_str(&text).ok()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
+async fn write_record(state: &AppState, record: &RestoreRecord) -> CommandResult<()> {
+    let path = restore_path(state);
+    if record.restore.is_empty() {
+        match tokio::fs::remove_file(&path).await {
+            Ok(()) => return Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(error.into()),
+        }
+    }
+    let text = serde_json::to_string(record).expect("records serialize");
+    tokio::fs::write(path, text).await?;
+    Ok(())
+}
+
+/// Patina switched to the performance profile for this game, and will switch back.
+pub async fn is_power_boosted(state: &AppState, game_id: &str) -> CommandResult<bool> {
+    Ok(read_record(state)
+        .await?
+        .is_some_and(|record| record.game_id == game_id && record.restore.power.is_some()))
+}
+
+/// The quick menu's power switch: performance on for the rest of the
+/// session, or back to the profile from before.
+pub async fn set_power_boost(state: &AppState, game_id: &str, is_on: bool) -> CommandResult<()> {
+    let mut record = match read_record(state).await? {
+        Some(record) if record.game_id != game_id => {
+            return Err(CommandError::new(
+                ErrorCode::InvalidInput,
+                "another game holds the display and power settings",
+            ));
+        }
+        Some(record) => record,
+        None => RestoreRecord {
+            game_id: game_id.to_owned(),
+            restore: Restore::default(),
+        },
+    };
+    if is_on == record.restore.power.is_some() {
+        return Ok(());
+    }
+    if is_on {
+        let request = Request {
+            performance_power: true,
+            ..Request::default()
+        };
+        let (applied, mut failures) =
+            tokio::task::spawn_blocking(move || patina_system::apply(&request)).await?;
+        if let Some(failure) = failures.pop() {
+            return Err(CommandError::new(ErrorCode::Internal, failure.to_string()));
+        }
+        record.restore.power = applied.power;
+    } else {
+        let only_power = Restore {
+            power: record.restore.power.take(),
+            ..Restore::default()
+        };
+        let mut failures =
+            tokio::task::spawn_blocking(move || patina_system::restore(&only_power)).await?;
+        if let Some(failure) = failures.pop() {
+            return Err(CommandError::new(ErrorCode::Internal, failure.to_string()));
+        }
+    }
+    write_record(state, &record).await
+}
+
 /// Puts back what this game's launch changed.
 pub async fn after_session(state: &AppState, game_id: &str) {
     if let Err(error) = put_back(state, Some(game_id)).await {

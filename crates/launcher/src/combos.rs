@@ -64,7 +64,14 @@ impl ComboControl {
             .remove(game_id);
     }
 
-    /// Sends the combo's command to the game's emulator, when it takes one.
+    /// The game's emulator reads commands from Patina.
+    pub fn takes_commands(&self, game_id: &str) -> bool {
+        self.commands
+            .lock()
+            .expect("combos lock is never poisoned")
+            .contains_key(game_id)
+    }
+
     /// Sends the combo's command to the game's emulator. False when the
     /// emulator takes no commands or has stopped reading them.
     pub fn send(&self, game_id: &str, action: ComboAction) -> bool {

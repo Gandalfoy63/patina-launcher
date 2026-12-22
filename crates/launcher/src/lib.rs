@@ -424,6 +424,8 @@ pub fn run() -> anyhow::Result<()> {
             commands::move_game,
             commands::get_game_archive,
             commands::get_system_capabilities,
+            commands::send_quick_state,
+            commands::set_quick_power,
             commands::get_game_system_settings,
             commands::set_game_system_settings,
             commands::export_game_to_drive,

@@ -3296,3 +3296,37 @@ pub async fn set_game_system_settings(
     crate::system_profile::set_for_game(&state, &game_id, &settings).await?;
     crate::system_profile::for_game(&state, &game_id).await
 }
+
+/// The quick menu's save state and load state, sent to the running emulator.
+#[tauri::command]
+pub fn send_quick_state(
+    state: State<'_, AppState>,
+    game_id: String,
+    is_save: bool,
+) -> CommandResult<()> {
+    let action = if is_save {
+        patina_core::controller::ComboAction::SaveState
+    } else {
+        patina_core::controller::ComboAction::LoadState
+    };
+    if !state.combos.send(&game_id, action) {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "this emulator does not take state commands from Patina",
+        ));
+    }
+    Ok(())
+}
+
+/// The quick menu's performance power switch for the running game.
+#[tauri::command]
+pub async fn set_quick_power(
+    state: State<'_, AppState>,
+    game_id: String,
+    is_on: bool,
+) -> CommandResult<()> {
+    if !state.is_running(&game_id) {
+        return Err(CommandError::not_found("running game"));
+    }
+    crate::system_profile::set_power_boost(&state, &game_id, is_on).await
+}

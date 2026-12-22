@@ -74,6 +74,20 @@ pub struct OverlayState {
     pub started_at: i64,
     pub mode: OverlayMode,
     pub anti_cheat: Option<AntiCheat>,
+    pub quick_menu: QuickMenu,
+}
+
+/// What the quick menu offers for the running game (section 8.16).
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct QuickMenu {
+    /// The emulator takes save and load state commands from Patina.
+    pub can_use_states: bool,
+    /// The power profile can switch. Off in Steam's Game Mode on a Steam
+    /// Deck, where Steam's quick access menu already has it.
+    pub can_set_power: bool,
+    /// Patina switched to the performance profile for this session.
+    pub is_power_boosted: bool,
 }
 
 /// What a game's page says about the overlay drawn inside it.
@@ -154,12 +168,22 @@ pub async fn current(state: &AppState) -> CommandResult<Option<OverlayState>> {
         anti_cheat,
         wants_injection,
     );
+    let is_steam_game_mode =
+        std::env::var_os(GAMESCOPE_ENV).is_some() && crate::session::is_steam_deck();
+    let can_set_power = !is_steam_game_mode
+        && tokio::task::spawn_blocking(|| patina_system::capabilities().can_set_power).await?;
+    let quick_menu = QuickMenu {
+        can_use_states: state.combos.takes_commands(&game_id),
+        can_set_power,
+        is_power_boosted: crate::system_profile::is_power_boosted(state, &game_id).await?,
+    };
     Ok(Some(OverlayState {
         game_id,
         title,
         started_at,
         mode,
         anti_cheat,
+        quick_menu,
     }))
 }
 

@@ -1,9 +1,9 @@
 import type { OverlayState } from "@patina/bindings/OverlayState";
 import type { Person } from "@patina/bindings/Person";
 import type { Settings } from "@patina/bindings/Settings";
-import { Button, Skeleton } from "@patina/ui";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { Camera, CircleCheck, Clapperboard, X } from "lucide-react";
+import { Button, Skeleton, Switch } from "@patina/ui";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Camera, CircleCheck, Clapperboard, Download, Power, Upload, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { useI18n } from "../i18n/I18nProvider";
@@ -79,9 +79,23 @@ function Session({ overlay, canClip }: { overlay: OverlayState; canClip: boolean
   const { locale, t } = useI18n();
   const now = useNow();
   const minutes = Math.max(0, Math.floor((now / 1000 - overlay.started_at) / SECONDS_PER_MINUTE));
+  const client = useQueryClient();
   const clip = useMutation({ mutationFn: api.saveClip });
   const screenshot = useMutation({ mutationFn: api.takeScreenshot });
-  const error = clip.error ?? screenshot.error;
+  const state = useMutation({
+    mutationFn: (isSave: boolean) => api.sendQuickState(overlay.game_id, isSave),
+  });
+  const power = useMutation({
+    mutationFn: (isOn: boolean) => api.setQuickPower(overlay.game_id, isOn),
+    onSettled: () => void client.invalidateQueries({ queryKey: OVERLAY_KEY }),
+  });
+  const [isQuitting, setIsQuitting] = useState(false);
+  const quit = useMutation({
+    mutationFn: () => api.stopGame(overlay.game_id),
+    onSuccess: hide,
+  });
+  const menu = overlay.quick_menu;
+  const error = clip.error ?? screenshot.error ?? state.error ?? power.error ?? quit.error;
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -111,7 +125,66 @@ function Session({ overlay, canClip }: { overlay: OverlayState; canClip: boolean
         >
           {t("overlay-screenshot")}
         </Button>
+        {menu.can_use_states && (
+          <>
+            <Button
+              variant="secondary"
+              icon={Download}
+              isLoading={state.isPending && state.variables === true}
+              onClick={() => state.mutate(true)}
+            >
+              {t("overlay-save-state")}
+            </Button>
+            <Button
+              variant="secondary"
+              icon={Upload}
+              isLoading={state.isPending && state.variables === false}
+              onClick={() => state.mutate(false)}
+            >
+              {t("overlay-load-state")}
+            </Button>
+          </>
+        )}
       </div>
+      {menu.can_set_power && (
+        <Switch
+          label={t("overlay-performance-power")}
+          description={t("overlay-performance-power-hint")}
+          checked={power.isPending ? (power.variables ?? false) : menu.is_power_boosted}
+          disabled={power.isPending}
+          onChange={(checked) => power.mutate(checked)}
+        />
+      )}
+      {isQuitting ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="danger"
+            icon={Power}
+            isLoading={quit.isPending}
+            onClick={() => quit.mutate()}
+          >
+            {t("overlay-quit-confirm")}
+          </Button>
+          <Button variant="ghost" onClick={() => setIsQuitting(false)}>
+            {t("action-cancel")}
+          </Button>
+        </div>
+      ) : (
+        <Button
+          variant="ghost"
+          icon={Power}
+          className="self-start"
+          onClick={() => setIsQuitting(true)}
+        >
+          {t("overlay-quit")}
+        </Button>
+      )}
+      {state.isSuccess && (
+        <p role="status" className="flex items-center gap-2 text-fg">
+          <CircleCheck aria-hidden size={16} className="text-success" />
+          {t(state.variables ? "overlay-state-saved" : "overlay-state-loaded")}
+        </p>
+      )}
       {clip.isSuccess && (
         <p role="status" className="flex items-center gap-2 text-fg">
           <CircleCheck aria-hidden size={16} className="text-success" />

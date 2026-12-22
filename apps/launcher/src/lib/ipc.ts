@@ -358,6 +358,9 @@ export const api = {
   inspectDriveGame: (folder: string) => call<DriveGame>("inspect_drive_game", { folder }),
   installFromDrive: (folder: string, libraryFolderId: number) =>
     call<void>("install_from_drive", { folder, libraryFolderId }),
+  sendQuickState: (gameId: string, isSave: boolean) =>
+    call<void>("send_quick_state", { gameId, isSave }),
+  setQuickPower: (gameId: string, isOn: boolean) => call<void>("set_quick_power", { gameId, isOn }),
   getSystemCapabilities: () => call<SystemCapabilities>("get_system_capabilities"),
   getGameSystemSettings: (gameId: string) =>
     call<GameSystemSettings>("get_game_system_settings", { gameId }),
