@@ -1,15 +1,27 @@
 import type { GameDetail } from "@patina/bindings/GameDetail";
 import { Badge } from "@patina/ui";
+import { useQuery } from "@tanstack/react-query";
 import { Globe, Monitor, Network, Sofa, Users } from "lucide-react";
 import { Link } from "react-router";
 import { useI18n } from "../i18n/I18nProvider";
+import { api } from "../lib/ipc";
+import { keys } from "../lib/queries";
 
 /** How a game is played together, its series and its other releases. */
 export function GamePlayTogether({ game }: { game: GameDetail }) {
   const { t } = useI18n();
   const modes = game.summary.multiplayer;
   const { series } = game.summary;
-  if (!modes && series.length === 0 && game.related.length === 0) return null;
+  // Native ports replace ROM games: the same list the page's ports section shows.
+  const isRomGame = game.sources.some((source) => source.launch_kind === "rom");
+  const ports = useQuery({
+    queryKey: keys.gamePorts(game.summary.id),
+    queryFn: () => api.getGamePorts(game.summary.id),
+    enabled: isRomGame,
+  });
+  const nativePorts = isRomGame ? (ports.data?.ports ?? []) : [];
+  const hasReleases = game.related.length > 0 || nativePorts.length > 0;
+  if (!modes && series.length === 0 && !hasReleases) return null;
 
   const badges = modes
     ? [
@@ -72,10 +84,21 @@ export function GamePlayTogether({ game }: { game: GameDetail }) {
           </ul>
         </div>
       )}
-      {game.related.length > 0 && (
+      {hasReleases && (
         <div className="flex flex-col gap-2">
           <h3 className="font-semibold text-fg text-sm">{t("game-other-releases")}</h3>
           <ul className="flex flex-col gap-1">
+            {nativePorts.map((port) => (
+              <li key={`port:${port.id}`} className="flex items-center gap-2">
+                <Badge>{t("related-native-port")}</Badge>
+                <a href="#ports-heading" className="text-accent hover:underline">
+                  {port.name}
+                </a>
+                {port.installed && (
+                  <span className="text-fg-subtle text-sm">{t("related-port-installed")}</span>
+                )}
+              </li>
+            ))}
             {game.related.map(({ game: other, library_id }) => (
               <li key={`${other.kind}:${other.title}`} className="flex items-center gap-2">
                 <Badge>{t(`related-${other.kind}`)}</Badge>

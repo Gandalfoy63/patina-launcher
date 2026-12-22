@@ -1,7 +1,7 @@
 //! IGDB metadata with the user's own Twitch client id and secret (IGDB's
 //! sign-up). The client secret buys a token that lasts about two months.
 
-use patina_core::platform::Platform;
+use patina_core::platform::{PLATFORMS, Platform};
 use serde::Deserialize;
 
 use patina_core::multiplayer::{MAX_RELATED, MAX_SERIES, Multiplayer, RelatedGame, RelatedKind};
@@ -325,6 +325,85 @@ fn year_of_timestamp(seconds: i64) -> i32 {
     year as i32
 }
 
+/// The most games a series page lists from IGDB.
+pub const MAX_SERIES_GAMES: usize = 100;
+
+/// One game of a series as IGDB lists it, for the series page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SeriesEntry {
+    pub igdb_id: u64,
+    pub title: String,
+    pub release_year: Option<i32>,
+    pub platforms: Vec<Platform>,
+    /// IGDB's page for it, when its slug is a plain one.
+    pub page_url: Option<String>,
+}
+
+/// Every game in the collection or franchise named `name`: the names the
+/// launcher keeps come from those two fields of IGDB's own answers.
+/// Filters on an expanded field use a dot (api-docs.igdb.com, Filters).
+pub fn series_query(name: &str) -> String {
+    let escaped = name.replace('\\', "\\\\").replace('"', "\\\"");
+    format!(
+        "fields name,slug,first_release_date,platforms,version_parent,themes; \
+         where collections.name = \"{escaped}\" | franchises.name = \"{escaped}\"; \
+         sort first_release_date asc; limit {MAX_SERIES_GAMES};"
+    )
+}
+
+const GAME_PAGE_URL: &str = "https://www.igdb.com/games";
+const MAX_SLUG_CHARS: usize = 200;
+
+fn is_plain_slug(slug: &str) -> bool {
+    !slug.is_empty()
+        && slug.len() <= MAX_SLUG_CHARS
+        && slug.chars().all(|character| {
+            character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-'
+        })
+}
+
+fn platform_of(igdb_id: u32) -> Option<Platform> {
+    PLATFORMS
+        .iter()
+        .map(|info| info.platform)
+        .find(|platform| platform_id(*platform) == Some(igdb_id))
+}
+
+#[derive(Debug, Deserialize)]
+struct SeriesGame {
+    id: u64,
+    name: String,
+    first_release_date: Option<i64>,
+    slug: Option<String>,
+    #[serde(default)]
+    platforms: Vec<u32>,
+    /// Set on editions of another game, which the page leaves out.
+    version_parent: Option<u64>,
+    #[serde(default)]
+    themes: Vec<u64>,
+}
+
+/// The series' games, oldest first, without editions or erotic games.
+pub fn parse_series(body: &str) -> Result<Vec<SeriesEntry>> {
+    let games: Vec<SeriesGame> =
+        serde_json::from_str(body).map_err(|error| MetadataError::Format(error.to_string()))?;
+    Ok(games
+        .into_iter()
+        .filter(|game| game.version_parent.is_none() && !game.themes.contains(&EROTIC_THEME))
+        .take(MAX_SERIES_GAMES)
+        .map(|game| SeriesEntry {
+            igdb_id: game.id,
+            title: game.name,
+            release_year: game.first_release_date.map(year_of_timestamp),
+            platforms: game.platforms.into_iter().filter_map(platform_of).collect(),
+            page_url: game
+                .slug
+                .filter(|slug| is_plain_slug(slug))
+                .map(|slug| format!("{GAME_PAGE_URL}/{slug}")),
+        })
+        .collect())
+}
+
 pub async fn search(
     http: &reqwest::Client,
     client_id: &str,
@@ -344,6 +423,41 @@ pub async fn search(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_series_query_asks_for_its_collection_or_franchise() {
+        let query = series_query("The \"Legend\"");
+        assert!(
+            query.contains("where collections.name = \"The \\\"Legend\\\"\" | franchises.name = ")
+        );
+        assert!(query.ends_with("limit 100;"));
+    }
+
+    #[test]
+    fn a_series_leaves_out_editions_and_erotic_games() {
+        let body = r#"[
+          {"id":1,"name":"Halo: Combat Evolved","first_release_date":1005177600,"platforms":[6,11],
+           "slug":"halo-combat-evolved"},
+          {"id":2,"name":"Halo: Combat Evolved Anniversary","version_parent":1},
+          {"id":3,"name":"Halo 2","platforms":[12],"themes":[1,42]},
+          {"id":4,"name":"Halo 3","platforms":[12],"slug":"../halo"}
+        ]"#;
+        let games = parse_series(body).unwrap();
+        assert_eq!(games.len(), 2);
+        assert_eq!(games[0].title, "Halo: Combat Evolved");
+        assert_eq!(games[0].release_year, Some(2001));
+        // IGDB platform 11 (the first Xbox) is not one Patina knows.
+        assert_eq!(games[0].platforms, vec![Platform::Pc]);
+        assert_eq!(
+            games[0].page_url.as_deref(),
+            Some("https://www.igdb.com/games/halo-combat-evolved")
+        );
+        assert_eq!(games[1].platforms, vec![Platform::Xbox360]);
+        assert_eq!(
+            games[1].page_url, None,
+            "a slug that is not plain makes no link"
+        );
+    }
 
     #[test]
     fn builds_a_query_for_the_platform() {

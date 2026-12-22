@@ -3079,6 +3079,15 @@ pub async fn get_scan_file(
     Ok(path.to_string_lossy().into_owned())
 }
 
+/// IGDB's games for a series, beyond the library.
+#[tauri::command]
+pub async fn get_series_games(
+    state: State<'_, AppState>,
+    name: String,
+) -> CommandResult<crate::series::SeriesCatalog> {
+    crate::series::games(&state, &name).await
+}
+
 /// A PDF manual's bytes, for the in-page viewer.
 #[tauri::command]
 pub async fn read_scan_manual(

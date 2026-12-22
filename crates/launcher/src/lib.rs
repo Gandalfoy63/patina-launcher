@@ -78,6 +78,7 @@ pub mod scans;
 pub mod screenshots;
 pub mod secrets;
 pub mod self_update;
+pub mod series;
 pub mod session;
 pub mod settings;
 pub mod setup;
@@ -471,6 +472,7 @@ pub fn run() -> anyhow::Result<()> {
             commands::get_scan_file,
             commands::open_scan_manual,
             commands::read_scan_manual,
+            commands::get_series_games,
             commands::get_game_save_states,
             commands::send_save_state,
             commands::install_save_state,

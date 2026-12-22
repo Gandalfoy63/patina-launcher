@@ -1,14 +1,17 @@
 import type { GameSummary } from "@patina/bindings/GameSummary";
-import { Badge, EmptyState, Skeleton } from "@patina/ui";
-import { CircleCheck, Download, Library } from "lucide-react";
+import { Badge, Button, EmptyState, Skeleton } from "@patina/ui";
+import { useQuery } from "@tanstack/react-query";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { CircleCheck, Download, ExternalLink, Library } from "lucide-react";
 import { useMemo } from "react";
 import { useParams } from "react-router";
 import { PlatformIcon } from "../components/BrandIcon";
 import { QueryError } from "../components/ErrorMessage";
 import { GameCard } from "../components/GameCard";
 import { useI18n } from "../i18n/I18nProvider";
+import { api } from "../lib/ipc";
 import { platformLabel } from "../lib/labels";
-import { useGames } from "../lib/queries";
+import { keys, useGames } from "../lib/queries";
 
 const SKELETON_CARDS = 6;
 
@@ -30,6 +33,75 @@ function Standing({ game }: { game: GameSummary }) {
     );
   }
   return <Badge icon={Library}>{t("series-owned")}</Badge>;
+}
+
+/** Titles compared without case, punctuation or spacing. */
+function titleKey(title: string): string {
+  return title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+/** The series' games IGDB knows that are not in the library. */
+function ElsewhereInSeries({ name, owned }: { name: string; owned: GameSummary[] }) {
+  const { t } = useI18n();
+  const catalog = useQuery({
+    queryKey: keys.seriesGames(name),
+    queryFn: () => api.getSeriesGames(name),
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false,
+  });
+  const ownedKeys = useMemo(() => new Set(owned.map((game) => titleKey(game.title))), [owned]);
+  if (catalog.isPending) return <Skeleton className="h-24 max-w-3xl" />;
+  if (catalog.isError) {
+    return <QueryError error={catalog.error} onRetry={() => void catalog.refetch()} />;
+  }
+  if (catalog.data.status === "not_configured") {
+    return <p className="max-w-xl text-fg-muted text-sm">{t("series-store-not-configured")}</p>;
+  }
+  if (catalog.data.status === "unavailable") {
+    return <p className="max-w-xl text-fg-muted text-sm">{t("series-store-unavailable")}</p>;
+  }
+  const missing = catalog.data.games.filter((game) => !ownedKeys.has(titleKey(game.title)));
+  if (missing.length === 0) return null;
+  return (
+    <section aria-labelledby="series-elsewhere" className="flex max-w-3xl flex-col gap-3">
+      <h2 id="series-elsewhere" className="font-semibold text-fg">
+        {t("series-store-title")}
+      </h2>
+      <p className="text-fg-muted text-sm">{t("series-store-source")}</p>
+      <ol className="flex flex-col gap-2">
+        {missing.map((game) => (
+          <li
+            key={game.igdb_id}
+            className="flex flex-wrap items-center gap-3 rounded-md border border-border px-3 py-2"
+          >
+            <span className="font-semibold text-fg">{game.title}</span>
+            {game.release_year !== null && (
+              <span className="text-fg-subtle text-sm tabular-nums">{game.release_year}</span>
+            )}
+            <span className="flex flex-wrap items-center gap-2 text-fg-muted text-sm">
+              {game.platforms.map((platform) => (
+                <span key={platform} className="flex items-center gap-1">
+                  <PlatformIcon platform={platform} size={14} />
+                  {platformLabel(t, platform)}
+                </span>
+              ))}
+            </span>
+            {game.page_url && (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={ExternalLink}
+                className="ml-auto"
+                onClick={() => game.page_url && void openUrl(game.page_url)}
+              >
+                {t("series-store-open")}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
 }
 
 /** Every game of a series in the library, oldest first, across platforms. */
@@ -98,6 +170,7 @@ export function SeriesPage() {
           ))}
         </ol>
       )}
+      {name && games.isSuccess && <ElsewhereInSeries name={name} owned={members} />}
     </div>
   );
 }

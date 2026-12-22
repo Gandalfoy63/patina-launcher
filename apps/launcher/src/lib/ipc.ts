@@ -142,6 +142,7 @@ import type { ScanLookup } from "@patina/bindings/ScanLookup";
 import type { ScreenshotGallery } from "@patina/bindings/ScreenshotGallery";
 import type { Secret } from "@patina/bindings/Secret";
 import type { SecretStatus } from "@patina/bindings/SecretStatus";
+import type { SeriesCatalog } from "@patina/bindings/SeriesCatalog";
 import type { SessionStatus } from "@patina/bindings/SessionStatus";
 import type { SettingInput } from "@patina/bindings/SettingInput";
 import type { Settings } from "@patina/bindings/Settings";
@@ -433,6 +434,7 @@ export const api = {
     call<string>("get_scan_file", { mediaId, format }),
   openScanManual: (mediaId: number) => call<void>("open_scan_manual", { mediaId }),
   readScanManual: (mediaId: number) => call<ArrayBuffer>("read_scan_manual", { mediaId }),
+  getSeriesGames: (name: string) => call<SeriesCatalog>("get_series_games", { name }),
   getGameSaveStates: (gameId: string) => call<GameSaveStates>("get_game_save_states", { gameId }),
   sendSaveState: (gameId: string, fileName: string, recipientId: number, note: string) =>
     call<SharedSaveState>("send_save_state", { gameId, fileName, recipientId, note }),
