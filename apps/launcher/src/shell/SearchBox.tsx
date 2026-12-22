@@ -127,7 +127,7 @@ export function SearchBox() {
           id={listId}
           role="listbox"
           aria-label={t("search-results")}
-          className="absolute top-full right-0 left-0 z-30 mt-1 overflow-hidden rounded-sm border border-border bg-surface-raised shadow-overlay"
+          className="pop-in absolute top-full right-0 left-0 origin-top z-30 mt-1 overflow-hidden rounded-sm border border-border bg-surface-raised shadow-overlay"
         >
           {optionCount === 0 && !search.isFetching && (
             <p className="px-4 py-3 text-fg-muted">{t("search-no-results", { query: trimmed })}</p>

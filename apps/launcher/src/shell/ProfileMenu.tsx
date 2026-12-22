@@ -65,7 +65,7 @@ export function ProfileMenu({ opens = "up" }: { opens?: "up" | "down" }) {
           id="profile-menu"
           ref={menuRef}
           className={cx(
-            "absolute flex min-w-48 flex-col gap-1 rounded-md border border-border bg-surface-raised p-1 shadow-overlay",
+            "pop-in absolute flex min-w-48 flex-col gap-1 rounded-md border border-border bg-surface-raised p-1 shadow-overlay",
             isDown ? "top-full right-0 left-0 mt-2" : "right-2 bottom-full left-2 mb-1",
           )}
         >

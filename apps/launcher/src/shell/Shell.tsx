@@ -145,7 +145,7 @@ export function Shell() {
                 title={label}
                 className={({ isActive }) =>
                   cx(
-                    "flex h-10 items-center gap-3 rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                    "flex h-10 items-center gap-3 rounded-md px-3 outline-none transition-colors duration-(--duration-fast) ease-standard focus-visible:ring-2 focus-visible:ring-focus",
                     isActive
                       ? "bg-surface-raised text-fg"
                       : "text-fg-muted hover:bg-surface-hover hover:text-fg",
@@ -192,7 +192,7 @@ export function Shell() {
             <ScanButton />
           </div>
         </header>
-        <main id="main" className="min-h-0 flex-1 overflow-y-auto">
+        <main id="main" data-page className="min-h-0 flex-1 overflow-y-auto">
           <Outlet />
         </main>
         <DownloadsBar />

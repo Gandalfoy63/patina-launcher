@@ -119,7 +119,7 @@ export function Onboarding() {
 
   return (
     <StageContext value={stage}>
-      <main className="relative h-full overflow-hidden bg-canvas">
+      <main data-still-images className="relative h-full overflow-hidden bg-canvas">
         {hasFinished ? (
           <div
             className="absolute inset-0 flex items-center justify-center p-8"

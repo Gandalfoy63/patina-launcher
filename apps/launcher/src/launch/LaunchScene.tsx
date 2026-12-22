@@ -245,6 +245,7 @@ function Scene({ mode, covers, fromRect, isWaiting = false, onDone }: LaunchScen
     <div
       ref={layerRef}
       tabIndex={-1}
+      data-still-images
       data-mode={mode}
       data-running={isRunning}
       className={cx(

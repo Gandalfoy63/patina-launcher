@@ -201,7 +201,7 @@ export function OnScreenKeyboard() {
       onPointerDown={onPointerDown}
       onPointerUp={onPointerEnd}
       onPointerLeave={onPointerEnd}
-      className="fixed inset-x-0 top-auto bottom-0 z-50 m-0 w-full max-w-none border-border border-t bg-surface p-4 text-fg shadow-overlay"
+      className="sheet-in fixed inset-x-0 top-auto bottom-0 z-50 m-0 w-full max-w-none border-border border-t bg-surface p-4 text-fg shadow-overlay"
     >
       <div className="mx-auto flex max-w-5xl flex-col gap-3">
         <p

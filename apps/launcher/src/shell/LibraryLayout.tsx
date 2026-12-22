@@ -23,7 +23,7 @@ export function LibraryLayout() {
   return (
     <div className="flex h-full min-h-0">
       {!isBigPicture && <GameListPanel />}
-      <div className="min-w-0 flex-1 overflow-y-auto">
+      <div data-page className="min-w-0 flex-1 overflow-y-auto">
         <Outlet />
       </div>
     </div>

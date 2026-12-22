@@ -148,7 +148,7 @@ export function BigPictureShell({ items }: { items: NavItem[] }) {
           />
         </div>
       </header>
-      <main id="main" className="min-h-0 flex-1 overflow-y-auto">
+      <main id="main" data-page className="min-h-0 flex-1 overflow-y-auto">
         <Outlet />
       </main>
       <HintBar />

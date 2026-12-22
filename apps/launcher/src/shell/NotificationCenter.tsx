@@ -247,7 +247,7 @@ export function NotificationCenter() {
         <div
           id="notification-center"
           ref={panelRef}
-          className="absolute top-full right-0 z-30 mt-2 flex max-h-[28rem] w-96 flex-col rounded-md border border-border bg-surface-raised shadow-overlay"
+          className="pop-in absolute top-full right-0 z-30 origin-top-right mt-2 flex max-h-[28rem] w-96 flex-col rounded-md border border-border bg-surface-raised shadow-overlay"
         >
           <div className="flex items-center justify-between gap-2 border-border border-b px-3 py-2">
             <h2 className="font-semibold text-fg text-sm">{t("notifications-title")}</h2>

@@ -180,6 +180,7 @@ export function Settings() {
       </nav>
       <section
         data-nav-region
+        data-page
         aria-labelledby="settings-section-title"
         className="min-w-0 flex-1 overflow-y-auto px-10 py-8"
       >

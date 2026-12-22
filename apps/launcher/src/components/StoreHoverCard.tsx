@@ -106,7 +106,7 @@ function HoverContent({ item, anchor }: { item: DiscoverItem; anchor: Anchor }) 
       ref={card}
       role="tooltip"
       style={{ left, top, width: CARD_WIDTH }}
-      className="pointer-events-none fixed z-50 flex flex-col gap-3 rounded-lg border border-border-strong bg-surface-raised p-3 text-sm"
+      className="pop-in pointer-events-none fixed z-50 flex flex-col gap-3 rounded-lg border border-border-strong bg-surface-raised p-3 text-sm"
     >
       <div className="flex flex-col gap-1">
         <p className="font-semibold text-base text-fg leading-snug">{item.title}</p>

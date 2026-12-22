@@ -60,7 +60,7 @@ export function YearInReview() {
       role="dialog"
       aria-modal="true"
       aria-label={t("recap-label")}
-      className="fixed inset-0 z-50 flex flex-col bg-canvas"
+      className="fade-in fixed inset-0 z-50 flex flex-col bg-canvas"
     >
       <div className="flex justify-end p-4">
         <IconButton icon={X} label={t("action-close")} onClick={close} />
