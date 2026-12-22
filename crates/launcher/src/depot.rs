@@ -33,13 +33,8 @@ use patina_core::social::{
     Friendship, HiddenGameUpdate, MyProfile, People, PersonProfile, PresenceReport,
     PrivacySettings, ProfileUpdate,
 };
-use rustls::DigitallySignedStruct;
-use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
-use rustls::crypto::{CryptoProvider, verify_tls12_signature, verify_tls13_signature};
-use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
 use ts_rs::TS;
 
@@ -47,209 +42,35 @@ use crate::db::now_seconds;
 use crate::error::{CommandError, CommandResult, ErrorCode};
 use crate::state::AppState;
 
-const LINK_PREFIX: &str = "patina://depot/link?";
 const API_PREFIX: &str = "/api/v1";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// Downloads have no total limit, but a stalled stream fails after this.
 const READ_TIMEOUT: Duration = Duration::from_secs(60);
-const FINGERPRINT_HEX_LENGTH: usize = 64;
 const RANGE_RETRIES: u32 = 4;
 const MAX_RANGE_WAIT: Duration = Duration::from_secs(60);
 
-/// What a `patina://depot/link` URL carries.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DepotLink {
-    pub url: String,
-    pub key: String,
-    pub fingerprint: Option<String>,
-}
+pub use patina_depot_link::{
+    DepotLink, is_canonical_key, is_depot_origin, percent_decode, percent_encode, sha256_hex,
+};
 
-fn invalid_link(reason: &str) -> CommandError {
-    CommandError::new(
-        ErrorCode::InvalidInput,
-        format!("not a Depot link: {reason}"),
-    )
-}
-
-pub(crate) fn percent_decode(value: &str) -> Option<String> {
-    let bytes = value.as_bytes();
-    let mut decoded = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while index < bytes.len() {
-        match bytes[index] {
-            b'%' => {
-                let hex = value.get(index + 1..index + 3)?;
-                decoded.push(u8::from_str_radix(hex, 16).ok()?);
-                index += 3;
-            }
-            b'+' => {
-                decoded.push(b' ');
-                index += 1;
-            }
-            byte => {
-                decoded.push(byte);
-                index += 1;
-            }
+fn link_error(error: patina_depot_link::LinkError) -> CommandError {
+    match error {
+        patina_depot_link::LinkError::Invalid(_) => {
+            CommandError::new(ErrorCode::InvalidInput, error.to_string())
+        }
+        patina_depot_link::LinkError::Tls(_) => {
+            CommandError::new(ErrorCode::Internal, error.to_string())
         }
     }
-    String::from_utf8(decoded).ok()
-}
-
-fn is_canonical_key(key: &str) -> bool {
-    uuid::Uuid::try_parse(key)
-        .is_ok_and(|parsed| parsed.hyphenated().to_string() == key && parsed.get_version_num() == 4)
-}
-
-/// An `https://host[:port]` origin, without path, query or credentials.
-pub(crate) fn is_depot_origin(url: &str) -> bool {
-    let Some(rest) = url.strip_prefix("https://") else {
-        return false;
-    };
-    !rest.is_empty()
-        && !rest.contains(['/', '?', '#', '@', ' ', '\\'])
-        && rest.chars().all(|character| !character.is_control())
 }
 
 pub fn parse_link(text: &str) -> CommandResult<DepotLink> {
-    let query = text
-        .trim()
-        .strip_prefix(LINK_PREFIX)
-        .ok_or_else(|| invalid_link("it must start with patina://depot/link"))?;
-    let (mut url, mut key, mut fingerprint) = (None, None, None);
-    for pair in query.split('&') {
-        let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
-        let value = percent_decode(value).ok_or_else(|| invalid_link("bad encoding"))?;
-        match name {
-            "url" => url = Some(value.trim_end_matches('/').to_owned()),
-            "key" => key = Some(value.to_ascii_lowercase()),
-            "fingerprint" => fingerprint = Some(value.to_ascii_lowercase()),
-            _ => {}
-        }
-    }
-    let url = url
-        .filter(|url| is_depot_origin(url))
-        .ok_or_else(|| invalid_link("the address must be https://host:port"))?;
-    let key = key
-        .filter(|key| is_canonical_key(key))
-        .ok_or_else(|| invalid_link("the key is not valid"))?;
-    let fingerprint = match fingerprint {
-        None => None,
-        Some(fingerprint)
-            if fingerprint.len() == FINGERPRINT_HEX_LENGTH
-                && fingerprint.bytes().all(|byte| byte.is_ascii_hexdigit()) =>
-        {
-            Some(fingerprint)
-        }
-        Some(_) => return Err(invalid_link("the certificate fingerprint is not valid")),
-    };
-    Ok(DepotLink {
-        url,
-        key,
-        fingerprint,
-    })
+    patina_depot_link::parse_link(text).map_err(link_error)
 }
 
-/// Percent-encodes everything but RFC 3986 unreserved characters.
-pub(crate) fn percent_encode(value: &str) -> String {
-    value
-        .bytes()
-        .map(|byte| {
-            if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
-                char::from(byte).to_string()
-            } else {
-                format!("%{byte:02X}")
-            }
-        })
-        .collect()
-}
-
-pub fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
-
-/// Trusts exactly one certificate: the Depot's self-signed one, by the
-/// fingerprint from its link. Signatures are still checked, so the server
-/// must hold the matching private key.
-#[derive(Debug)]
-struct PinnedCertificate {
-    fingerprint: String,
-    provider: Arc<CryptoProvider>,
-}
-
-impl ServerCertVerifier for PinnedCertificate {
-    fn verify_server_cert(
-        &self,
-        end_entity: &CertificateDer<'_>,
-        _intermediates: &[CertificateDer<'_>],
-        _server_name: &ServerName<'_>,
-        _ocsp_response: &[u8],
-        _now: UnixTime,
-    ) -> Result<ServerCertVerified, rustls::Error> {
-        if sha256_hex(end_entity.as_ref()) == self.fingerprint {
-            Ok(ServerCertVerified::assertion())
-        } else {
-            tracing::warn!("the Depot certificate does not match its link");
-            Err(rustls::Error::InvalidCertificate(
-                rustls::CertificateError::ApplicationVerificationFailure,
-            ))
-        }
-    }
-
-    fn verify_tls12_signature(
-        &self,
-        message: &[u8],
-        cert: &CertificateDer<'_>,
-        signature: &DigitallySignedStruct,
-    ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        verify_tls12_signature(
-            message,
-            cert,
-            signature,
-            &self.provider.signature_verification_algorithms,
-        )
-    }
-
-    fn verify_tls13_signature(
-        &self,
-        message: &[u8],
-        cert: &CertificateDer<'_>,
-        signature: &DigitallySignedStruct,
-    ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        verify_tls13_signature(
-            message,
-            cert,
-            signature,
-            &self.provider.signature_verification_algorithms,
-        )
-    }
-
-    fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
-        self.provider
-            .signature_verification_algorithms
-            .supported_schemes()
-    }
-}
-
-/// One client per use: API calls have a total timeout, downloads only a
-/// read timeout.
-/// TLS that trusts only the certificate the link pinned.
 fn pinned_tls(fingerprint: &str) -> CommandResult<rustls::ClientConfig> {
-    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-    Ok(
-        rustls::ClientConfig::builder_with_provider(provider.clone())
-            .with_safe_default_protocol_versions()
-            .map_err(|error| CommandError::new(ErrorCode::Internal, error.to_string()))?
-            .dangerous()
-            .with_custom_certificate_verifier(Arc::new(PinnedCertificate {
-                fingerprint: fingerprint.to_owned(),
-                provider,
-            }))
-            .with_no_client_auth(),
-    )
+    patina_depot_link::pinned_tls(fingerprint).map_err(link_error)
 }
 
 /// TLS for a Depot connection outside reqwest: the pinned certificate, or
@@ -1780,50 +1601,6 @@ async fn remove_remote_games(pool: &SqlitePool, keep: &[String]) -> CommandResul
 mod tests {
     use super::*;
 
-    const KEY: &str = "0b5f7b8e-9a4c-4b1e-8f3d-2c6a1e9d7f20";
-    const FINGERPRINT: &str = "e4cabd3208d91b64d8e31593337f77fccbca3240bbe3adb31838615c3defa9ca";
-
-    #[test]
-    fn parses_a_depot_link() {
-        let link = parse_link(&format!(
-            "patina://depot/link?url=https%3A%2F%2F192.168.1.20%3A8787&key={KEY}&fingerprint={}",
-            FINGERPRINT.to_uppercase()
-        ))
-        .unwrap();
-        assert_eq!(link.url, "https://192.168.1.20:8787");
-        assert_eq!(link.key, KEY);
-        assert_eq!(link.fingerprint.as_deref(), Some(FINGERPRINT));
-
-        let without = parse_link(&format!(
-            "patina://depot/link?url=https%3A%2F%2Fdepot.example.org&key={KEY}"
-        ))
-        .unwrap();
-        assert_eq!(without.fingerprint, None);
-    }
-
-    #[test]
-    fn refuses_unsafe_links() {
-        for link in [
-            format!("https://depot.example.org/?key={KEY}"),
-            format!("patina://depot/link?url=http%3A%2F%2Fdepot.example.org&key={KEY}"),
-            format!("patina://depot/link?url=https%3A%2F%2Fuser%40evil.example&key={KEY}"),
-            format!("patina://depot/link?url=https%3A%2F%2Fdepot.example.org%2Fpath&key={KEY}"),
-            "patina://depot/link?url=https%3A%2F%2Fdepot.example.org&key=not-a-key".to_owned(),
-            format!(
-                "patina://depot/link?url=https%3A%2F%2Fdepot.example.org&key={KEY}&fingerprint=abc"
-            ),
-            format!("patina://depot/link?url=https%3A%2F%2Fdepot.example.org&key={KEY}%"),
-        ] {
-            assert!(parse_link(&link).is_err(), "{link}");
-        }
-    }
-
-    #[test]
-    fn encodes_file_paths_for_the_query() {
-        assert_eq!(percent_encode("data/level 1.pak"), "data%2Flevel%201.pak");
-        assert_eq!(percent_decode(&percent_encode("é & ?")).unwrap(), "é & ?");
-    }
-
     #[test]
     fn maps_depot_errors() {
         let body = |code| {
@@ -1842,27 +1619,5 @@ mod tests {
             ErrorCode::DepotRefused
         );
         assert_eq!(depot_error(status, None).code, ErrorCode::Network);
-    }
-
-    #[test]
-    fn pins_only_the_linked_certificate() {
-        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-        let certificate = CertificateDer::from(b"a certificate".to_vec());
-        let verifier = PinnedCertificate {
-            fingerprint: sha256_hex(certificate.as_ref()),
-            provider,
-        };
-        let name = ServerName::try_from("depot.local").unwrap();
-        assert!(
-            verifier
-                .verify_server_cert(&certificate, &[], &name, &[], UnixTime::now())
-                .is_ok()
-        );
-        let other = CertificateDer::from(b"another certificate".to_vec());
-        assert!(
-            verifier
-                .verify_server_cert(&other, &[], &name, &[], UnixTime::now())
-                .is_err()
-        );
     }
 }

@@ -55,6 +55,7 @@ tauri-plugin-global-shortcut.workspace = true
 patina-inject.workspace = true
 patina-plugins.workspace = true
 patina-mods.workspace = true
+patina-depot-link.workspace = true
 tauri-plugin-notification.workspace = true
 tauri-plugin-opener.workspace = true
 tauri-plugin-updater.workspace = true
