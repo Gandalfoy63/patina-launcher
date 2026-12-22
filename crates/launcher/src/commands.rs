@@ -3046,3 +3046,33 @@ pub async fn install_save_state(
 pub async fn delete_save_state(state: State<'_, AppState>, state_id: i64) -> CommandResult<()> {
     crate::shared_states::delete(&state, state_id).await
 }
+
+/// Box art, scans and manuals ScreenScraper has for the game's ROM, or
+/// `None` when the game is not a ROM.
+#[tauri::command]
+pub async fn get_game_scans(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<Option<patina_core::scans::ScanLookup>> {
+    crate::scans::look_up(&state, &game_id).await
+}
+
+/// The kept file of a scan, downloaded from the Depot the first time.
+#[tauri::command]
+pub async fn get_scan_file(
+    state: State<'_, AppState>,
+    media_id: i64,
+    format: patina_core::scans::ScanFormat,
+) -> CommandResult<String> {
+    let path = crate::scans::file(&state, media_id, format).await?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub async fn open_scan_manual(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    media_id: i64,
+) -> CommandResult<()> {
+    crate::scans::open_manual(&app, &state, media_id).await
+}

@@ -1249,6 +1249,7 @@ impl DepotClient {
             max_bytes,
         )
         .await
+        .map(|_| ())
     }
 
     /// Save states sent to or by this person.
@@ -1294,6 +1295,42 @@ impl DepotClient {
             max_bytes,
         )
         .await
+        .map(|_| ())
+    }
+
+    /// Box art, scans and manuals ScreenScraper has for a ROM.
+    pub async fn scans(
+        &self,
+        query: &patina_core::scans::ScanQuery,
+    ) -> CommandResult<patina_core::scans::ScanLookup> {
+        // The query names the platform as serde does.
+        let platform = serde_json::to_value(query.platform).unwrap_or_default();
+        let mut path = format!(
+            "/scans?platform={}&rom_crc32={}&size_bytes={}&file_name={}",
+            percent_encode(platform.as_str().unwrap_or_default()),
+            percent_encode(&query.rom_crc32),
+            query.size_bytes,
+            percent_encode(&query.file_name)
+        );
+        if let Some(serial) = &query.serial {
+            path.push_str(&format!("&serial={}", percent_encode(serial)));
+        }
+        self.get_json(&path).await
+    }
+
+    /// Streams a scan to `destination`; returns its published BLAKE3 sum.
+    pub async fn download_scan(
+        &self,
+        media_id: i64,
+        destination: &std::path::Path,
+        max_bytes: u64,
+    ) -> CommandResult<Option<String>> {
+        self.download_capped(
+            &format!("/scans/media/{media_id}/file"),
+            destination,
+            max_bytes,
+        )
+        .await
     }
 
     pub async fn delete_save_state(&self, state_id: i64) -> CommandResult<()> {
@@ -1307,12 +1344,13 @@ impl DepotClient {
     }
 
     /// Streams a Depot file to `destination`, refusing more than `max_bytes`.
+    /// Returns the BLAKE3 sum the Depot published, when it sent one.
     async fn download_capped(
         &self,
         path: &str,
         destination: &std::path::Path,
         max_bytes: u64,
-    ) -> CommandResult<()> {
+    ) -> CommandResult<Option<String>> {
         use futures_util::StreamExt;
         use tokio::io::AsyncWriteExt;
 
@@ -1324,6 +1362,11 @@ impl DepotClient {
             .await?;
         let response = Self::check(response).await?;
         let too_large = || CommandError::new(ErrorCode::InvalidInput, "the file is too large");
+        let checksum = response
+            .headers()
+            .get(patina_core::emulator_data::SHADER_CACHE_CHECKSUM_HEADER)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned);
         if response
             .content_length()
             .is_some_and(|length| length > max_bytes)
@@ -1342,7 +1385,7 @@ impl DepotClient {
             file.write_all(&chunk).await?;
         }
         file.flush().await?;
-        Ok(())
+        Ok(checksum)
     }
 
     pub async fn delete_shader_cache(&self, cache_id: i64) -> CommandResult<()> {

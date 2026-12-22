@@ -67,6 +67,7 @@ pub mod rom_patches;
 pub mod run_check;
 pub mod runners;
 pub mod saves;
+pub mod scans;
 pub mod screenshots;
 pub mod secrets;
 pub mod self_update;
@@ -408,6 +409,9 @@ pub fn run() -> anyhow::Result<()> {
             commands::list_depot_builds,
             commands::install_depot_version,
             commands::pick_games,
+            commands::get_game_scans,
+            commands::get_scan_file,
+            commands::open_scan_manual,
             commands::get_game_save_states,
             commands::send_save_state,
             commands::install_save_state,

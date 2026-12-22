@@ -134,12 +134,6 @@ fn describe(local: LocalState) -> LocalSaveState {
     }
 }
 
-async fn rom_crc32(rom: PathBuf) -> CommandResult<String> {
-    let crc =
-        tokio::task::spawn_blocking(move || patina_emulators::rom_patch::crc32_of(&rom)).await??;
-    Ok(format!("{crc:08x}"))
-}
-
 pub async fn for_game(state: &AppState, game_id: &str) -> CommandResult<GameSaveStates> {
     let Some(context) = context(state, game_id).await? else {
         return Ok(GameSaveStates {
@@ -168,7 +162,7 @@ pub async fn for_game(state: &AppState, game_id: &str) -> CommandResult<GameSave
     let crc = if received.is_empty() {
         String::new()
     } else {
-        rom_crc32(context.rom.clone()).await?
+        crate::identify::rom_crc32(&state.pool, &context.rom).await?
     };
     let received = received
         .into_iter()
@@ -206,7 +200,7 @@ pub async fn send(
         recipient_id,
         game_key: context.game_key.clone(),
         title: context.title.clone(),
-        rom_crc32: rom_crc32(context.rom.clone()).await?,
+        rom_crc32: crate::identify::rom_crc32(&state.pool, &context.rom).await?,
         emulator_id: context.emulator_id.to_owned(),
         emulator_version: context.version.clone(),
         note: note.trim().to_owned(),

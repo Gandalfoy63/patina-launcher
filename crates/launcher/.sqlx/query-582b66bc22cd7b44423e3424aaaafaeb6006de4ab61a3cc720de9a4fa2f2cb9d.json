@@ -1,11 +1,22 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT sha1, headerless_sha1 FROM file_hashes WHERE path = ? AND size = ? AND modified_at = ?",
+  "query": "SELECT crc32, sha1, headerless_sha1 FROM file_hashes WHERE path = ? AND size = ? AND modified_at = ?",
   "describe": {
     "columns": [
       {
-        "name": "sha1",
+        "name": "crc32",
         "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "file_hashes",
+            "name": "crc32"
+          }
+        }
+      },
+      {
+        "name": "sha1",
+        "ordinal": 1,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -16,7 +27,7 @@
       },
       {
         "name": "headerless_sha1",
-        "ordinal": 1,
+        "ordinal": 2,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -31,8 +42,9 @@
     },
     "nullable": [
       false,
+      false,
       true
     ]
   },
-  "hash": "ef9920906ddc99509071827377a4b06b2e848cb1c3134b5f0517f0f4f23a1b52"
+  "hash": "582b66bc22cd7b44423e3424aaaafaeb6006de4ab61a3cc720de9a4fa2f2cb9d"
 }

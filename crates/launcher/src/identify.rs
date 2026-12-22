@@ -207,8 +207,24 @@ fn hash_target(path: &Path, format: &str) -> PathBuf {
 }
 
 struct Hashes {
+    crc32: String,
     sha1: String,
     headerless_sha1: Option<String>,
+}
+
+/// The CRC-32 ScreenScraper and DATs know a ROM by, as 8 lowercase hex
+/// digits: the first track of a cue sheet. Kept in `file_hashes`.
+pub async fn rom_crc32(pool: &SqlitePool, path: &Path) -> CommandResult<String> {
+    let format = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let file = hash_target(path, &format);
+    Ok(cached_or_fresh_hashes(pool, &file)
+        .await?
+        .crc32
+        .to_ascii_lowercase())
 }
 
 async fn cached_or_fresh_hashes(pool: &SqlitePool, path: &Path) -> CommandResult<Hashes> {
@@ -222,7 +238,7 @@ async fn cached_or_fresh_hashes(pool: &SqlitePool, path: &Path) -> CommandResult
         .unwrap_or(0);
     let key = path.display().to_string();
     let cached = sqlx::query!(
-        "SELECT sha1, headerless_sha1 FROM file_hashes WHERE path = ? AND size = ? AND modified_at = ?",
+        "SELECT crc32, sha1, headerless_sha1 FROM file_hashes WHERE path = ? AND size = ? AND modified_at = ?",
         key,
         size,
         modified
@@ -231,6 +247,7 @@ async fn cached_or_fresh_hashes(pool: &SqlitePool, path: &Path) -> CommandResult
     .await?;
     if let Some(cached) = cached {
         return Ok(Hashes {
+            crc32: cached.crc32,
             sha1: cached.sha1,
             headerless_sha1: cached.headerless_sha1,
         });
@@ -262,6 +279,7 @@ async fn cached_or_fresh_hashes(pool: &SqlitePool, path: &Path) -> CommandResult
     .execute(pool)
     .await?;
     Ok(Hashes {
+        crc32: full.crc32,
         sha1: full.sha1,
         headerless_sha1,
     })

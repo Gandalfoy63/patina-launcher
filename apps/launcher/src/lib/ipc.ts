@@ -127,6 +127,8 @@ import type { RunCheck } from "@patina/bindings/RunCheck";
 import type { RunnerInfo } from "@patina/bindings/RunnerInfo";
 import type { SaveEntry } from "@patina/bindings/SaveEntry";
 import type { SavesOverview } from "@patina/bindings/SavesOverview";
+import type { ScanFormat } from "@patina/bindings/ScanFormat";
+import type { ScanLookup } from "@patina/bindings/ScanLookup";
 import type { ScreenshotGallery } from "@patina/bindings/ScreenshotGallery";
 import type { Secret } from "@patina/bindings/Secret";
 import type { SecretStatus } from "@patina/bindings/SecretStatus";
@@ -342,6 +344,10 @@ export const api = {
   resumeGame: (gameId: string) => call<void>("resume_game", { gameId }),
   getQuickResume: (gameId: string) => call<QuickResumeStatus>("get_quick_resume", { gameId }),
   deleteQuickResume: (gameId: string) => call<void>("delete_quick_resume", { gameId }),
+  getGameScans: (gameId: string) => call<ScanLookup | null>("get_game_scans", { gameId }),
+  getScanFile: (mediaId: number, format: ScanFormat) =>
+    call<string>("get_scan_file", { mediaId, format }),
+  openScanManual: (mediaId: number) => call<void>("open_scan_manual", { mediaId }),
   getGameSaveStates: (gameId: string) => call<GameSaveStates>("get_game_save_states", { gameId }),
   sendSaveState: (gameId: string, fileName: string, recipientId: number, note: string) =>
     call<SharedSaveState>("send_save_state", { gameId, fileName, recipientId, note }),
