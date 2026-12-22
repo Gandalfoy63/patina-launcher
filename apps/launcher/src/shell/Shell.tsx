@@ -133,8 +133,8 @@ export function Shell() {
         className="flex w-16 shrink-0 flex-col border-border border-r bg-surface/85 lg:w-56"
       >
         <div className="flex h-14 items-center px-4">
-          <Logo className="hidden lg:inline-flex" />
-          <Logo variant="mark" className="lg:hidden" />
+          <Logo size={36} className="hidden lg:inline-flex" />
+          <Logo variant="mark" size={32} className="lg:hidden" />
         </div>
         <ul className="flex flex-1 flex-col gap-1 px-2 py-2">
           {items.map(({ to, label, icon: Icon, count }) => (

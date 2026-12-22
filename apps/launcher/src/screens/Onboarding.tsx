@@ -49,7 +49,7 @@ export function Onboarding() {
   return (
     <div className="flex h-full items-center justify-center p-8">
       <div className="w-full max-w-xl rounded-lg border border-border bg-surface p-8">
-        <Logo size={32} className="mb-8" />
+        <Logo size={56} className="mb-8" />
         {step === "welcome" && (
           <>
             <h1 className="font-semibold text-2xl text-fg">{t("onboarding-welcome-title")}</h1>
