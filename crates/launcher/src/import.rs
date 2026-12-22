@@ -147,16 +147,36 @@ async fn add_owned_steam_games(
             return installed;
         }
     };
-    match patina_metadata::steam_owned::owned_games(&state.http, &key, account).await {
-        Ok(owned) => with_owned(installed, owned),
+    let owned = match patina_metadata::steam_owned::owned_games(&state.http, &key, account).await {
+        Ok(owned) => owned,
         Err(error) => {
             tracing::warn!(%error, "could not list the Steam account's games");
-            installed
+            return installed;
         }
-    }
+    };
+    // Steam's cache keeps the art of every owned game, not only installed ones.
+    let fallback = installed.clone();
+    tokio::task::spawn_blocking(move || {
+        let steam = SteamSource::detect();
+        with_owned(installed, owned, |app_id| {
+            steam
+                .as_ref()
+                .map(|steam| steam.artwork(app_id))
+                .unwrap_or_default()
+        })
+    })
+    .await
+    .unwrap_or_else(|error| {
+        tracing::warn!(?error, "could not read Steam's artwork cache");
+        fallback
+    })
 }
 
-fn with_owned(mut games: Vec<ImportedGame>, owned: Vec<OwnedGame>) -> Vec<ImportedGame> {
+fn with_owned(
+    mut games: Vec<ImportedGame>,
+    owned: Vec<OwnedGame>,
+    artwork: impl Fn(u32) -> Artwork,
+) -> Vec<ImportedGame> {
     let installed: HashSet<String> = games.iter().map(|game| game.external_id.clone()).collect();
     games.extend(
         owned
@@ -165,6 +185,7 @@ fn with_owned(mut games: Vec<ImportedGame>, owned: Vec<OwnedGame>) -> Vec<Import
             .map(|game| {
                 let mut imported =
                     ImportedGame::pc(Store::Steam, game.app_id.to_string(), game.name);
+                imported.artwork = artwork(game.app_id);
                 imported.playtime_minutes = game.playtime_minutes;
                 imported.last_played = game.last_played;
                 imported
@@ -392,6 +413,10 @@ mod tests {
         let games = with_owned(
             vec![installed],
             vec![owned(620, "Portal 2"), owned(400, "Portal")],
+            |app_id| Artwork {
+                icon: Some(PathBuf::from(format!("/cache/{app_id}/icon.jpg"))),
+                ..Artwork::default()
+            },
         );
         assert_eq!(games.len(), 2);
         assert!(games[0].is_installed);
@@ -399,5 +424,9 @@ mod tests {
         assert!(!games[1].is_installed);
         assert_eq!(games[1].playtime_minutes, 90);
         assert_eq!(games[1].last_played, Some(1_700_000_000));
+        assert_eq!(
+            games[1].artwork.icon.as_deref(),
+            Some(Path::new("/cache/400/icon.jpg"))
+        );
     }
 }
