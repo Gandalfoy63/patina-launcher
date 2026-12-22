@@ -39,7 +39,10 @@ export function GameCard({ game }: { game: GameSummary }) {
         aria-label={[game.title, ...facts.map((fact) => fact.text)].join(", ")}
         className="group relative block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
       >
-        <Cover game={game} />
+        <Cover
+          game={game}
+          className="transition-opacity duration-(--duration-slow) ease-standard"
+        />
         {facts.length > 0 && (
           <div
             aria-hidden
@@ -65,7 +68,7 @@ export function GameCard({ game }: { game: GameSummary }) {
     >
       <Cover
         game={game}
-        className="transition-colors duration-[var(--duration-fast)] ease-standard group-hover:border-border-strong"
+        className="transition-[border-color,opacity] duration-(--duration-base) ease-standard group-hover:border-border-strong"
       />
       <div className="mt-2 min-w-0">
         <p className="truncate text-fg">{game.title}</p>

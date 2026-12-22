@@ -1,7 +1,7 @@
 import type { DiscoverItem } from "@patina/bindings/DiscoverItem";
-import { Badge, Skeleton } from "@patina/ui";
+import { Badge, cx, Skeleton } from "@patina/ui";
 import { Bot, Minus, ThumbsDown, ThumbsUp } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "../i18n/I18nProvider";
 import { useBigPicture } from "../lib/bigPicture";
@@ -16,6 +16,7 @@ const OPEN_DELAY_MS = 450;
 const CARD_WIDTH = 320;
 const GAP = 12;
 const EDGE = 8;
+const SMALL_SHOTS = 3;
 
 const TONE_ICONS: Record<ReviewTone, typeof ThumbsUp> = {
   positive: ThumbsUp,
@@ -81,10 +82,10 @@ function HoverContent({ item, anchor }: { item: DiscoverItem; anchor: Anchor }) 
   const fitsRight = anchor.right + GAP + CARD_WIDTH <= window.innerWidth - EDGE;
   const left = fitsRight ? anchor.right + GAP : Math.max(EDGE, anchor.left - GAP - CARD_WIDTH);
 
-  // Keep the whole card on screen once its height is known; it grows when
-  // the screenshots arrive.
+  // Keep the whole card on screen once its height is known, before it is
+  // painted, so it never shows in one place and jumps to another.
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the media lands
-  useEffect(() => {
+  useLayoutEffect(() => {
     const height = card.current?.offsetHeight ?? 0;
     setTop(Math.max(EDGE, Math.min(anchor.top, window.innerHeight - height - EDGE)));
   }, [anchor.top, media.data]);
@@ -106,7 +107,10 @@ function HoverContent({ item, anchor }: { item: DiscoverItem; anchor: Anchor }) 
       ref={card}
       role="tooltip"
       style={{ left, top, width: CARD_WIDTH }}
-      className="pop-in pointer-events-none fixed z-50 flex flex-col gap-3 rounded-lg border border-border-strong bg-surface-raised p-3 text-sm"
+      className={cx(
+        "pop-in pointer-events-none fixed z-50 flex flex-col gap-3 rounded-lg border border-border-strong bg-surface-raised p-3 text-sm",
+        fitsRight ? "origin-top-left" : "origin-top-right",
+      )}
     >
       <div className="flex flex-col gap-1">
         <p className="font-semibold text-base text-fg leading-snug">{item.title}</p>
@@ -117,22 +121,33 @@ function HoverContent({ item, anchor }: { item: DiscoverItem; anchor: Anchor }) 
         )}
       </div>
       {media.isPending ? (
-        <Skeleton className="aspect-[600/338] w-full" />
+        <div className="flex flex-col gap-1.5">
+          <Skeleton className="aspect-[600/338] w-full" />
+          <div className="grid grid-cols-3 gap-1.5">
+            {Array.from({ length: SMALL_SHOTS }, (_, index) => (
+              <Skeleton
+                // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size skeleton list
+                key={index}
+                className="aspect-[600/338] w-full rounded-sm"
+              />
+            ))}
+          </div>
+        </div>
       ) : shots.length > 0 ? (
         <div className="flex flex-col gap-1.5">
           <img
             src={fileUrl(shots[0]) ?? undefined}
             alt=""
-            className="aspect-[600/338] w-full rounded-md object-cover"
+            className="aspect-[600/338] w-full rounded-md bg-surface-hover object-cover"
           />
           {shots.length > 1 && (
             <div className="grid grid-cols-3 gap-1.5">
-              {shots.slice(1, 4).map((shot) => (
+              {shots.slice(1, 1 + SMALL_SHOTS).map((shot) => (
                 <img
                   key={shot}
                   src={fileUrl(shot) ?? undefined}
                   alt=""
-                  className="aspect-[600/338] w-full rounded-sm object-cover"
+                  className="aspect-[600/338] w-full rounded-sm bg-surface-hover object-cover"
                 />
               ))}
             </div>

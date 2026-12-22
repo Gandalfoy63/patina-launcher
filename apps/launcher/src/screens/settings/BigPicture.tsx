@@ -18,11 +18,12 @@ import {
   Volume2,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { describeError, QueryError } from "../../components/ErrorMessage";
+import { QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
 import { systemInfoKey, useSetBigPicture, useSystemInfo } from "../../lib/bigPicture";
 import { api } from "../../lib/ipc";
 import { useBootstrap, useUpdateSettings } from "../../lib/queries";
+import { ErrorLine, Swap } from "./motion";
 
 /** Off, then three levels: a slider is hard to set with a controller. */
 const LEVELS = [0, 20, 40, 70, 100] as const;
@@ -166,11 +167,7 @@ export function BigPictureSettings({ settings }: { settings: Settings }) {
           )}
         </Field>
       </Section>
-      {update.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, update.error)}
-        </p>
-      )}
+      <ErrorLine error={update.error} />
       {isLinux && <LinuxSession />}
     </div>
   );
@@ -199,13 +196,20 @@ function LinuxSession() {
           <p className="text-warning">{t("big-picture-session-no-gamescope")}</p>
         )}
         <div className="flex flex-wrap items-center gap-3">
-          {session.is_installed && (
-            <Badge tone={session.is_current ? "success" : "warning"}>
-              {t(
-                session.is_current ? "big-picture-session-installed" : "big-picture-session-other",
-              )}
-            </Badge>
-          )}
+          <Swap
+            id={session.is_installed ? (session.is_current ? "installed" : "other") : "none"}
+            className={session.is_installed ? "inline-flex" : "hidden"}
+          >
+            {session.is_installed && (
+              <Badge tone={session.is_current ? "success" : "warning"}>
+                {t(
+                  session.is_current
+                    ? "big-picture-session-installed"
+                    : "big-picture-session-other",
+                )}
+              </Badge>
+            )}
+          </Swap>
           {(!session.is_installed || !session.is_current) && (
             <Button
               icon={LogIn}
@@ -247,11 +251,7 @@ function LinuxSession() {
           </div>
         </Section>
       )}
-      {error && (
-        <p role="alert" className="text-danger">
-          {describeError(t, error)}
-        </p>
-      )}
+      <ErrorLine error={error} />
     </>
   );
 }

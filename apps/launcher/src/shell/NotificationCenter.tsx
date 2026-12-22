@@ -1,6 +1,6 @@
 import type { Notification } from "@patina/bindings/Notification";
 import type { NotificationBody } from "@patina/bindings/NotificationBody";
-import { Button, cx, Skeleton } from "@patina/ui";
+import { Button, CountBadge, cx, glideList, LEAVE_MS, Skeleton, waitForMotion } from "@patina/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
@@ -141,18 +141,27 @@ function NotificationRow({
     <>
       <NotificationIcon body={notification.body} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className={cx("text-sm", notification.is_read ? "text-fg-muted" : "text-fg")}>
+        <span
+          className={cx(
+            "text-sm transition-colors duration-(--duration-slow) ease-standard",
+            notification.is_read ? "text-fg-muted" : "text-fg",
+          )}
+        >
           {describe(t, notification.body)}
         </span>
         <span className="text-fg-subtle text-xs">
           {formatRelativeTime(locale, notification.created_at)}
         </span>
       </span>
-      {!notification.is_read && (
-        <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent">
-          <span className="sr-only">{t("notifications-unread")}</span>
-        </span>
-      )}
+      {/* Always takes its room, so the text does not rewrap when the dot goes. */}
+      <span
+        className={cx(
+          "mt-1.5 size-2 shrink-0 rounded-full bg-accent transition-[opacity,scale] duration-(--duration-slow) ease-standard",
+          notification.is_read && "scale-50 opacity-0",
+        )}
+      >
+        {!notification.is_read && <span className="sr-only">{t("notifications-unread")}</span>}
+      </span>
     </>
   );
   const path = target(notification.body);
@@ -166,6 +175,30 @@ function NotificationRow({
   return <div className={cx(ROW, "hover:bg-transparent")}>{content}</div>;
 }
 
+/** A notification that arrives while the list is open pushes the others down. */
+function NotificationList({
+  notifications,
+  isLeaving,
+  onOpen,
+}: {
+  notifications: Notification[];
+  isLeaving: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <ul
+      ref={glideList}
+      className={cx("relative flex flex-col", isLeaving ? "shell-leave-side" : "fade-in")}
+    >
+      {notifications.map((notification) => (
+        <li key={notification.id}>
+          <NotificationRow notification={notification} onOpen={onOpen} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * The bell in the top bar: what the Depot said, newest first. Opening it
  * marks everything read. Escape, a click outside or moving focus away
@@ -176,6 +209,7 @@ export function NotificationCenter() {
   const client = useQueryClient();
   const notifications = useNotifications();
   const [isOpen, setIsOpen] = useState(false);
+  const [isClearing, setIsClearing] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -184,9 +218,13 @@ export function NotificationCenter() {
   const clear = useMutation({
     mutationFn: api.clearNotifications,
     onSuccess: async () => {
+      // The rows leave, then the panel closes.
+      setIsClearing(true);
+      await waitForMotion(LEAVE_MS);
       await refresh();
       buttonRef.current?.focus();
       setIsOpen(false);
+      setIsClearing(false);
     },
   });
   const unread = notifications.data?.filter((notification) => !notification.is_read).length ?? 0;
@@ -234,14 +272,11 @@ export function NotificationCenter() {
         className="relative flex size-9 items-center justify-center rounded-md text-fg-muted outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
       >
         <Bell aria-hidden size={18} />
-        {unread > 0 && (
-          <span
-            aria-hidden
-            className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 font-semibold text-xs leading-none text-on-accent tabular-nums"
-          >
-            {unread > MAX_BADGE_COUNT ? `${MAX_BADGE_COUNT}+` : unread}
-          </span>
-        )}
+        <CountBadge
+          count={unread}
+          max={MAX_BADGE_COUNT}
+          className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 font-semibold text-xs leading-none text-on-accent tabular-nums"
+        />
       </button>
       {isOpen && (
         <div
@@ -256,9 +291,9 @@ export function NotificationCenter() {
                 variant="ghost"
                 size="sm"
                 isLoading={clear.isPending}
+                icon={Trash2}
                 onClick={() => clear.mutate()}
               >
-                <Trash2 aria-hidden size={14} />
                 {t("action-clear-notifications")}
               </Button>
             )}
@@ -276,18 +311,16 @@ export function NotificationCenter() {
                 <QueryError error={notifications.error} onRetry={() => notifications.refetch()} />
               </div>
             ) : notifications.data.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+              <div className="fade-in flex flex-col items-center gap-2 px-4 py-8 text-center">
                 <CheckCheck aria-hidden size={20} className="text-fg-subtle" />
                 <p className="text-fg-muted text-sm">{t("notifications-empty")}</p>
               </div>
             ) : (
-              <ul className="flex flex-col">
-                {notifications.data.map((notification) => (
-                  <li key={notification.id}>
-                    <NotificationRow notification={notification} onOpen={() => setIsOpen(false)} />
-                  </li>
-                ))}
-              </ul>
+              <NotificationList
+                notifications={notifications.data}
+                isLeaving={isClearing}
+                onOpen={() => setIsOpen(false)}
+              />
             )}
           </div>
         </div>

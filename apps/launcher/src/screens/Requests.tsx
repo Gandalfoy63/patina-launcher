@@ -1,6 +1,15 @@
 import type { DepotRequest } from "@patina/bindings/DepotRequest";
 import type { RequestStatus } from "@patina/bindings/RequestStatus";
-import { Badge, Button, buttonClasses, cx, EmptyState, Skeleton } from "@patina/ui";
+import {
+  Badge,
+  Button,
+  buttonClasses,
+  cx,
+  EmptyState,
+  glideList,
+  glideSections,
+  Skeleton,
+} from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
@@ -13,10 +22,11 @@ import {
   Server,
   Undo2,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { PlatformIcon } from "../components/BrandIcon";
 import { describeError, QueryError } from "../components/ErrorMessage";
+import { useChangeMotion } from "../components/useChangeMotion";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatDate } from "../lib/format";
 import { api } from "../lib/ipc";
@@ -42,6 +52,7 @@ export function Requests() {
   const depot = useDepotStatus();
   const requests = useDepotRequests(depot.data?.is_linked === true);
   const pageRef = useRef<HTMLDivElement>(null);
+  usePageGlide(pageRef, depot.isSuccess && !depot.data.is_linked);
   // A withdrawn request leaves the list with its button: keep keyboard and
   // controller focus in the page.
   useEffect(() => {
@@ -118,6 +129,12 @@ export function Requests() {
   );
 }
 
+/** The page's root is another element once a Depot is linked: follow the one shown. */
+function usePageGlide(pageRef: RefObject<HTMLDivElement | null>, isUnlinked: boolean) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: isUnlinked decides whether the ref has an element
+  useEffect(() => glideSections(pageRef.current), [pageRef, isUnlinked]);
+}
+
 function isOpen(status: RequestStatus): boolean {
   return status !== "ready" && status !== "declined" && status !== "cancelled";
 }
@@ -126,7 +143,7 @@ function RequestSection({ title, requests }: { title: string; requests: DepotReq
   return (
     <section className="flex flex-col gap-3">
       <h2 className="font-semibold text-fg-muted text-sm">{title}</h2>
-      <ul className="flex flex-col gap-3">
+      <ul ref={glideList} className="flex flex-col gap-3">
         {requests.map((request) => (
           <RequestCard key={request.id} request={request} />
         ))}
@@ -150,6 +167,7 @@ function RequestCard({ request }: { request: DepotRequest }) {
         })
       : request.title;
   const others = request.follower_count - 1;
+  const statusRef = useChangeMotion<HTMLSpanElement>(request.status, "fade");
 
   return (
     <li
@@ -171,7 +189,9 @@ function RequestCard({ request }: { request: DepotRequest }) {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <StatusBadge status={request.status} />
+          <span ref={statusRef} className="inline-flex">
+            <StatusBadge status={request.status} />
+          </span>
           {request.status === "ready" && request.game_id && (
             <InstallButton depotGameId={request.game_id} />
           )}
@@ -197,7 +217,7 @@ function RequestCard({ request }: { request: DepotRequest }) {
         <Timeline request={request} />
       )}
       {withdraw.isError && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="reveal-in text-danger">
           {describeError(t, withdraw.error)}
         </p>
       )}
@@ -229,7 +249,11 @@ function Timeline({ request }: { request: DepotRequest }) {
   const currentIndex = steps.indexOf(request.status);
 
   return (
-    <ol className="flex flex-wrap items-start gap-x-2 gap-y-3" aria-label={t("request-timeline")}>
+    <ol
+      ref={glideList}
+      className="flex flex-wrap items-start gap-x-2 gap-y-3"
+      aria-label={t("request-timeline")}
+    >
       {steps.map((step, index) => {
         const at = reached.get(step);
         const isDone = at !== undefined || index <= currentIndex;
@@ -237,22 +261,23 @@ function Timeline({ request }: { request: DepotRequest }) {
         return (
           <li key={step} className="flex items-center gap-2">
             {index > 0 && (
-              <span aria-hidden className={cx("h-px w-8", isDone ? "bg-accent" : "bg-border")} />
+              <span aria-hidden className="h-px w-8 bg-border">
+                <span
+                  className={cx(
+                    "block h-full origin-left bg-accent transition-transform duration-(--duration-slow) ease-(--ease-out-soft)",
+                    isDone ? "scale-x-100" : "scale-x-0",
+                  )}
+                />
+              </span>
             )}
-            <span
-              className={cx(
-                "flex size-6 items-center justify-center rounded-full border",
-                isDone ? "border-accent bg-accent/15 text-accent" : "border-border text-fg-subtle",
-              )}
-            >
-              {isDone && !isCurrent ? (
-                <Check aria-hidden size={14} />
-              ) : (
-                <Circle aria-hidden size={8} className={isCurrent ? "fill-current" : undefined} />
-              )}
-            </span>
+            <StepMark isDone={isDone} isCurrent={isCurrent} />
             <span className="flex flex-col">
-              <span className={cx("text-sm", isDone ? "text-fg" : "text-fg-subtle")}>
+              <span
+                className={cx(
+                  "text-sm tabular-nums transition-colors duration-(--duration-slow) ease-standard",
+                  isDone ? "text-fg" : "text-fg-subtle",
+                )}
+              >
                 {t(`request-status-${step}`)}
                 {step === "downloading" &&
                   isCurrent &&
@@ -260,7 +285,7 @@ function Timeline({ request }: { request: DepotRequest }) {
                   ` ${Math.round(request.progress * 100)} %`}
               </span>
               {at !== undefined && (
-                <span className="text-fg-subtle text-xs tabular-nums">
+                <span className="fade-in text-fg-subtle text-xs tabular-nums">
                   {formatDate(locale, at)}
                 </span>
               )}
@@ -269,6 +294,29 @@ function Timeline({ request }: { request: DepotRequest }) {
         );
       })}
     </ol>
+  );
+}
+
+/** A step's circle: its check lands when the request moves past it. */
+function StepMark({ isDone, isCurrent }: { isDone: boolean; isCurrent: boolean }) {
+  const isPassed = isDone && !isCurrent;
+  const markRef = useChangeMotion<HTMLSpanElement>(`${isPassed} ${isCurrent}`, "pop");
+  return (
+    <span
+      className={cx(
+        "flex size-6 items-center justify-center rounded-full border",
+        "transition-colors duration-(--duration-slow) ease-standard",
+        isDone ? "border-accent bg-accent/15 text-accent" : "border-border text-fg-subtle",
+      )}
+    >
+      <span ref={markRef}>
+        {isPassed ? (
+          <Check aria-hidden size={14} />
+        ) : (
+          <Circle aria-hidden size={8} className={isCurrent ? "fill-current" : undefined} />
+        )}
+      </span>
+    </span>
   );
 }
 
@@ -294,7 +342,7 @@ export function InstallButton({ depotGameId }: { depotGameId: string }) {
         to={`/game/${inLibrary.data.game_id}`}
         className={cx(
           buttonClasses("secondary", "md"),
-          "outline-none focus-visible:ring-2 focus-visible:ring-focus",
+          "fade-in outline-none focus-visible:ring-2 focus-visible:ring-focus",
         )}
       >
         <Gamepad2 aria-hidden size={16} />
@@ -308,7 +356,7 @@ export function InstallButton({ depotGameId }: { depotGameId: string }) {
         to="/downloads"
         className={cx(
           buttonClasses("secondary", "md"),
-          "outline-none focus-visible:ring-2 focus-visible:ring-focus",
+          "fade-in outline-none focus-visible:ring-2 focus-visible:ring-focus",
         )}
       >
         <Download aria-hidden size={16} />
@@ -327,7 +375,7 @@ export function InstallButton({ depotGameId }: { depotGameId: string }) {
         {t("action-install")}
       </Button>
       {install.isError && (
-        <p role="alert" className="basis-full text-danger">
+        <p role="alert" className="reveal-in basis-full text-danger">
           {describeError(t, install.error)}
         </p>
       )}

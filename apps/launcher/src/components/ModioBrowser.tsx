@@ -80,7 +80,7 @@ function ModioPanel({ gameId, onClose }: { gameId: string; onClose: () => void }
       );
     }
     return (
-      <div className="flex flex-col gap-3">
+      <div key="pick" className="fade-in flex flex-col gap-3">
         <p className="text-fg-muted">{t("modio-pick-game")}</p>
         <ul className="flex flex-col gap-2">
           {status.data.candidates.map((candidate) => (
@@ -116,7 +116,7 @@ function ModSearch({ gameId, gameName }: { gameId: string; gameName: string }) {
     queryFn: () => api.searchModioMods(gameId, query),
   });
   return (
-    <div className="flex flex-col gap-4">
+    <div className="fade-in flex flex-col gap-4">
       <form
         className="flex gap-2"
         onSubmit={(event) => {
@@ -143,7 +143,7 @@ function ModSearch({ gameId, gameName }: { gameId: string; gameName: string }) {
         <EmptyState icon={PackageSearch} title={t("modio-no-results")} />
       )}
       {results.data && results.data.length > 0 && (
-        <ul className="flex max-h-[28rem] flex-col divide-y divide-border overflow-y-auto">
+        <ul className="fade-in flex max-h-[28rem] flex-col divide-y divide-border overflow-y-auto">
           {results.data.map((found) => (
             <ModioRow key={found.id} gameId={gameId} found={found} />
           ))}
@@ -171,7 +171,7 @@ function ModioRow({ gameId, found }: { gameId: string; found: ModioMod }) {
         <p className="flex items-center gap-2 font-semibold text-fg">
           {found.name}
           {found.is_installed && !found.has_update && (
-            <Badge tone="success" icon={CircleCheck}>
+            <Badge tone="success" icon={CircleCheck} className="land-in">
               {t("modio-installed")}
             </Badge>
           )}

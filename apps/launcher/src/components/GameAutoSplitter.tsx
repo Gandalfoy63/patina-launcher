@@ -191,7 +191,10 @@ export function GameAutoSplitter({ gameId }: { gameId: string }) {
   const error = pick.error ?? remove.error ?? change.error ?? allow.error;
 
   return (
-    <section aria-labelledby={`autosplit-${gameId}`} className="flex max-w-xl flex-col gap-3">
+    <section
+      aria-labelledby={`autosplit-${gameId}`}
+      className="fade-in flex max-w-xl flex-col gap-3"
+    >
       <div className="flex flex-wrap items-center gap-2">
         <h3 id={`autosplit-${gameId}`} className="font-semibold text-fg">
           {t("autosplit-title")}
@@ -200,7 +203,7 @@ export function GameAutoSplitter({ gameId }: { gameId: string }) {
       </div>
       <p className="text-fg-muted">{t("autosplit-hint")}</p>
       {view.is_set && view.settings.length > 0 && (
-        <div className="flex flex-col gap-3">
+        <div className="reveal-in flex flex-col gap-3">
           {view.settings.map((setting) => (
             <SettingRow
               key={setting.key}
@@ -211,7 +214,7 @@ export function GameAutoSplitter({ gameId }: { gameId: string }) {
         </div>
       )}
       {view.asked_processes.length > 0 && (
-        <fieldset className="flex flex-col gap-2" aria-label={t("autosplit-asked")}>
+        <fieldset className="reveal-in flex flex-col gap-2" aria-label={t("autosplit-asked")}>
           <p className="text-fg">{t("autosplit-asked-hint")}</p>
           {view.asked_processes.map((name) => (
             <div key={name} className="flex flex-wrap items-center gap-2">
@@ -231,7 +234,7 @@ export function GameAutoSplitter({ gameId }: { gameId: string }) {
         </fieldset>
       )}
       {view.allowed_processes.length > 0 && (
-        <fieldset className="flex flex-col gap-2" aria-label={t("autosplit-allowed")}>
+        <fieldset className="reveal-in flex flex-col gap-2" aria-label={t("autosplit-allowed")}>
           <p className="text-fg-muted">{t("autosplit-allowed")}</p>
           {view.allowed_processes.map((name) => (
             <div key={name} className="flex flex-wrap items-center gap-2">

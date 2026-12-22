@@ -128,7 +128,7 @@ function GameListPanel() {
         end
         className={({ isActive }) =>
           cx(
-            "mx-2 mb-1 flex items-center gap-2 rounded-sm px-2 py-1.5 font-semibold text-xs tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-focus",
+            "mx-2 mb-1 flex items-center gap-2 rounded-sm px-2 py-1.5 font-semibold text-xs tabular-nums outline-none transition-colors duration-(--duration-fast) ease-standard focus-visible:ring-2 focus-visible:ring-focus",
             isActive
               ? "bg-surface-raised text-fg"
               : "text-fg-subtle hover:bg-surface-hover hover:text-fg",
@@ -147,9 +147,9 @@ function GameListPanel() {
             ))}
           </div>
         ) : visible.length === 0 ? (
-          <p className="px-2 py-4 text-fg-subtle text-sm">{t("library-list-empty")}</p>
+          <p className="fade-in px-2 py-4 text-fg-subtle text-sm">{t("library-list-empty")}</p>
         ) : (
-          <ul className="relative" style={{ height: virtualizer.getTotalSize() }}>
+          <ul className="fade-in relative" style={{ height: virtualizer.getTotalSize() }}>
             {virtualizer.getVirtualItems().map((item) => {
               const row = rows[item.index];
               if (!row) return null;
@@ -170,7 +170,7 @@ function GameListPanel() {
                         aria-hidden
                         size={14}
                         className={cx(
-                          "shrink-0 transition-transform duration-(--duration-fast) ease-standard",
+                          "shrink-0 transition-transform duration-(--duration-base) ease-standard",
                           isFolderOpen && "rotate-90",
                         )}
                       />
@@ -193,7 +193,7 @@ function GameListPanel() {
                     to={`/game/${game.id}`}
                     className={({ isActive }) =>
                       cx(
-                        "flex h-full items-center gap-3 rounded-sm px-2 outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                        "flex h-full items-center gap-3 rounded-sm px-2 outline-none transition-colors duration-(--duration-fast) ease-standard focus-visible:ring-2 focus-visible:ring-focus",
                         isActive ? "bg-surface-raised text-fg" : "hover:bg-surface-hover",
                         !isActive &&
                           (game.is_installed ? "text-fg-muted hover:text-fg" : "text-fg-subtle"),

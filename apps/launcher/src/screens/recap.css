@@ -1,0 +1,42 @@
+/*
+ * The year in review: slides move the way the reader goes. The one that
+ * leaves steps aside quickly, the next comes in from the other side with its
+ * rows following one by one. --recap-direction is 1 forwards, -1 backwards.
+ */
+.recap-slide {
+  /* Rows count from the slide, not from the page section around it. */
+  --motion-index: 0;
+  animation: recap-enter var(--motion-enter) var(--ease-out-soft) backwards;
+}
+.recap-slide[data-leaving] {
+  pointer-events: none;
+  animation: recap-leave var(--motion-leave) var(--ease-standard) forwards;
+}
+/* Rows of a slide use the shared .list-in stagger, along the slide's own axis. */
+.recap-slide .list-in > * {
+  animation-name: recap-row;
+}
+/* A step of the bar on top fills as its slide is reached, and empties going back. */
+.recap-step {
+  transform-origin: 0 50%;
+  transition: transform var(--duration-slow) var(--ease-out-soft);
+}
+
+@keyframes recap-enter {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--recap-direction, 1) * 40px));
+  }
+}
+@keyframes recap-leave {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--recap-direction, 1) * -24px));
+  }
+}
+@keyframes recap-row {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--recap-direction, 1) * 24px));
+  }
+}

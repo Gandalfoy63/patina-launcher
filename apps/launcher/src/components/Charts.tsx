@@ -1,13 +1,17 @@
 import type { MonthTime } from "@patina/bindings/MonthTime";
 import { Button, cx } from "@patina/ui";
 import { Table2 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatPlaytime } from "../lib/format";
+import "./home-motion.css";
 
 const CHART_HEIGHT_PX = 160;
 /** Bars stay thin and leave air in their slot. */
 const MAX_BAR_WIDTH_PX = 24;
+
+/** Where a bar comes in the row, for the stagger in home-motion.css. */
+const chartIndex = (index: number) => ({ "--chart-index": index }) as CSSProperties;
 
 function monthLabel(locale: string, month: MonthTime, style: "short" | "long"): string {
   return new Intl.DateTimeFormat(locale, {
@@ -32,6 +36,8 @@ export function MonthlyChart({ title, months, emptyText }: MonthlyChartProps) {
   const { locale, t } = useI18n();
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [isTable, setIsTable] = useState(false);
+  // The bars grow once. Coming back from the table, the chart only fades in.
+  const [hasToggled, setHasToggled] = useState(false);
   const peak = Math.max(...months.map((month) => month.minutes), 0);
   const active = activeIndex === null ? null : months[activeIndex];
 
@@ -45,7 +51,10 @@ export function MonthlyChart({ title, months, emptyText }: MonthlyChartProps) {
             size="sm"
             icon={Table2}
             aria-pressed={isTable}
-            onClick={() => setIsTable(!isTable)}
+            onClick={() => {
+              setIsTable(!isTable);
+              setHasToggled(true);
+            }}
           >
             {isTable ? t("chart-show-chart") : t("chart-show-table")}
           </Button>
@@ -54,7 +63,7 @@ export function MonthlyChart({ title, months, emptyText }: MonthlyChartProps) {
       {peak === 0 ? (
         <p className="text-fg-muted">{emptyText}</p>
       ) : isTable ? (
-        <table className="w-full text-left">
+        <table className="fade-in w-full text-left">
           <thead>
             <tr className="text-fg-subtle text-xs">
               <th className="pb-2 font-semibold">{t("chart-month")}</th>
@@ -73,7 +82,7 @@ export function MonthlyChart({ title, months, emptyText }: MonthlyChartProps) {
           </tbody>
         </table>
       ) : (
-        <div className="relative">
+        <div className={cx("relative", hasToggled && "fade-in")}>
           <div className="absolute inset-x-0 -top-1 h-5 text-right text-xs" aria-live="polite">
             {active && (
               <span>
@@ -110,9 +119,11 @@ export function MonthlyChart({ title, months, emptyText }: MonthlyChartProps) {
                       className={cx(
                         "w-full rounded-t-sm transition-opacity duration-(--duration-fast) ease-standard",
                         month.minutes > 0 ? "bg-accent" : "",
+                        !hasToggled && "chart-bar",
                         activeIndex !== null && activeIndex !== index && "opacity-60",
                       )}
                       style={{
+                        ...chartIndex(index),
                         height: `${height}%`,
                         maxWidth: MAX_BAR_WIDTH_PX,
                         minHeight: month.minutes > 0 ? 2 : 0,
@@ -165,7 +176,7 @@ export function RankedBars({
         <p className="text-fg-muted">{emptyText}</p>
       ) : (
         <ul className="flex flex-col gap-3">
-          {rows.map((row) => (
+          {rows.map((row, index) => (
             <li key={row.key} className="flex flex-col gap-1">
               <div className="flex items-center justify-between gap-3">
                 <span className="flex min-w-0 items-center gap-2 truncate text-fg">
@@ -176,8 +187,11 @@ export function RankedBars({
               </div>
               <div className="h-1.5 overflow-hidden rounded-sm bg-surface-raised" aria-hidden>
                 <div
-                  className="h-full rounded-sm bg-accent"
-                  style={{ width: `${Math.max(1, (row.value / peak) * 100)}%` }}
+                  className="chart-rank h-full w-full rounded-sm bg-accent"
+                  style={{
+                    ...chartIndex(index),
+                    transform: `translateX(${Math.max(1, (row.value / peak) * 100) - 100}%)`,
+                  }}
                 />
               </div>
             </li>

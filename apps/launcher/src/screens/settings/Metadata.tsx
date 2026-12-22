@@ -19,12 +19,16 @@ import { describeError, QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
 import { api } from "../../lib/ipc";
 import { keys, useUpdateSettings } from "../../lib/queries";
+import { ErrorLine, Reveal, Swap } from "./motion";
 
 const STEAMGRIDDB_KEY_PAGE = "https://www.steamgriddb.com/profile/preferences/api";
 const STEAM_KEY_PAGE = "https://steamcommunity.com/dev/apikey";
 const RETROACHIEVEMENTS_SETTINGS_PAGE = "https://retroachievements.org/settings";
 const IGDB_ACCOUNT_PAGE = "https://api-docs.igdb.com/#account-creation";
 const MODIO_KEY_PAGE = "https://mod.io/me/access";
+
+/** One per key card below, so the button under them stays put. */
+const KEY_CARD_SKELETONS = ["steamgriddb", "steam", "retroachievements", "modio", "igdb"];
 
 /** Outside sources for details and artwork. Keys live in the system keyring. */
 export function Metadata({ settings }: { settings: Settings }) {
@@ -44,12 +48,8 @@ export function Metadata({ settings }: { settings: Settings }) {
         onChange={(checked) => update.mutate({ ...settings, fetch_metadata: checked })}
       />
       <PriceCountry settings={settings} />
-      {update.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, update.error)}
-        </p>
-      )}
-      {status.isPending && <Skeleton className="h-40" />}
+      <ErrorLine error={update.error} />
+      {status.isPending && KEY_CARD_SKELETONS.map((key) => <Skeleton key={key} className="h-40" />)}
       {status.isError && <QueryError error={status.error} onRetry={() => void status.refetch()} />}
       {status.data && !status.data.is_keyring_available && (
         <p role="alert" className="flex items-center gap-2 text-warning">
@@ -112,9 +112,11 @@ export function Metadata({ settings }: { settings: Settings }) {
         >
           {t("action-refresh-metadata")}
         </Button>
-        {refresh.isSuccess && <span className="text-fg-muted">{t("metadata-refreshing")}</span>}
+        {refresh.isSuccess && (
+          <span className="reveal-in text-fg-muted">{t("metadata-refreshing")}</span>
+        )}
         {refresh.isError && (
-          <span role="alert" className="text-danger">
+          <span role="alert" className="reveal-in text-danger">
             {describeError(t, refresh.error)}
           </span>
         )}
@@ -216,35 +218,35 @@ function KeyCard({
       <div className="flex items-center gap-3">
         <KeyRound aria-hidden size={18} className="text-fg-muted" />
         <h3 className="flex-1 font-semibold text-fg">{title}</h3>
-        {isSaved ? (
-          <Badge tone="success" icon={CircleCheck}>
-            {t("metadata-key-saved")}
-          </Badge>
-        ) : (
-          <Badge>{t("metadata-key-none")}</Badge>
-        )}
+        <Swap id={isSaved ? "saved" : "none"}>
+          {isSaved ? (
+            <Badge tone="success" icon={CircleCheck}>
+              {t("metadata-key-saved")}
+            </Badge>
+          ) : (
+            <Badge>{t("metadata-key-none")}</Badge>
+          )}
+        </Swap>
       </div>
       <p className="text-fg-muted text-sm">{description}</p>
-      {(isEditing || !isSaved) && (
-        <div className="flex flex-col gap-3">
-          {fields.map((field) => (
-            <Field key={field.secret} label={field.label}>
-              {(id) => (
-                <Input
-                  id={id}
-                  type="password"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={values[field.secret] ?? ""}
-                  onChange={(event) =>
-                    setValues((current) => ({ ...current, [field.secret]: event.target.value }))
-                  }
-                />
-              )}
-            </Field>
-          ))}
-        </div>
-      )}
+      <Reveal when={isEditing || !isSaved} className="flex flex-col gap-3">
+        {fields.map((field) => (
+          <Field key={field.secret} label={field.label}>
+            {(id) => (
+              <Input
+                id={id}
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                value={values[field.secret] ?? ""}
+                onChange={(event) =>
+                  setValues((current) => ({ ...current, [field.secret]: event.target.value }))
+                }
+              />
+            )}
+          </Field>
+        ))}
+      </Reveal>
       <div className="flex flex-wrap items-center gap-2">
         {isEditing || !isSaved ? (
           <>
@@ -290,11 +292,7 @@ function KeyCard({
           {t("action-get-key")}
         </Button>
       </div>
-      {error && (
-        <p role="alert" className="text-danger">
-          {describeError(t, error)}
-        </p>
-      )}
+      <ErrorLine error={error} />
     </section>
   );
 }

@@ -1,11 +1,12 @@
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import type { Review } from "@patina/bindings/Review";
-import { Button, cx, Skeleton, Textarea } from "@patina/ui";
+import { Button, cx, glideList, Skeleton, Textarea } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Save, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Link } from "react-router";
 import { describeError, QueryError } from "../components/ErrorMessage";
+import { PressButton } from "../components/PressButton";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatRelativeTime } from "../lib/format";
 import { api } from "../lib/ipc";
@@ -59,22 +60,22 @@ function MyReview({ game, mine }: { game: GameSummary; mine: Review | null }) {
     >
       <fieldset className="flex flex-wrap items-center gap-2">
         <legend className="mb-2 font-semibold">{mine ? t("review-yours") : t("review-ask")}</legend>
-        <Button
+        <PressButton
           icon={ThumbsUp}
-          aria-pressed={isPositive === true}
+          isPressed={isPositive === true}
           className={cx(isPositive === true && "text-success")}
           onClick={() => setIsPositive(true)}
         >
           {t("review-recommend")}
-        </Button>
-        <Button
+        </PressButton>
+        <PressButton
           icon={ThumbsDown}
-          aria-pressed={isPositive === false}
+          isPressed={isPositive === false}
           className={cx(isPositive === false && "text-danger")}
           onClick={() => setIsPositive(false)}
         >
           {t("review-not-recommend")}
-        </Button>
+        </PressButton>
       </fieldset>
       <label htmlFor={bodyId} className="sr-only">
         {t("review-text")}
@@ -129,7 +130,7 @@ export function GameReviews({ game }: { game: GameSummary }) {
       </p>
       <MyReview game={game} mine={mine} />
       {reviews.data.reviews.length > 0 && (
-        <ul className="flex flex-col divide-y divide-border">
+        <ul ref={glideList} className="flex flex-col divide-y divide-border">
           {reviews.data.reviews.map((review) => (
             <li key={review.author.id} className="flex flex-col gap-1 py-3">
               <p className="flex flex-wrap items-center gap-3">

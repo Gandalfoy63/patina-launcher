@@ -1,0 +1,58 @@
+/*
+ * Settings' own motion, on top of the shared vocabulary (packages/ui/src/motion.css).
+ * Transform and opacity only. Outside any layer, so these win over the page's
+ * entrance: an answer to a press must not wait for its turn in the stagger.
+ */
+
+/* The shell raises its page's columns whole. Here the sections inside rise one by one instead. */
+.settings-pane {
+  animation: none;
+}
+
+/*
+ * The area's one signature: an emulator that finishes installing seats like a
+ * cartridge. Its logo lifts and drops into the row, and the row gives when it
+ * hits. It starts and ends at rest, so nothing blinks. Translation only:
+ * WebKit does not rescale an SVG mask.
+ */
+.settings-seat {
+  animation: settings-seat 380ms linear;
+}
+@keyframes settings-seat {
+  from {
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+  40% {
+    transform: translateY(-8px);
+    animation-timing-function: cubic-bezier(0.6, 0, 1, 0.7);
+  }
+  62% {
+    transform: translateY(1px);
+    animation-timing-function: ease-out;
+  }
+}
+.settings-knock {
+  animation: settings-knock 380ms linear;
+}
+@keyframes settings-knock {
+  from,
+  62% {
+    transform: translateY(0);
+    animation-timing-function: ease-out;
+  }
+  75% {
+    transform: translateY(2px);
+    animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+
+/* A new theme cross-fades over the whole app, and clicks go through while it does. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 250ms;
+}

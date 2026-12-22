@@ -2,7 +2,7 @@ import type { PowerAction } from "@patina/bindings/PowerAction";
 import { Button, Dialog } from "@patina/ui";
 import { useMutation } from "@tanstack/react-query";
 import { LogOut, type LucideIcon, Monitor, Moon, Power, RotateCcw } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { describeError } from "../components/ErrorMessage";
 import { useI18n } from "../i18n/I18nProvider";
 import { useBigPicture, useSetBigPicture } from "../lib/bigPicture";
@@ -32,6 +32,16 @@ export function PowerMenu({ isOpen, onClose }: { isOpen: boolean; onClose: () =>
     { id: "shut_down", icon: Power },
   ];
 
+  // Confirming, or taking it back, replaces the focused button: without this a
+  // controller would be left with nothing to press.
+  const contentRef = useRef<HTMLDivElement>(null);
+  const shownPending = useRef(pending);
+  useEffect(() => {
+    if (shownPending.current === pending) return;
+    shownPending.current = pending;
+    if (isOpen) contentRef.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+  }, [pending, isOpen]);
+
   const close = () => {
     setPending(null);
     power.reset();
@@ -53,34 +63,41 @@ export function PowerMenu({ isOpen, onClose }: { isOpen: boolean; onClose: () =>
   return (
     <Dialog isOpen={isOpen} title={t("power-title")} closeLabel={t("action-close")} onClose={close}>
       <div className="flex flex-col gap-2">
-        {pending ? (
-          <>
-            <p className="text-fg-muted">{t(`power-confirm-${pending}`)}</p>
-            <div className="flex gap-2">
-              <Button data-autofocus isLoading={power.isPending} onClick={() => run(pending)}>
-                {t(`power-${pending}`)}
+        {/* As tall as the four choices, so confirming does not resize the dialog. */}
+        <div
+          ref={contentRef}
+          key={pending ?? "choices"}
+          className="fade-in flex min-h-46 flex-col gap-2"
+        >
+          {pending ? (
+            <>
+              <p className="text-fg-muted">{t(`power-confirm-${pending}`)}</p>
+              <div className="flex gap-2">
+                <Button data-autofocus isLoading={power.isPending} onClick={() => run(pending)}>
+                  {t(`power-${pending}`)}
+                </Button>
+                <Button variant="secondary" onClick={() => setPending(null)}>
+                  {t("action-cancel")}
+                </Button>
+              </div>
+            </>
+          ) : (
+            choices.map(({ id, icon }, index) => (
+              <Button
+                key={id}
+                variant="secondary"
+                icon={icon}
+                data-autofocus={index === 0 ? true : undefined}
+                isLoading={power.isPending && power.variables === id}
+                onClick={() => run(id)}
+              >
+                {t(`power-${id}`)}
               </Button>
-              <Button variant="secondary" onClick={() => setPending(null)}>
-                {t("action-cancel")}
-              </Button>
-            </div>
-          </>
-        ) : (
-          choices.map(({ id, icon }, index) => (
-            <Button
-              key={id}
-              variant="secondary"
-              icon={icon}
-              data-autofocus={index === 0 ? true : undefined}
-              isLoading={power.isPending && power.variables === id}
-              onClick={() => run(id)}
-            >
-              {t(`power-${id}`)}
-            </Button>
-          ))
-        )}
+            ))
+          )}
+        </div>
         {power.isError && (
-          <p role="alert" className="text-danger">
+          <p role="alert" className="reveal-in text-danger">
             {describeError(t, power.error)}
           </p>
         )}

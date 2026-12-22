@@ -66,7 +66,9 @@ export function ProfileMenu({ opens = "up" }: { opens?: "up" | "down" }) {
           ref={menuRef}
           className={cx(
             "pop-in absolute flex min-w-48 flex-col gap-1 rounded-md border border-border bg-surface-raised p-1 shadow-overlay",
-            isDown ? "top-full right-0 left-0 mt-2" : "right-2 bottom-full left-2 mb-1",
+            isDown
+              ? "top-full right-0 left-0 mt-2 origin-top"
+              : "[--motion-pop-y:4px] right-2 bottom-full left-2 mb-1 origin-bottom",
           )}
         >
           <Link to="/stats" className={ITEM} onClick={close}>
@@ -115,11 +117,19 @@ export function ProfileMenu({ opens = "up" }: { opens?: "up" | "down" }) {
         className="flex h-10 w-full items-center gap-3 rounded-md px-3 text-fg-muted outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
       >
         <UserRound aria-hidden size={18} />
-        <span className="hidden min-w-0 flex-1 truncate text-left lg:inline">{active.name}</span>
+        <span
+          key={active.id}
+          className="fade-in hidden min-w-0 flex-1 truncate text-left lg:inline"
+        >
+          {active.name}
+        </span>
         <ChevronUp
           aria-hidden
           size={14}
-          className={cx("hidden lg:inline", !isOpen && "rotate-180")}
+          className={cx(
+            "hidden transition-transform duration-(--duration-base) ease-standard lg:inline",
+            !isOpen && "rotate-180",
+          )}
         />
       </button>
       {profileSwitch.dialog}

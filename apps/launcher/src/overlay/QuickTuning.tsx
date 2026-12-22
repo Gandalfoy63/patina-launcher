@@ -143,7 +143,7 @@ export function QuickTuning({
         </Field>
       )}
       {error && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="reveal-in text-danger">
           {describeError(t, error)}
         </p>
       )}

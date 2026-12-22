@@ -9,6 +9,7 @@ import {
   Dialog,
   EmptyState,
   Field,
+  glideList,
   IconButton,
   Input,
   Progress,
@@ -33,6 +34,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { api } from "../lib/ipc";
 import { keys } from "../lib/queries";
 import { describeError, QueryError } from "./ErrorMessage";
+import "./home-motion.css";
 
 export const BADGE_ICONS: Record<BadgeId, LucideIcon> = {
   retro_beaten: Gamepad2,
@@ -93,7 +95,7 @@ export function BadgeShelf({ badges }: { badges: EarnedBadge[] }) {
     return <p className="text-fg-muted text-sm">{t("progression-no-badges")}</p>;
   }
   return (
-    <ul className="flex flex-wrap gap-3">
+    <ul className="list-in flex flex-wrap gap-3">
       {[...highest].map(([badge, tier]) => {
         const Icon = BADGE_ICONS[badge];
         return (
@@ -111,27 +113,34 @@ export function BadgeShelf({ badges }: { badges: EarnedBadge[] }) {
   );
 }
 
-/** Goals with their progress, read-only. */
+/** Goals with their progress, read-only unless `onDelete` is given. */
 export function GoalList({
   goals,
   onDelete,
+  deletingId,
 }: {
   goals: (GoalProgress & { id?: number })[];
   onDelete?: (goalId: number) => void;
+  /** The goal being deleted: it steps out while the answer is on its way. */
+  deletingId?: number;
 }) {
   const { locale, t } = useI18n();
   return (
-    <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+    <ul
+      ref={glideList}
+      className="list-in flex flex-col divide-y divide-border rounded-md border border-border"
+    >
       {goals.map((goal) => {
         const isDone = goal.progress >= goal.target;
         return (
           <li
             key={goal.id ?? `${goal.kind}-${goal.starts_at}-${goal.target}`}
-            className="flex flex-col gap-2 p-3"
+            data-leaving={(goal.id !== undefined && goal.id === deletingId) || undefined}
+            className="goal-row flex flex-col gap-2 p-3"
           >
             <div className="flex flex-wrap items-center gap-2">
               {isDone ? (
-                <CircleCheck aria-hidden size={16} className="text-success" />
+                <CircleCheck aria-hidden size={16} className="land-in text-success" />
               ) : (
                 <Flag aria-hidden size={16} className="text-fg-subtle" />
               )}
@@ -224,7 +233,11 @@ export function MyProgression() {
   }
   const data = progression.data;
   return (
-    <section aria-labelledby="progression-heading" className="flex flex-col gap-6">
+    <section
+      aria-labelledby="progression-heading"
+      // It takes its skeleton's place late, so it does not wait its turn on the page again.
+      className="flex flex-col gap-6 [--motion-index:0]"
+    >
       <h2 id="progression-heading" className="font-semibold text-fg text-lg">
         {t("progression-title")}
       </h2>
@@ -237,7 +250,7 @@ export function MyProgression() {
       <p className="text-fg-muted text-sm tabular-nums">
         {t("progression-today", { xp: data.today_play_xp, cap: data.daily_play_xp })}
       </p>
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="list-in grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {data.badges.map((status) => (
           <BadgeCard key={status.badge} status={status} />
         ))}
@@ -250,12 +263,21 @@ export function MyProgression() {
           </Button>
         </div>
         {data.goals.length === 0 ? (
-          <EmptyState icon={Flag} title={t("goals-empty")} description={t("goals-empty-hint")} />
+          <EmptyState
+            className="fade-in"
+            icon={Flag}
+            title={t("goals-empty")}
+            description={t("goals-empty-hint")}
+          />
         ) : (
-          <GoalList goals={data.goals} onDelete={(goalId) => remove.mutate(goalId)} />
+          <GoalList
+            goals={data.goals}
+            onDelete={(goalId) => remove.mutate(goalId)}
+            deletingId={remove.isPending ? remove.variables : undefined}
+          />
         )}
         {remove.isError && (
-          <p role="alert" className="text-danger">
+          <p role="alert" className="reveal-in text-danger">
             {describeError(t, remove.error)}
           </p>
         )}
@@ -360,7 +382,7 @@ function GoalForm({ onClose }: { onClose: () => void }) {
         )}
       </Field>
       {period === "custom" && (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="fade-in grid grid-cols-2 gap-3">
           <Field label={t("goal-from")}>
             {(id) => (
               <Input
@@ -384,7 +406,7 @@ function GoalForm({ onClose }: { onClose: () => void }) {
         </div>
       )}
       {add.isError && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="reveal-in text-danger">
           {describeError(t, add.error)}
         </p>
       )}

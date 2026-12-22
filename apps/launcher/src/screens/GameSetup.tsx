@@ -122,7 +122,7 @@ export function GameSetup({ gameId, plan, isOpen, onClose, onFinished }: GameSet
               key={index}
               className="flex flex-col gap-2 rounded-md border border-border bg-surface px-4 py-3"
             >
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex min-h-10 items-center justify-between gap-4">
                 <StepLabel step={step} />
                 <StepAction
                   step={step}
@@ -206,7 +206,7 @@ function StepAction({
   }
   if (state === "done") {
     return (
-      <Badge tone="success" icon={CircleCheck}>
+      <Badge tone="success" icon={CircleCheck} className="land-in">
         {t("setup-step-done")}
       </Badge>
     );

@@ -113,22 +113,22 @@ function PriceChart({ history, now }: { history: PricePoint[]; now: number }) {
         >
           {formatDate(locale, end)}
         </text>
-        <path d={path} fill="none" strokeWidth={2} className="stroke-accent" />
+        <path d={path} fill="none" strokeWidth={2} className="price-line stroke-accent" />
         {hovered && (
           <>
             <line
-              x1={x(hovered.timestamp)}
-              x2={x(hovered.timestamp)}
               y1={CHART_PADDING.top}
               y2={y(low)}
-              className="stroke-border-strong"
+              style={{ transform: `translateX(${x(hovered.timestamp)}px)` }}
+              className="stroke-border-strong transition-transform duration-(--duration-fast) ease-standard"
             />
             <circle
-              cx={x(hovered.timestamp)}
-              cy={y(hovered.point.price_cents)}
               r={MARKER_RADIUS}
               strokeWidth={2}
-              className="fill-accent stroke-surface"
+              style={{
+                transform: `translate(${x(hovered.timestamp)}px, ${y(hovered.point.price_cents)}px)`,
+              }}
+              className="fill-accent stroke-surface transition-transform duration-(--duration-fast) ease-standard"
             />
           </>
         )}
@@ -180,20 +180,25 @@ export function PriceHistory({
       <h2 id="prices-heading" className="font-semibold text-fg text-lg">
         {t("section-prices")}
       </h2>
-      {prices.isPending && <Skeleton className="h-32" />}
+      {prices.isPending && (
+        <div className="flex flex-col gap-4" aria-busy="true">
+          <Skeleton className="h-18 w-72 max-w-full" />
+          <Skeleton className="aspect-[4/1] w-full max-w-2xl" />
+        </div>
+      )}
       {prices.isError && <QueryError error={prices.error} onRetry={() => void prices.refetch()} />}
       {prices.data?.status === "not_found" && (
-        <p className="text-fg-muted">{t("prices-not-found")}</p>
+        <p className="fade-in text-fg-muted">{t("prices-not-found")}</p>
       )}
       {prices.data?.status === "unavailable" && (
-        <p className="text-fg-muted">{t("prices-unavailable")}</p>
+        <p className="fade-in text-fg-muted">{t("prices-unavailable")}</p>
       )}
       {prices.data?.status === "found" &&
         (() => {
           const { history, lowest, page_url } = prices.data;
           const current = currentByShop(history);
           return (
-            <>
+            <div className="list-in flex flex-col gap-4">
               <div className="flex flex-wrap gap-8">
                 {current[0] && (
                   <div className="flex flex-col">
@@ -273,7 +278,7 @@ export function PriceHistory({
                   {t("prices-source")}
                 </Button>
               </div>
-            </>
+            </div>
           );
         })()}
     </section>

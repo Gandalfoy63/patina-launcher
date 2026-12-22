@@ -1,6 +1,6 @@
 import type { SpeedrunView } from "@patina/bindings/SpeedrunView";
 import type { TimerAction } from "@patina/bindings/TimerAction";
-import { Button, Field, Input, Skeleton, Textarea } from "@patina/ui";
+import { Button, cx, Field, Input, Skeleton, Textarea } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -178,7 +178,8 @@ export function GameSpeedrun({ gameId }: { gameId: string }) {
   const view = speedrun.data;
   if (!view.has_splits || isReplacing) {
     return (
-      <div className="flex flex-col gap-3">
+      // Keyed apart from the timer, so each one arrives when it replaces the other.
+      <div key="setup" className="flex flex-col gap-3">
         <p className="text-fg-muted">{t("speedrun-empty")}</p>
         <NewSplits gameId={gameId} onDone={() => setIsReplacing(false)} />
         {isReplacing && (
@@ -193,7 +194,7 @@ export function GameSpeedrun({ gameId }: { gameId: string }) {
   const startLabel = isIdle ? t("speedrun-start") : t("speedrun-split");
 
   return (
-    <div className="flex flex-col gap-4">
+    <div key="timer" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-baseline gap-4">
         <p
           className="font-semibold text-3xl text-fg tabular-nums"
@@ -215,18 +216,24 @@ export function GameSpeedrun({ gameId }: { gameId: string }) {
         <Button
           variant="secondary"
           icon={Flag}
+          className="min-w-32"
           disabled={view.phase === "ended" || view.phase === "paused"}
           onClick={() => act.mutate("start_or_split")}
         >
-          {startLabel}
+          <span key={isIdle ? "start" : "split"} className="swap-in">
+            {startLabel}
+          </span>
         </Button>
         <Button
           variant="ghost"
           icon={view.phase === "paused" ? Play : Pause}
+          className="icon-land min-w-32"
           disabled={isIdle || view.phase === "ended"}
           onClick={() => act.mutate("toggle_pause")}
         >
-          {view.phase === "paused" ? t("speedrun-resume") : t("speedrun-pause")}
+          <span key={view.phase === "paused" ? "resume" : "pause"} className="swap-in">
+            {view.phase === "paused" ? t("speedrun-resume") : t("speedrun-pause")}
+          </span>
         </Button>
         <Button
           variant="ghost"
@@ -278,11 +285,18 @@ export function GameSpeedrun({ gameId }: { gameId: string }) {
                 // biome-ignore lint/suspicious/noArrayIndexKey: splits keep their order and names can repeat.
                 key={index}
                 aria-current={isCurrent ? "step" : undefined}
-                className={isCurrent ? "text-accent" : "text-fg"}
+                className={cx(
+                  "transition-colors duration-(--duration-base) ease-standard",
+                  isCurrent ? "text-accent" : "text-fg",
+                )}
               >
                 <td className="py-1">{split.name}</td>
                 <td className="py-1 text-right tabular-nums">
-                  {delta === null ? "" : `${delta > 0 ? "+" : ""}${formatTime(delta)}`}
+                  {delta !== null && (
+                    <span className="land-in inline-block">
+                      {`${delta > 0 ? "+" : ""}${formatTime(delta)}`}
+                    </span>
+                  )}
                 </td>
                 <td className="py-1 text-right tabular-nums">
                   {split.attempt_ms !== null

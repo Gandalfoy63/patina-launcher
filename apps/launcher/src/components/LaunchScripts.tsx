@@ -60,7 +60,7 @@ function ScriptsForm({ gameId, scripts }: { gameId: string; scripts: Scripts }) 
   });
   return (
     <form
-      className="flex flex-col gap-4"
+      className="fade-in flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         save.mutate();
@@ -83,7 +83,9 @@ function ScriptsForm({ gameId, scripts }: { gameId: string; scripts: Scripts }) 
           {describeError(t, save.error)}
         </p>
       )}
-      {save.isSuccess && <p className="text-fg-muted text-sm">{t("launch-scripts-saved")}</p>}
+      {save.isSuccess && (
+        <p className="reveal-in text-fg-muted text-sm">{t("launch-scripts-saved")}</p>
+      )}
       <div>
         <Button type="submit" icon={Save} isLoading={save.isPending}>
           {t("action-save")}
@@ -139,7 +141,11 @@ function ScriptFields({
         )}
       </Field>
       {draft.program && (
-        <Field label={t("launch-arguments")} description={t("launch-arguments-help")}>
+        <Field
+          label={t("launch-arguments")}
+          description={t("launch-arguments-help")}
+          className="reveal-in"
+        >
           {(id) => (
             <Input
               id={id}

@@ -78,7 +78,7 @@ function DependencyRow({
     <li className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface p-3">
       <span className="truncate text-fg">{label}</span>
       {isReady ? (
-        <Badge tone="success" icon={CircleCheck}>
+        <Badge tone="success" icon={CircleCheck} className="land-in">
           {readyLabel}
         </Badge>
       ) : (

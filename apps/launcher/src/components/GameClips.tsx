@@ -1,5 +1,5 @@
 import type { Clip } from "@patina/bindings/Clip";
-import { EmptyState, IconButton, Skeleton } from "@patina/ui";
+import { EmptyState, glideList, IconButton, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clapperboard, Trash2 } from "lucide-react";
 import { useI18n } from "../i18n/I18nProvider";
@@ -43,7 +43,7 @@ export function GameClips({ gameId }: { gameId: string }) {
   }
   return (
     <div className="flex flex-col gap-3">
-      <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <ul ref={glideList} className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {clips.data.map((clip) => {
           const source = fileUrl(clip.path);
           return (

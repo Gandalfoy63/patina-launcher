@@ -1,6 +1,6 @@
 import type { BackgroundTask } from "@patina/bindings/BackgroundTask";
 import type { DownloadItem } from "@patina/bindings/DownloadItem";
-import { cx, Progress } from "@patina/ui";
+import { cx, Progress, usePresence } from "@patina/ui";
 import { listen } from "@tauri-apps/api/event";
 import { ChevronRight, CircleAlert, CircleCheck, Cpu, Download, Radio } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -52,7 +52,6 @@ function useBackgroundTasks(): BackgroundTask[] {
 
 /** Download speed over the last minute as a small line, read as text beside it. */
 function Sparkline({ samples }: { samples: number[] }) {
-  if (samples.length < 2) return null;
   const peak = Math.max(...samples, 1);
   const step = SPARK_WIDTH / (GRAPH_SAMPLES - 1);
   const offset = (GRAPH_SAMPLES - samples.length) * step;
@@ -111,11 +110,25 @@ function TaskIcon({ task }: { task: BackgroundTask }) {
 }
 
 /**
+ * The bar slides up from the window's edge when work starts and sinks back
+ * when it is done. The clip keeps it from growing the page meanwhile.
+ */
+export function DownloadsBar() {
+  const { shown, isLeaving } = usePresence(useBarContent());
+  if (shown === null) return null;
+  return (
+    <div className="shrink-0 overflow-hidden">
+      <div className={isLeaving ? "shell-sink" : "sheet-in"}>{shown}</div>
+    </div>
+  );
+}
+
+/**
  * The bar at the bottom of the window, like Steam's: the running download
  * or install with its progress and speed, and how many wait behind it. It
  * opens the Downloads page, and is absent when nothing is running or queued.
  */
-export function DownloadsBar() {
+function useBarContent(): React.ReactNode {
   const { locale, t } = useI18n();
   const downloads = useDownloads();
   const games = useGames();
@@ -136,6 +149,10 @@ export function DownloadsBar() {
 
   if (!current && !task && waiting === 0) return null;
 
+  // What the bar is about: when it changes, its art, title and progress start afresh.
+  const subject = current?.id ?? task?.id ?? "queue";
+  // While a download runs, the speed and its line keep their room, so the progress bar keeps its length.
+  const isDownloading = current?.status === "downloading";
   let title: string;
   let status: string;
   let value: number | undefined;
@@ -166,11 +183,11 @@ export function DownloadsBar() {
     value = task.phase === "downloading" && task.total ? task.received / task.total : undefined;
     if (task.phase === "completed") {
       value = 1;
-      statusIcon = <CircleCheck aria-hidden size={14} className="text-success" />;
+      statusIcon = <CircleCheck aria-hidden size={14} className="land-in text-success" />;
     }
     if (task.phase === "failed") {
       value = 0;
-      statusIcon = <CircleAlert aria-hidden size={14} className="text-danger" />;
+      statusIcon = <CircleAlert aria-hidden size={14} className="land-in text-danger" />;
     }
     thumb = (
       <Thumb source={null}>
@@ -195,8 +212,10 @@ export function DownloadsBar() {
       aria-label={t("downloads-bar-label", { title })}
       className="flex h-14 shrink-0 items-center gap-4 border-border border-t bg-surface/85 px-6 outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset"
     >
-      {thumb}
-      <span className="flex w-56 min-w-0 shrink-0 flex-col">
+      <span key={`art-${subject}`} className="fade-in shrink-0">
+        {thumb}
+      </span>
+      <span key={`title-${subject}`} className="fade-in flex w-56 min-w-0 shrink-0 flex-col">
         <span className="truncate text-fg text-sm">{title}</span>
         <span className="flex items-center gap-1 truncate text-fg-subtle text-xs tabular-nums">
           {statusIcon}
@@ -205,14 +224,19 @@ export function DownloadsBar() {
         </span>
       </span>
       <Progress
+        key={`progress-${subject}`}
         value={value}
         label={t("download-progress-label", { title })}
         className={cx("min-w-24 flex-1", task?.phase === "failed" && "opacity-50")}
       />
-      {speed && <span className="shrink-0 text-fg-muted text-sm tabular-nums">{speed}</span>}
-      <Sparkline samples={samples} />
+      {isDownloading && (
+        <span className="min-w-24 shrink-0 text-right text-fg-muted text-sm tabular-nums">
+          {speed}
+        </span>
+      )}
+      {isDownloading && <Sparkline samples={samples} />}
       {others > 0 && (
-        <span className="shrink-0 text-fg-subtle text-sm">
+        <span className="fade-in shrink-0 text-fg-subtle text-sm">
           {t("downloads-bar-more", { count: others })}
         </span>
       )}

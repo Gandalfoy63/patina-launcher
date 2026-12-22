@@ -1,6 +1,6 @@
 import type { LocalScreenshot } from "@patina/bindings/LocalScreenshot";
 import type { ScreenshotGallery } from "@patina/bindings/ScreenshotGallery";
-import { Badge, Button, Dialog, EmptyState, IconButton, Skeleton } from "@patina/ui";
+import { Badge, Button, cx, Dialog, EmptyState, glideList, IconButton, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -36,6 +36,8 @@ export function GameScreenshots({ gameId }: { gameId: string }) {
     queryFn: () => api.getScreenshots(gameId),
   });
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  // The side the next picture comes from; 0 when the viewer just opened.
+  const [direction, setDirection] = useState(0);
   const [editing, setEditing] = useState<string | null>(null);
   // The edited copy opens in the viewer, where it can go to the Depot feed.
   const showSaved = async (path: string) => {
@@ -43,6 +45,7 @@ export function GameScreenshots({ gameId }: { gameId: string }) {
     await client.invalidateQueries({ queryKey: keys.screenshots(gameId) });
     const fresh = client.getQueryData<ScreenshotGallery>(keys.screenshots(gameId));
     const index = fresh?.local.findIndex((item) => item.path === path) ?? -1;
+    setDirection(0);
     setOpenIndex(index >= 0 ? index : null);
   };
   const refresh = () => void client.invalidateQueries({ queryKey: keys.screenshots(gameId) });
@@ -83,11 +86,22 @@ export function GameScreenshots({ gameId }: { gameId: string }) {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       const by = event.key === "ArrowLeft" ? -1 : 1;
+      setDirection(by);
       setOpenIndex((index) => (index === null ? null : (index + by + count) % count));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [isOpen, count]);
+  // The neighbours load ahead, so the next picture is there when it slides in.
+  const shots = gallery.data?.local;
+  useEffect(() => {
+    if (openIndex === null || !shots || shots.length < 2) return;
+    for (const by of [-1, 1]) {
+      const near = shots[(openIndex + by + shots.length) % shots.length];
+      const source = near && fileUrl(near.path);
+      if (source) new Image().src = source;
+    }
+  }, [openIndex, shots]);
   const error =
     add.error ?? upload.error ?? download.error ?? remove.error ?? removeFromDepot.error;
 
@@ -97,10 +111,12 @@ export function GameScreenshots({ gameId }: { gameId: string }) {
   }
   const { local, depot_only, is_depot_linked, is_depot_unavailable } = gallery.data;
   const shown = openIndex === null ? undefined : local[openIndex];
-  const step = (by: number) =>
+  const step = (by: number) => {
+    setDirection(by);
     setOpenIndex((index) =>
       index === null || local.length === 0 ? null : (index + by + local.length) % local.length,
     );
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -128,14 +144,17 @@ export function GameScreenshots({ gameId }: { gameId: string }) {
         />
       )}
       {local.length > 0 && (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-3">
+        <ul ref={glideList} className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-3">
           {local.map((shot, index) => (
             <li key={shot.path} className="relative">
               <button
                 type="button"
                 className="block aspect-video w-full overflow-hidden rounded-md border border-border bg-surface"
                 aria-label={t("screenshots-open", { date: formatDate(locale, shot.taken_at) })}
-                onClick={() => setOpenIndex(index)}
+                onClick={() => {
+                  setDirection(0);
+                  setOpenIndex(index);
+                }}
               >
                 <img
                   src={fileUrl(shot.path) ?? undefined}
@@ -145,7 +164,7 @@ export function GameScreenshots({ gameId }: { gameId: string }) {
                 />
               </button>
               {shot.depot_id && (
-                <Badge tone="info" icon={Server} className="absolute top-2 right-2">
+                <Badge tone="info" icon={Server} className="land-in absolute top-2 right-2">
                   {t("screenshots-on-depot")}
                 </Badge>
               )}
@@ -158,7 +177,7 @@ export function GameScreenshots({ gameId }: { gameId: string }) {
           <h3 id="depot-shots-heading" className="font-semibold text-fg">
             {t("screenshots-depot-only", { count: depot_only.length })}
           </h3>
-          <ul className="flex flex-col gap-2">
+          <ul ref={glideList} className="flex flex-col gap-2">
             {depot_only.map((shot) => (
               <li
                 key={shot.id}
@@ -261,11 +280,23 @@ export function GameScreenshots({ gameId }: { gameId: string }) {
               disabled={local.length < 2}
               onClick={() => step(-1)}
             />
-            <img
-              src={fileUrl(shown.path) ?? undefined}
-              alt={t("screenshots-open", { date: formatDate(locale, shown.taken_at) })}
-              className="max-h-[70vh] min-w-0 flex-1 rounded-md object-contain"
-            />
+            {/* One frame for every picture, so the viewer never changes size between two. */}
+            <div className="relative aspect-video max-h-[70vh] min-w-0 flex-1 overflow-hidden rounded-md">
+              <div
+                key={shown.path}
+                className={cx(
+                  "absolute inset-0",
+                  direction > 0 && "shot-next",
+                  direction < 0 && "shot-previous",
+                )}
+              >
+                <img
+                  src={fileUrl(shown.path) ?? undefined}
+                  alt={t("screenshots-open", { date: formatDate(locale, shown.taken_at) })}
+                  className="h-full w-full object-contain"
+                />
+              </div>
+            </div>
             <IconButton
               icon={ChevronRight}
               variant="ghost"

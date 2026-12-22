@@ -1,4 +1,4 @@
-import { Button, Dialog, Skeleton } from "@patina/ui";
+import { Button, cx, Dialog, Skeleton } from "@patina/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Crop, Eraser, PenLine, Save, Square, Undo2 } from "lucide-react";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
@@ -238,6 +238,8 @@ export function ScreenshotEditor({
               key={item.id}
               variant={tool === item.id ? "secondary" : "ghost"}
               icon={item.icon}
+              // A ghost button has no border: without this the tools shift when one is picked.
+              className={cx(tool !== item.id && "border border-transparent")}
               aria-pressed={tool === item.id}
               data-autofocus={item.id === "box" ? true : undefined}
               onClick={() => setTool(item.id)}
@@ -249,12 +251,15 @@ export function ScreenshotEditor({
             {t("editor-undo")}
           </Button>
         </div>
-        <p className="text-fg-muted text-sm">{t(`editor-hint-${tool}`)}</p>
-        {picture.isPending && <Skeleton className="aspect-video w-full" />}
+        <p key={tool} className="fade-in text-fg-muted text-sm">
+          {t(`editor-hint-${tool}`)}
+        </p>
+        {/* Until the picture is drawn: an empty canvas has another size. */}
+        {!isReady && !picture.isError && <Skeleton className="aspect-video w-full" />}
         {picture.isError && (
           <QueryError error={picture.error} onRetry={() => void picture.refetch()} />
         )}
-        <div className={picture.isSuccess ? "relative mx-auto w-fit" : "hidden"}>
+        <div className={isReady ? "fade-in relative mx-auto w-fit" : "hidden"}>
           <canvas
             ref={canvasRef}
             aria-label={t("editor-canvas")}

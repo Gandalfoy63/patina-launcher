@@ -8,6 +8,7 @@ import {
   Dialog,
   EmptyState,
   Field,
+  glideList,
   IconButton,
   Input,
   Select,
@@ -36,6 +37,7 @@ import { formatBytes, formatRelativeTime } from "../lib/format";
 import { api } from "../lib/ipc";
 import { keys, useDepotStatus } from "../lib/queries";
 import { describeError, QueryError } from "./ErrorMessage";
+import { PressIconButton } from "./PressButton";
 
 const MAX_TITLE_CHARACTERS = 100;
 const MAX_NOTES_CHARACTERS = 2000;
@@ -166,7 +168,10 @@ function ShaderCaches({ gameId, data }: { gameId: string; data: EmulatorDataStat
         />
       )}
       {caches.data && caches.data.length > 0 && (
-        <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+        <ul
+          ref={glideList}
+          className="fade-in flex flex-col divide-y divide-border rounded-md border border-border"
+        >
           {caches.data.map((shared) => (
             <CacheRow key={shared.id} gameId={gameId} cache={shared} />
           ))}
@@ -267,7 +272,11 @@ function EmulatorSettings({ gameId, data }: { gameId: string; data: EmulatorData
         <p className="text-fg-muted text-sm">{t("emulator-data-settings-unsupported")}</p>
       )}
       {applied && (
-        <div className="flex flex-col gap-2 rounded-md border border-accent p-3">
+        <div
+          // Settings from another person replace these: the block arrives again.
+          key={applied.config_id}
+          className="reveal-in flex flex-col gap-2 rounded-md border border-accent p-3"
+        >
           <div className="flex flex-wrap items-center gap-2">
             <CircleCheck aria-hidden size={16} className="text-success" />
             <p className="min-w-0 flex-1 text-fg">
@@ -310,7 +319,10 @@ function EmulatorSettings({ gameId, data }: { gameId: string; data: EmulatorData
         />
       )}
       {configs.data && configs.data.length > 0 && (
-        <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+        <ul
+          ref={glideList}
+          className="fade-in flex flex-col divide-y divide-border rounded-md border border-border"
+        >
           {configs.data.map((config) => (
             <ConfigRow
               key={config.id}
@@ -390,18 +402,18 @@ function ConfigRow({
           </p>
         </div>
         <div className="flex items-center gap-1">
-          <IconButton
+          <PressIconButton
             icon={ThumbsUp}
             label={t("emulator-data-rate-up", { count: config.positive })}
-            aria-pressed={config.my_rating === true}
+            isPressed={config.my_rating === true}
             disabled={config.is_mine}
             onClick={() => vote(true)}
           />
           <span className="text-fg-muted text-sm tabular-nums">{config.positive}</span>
-          <IconButton
+          <PressIconButton
             icon={ThumbsDown}
             label={t("emulator-data-rate-down", { count: config.negative })}
-            aria-pressed={config.my_rating === false}
+            isPressed={config.my_rating === false}
             disabled={config.is_mine}
             onClick={() => vote(false)}
           />
@@ -419,6 +431,7 @@ function ConfigRow({
         )}
         <Button
           icon={isActive ? CircleCheck : SlidersHorizontal}
+          className="icon-land"
           isLoading={apply.isPending}
           disabled={isActive}
           onClick={() => apply.mutate()}
@@ -555,7 +568,7 @@ function ConfigForm({
       {variants.map((variant) => (
         <fieldset
           key={variant.key}
-          className="flex flex-col gap-2 rounded-md border border-border p-3"
+          className="reveal-in flex flex-col gap-2 rounded-md border border-border p-3"
         >
           <legend className="sr-only">{t("emulator-data-settings-variant")}</legend>
           <div className="flex items-center gap-2">

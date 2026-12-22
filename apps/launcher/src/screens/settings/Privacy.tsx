@@ -3,13 +3,23 @@ import type { Settings } from "@patina/bindings/Settings";
 import type { Visibility } from "@patina/bindings/Visibility";
 import { Button, Field, Input, Select, Skeleton, Switch } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CirclePause, Copy, EyeOff, Globe, Link, MessageCircle, RefreshCw } from "lucide-react";
+import {
+  Check,
+  CirclePause,
+  Copy,
+  EyeOff,
+  Globe,
+  Link,
+  MessageCircle,
+  RefreshCw,
+} from "lucide-react";
 import { useState } from "react";
-import { describeError, QueryError } from "../../components/ErrorMessage";
+import { QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
 import { formatDate } from "../../lib/format";
 import { api } from "../../lib/ipc";
 import { keys, useBootstrap, useDepotStatus, useUpdateSettings } from "../../lib/queries";
+import { ErrorLine, Reveal, Swap } from "./motion";
 
 const SECTIONS = ["profile", "stats", "activity", "played_together"] as const;
 const VISIBILITIES: Visibility[] = ["community", "friends", "me"];
@@ -33,13 +43,11 @@ export function PrivacySettingsSection({ settings }: { settings: Settings }) {
           settings={settings}
           onChange={(checked) => update.mutate({ ...settings, discord_presence: checked })}
         />
-        {update.isError && (
-          <p role="alert" className="text-danger">
-            {describeError(t, update.error)}
-          </p>
-        )}
+        <ErrorLine error={update.error} />
       </div>
-      {depot.data?.is_linked ? (
+      {depot.isPending ? (
+        <Skeleton className="h-64" />
+      ) : depot.data?.is_linked ? (
         <DepotPrivacy />
       ) : (
         <p className="text-fg-muted">{t("privacy-needs-depot")}</p>
@@ -120,11 +128,7 @@ function DepotPrivacy() {
         {t("privacy-hidden-games", { count: me.data.hidden_games.length })}
       </p>
       <PublicPage />
-      {save.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, save.error)}
-        </p>
-      )}
+      <ErrorLine error={save.error} />
     </section>
   );
 }
@@ -176,50 +180,51 @@ function PublicPage() {
           onChange={(checked) => (checked ? create.mutate() : turnOff.mutate())}
         />
       )}
-      {link && (
-        <div className="flex flex-col gap-2">
-          <Field
-            icon={Link}
-            label={t("privacy-public-link")}
-            description={t("privacy-public-link-once")}
-          >
-            {(id) => (
-              <Input id={id} readOnly value={link} onFocus={(event) => event.target.select()} />
-            )}
-          </Field>
-          <Button
-            variant="secondary"
-            icon={Copy}
-            className="self-start"
-            onClick={() => copy.mutate(link)}
-          >
-            {isCopied ? t("action-copied") : t("action-copy-link")}
-          </Button>
-        </div>
-      )}
-      {status.data?.is_on && !link && (
-        <div className="flex flex-col gap-2">
-          <p className="text-fg-muted">
-            {t("privacy-public-link-hidden", {
-              date: formatDate(locale, status.data.created_at ?? 0),
-            })}
-          </p>
-          <Button
-            variant="secondary"
-            icon={RefreshCw}
-            className="self-start"
-            isLoading={create.isPending}
-            onClick={() => create.mutate()}
-          >
-            {t("action-new-link")}
-          </Button>
-        </div>
-      )}
-      {error && (
-        <p role="alert" className="text-danger">
-          {describeError(t, error)}
+      <Reveal when={link !== null} className="flex flex-col gap-2">
+        {link && (
+          <>
+            <Field
+              icon={Link}
+              label={t("privacy-public-link")}
+              description={t("privacy-public-link-once")}
+            >
+              {(id) => (
+                <Input id={id} readOnly value={link} onFocus={(event) => event.target.select()} />
+              )}
+            </Field>
+            <Button
+              variant="secondary"
+              icon={isCopied ? Check : Copy}
+              className="self-start"
+              onClick={() => copy.mutate(link)}
+            >
+              <Swap id={isCopied ? "copied" : "copy"} arrival="fade-in">
+                {isCopied ? t("action-copied") : t("action-copy-link")}
+              </Swap>
+            </Button>
+          </>
+        )}
+      </Reveal>
+      <Reveal
+        when={status.data?.is_on === true && !link && !turnOff.isPending}
+        className="flex flex-col gap-2"
+      >
+        <p className="text-fg-muted">
+          {t("privacy-public-link-hidden", {
+            date: formatDate(locale, status.data?.created_at ?? 0),
+          })}
         </p>
-      )}
+        <Button
+          variant="secondary"
+          icon={RefreshCw}
+          className="self-start"
+          isLoading={create.isPending}
+          onClick={() => create.mutate()}
+        >
+          {t("action-new-link")}
+        </Button>
+      </Reveal>
+      <ErrorLine error={error} />
     </section>
   );
 }

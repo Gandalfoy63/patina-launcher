@@ -1,10 +1,10 @@
 import type { OverlayState } from "@patina/bindings/OverlayState";
 import type { Person } from "@patina/bindings/Person";
 import type { Settings } from "@patina/bindings/Settings";
-import { Button, Skeleton, Switch } from "@patina/ui";
+import { Button, EASE_OUT_SOFT, isMotionReduced, Skeleton, Switch } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, CircleCheck, Clapperboard, Download, Power, Upload, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatPlaytime } from "../lib/format";
@@ -18,6 +18,7 @@ import { QuickTuning } from "./QuickTuning";
 const OVERLAY_KEY = ["overlay"] as const;
 const CLOCK_INTERVAL_MS = 30_000;
 const SECONDS_PER_MINUTE = 60;
+const ARRIVE_MS = 260;
 
 function hide() {
   void api.hideOverlay();
@@ -41,12 +42,29 @@ export function Overlay({ settings }: { settings: Settings }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  const panelRef = useRef<HTMLElement>(null);
+  // The window is hidden and shown, never remounted, so the panel arrives each
+  // time it shows. It starts half visible: the last frame drawn may show first,
+  // and a panel that blinks out over a game is worse than none moving.
+  useEffect(() => {
+    const arrive = () => {
+      if (document.visibilityState !== "visible" || isMotionReduced()) return;
+      panelRef.current?.animate([{ opacity: 0.5, transform: "translateX(-16px)" }, {}], {
+        duration: ARRIVE_MS,
+        easing: EASE_OUT_SOFT,
+      });
+    };
+    arrive();
+    document.addEventListener("visibilitychange", arrive);
+    return () => document.removeEventListener("visibilitychange", arrive);
+  }, []);
   useEffect(() => installKeyboardNavigation(), []);
   useEffect(() => installGamepadNavigation({ onBack: hide }), []);
 
   return (
     <div className="flex h-full items-start p-8">
       <section
+        ref={panelRef}
         aria-labelledby="overlay-title"
         className="flex w-96 flex-col gap-6 rounded-lg border border-border bg-canvas/95 p-6 shadow-lg"
       >
@@ -55,7 +73,7 @@ export function Overlay({ settings }: { settings: Settings }) {
           <QueryError error={overlay.error} onRetry={() => void overlay.refetch()} />
         )}
         {overlay.isSuccess && !overlay.data && (
-          <p className="text-fg-muted">{t("overlay-no-game")}</p>
+          <p className="fade-in text-fg-muted">{t("overlay-no-game")}</p>
         )}
         {overlay.data && <Session overlay={overlay.data} canClip={settings.clips_enabled} />}
         <Friends />
@@ -98,7 +116,7 @@ function Session({ overlay, canClip }: { overlay: OverlayState; canClip: boolean
   const menu = overlay.quick_menu;
   const error = clip.error ?? screenshot.error ?? state.error ?? power.error ?? quit.error;
   return (
-    <div className="flex flex-col gap-4">
+    <div className="fade-in flex flex-col gap-4">
       <div>
         <h1 id="overlay-title" className="font-semibold text-fg text-lg">
           {overlay.title}
@@ -158,7 +176,7 @@ function Session({ overlay, canClip }: { overlay: OverlayState; canClip: boolean
       )}
       <QuickTuning gameId={overlay.game_id} menu={menu} queryKey={OVERLAY_KEY} />
       {isQuitting ? (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="fade-in flex flex-wrap items-center gap-2">
           <Button
             variant="danger"
             icon={Power}
@@ -175,26 +193,26 @@ function Session({ overlay, canClip }: { overlay: OverlayState; canClip: boolean
         <Button
           variant="ghost"
           icon={Power}
-          className="self-start"
+          className="fade-in self-start"
           onClick={() => setIsQuitting(true)}
         >
           {t("overlay-quit")}
         </Button>
       )}
       {state.isSuccess && (
-        <p role="status" className="flex items-center gap-2 text-fg">
-          <CircleCheck aria-hidden size={16} className="text-success" />
+        <p role="status" className="reveal-in flex items-center gap-2 text-fg">
+          <CircleCheck aria-hidden size={16} className="land-in text-success" />
           {t(state.variables ? "overlay-state-saved" : "overlay-state-loaded")}
         </p>
       )}
       {clip.isSuccess && (
-        <p role="status" className="flex items-center gap-2 text-fg">
-          <CircleCheck aria-hidden size={16} className="text-success" />
+        <p role="status" className="reveal-in flex items-center gap-2 text-fg">
+          <CircleCheck aria-hidden size={16} className="land-in text-success" />
           {t("overlay-clip-saved")}
         </p>
       )}
       {error && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="reveal-in text-danger">
           {describeError(t, error)}
         </p>
       )}
@@ -230,12 +248,12 @@ function Friends() {
       {(depot.isPending || people.isPending) && <Skeleton className="h-12" />}
       {people.isError && <QueryError error={people.error} onRetry={() => void people.refetch()} />}
       {people.isSuccess && online.length === 0 && (
-        <p className="text-fg-muted">{t("overlay-no-friends")}</p>
+        <p className="fade-in text-fg-muted">{t("overlay-no-friends")}</p>
       )}
       {online.length > 0 && (
         <ul className="flex flex-col gap-1">
           {online.map((person) => (
-            <li key={person.id} className="flex items-baseline justify-between gap-3">
+            <li key={person.id} className="fade-in flex items-baseline justify-between gap-3">
               <span className="truncate text-fg">{person.display_name}</span>
               <span className="truncate text-fg-muted text-sm">{presenceLabel(t, person)}</span>
             </li>

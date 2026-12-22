@@ -1,17 +1,19 @@
 import type { GroupDetail } from "@patina/bindings/GroupDetail";
 import type { GroupEvent } from "@patina/bindings/GroupEvent";
 import type { Rsvp } from "@patina/bindings/Rsvp";
-import { Button, cx, Dialog, Field, Input, Select, Skeleton } from "@patina/ui";
+import { arriveList, Button, cx, Dialog, Field, Input, Select, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { toPresenceGame } from "../components/Feed";
+import { useChangeMotion } from "../components/useChangeMotion";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatDateTime, formatPlaytime } from "../lib/format";
 import { api } from "../lib/ipc";
 import { keys, useGames } from "../lib/queries";
+import "../components/social.css";
 
 const MAX_TITLE_CHARACTERS = 100;
 const DURATIONS = [30, 60, 120, 180, 240, 360] as const;
@@ -47,7 +49,7 @@ export function GroupEvents({ group }: { group: GroupDetail }) {
   });
   const [editing, setEditing] = useState<GroupEvent | "new" | null>(null);
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+    <div className="social-panel flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
       <Button
         variant="secondary"
         icon={CalendarPlus}
@@ -59,10 +61,10 @@ export function GroupEvents({ group }: { group: GroupDetail }) {
       {events.isPending && <Skeleton className="h-28" />}
       {events.isError && <QueryError error={events.error} onRetry={() => void events.refetch()} />}
       {events.data && events.data.length === 0 && (
-        <p className="text-fg-muted">{t("events-none")}</p>
+        <p className="fade-in text-fg-muted">{t("events-none")}</p>
       )}
       {events.data && events.data.length > 0 && (
-        <ul className="flex flex-col gap-3" aria-label={t("groups-tab-events")}>
+        <ul ref={arriveList} className="flex flex-col gap-3" aria-label={t("groups-tab-events")}>
           {events.data.map((event) => (
             <EventCard key={event.id} event={event} onEdit={() => setEditing(event)} />
           ))}
@@ -96,6 +98,10 @@ function EventCard({ event, onEdit }: { event: GroupEvent; onEdit: () => void })
     ? games.data?.find((game) => game.game_key === event.game?.game_key)
     : undefined;
   const error = answer.error ?? remove.error;
+  const answersRef = useChangeMotion<HTMLParagraphElement>(
+    `${event.going.length} ${event.maybe.length} ${event.not_going}`,
+    "fade",
+  );
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-border p-4">
       <div className="flex items-start gap-3">
@@ -135,7 +141,7 @@ function EventCard({ event, onEdit }: { event: GroupEvent; onEdit: () => void })
           </div>
         )}
       </div>
-      <p className="text-fg-muted text-sm">
+      <p ref={answersRef} className="text-fg-muted text-sm">
         {t("events-answers", {
           going: event.going.length,
           maybe: event.maybe.length,
@@ -154,7 +160,11 @@ function EventCard({ event, onEdit }: { event: GroupEvent; onEdit: () => void })
               variant={isChosen ? "secondary" : "ghost"}
               size="sm"
               aria-pressed={isChosen}
-              className={cx(isChosen && "ring-1 ring-accent")}
+              className={cx(
+                "relative after:pointer-events-none after:absolute after:-inset-px after:rounded-md after:border after:border-accent",
+                "after:transition-[opacity,scale] after:duration-(--duration-slow) after:ease-(--ease-spring)",
+                isChosen ? "after:scale-100 after:opacity-100" : "after:scale-90 after:opacity-0",
+              )}
               disabled={answer.isPending}
               onClick={() => answer.mutate(isChosen ? null : rsvp)}
             >
@@ -164,7 +174,7 @@ function EventCard({ event, onEdit }: { event: GroupEvent; onEdit: () => void })
         })}
       </fieldset>
       {error && (
-        <p role="alert" className="text-danger text-sm">
+        <p role="alert" className="reveal-in text-danger text-sm">
           {describeError(t, error)}
         </p>
       )}
@@ -278,7 +288,7 @@ function EventDialog({
         </Field>
         <p className="text-fg-muted text-sm">{t("events-reminder-help")}</p>
         {save.isError && (
-          <p role="alert" className="text-danger">
+          <p role="alert" className="reveal-in text-danger">
             {describeError(t, save.error)}
           </p>
         )}

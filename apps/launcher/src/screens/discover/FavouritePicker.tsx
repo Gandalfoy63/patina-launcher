@@ -8,7 +8,8 @@ import { useT } from "../../i18n/I18nProvider";
 import { api, fileUrl } from "../../lib/ipc";
 import { invalidateDiscover, keys } from "../../lib/queries";
 
-const SKELETON_COUNT = 12;
+/** Enough to fill the dialog, which would grow and move when the games arrive. */
+const SKELETON_COUNT = 24;
 const GRID = "grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-3";
 
 /**
@@ -57,7 +58,7 @@ export function FavouriteGrid() {
   const chosen = new Set(taste.data.favourites.map((item) => item.key));
   return (
     <div className="flex flex-col gap-3">
-      <ul className={GRID}>
+      <ul className={cx(GRID, "fade-in")}>
         {candidates.data.map((item) => (
           <li key={item.key}>
             <FavouriteTile
@@ -69,7 +70,7 @@ export function FavouriteGrid() {
         ))}
       </ul>
       {toggle.isError && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="reveal-in text-danger">
           {describeError(t, toggle.error)}
         </p>
       )}
@@ -95,7 +96,7 @@ function FavouriteTile({
       title={item.title}
       onClick={onToggle}
       className={cx(
-        "relative block aspect-[2/3] w-full overflow-hidden rounded-md border-2 bg-surface-raised text-left outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
+        "relative block aspect-[2/3] w-full overflow-hidden rounded-md border-2 bg-surface-raised text-left outline-none transition-[border-color,scale] duration-(--duration-fast) ease-standard focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas active:scale-[0.97]",
         isChosen ? "border-accent" : "border-transparent hover:border-border-strong",
       )}
     >
@@ -113,11 +114,18 @@ function FavouriteTile({
         </span>
       )}
       <span className="sr-only">{item.title}</span>
-      {isChosen && (
-        <span className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-sm bg-accent text-on-accent">
-          <Check aria-hidden size={14} />
-        </span>
-      )}
+      {/* Always there, so it lands when chosen and leaves when not. */}
+      <span
+        aria-hidden
+        className={cx(
+          "absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-sm bg-accent text-on-accent transition-[opacity,scale] duration-(--motion-pop)",
+          isChosen
+            ? "scale-100 opacity-100 ease-(--ease-spring)"
+            : "scale-50 opacity-0 ease-standard",
+        )}
+      >
+        <Check size={14} />
+      </span>
     </button>
   );
 }

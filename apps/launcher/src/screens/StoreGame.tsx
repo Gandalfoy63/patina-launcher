@@ -1,6 +1,6 @@
 import type { CatalogGameDetail } from "@patina/bindings/CatalogGameDetail";
 import type { DiscoverItem } from "@patina/bindings/DiscoverItem";
-import { Badge, Button, buttonClasses, cx, EmptyState } from "@patina/ui";
+import { Badge, Button, buttonClasses, cx, EmptyState, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
@@ -28,7 +28,8 @@ import { api, fileUrl, PatinaError } from "../lib/ipc";
 import { platformLabel } from "../lib/labels";
 import { invalidateDiscover, keys, useDepotRequests, useDepotStatus } from "../lib/queries";
 import { useLandingFocus } from "../lib/useLandingFocus";
-import { BarStat, Detail, GamePageSkeleton } from "./GamePage";
+import { BarStat, Detail } from "./GamePage";
+import "../components/game-motion.css";
 
 /** A store game from Discover: art, price, why it matches, and a link to buy it. */
 export function StoreGame() {
@@ -40,7 +41,7 @@ export function StoreGame() {
     queryFn: () => api.getCatalogGame(catalogId),
   });
 
-  if (game.isPending) return <GamePageSkeleton />;
+  if (game.isPending) return <StoreGameSkeleton />;
   if (game.isError) {
     if (game.error instanceof PatinaError && game.error.code === "not_found") {
       return (
@@ -65,6 +66,45 @@ export function StoreGame() {
   return <StoreGameView game={game.data} />;
 }
 
+/** The page's own shape, so nothing moves when the game arrives. */
+function StoreGameSkeleton() {
+  return (
+    <div aria-busy="true" className="game-waiting">
+      <Skeleton className="h-96 w-full rounded-none" />
+      <div className="flex items-center gap-8 border-border border-y bg-surface/80 px-8 py-4">
+        <Skeleton className="h-12 w-44" />
+        <Skeleton className="h-10 w-40" />
+        <Skeleton className="h-10 w-24" />
+      </div>
+      <div className="grid gap-10 px-8 py-8 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-10">
+          <Skeleton className="h-20 rounded-lg" />
+          <Skeleton className="h-40 max-w-prose" />
+        </div>
+        <Skeleton className="h-32" />
+      </div>
+    </div>
+  );
+}
+
+/** The heart fills with a small spring when the game joins the wishlist. */
+function WishlistHeart({ isFilled, isHidden }: { isFilled: boolean; isHidden: boolean }) {
+  return (
+    <span aria-hidden className={cx("relative flex", isHidden && "invisible")}>
+      <Heart size={16} />
+      <Heart
+        size={16}
+        className={cx(
+          "absolute inset-0 fill-accent text-accent transition-[opacity,scale] duration-(--motion-pop)",
+          isFilled
+            ? "scale-100 opacity-100 ease-(--ease-spring)"
+            : "scale-50 opacity-0 ease-standard",
+        )}
+      />
+    </span>
+  );
+}
+
 function StoreGameView({ game }: { game: CatalogGameDetail }) {
   const { locale, t } = useI18n();
   const navigate = useNavigate();
@@ -80,20 +120,17 @@ function StoreGameView({ game }: { game: CatalogGameDetail }) {
   });
 
   return (
-    <article>
+    <article className="game-page">
       <header
         className={cx(
-          "relative flex items-end overflow-hidden bg-surface",
+          "game-hero relative flex items-end overflow-hidden bg-surface",
           hero ? "min-h-96" : "min-h-40",
         )}
       >
         {hero && (
-          <img
-            src={hero}
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover"
-            draggable={false}
-          />
+          <div className="game-hero-art absolute inset-0">
+            <img src={hero} alt="" className="h-full w-full object-cover" draggable={false} />
+          </div>
         )}
         {/* The only gradient allowed: a scrim so text stays readable over art. */}
         {hero && (
@@ -112,7 +149,7 @@ function StoreGameView({ game }: { game: CatalogGameDetail }) {
           >
             {t("action-back")}
           </Button>
-          <h1 className="mt-12 font-semibold text-4xl text-fg">{item.title}</h1>
+          <h1 className="game-hero-title mt-12 font-semibold text-4xl text-fg">{item.title}</h1>
         </div>
       </header>
 
@@ -146,11 +183,12 @@ function StoreGameView({ game }: { game: CatalogGameDetail }) {
         {!item.game_id && (
           <Button
             variant={item.is_wishlisted ? "secondary" : "ghost"}
-            icon={Heart}
             aria-pressed={item.is_wishlisted}
             isLoading={wishlist.isPending}
             onClick={() => wishlist.mutate()}
           >
+            {/* Hidden, not removed, under the button's spinner: the button keeps its width. */}
+            <WishlistHeart isFilled={item.is_wishlisted} isHidden={wishlist.isPending} />
             {item.is_wishlisted ? t("action-wishlisted") : t("action-add-to-wishlist")}
           </Button>
         )}
@@ -177,8 +215,8 @@ function StoreGameView({ game }: { game: CatalogGameDetail }) {
         </p>
       )}
 
-      <div className="grid gap-10 px-8 py-8 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-10">
+      <div className="game-body grid gap-10 px-8 py-8 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="game-sections list-in flex min-w-0 flex-col gap-10">
           {item.match && (
             <section
               aria-labelledby="match-heading"
@@ -217,7 +255,7 @@ function StoreGameView({ game }: { game: CatalogGameDetail }) {
             />
           )}
         </div>
-        <aside>
+        <aside className="list-in">
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-3">
             {game.developer && <Detail label={t("game-developer")} value={game.developer} />}
             {item.release_year !== null && (
@@ -292,7 +330,7 @@ function RequestButton({ item }: { item: DiscoverItem }) {
         to="/requests"
         className={cx(
           buttonClasses("secondary", "lg"),
-          "outline-none focus-visible:ring-2 focus-visible:ring-focus",
+          "fade-in outline-none focus-visible:ring-2 focus-visible:ring-focus",
         )}
       >
         <Inbox aria-hidden size={20} />
@@ -307,6 +345,7 @@ function RequestButton({ item }: { item: DiscoverItem }) {
         ref={actionRef}
         variant="secondary"
         size="lg"
+        className="fade-in"
         icon={isJoining ? Bell : Send}
         isLoading={ask.isPending || requests.isPending || open.isPending}
         onClick={() => ask.mutate()}
@@ -314,7 +353,7 @@ function RequestButton({ item }: { item: DiscoverItem }) {
         {isJoining ? t("action-notify-me") : t("action-request-game")}
       </Button>
       {ask.isError && (
-        <p role="alert" className="order-last basis-full text-danger">
+        <p role="alert" className="reveal-in order-last basis-full text-danger">
           {describeError(t, ask.error)}
         </p>
       )}

@@ -127,6 +127,7 @@ export function EditGameDialog({
             <Button
               variant="ghost"
               icon={RotateCcw}
+              className="fade-in"
               isLoading={reset.isPending && reset.variables === "title"}
               onClick={() => reset.mutate("title")}
             >
@@ -144,6 +145,7 @@ export function EditGameDialog({
             <Button
               variant="ghost"
               icon={RotateCcw}
+              className="fade-in"
               isLoading={reset.isPending && reset.variables === "tags"}
               onClick={() => reset.mutate("tags")}
             >
@@ -174,6 +176,7 @@ export function EditGameDialog({
                   <Button
                     variant="ghost"
                     icon={RotateCcw}
+                    className="fade-in"
                     isLoading={reset.isPending && reset.variables === field}
                     onClick={() => reset.mutate(field)}
                   >
@@ -185,7 +188,7 @@ export function EditGameDialog({
           })}
         </ul>
         {error && (
-          <p role="alert" className="text-danger">
+          <p role="alert" className="reveal-in text-danger">
             {describeError(t, error)}
           </p>
         )}

@@ -1,7 +1,7 @@
-import { cx, IconButton, Logo } from "@patina/ui";
+import { cx, IconButton, Logo, SelectionMark } from "@patina/ui";
 import { Minimize2, Power } from "lucide-react";
-import { useEffect, useState } from "react";
-import { NavLink, Outlet } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { NavLink, Outlet, useLocation } from "react-router";
 import { ButtonGlyph, type GlyphButton } from "../components/ButtonGlyph";
 import { useI18n } from "../i18n/I18nProvider";
 import { LaunchOverlay } from "../launch/LaunchOverlay";
@@ -11,12 +11,13 @@ import { useGamepadAction, useGamepadActionLabels } from "../lib/gamepadActions"
 import { Backdrop } from "./Backdrop";
 import { DepotLinkPrompt } from "./DepotLinkPrompt";
 import { DiscordLoginResult } from "./DiscordLoginResult";
+import { useSlidingItems } from "./motion";
 import { NotificationCenter } from "./NotificationCenter";
+import { type NavItem, tabIndex } from "./navItems";
 import { OnScreenKeyboard } from "./OnScreenKeyboard";
 import { PowerMenu } from "./PowerMenu";
 import { ProfileMenu } from "./ProfileMenu";
 import { SearchBox } from "./SearchBox";
-import type { NavItem } from "./Shell";
 import { TrackingPaused } from "./TrackingPaused";
 
 const CLOCK_TICK_MS = 15_000;
@@ -37,7 +38,7 @@ function Clock() {
 
 function Hint({ button, label }: { button: GlyphButton; label: string }) {
   return (
-    <span className="flex items-center gap-2">
+    <span className="fade-in flex items-center gap-2">
       <ButtonGlyph button={button} />
       <span>{label}</span>
     </span>
@@ -52,9 +53,10 @@ function HintBar() {
     <footer className="flex h-14 shrink-0 items-center justify-end gap-6 border-border border-t bg-surface/85 px-8 text-fg-muted">
       <Hint button="a" label={t("big-picture-hint-select")} />
       <Hint button="b" label={t("big-picture-hint-back")} />
-      {labels.x && <Hint button="x" label={labels.x} />}
-      {labels.y && <Hint button="y" label={labels.y} />}
-      {labels.start && <Hint button="start" label={labels.start} />}
+      {/* Keyed by label: a hint fades in when it changes, not when the screen renders. */}
+      {labels.x && <Hint key={`x-${labels.x}`} button="x" label={labels.x} />}
+      {labels.y && <Hint key={`y-${labels.y}`} button="y" label={labels.y} />}
+      {labels.start && <Hint key={`start-${labels.start}`} button="start" label={labels.start} />}
     </footer>
   );
 }
@@ -77,6 +79,11 @@ export function BigPictureShell({ items }: { items: NavItem[] }) {
   const [isPowerOpen, setIsPowerOpen] = useState(false);
   const setBigPicture = useSetBigPicture();
   const isSession = useBigPicture().data?.is_session ?? false;
+  const navRef = useRef<HTMLElement>(null);
+  const current = items[tabIndex(items, useLocation().pathname)]?.to ?? "";
+  // The current tab opens to show its name, so its neighbours move aside.
+  const navKey = [current, ...items.map(({ to, label }) => to + label)].join(" ");
+  useSlidingItems(navRef, navKey);
   useGamepadAction("y", t("big-picture-hint-search"), openSearch);
   useGamepadAction("start", t("big-picture-hint-power"), () => setIsPowerOpen(true));
 
@@ -87,7 +94,12 @@ export function BigPictureShell({ items }: { items: NavItem[] }) {
       <DiscordLoginResult />
       <header className="flex h-20 min-w-0 shrink-0 items-center gap-4 border-border border-b bg-surface/85 px-8">
         <Logo variant="mark" />
-        <nav aria-label={t("nav-label")} className="flex items-center gap-2">
+        <nav
+          ref={navRef}
+          data-selection-track
+          aria-label={t("nav-label")}
+          className="relative isolate flex items-center gap-2"
+        >
           <ButtonGlyph button="lb" />
           <ul className="flex items-center gap-1">
             {items.map(({ to, label, icon: Icon }) => (
@@ -98,30 +110,34 @@ export function BigPictureShell({ items }: { items: NavItem[] }) {
                   title={label}
                   className={({ isActive }) =>
                     cx(
-                      "flex h-11 items-center gap-2 rounded-md px-4 outline-none",
-                      isActive
-                        ? "bg-surface-raised text-fg"
-                        : "text-fg-muted hover:bg-surface-hover hover:text-fg",
+                      "relative flex h-11 items-center rounded-md px-4 outline-none transition-colors duration-(--duration-fast) ease-standard",
+                      isActive ? "text-fg" : "text-fg-muted hover:bg-surface-hover hover:text-fg",
                     )
                   }
                 >
                   {({ isActive }) => (
                     <>
-                      <Icon
-                        aria-hidden
-                        size={22}
-                        weight={isActive ? "fill" : "regular"}
-                        className={isActive ? "text-accent" : undefined}
-                      />
-                      {/* Only the current tab names itself, like a console: the bar fits any width. */}
-                      <span className={isActive ? undefined : "sr-only"}>{label}</span>
+                      {isActive && <SelectionMark axis="x" followsItem />}
+                      <span data-slide={to} className="flex items-center gap-2">
+                        <Icon
+                          aria-hidden
+                          data-nav-icon
+                          size={22}
+                          weight={isActive ? "fill" : "regular"}
+                          className={isActive ? "text-accent" : undefined}
+                        />
+                        {/* Only the current tab names itself, like a console: the bar fits any width. */}
+                        <span className={isActive ? "fade-in" : "sr-only"}>{label}</span>
+                      </span>
                     </>
                   )}
                 </NavLink>
               </li>
             ))}
           </ul>
-          <ButtonGlyph button="rb" />
+          <span data-slide="rb" className="flex">
+            <ButtonGlyph button="rb" />
+          </span>
         </nav>
         <div className="ml-auto flex items-center gap-4">
           <TrackingPaused />

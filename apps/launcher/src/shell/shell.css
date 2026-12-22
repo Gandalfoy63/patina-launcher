@@ -1,0 +1,46 @@
+/*
+ * The shell's own motion, on top of the shared vocabulary in motion.css:
+ * what leaves, and the on-screen keyboard.
+ */
+
+/* Something that goes away in place. Its state is removed on a timer, never by this animation. */
+.shell-leave-side {
+  animation: shell-leave-side var(--motion-leave) var(--ease-standard) forwards;
+}
+/* The downloads bar sinks back under the window's edge. */
+.shell-sink {
+  animation: shell-sink var(--motion-leave) var(--ease-standard) forwards;
+}
+
+/*
+ * The on-screen keyboard: up from the bottom, back down when closed. The way
+ * out is a transition that keeps the closed dialog drawn while it slides, so
+ * closing takes effect at once; an engine without discrete transitions just
+ * hides it.
+ */
+.shell-keyboard {
+  transform: translateY(100%);
+  transition-property: transform, display;
+  transition-duration: var(--motion-leave);
+  transition-timing-function: var(--ease-standard);
+  transition-behavior: allow-discrete;
+}
+.shell-keyboard:not([open]) {
+  pointer-events: none;
+}
+.shell-keyboard[open] {
+  transform: none;
+  animation: motion-sheet 300ms var(--ease-out-soft) backwards;
+}
+
+@keyframes shell-leave-side {
+  to {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+@keyframes shell-sink {
+  to {
+    transform: translateY(100%);
+  }
+}

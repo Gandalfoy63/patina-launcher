@@ -1,0 +1,117 @@
+/*
+ * A finished download is a cartridge going into its slot: the row drops into
+ * the list with the logo's streaks above it, bottoms out, the row it lands on
+ * takes the knock, and the "Installed" badge lands on the impact. It plays
+ * once, for a download that has just finished. Transform and opacity only.
+ */
+.download-seated {
+  /* The end of the fall: 55% of the 400 ms below. */
+  --seat-hit: 220ms;
+  animation: download-seat 400ms linear backwards;
+}
+/* tokens.css collapses durations, not delays: nothing may wait unseen. */
+:root[data-motion="reduce"] .download-seated {
+  --seat-hit: 0ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .download-seated {
+    --seat-hit: 0ms;
+  }
+}
+.download-seated .download-badge {
+  animation: motion-land 240ms var(--ease-spring) var(--seat-hit) backwards;
+}
+/* `translate`, because the same row may be sliding with `transform`. */
+li:has(+ .download-seated) {
+  animation: download-knock 200ms linear 220ms;
+}
+
+.download-streaks {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 1rem;
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 24px;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 50% 100%;
+  animation: download-streaks 300ms linear;
+}
+.download-streaks > span {
+  width: 3px;
+  height: 70%;
+  border-radius: 999px;
+  background: var(--color-brand);
+}
+.download-streaks > span:nth-child(2) {
+  height: 100%;
+  opacity: 0.7;
+}
+.download-streaks > span:nth-child(3) {
+  height: 50%;
+  opacity: 0.5;
+}
+
+/* Progress comes every half second: the bar glides from one to the next. */
+.download-progress > * {
+  transition: transform 600ms linear;
+}
+
+@keyframes download-seat {
+  from {
+    opacity: 0;
+    transform: translateY(-36px);
+    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+  }
+  30% {
+    opacity: 1;
+  }
+  55% {
+    transform: translateY(3px);
+    animation-timing-function: ease-in-out;
+  }
+  78% {
+    transform: translateY(-1px);
+    animation-timing-function: ease-in-out;
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes download-knock {
+  from {
+    translate: 0 0;
+    animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1);
+  }
+  35% {
+    translate: 0 3px;
+    animation-timing-function: ease-in-out;
+  }
+  70% {
+    translate: 0 -1px;
+    animation-timing-function: ease-in-out;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes download-streaks {
+  from {
+    opacity: 0;
+    transform: scaleY(0.2);
+  }
+  30% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  70% {
+    opacity: 1;
+    transform: scaleY(0.9);
+  }
+  to {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+}

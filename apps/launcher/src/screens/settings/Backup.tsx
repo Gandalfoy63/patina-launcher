@@ -2,9 +2,9 @@ import { Button } from "@patina/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { CircleCheck, FileDown, FileUp } from "lucide-react";
-import { describeError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
 import { api } from "../../lib/ipc";
+import { ErrorLine, Reveal } from "./motion";
 
 /** Export everything that is not a key to one file, and bring it back. */
 export function Backup() {
@@ -55,12 +55,12 @@ export function Backup() {
         >
           {t("action-export-backup")}
         </Button>
-        {exportBackup.data === true && (
+        <Reveal when={exportBackup.data === true}>
           <p className="flex items-center gap-2 text-fg">
-            <CircleCheck aria-hidden size={16} className="text-success" />
+            <CircleCheck aria-hidden size={16} className="land-in text-success" />
             {t("backup-exported")}
           </p>
-        )}
+        </Reveal>
       </section>
 
       <section aria-labelledby="import-heading" className="flex flex-col gap-3">
@@ -77,25 +77,23 @@ export function Backup() {
         >
           {t("action-import-backup")}
         </Button>
-        {summary && (
-          <p className="flex items-center gap-2 text-fg">
-            <CircleCheck aria-hidden size={16} className="text-success" />
-            {t("backup-imported", {
-              games: summary.games,
-              profiles: summary.profiles,
-              sessions: summary.sessions,
-              collections: summary.collections,
-              edits: summary.edits,
-            })}
-          </p>
-        )}
+        <Reveal when={Boolean(summary)}>
+          {summary && (
+            <p className="flex items-center gap-2 text-fg">
+              <CircleCheck aria-hidden size={16} className="land-in text-success" />
+              {t("backup-imported", {
+                games: summary.games,
+                profiles: summary.profiles,
+                sessions: summary.sessions,
+                collections: summary.collections,
+                edits: summary.edits,
+              })}
+            </p>
+          )}
+        </Reveal>
       </section>
 
-      {error && (
-        <p role="alert" className="text-danger">
-          {describeError(t, error)}
-        </p>
-      )}
+      <ErrorLine error={error} />
     </div>
   );
 }

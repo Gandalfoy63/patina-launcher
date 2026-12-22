@@ -16,10 +16,11 @@ import {
   Trophy,
 } from "lucide-react";
 import { useState } from "react";
-import { describeError, QueryError } from "../../components/ErrorMessage";
+import { QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
 import { api } from "../../lib/ipc";
-import { keys, useUpdateSettings } from "../../lib/queries";
+import { keys, useBootstrap, useUpdateSettings } from "../../lib/queries";
+import { ErrorLine, SavedMark, Swap } from "./motion";
 
 const LENGTHS = [15, 30, 60, 120, 300];
 
@@ -40,6 +41,7 @@ function OverlaySettings({ settings }: { settings: Settings }) {
   const { t } = useI18n();
   const update = useUpdateSettings();
   const [hotkey, setHotkey] = useState(settings.overlay_hotkey);
+  const [isSaved, setIsSaved] = useState(false);
   return (
     <section aria-labelledby="overlay-settings" className="flex flex-col gap-4">
       <h2 id="overlay-settings" className="font-semibold text-fg text-lg">
@@ -56,23 +58,33 @@ function OverlaySettings({ settings }: { settings: Settings }) {
         className="flex flex-col gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          update.mutate({ ...settings, overlay_hotkey: hotkey.trim() });
+          setIsSaved(false);
+          update.mutate(
+            { ...settings, overlay_hotkey: hotkey.trim() },
+            { onSuccess: () => setIsSaved(true) },
+          );
         }}
       >
         <Field icon={Keyboard} label={t("overlay-hotkey")} description={t("overlay-hotkey-hint")}>
           {(id) => (
-            <Input id={id} value={hotkey} onChange={(event) => setHotkey(event.target.value)} />
+            <Input
+              id={id}
+              value={hotkey}
+              onChange={(event) => {
+                setHotkey(event.target.value);
+                setIsSaved(false);
+              }}
+            />
           )}
         </Field>
-        <Button type="submit" variant="secondary" className="self-start">
-          {t("action-save")}
-        </Button>
+        <div className="flex items-center gap-3">
+          <Button type="submit" variant="secondary">
+            {t("action-save")}
+          </Button>
+          <SavedMark isSaved={isSaved} />
+        </div>
       </form>
-      {update.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, update.error)}
-        </p>
-      )}
+      <ErrorLine error={update.error} />
     </section>
   );
 }
@@ -82,6 +94,7 @@ function SplitHotkeySettings({ settings }: { settings: Settings }) {
   const { t } = useI18n();
   const update = useUpdateSettings();
   const [hotkey, setHotkey] = useState(settings.split_hotkey);
+  const [isSaved, setIsSaved] = useState(false);
   return (
     <section aria-labelledby="split-hotkey-settings" className="flex flex-col gap-4">
       <h2 id="split-hotkey-settings" className="font-semibold text-fg text-lg">
@@ -91,7 +104,11 @@ function SplitHotkeySettings({ settings }: { settings: Settings }) {
         className="flex flex-col gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          update.mutate({ ...settings, split_hotkey: hotkey.trim() });
+          setIsSaved(false);
+          update.mutate(
+            { ...settings, split_hotkey: hotkey.trim() },
+            { onSuccess: () => setIsSaved(true) },
+          );
         }}
       >
         <Field icon={Keyboard} label={t("speedrun-hotkey")} description={t("speedrun-hotkey-hint")}>
@@ -100,19 +117,21 @@ function SplitHotkeySettings({ settings }: { settings: Settings }) {
               id={id}
               value={hotkey}
               placeholder="Alt+F8"
-              onChange={(event) => setHotkey(event.target.value)}
+              onChange={(event) => {
+                setHotkey(event.target.value);
+                setIsSaved(false);
+              }}
             />
           )}
         </Field>
-        <Button type="submit" variant="secondary" className="self-start">
-          {t("action-save")}
-        </Button>
+        <div className="flex items-center gap-3">
+          <Button type="submit" variant="secondary">
+            {t("action-save")}
+          </Button>
+          <SavedMark isSaved={isSaved} />
+        </div>
       </form>
-      {update.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, update.error)}
-        </p>
-      )}
+      <ErrorLine error={update.error} />
     </section>
   );
 }
@@ -127,7 +146,9 @@ function PerformanceSettings({ settings }: { settings: Settings }) {
     mutationFn: api.installMangohud,
     onSuccess: (data) => client.setQueryData(keys.performanceTools, data),
   });
-  if (tools.data && !tools.data.is_supported) return null;
+  const isLinux = useBootstrap().data?.platform === "linux";
+  // Known before the answer where MangoHud cannot run: no section that shows, then goes.
+  if (tools.data ? !tools.data.is_supported : tools.isPending && !isLinux) return null;
   const copy = tools.data?.mangohud;
   return (
     <section aria-labelledby="performance-settings" className="flex flex-col gap-4">
@@ -138,7 +159,7 @@ function PerformanceSettings({ settings }: { settings: Settings }) {
       {tools.isPending && <Skeleton className="h-10" />}
       {tools.isError && <QueryError error={tools.error} onRetry={() => void tools.refetch()} />}
       {copy && copy.kind !== "missing" && (
-        <p className="flex items-center gap-2 text-fg" role="status">
+        <p className="fade-in flex items-center gap-2 text-fg" role="status">
           <CircleCheck aria-hidden size={16} className="text-success" />
           {copy.kind === "system"
             ? t("performance-mangohud-system")
@@ -146,7 +167,7 @@ function PerformanceSettings({ settings }: { settings: Settings }) {
         </p>
       )}
       {copy?.kind === "missing" && tools.data && (
-        <div className="flex flex-col gap-2">
+        <div className="fade-in flex flex-col gap-2">
           <p className="flex items-center gap-2 text-fg">
             <TriangleAlert aria-hidden size={16} className="text-warning" />
             {t("performance-mangohud-missing")}
@@ -162,11 +183,7 @@ function PerformanceSettings({ settings }: { settings: Settings }) {
           </Button>
         </div>
       )}
-      {install.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, install.error)}
-        </p>
-      )}
+      <ErrorLine error={install.error} />
       <Switch
         icon={Gauge}
         label={t("performance-overlay")}
@@ -181,11 +198,7 @@ function PerformanceSettings({ settings }: { settings: Settings }) {
         checked={settings.performance_reports}
         onChange={(checked) => update.mutate({ ...settings, performance_reports: checked })}
       />
-      {update.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, update.error)}
-        </p>
-      )}
+      <ErrorLine error={update.error} />
     </section>
   );
 }
@@ -194,6 +207,7 @@ function ClipSettings({ settings }: { settings: Settings }) {
   const { t } = useI18n();
   const update = useUpdateSettings();
   const [hotkey, setHotkey] = useState(settings.clip_hotkey);
+  const [isSaved, setIsSaved] = useState(false);
   const change = (patch: Partial<Settings>) => update.mutate({ ...settings, ...patch });
   return (
     <section aria-labelledby="clip-settings" className="flex flex-col gap-6">
@@ -240,23 +254,33 @@ function ClipSettings({ settings }: { settings: Settings }) {
         className="flex flex-col gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          change({ clip_hotkey: hotkey.trim() });
+          setIsSaved(false);
+          update.mutate(
+            { ...settings, clip_hotkey: hotkey.trim() },
+            { onSuccess: () => setIsSaved(true) },
+          );
         }}
       >
         <Field icon={Keyboard} label={t("clips-hotkey")} description={t("clips-hotkey-hint")}>
           {(id) => (
-            <Input id={id} value={hotkey} onChange={(event) => setHotkey(event.target.value)} />
+            <Input
+              id={id}
+              value={hotkey}
+              onChange={(event) => {
+                setHotkey(event.target.value);
+                setIsSaved(false);
+              }}
+            />
           )}
         </Field>
-        <Button type="submit" variant="secondary" className="self-start">
-          {t("action-save")}
-        </Button>
+        <div className="flex items-center gap-3">
+          <Button type="submit" variant="secondary">
+            {t("action-save")}
+          </Button>
+          <SavedMark isSaved={isSaved} />
+        </div>
       </form>
-      {update.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, update.error)}
-        </p>
-      )}
+      <ErrorLine error={update.error} />
     </section>
   );
 }
@@ -269,19 +293,21 @@ function Recorder() {
     mutationFn: api.installFfmpeg,
     onSuccess: (next) => client.setQueryData(keys.recorder, next),
   });
-  if (status.isPending) return <Skeleton className="h-16" />;
+  if (status.isPending) return <Skeleton className="h-20" />;
   if (status.isError) {
     return <QueryError error={status.error} onRetry={() => void status.refetch()} />;
   }
   return (
     <section
       aria-labelledby="clips-recorder"
-      className="flex flex-col gap-2 rounded-md border border-border bg-surface p-4"
+      className="fade-in flex flex-col gap-2 rounded-md border border-border bg-surface p-4"
     >
       <h3 id="clips-recorder" className="font-semibold text-fg">
         {t("clips-recorder")}
       </h3>
-      <RecorderLine status={status.data} />
+      <Swap id={status.data.kind} as="div" arrival="fade-in" className="block">
+        <RecorderLine status={status.data} />
+      </Swap>
       {status.data.kind === "missing" && status.data.can_install && (
         <Button
           variant="secondary"
@@ -293,11 +319,7 @@ function Recorder() {
           {t("clips-install-ffmpeg")}
         </Button>
       )}
-      {install.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, install.error)}
-        </p>
-      )}
+      <ErrorLine error={install.error} />
     </section>
   );
 }

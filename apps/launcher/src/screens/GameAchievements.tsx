@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router";
 import { describeError, QueryError } from "../components/ErrorMessage";
+import { useBecameTrue } from "../components/gameMotion";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatDate } from "../lib/format";
 import { api, fileUrl } from "../lib/ipc";
@@ -106,10 +107,12 @@ export function GameAchievements({ gameId }: { gameId: string }) {
 function MilestoneTile({ milestone }: { milestone: Milestone }) {
   const { locale, t } = useI18n();
   const Icon = MILESTONE_ICONS[milestone.kind];
+  const hasJustReached = useBecameTrue(milestone.is_reached);
   return (
     <li
       className={cx(
-        "flex items-center gap-3 rounded-md border p-3",
+        "flex items-center gap-3 rounded-md border p-3 transition-colors duration-(--duration-slow) ease-standard",
+        hasJustReached && "milestone-reached",
         milestone.is_reached ? "border-success bg-surface" : "border-border text-fg-muted",
       )}
     >
@@ -151,12 +154,14 @@ function StoreList({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3
           id="store-achievements-heading"
-          className="flex items-center gap-2 font-semibold text-fg"
+          className="flex items-center gap-2 font-semibold text-fg tabular-nums"
         >
           <Trophy size={16} aria-hidden />
-          {isRetro
-            ? t("achievements-retro-count", { unlocked: unlocked.length, total, points })
-            : t("achievements-steam-count", { unlocked: unlocked.length, total })}
+          <span key={unlocked.length} className="fade-in">
+            {isRetro
+              ? t("achievements-retro-count", { unlocked: unlocked.length, total, points })
+              : t("achievements-steam-count", { unlocked: unlocked.length, total })}
+          </span>
         </h3>
         <Button
           variant="ghost"
@@ -204,26 +209,52 @@ function AchievementRow({
     onSettled: () => client.invalidateQueries({ queryKey: keys.gameAchievements(gameId) }),
   });
   const isUnlocked = achievement.unlocked_at !== null;
+  const hasJustUnlocked = useBecameTrue(isUnlocked);
   const isSecret = achievement.is_hidden && !isUnlocked;
-  const icon = fileUrl(isUnlocked ? achievement.icon_path : achievement.icon_locked_path);
+  const lockedIcon = fileUrl(achievement.icon_locked_path);
+  const icon = isUnlocked ? fileUrl(achievement.icon_path) : lockedIcon;
   const title = isSecret ? t("achievements-hidden") : achievement.title;
   return (
-    <li className="flex items-center gap-3 rounded-md border border-border bg-surface p-3">
-      {icon ? (
-        <img
-          src={icon}
-          alt=""
-          loading="lazy"
-          className="size-10 shrink-0 rounded-sm"
-          draggable={false}
-        />
-      ) : (
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-sm bg-surface-hover">
-          {isUnlocked ? <Trophy size={16} aria-hidden /> : <Lock size={16} aria-hidden />}
-        </span>
+    <li
+      className={cx(
+        "flex items-center gap-3 rounded-md border border-border bg-surface p-3",
+        hasJustUnlocked && "achievement-unlocked",
       )}
+    >
+      <span className="relative size-10 shrink-0 overflow-hidden rounded-sm">
+        {/* The locked picture stays under the one that seats over it. */}
+        {hasJustUnlocked && lockedIcon && (
+          <img src={lockedIcon} alt="" className="absolute inset-0 size-10" draggable={false} />
+        )}
+        <span
+          key={isUnlocked ? "unlocked" : "locked"}
+          className="achievement-picture relative block size-10"
+        >
+          {icon ? (
+            <img
+              src={icon}
+              alt=""
+              // While it seats it starts outside its slot, where a lazy image would not load.
+              loading={hasJustUnlocked ? "eager" : "lazy"}
+              className="size-10"
+              draggable={false}
+            />
+          ) : (
+            <span className="flex size-10 items-center justify-center bg-surface-hover">
+              {isUnlocked ? <Trophy size={16} aria-hidden /> : <Lock size={16} aria-hidden />}
+            </span>
+          )}
+        </span>
+      </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className={isUnlocked ? "text-fg" : "text-fg-muted"}>{title}</span>
+        <span
+          className={cx(
+            "transition-colors duration-(--duration-slow) ease-standard",
+            isUnlocked ? "text-fg" : "text-fg-muted",
+          )}
+        >
+          {title}
+        </span>
         {!isSecret && achievement.description && (
           <span className="text-fg-muted text-xs">{achievement.description}</span>
         )}

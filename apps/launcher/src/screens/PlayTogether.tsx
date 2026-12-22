@@ -145,15 +145,19 @@ function TogetherDialog({
           {people.data && people.data.friends.length === 0 && (
             <p className="text-fg-muted">{t("together-no-friends")}</p>
           )}
-          {people.data?.friends.map((friend) => (
-            <Checkbox
-              key={friend.id}
-              label={friend.display_name}
-              checked={chosen.includes(friend.id)}
-              disabled={!chosen.includes(friend.id) && chosen.length >= MAX_INVITEES}
-              onChange={(isChosen) => toggle(friend.id, isChosen)}
-            />
-          ))}
+          {people.data && people.data.friends.length > 0 && (
+            <div className="fade-in flex flex-col gap-2">
+              {people.data.friends.map((friend) => (
+                <Checkbox
+                  key={friend.id}
+                  label={friend.display_name}
+                  checked={chosen.includes(friend.id)}
+                  disabled={!chosen.includes(friend.id) && chosen.length >= MAX_INVITEES}
+                  onChange={(isChosen) => toggle(friend.id, isChosen)}
+                />
+              ))}
+            </div>
+          )}
         </fieldset>
         {start.isError && (
           <p role="alert" className="text-danger">

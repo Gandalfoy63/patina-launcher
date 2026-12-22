@@ -10,6 +10,7 @@ import { formatPlaytime } from "../lib/format";
 import { fileUrl } from "../lib/ipc";
 import { platformLabel } from "../lib/labels";
 import { useGames, useSearch } from "../lib/queries";
+import { useSlidingItems } from "./motion";
 
 const MAX_SUGGESTIONS = 6;
 
@@ -27,6 +28,8 @@ export function SearchBox() {
   const [query, setQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  /** Enter came before the first answer: it opens the result once there is one. */
+  const isEnterWaiting = useRef(false);
   const games = useGames();
   const search = useSearch(query);
   const trimmed = query.trim();
@@ -50,7 +53,14 @@ export function SearchBox() {
   const results = matches.slice(0, MAX_SUGGESTIONS);
   // The last option is "see all results", present whenever there is a match.
   const optionCount = results.length > 0 ? results.length + 1 : 0;
-  const isListVisible = isOpen && trimmed.length > 0;
+  const wantsList = isOpen && trimmed.length > 0;
+  // The list opens once, with its first answer in it: never empty, never with
+  // the last search's games. After that it stays, and only its rows change.
+  const [isListVisible, setIsListVisible] = useState(false);
+  const hasAnswer = (search.data !== undefined && !search.isPlaceholderData) || search.isError;
+  if (isListVisible !== wantsList && (!wantsList || hasAnswer)) setIsListVisible(wantsList);
+  const listRef = useRef<HTMLDivElement>(null);
+  useSlidingItems(listRef, isListVisible ? results.map((game) => game.id).join(" ") : "");
 
   const close = () => {
     setIsOpen(false);
@@ -71,6 +81,12 @@ export function SearchBox() {
     else if (index === results.length && optionCount > 0) openAll();
   };
 
+  useEffect(() => {
+    if (!isEnterWaiting.current || !isListVisible || games.isPending) return;
+    isEnterWaiting.current = false;
+    activate(activeIndex);
+  });
+
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       if (optionCount === 0) return;
@@ -78,9 +94,11 @@ export function SearchBox() {
       const step = event.key === "ArrowDown" ? 1 : -1;
       setActiveIndex((index) => (index + step + optionCount) % optionCount);
     } else if (event.key === "Enter") {
-      activate(activeIndex);
+      // Only what is on screen: before the first answer the results are the last search's.
+      if (isListVisible) activate(activeIndex);
+      else isEnterWaiting.current = wantsList;
     } else if (event.key === "Escape") {
-      if (isListVisible) event.preventDefault();
+      if (wantsList) event.preventDefault();
       setIsOpen(false);
       inputRef.current?.blur();
     }
@@ -107,12 +125,17 @@ export function SearchBox() {
         placeholder={isBigPicture ? t("search-short") : t("search-placeholder")}
         value={query}
         onChange={(event) => {
+          isEnterWaiting.current = false;
           setQuery(event.target.value);
           setActiveIndex(0);
           setIsOpen(true);
         }}
         onFocus={() => setIsOpen(true)}
-        onBlur={() => setIsOpen(false)}
+        onBlur={() => {
+          // Escape and leaving the field both end here.
+          isEnterWaiting.current = false;
+          setIsOpen(false);
+        }}
         onKeyDown={onKeyDown}
         className="h-9 w-full rounded-sm border border-border bg-surface-raised pr-16 pl-9 text-fg placeholder:text-fg-subtle focus:border-focus focus:outline-none"
       />
@@ -124,17 +147,21 @@ export function SearchBox() {
       )}
       {isListVisible && (
         <div
+          ref={listRef}
           id={listId}
           role="listbox"
           aria-label={t("search-results")}
           className="pop-in absolute top-full right-0 left-0 origin-top z-30 mt-1 overflow-hidden rounded-sm border border-border bg-surface-raised shadow-overlay"
         >
           {optionCount === 0 && !search.isFetching && (
-            <p className="px-4 py-3 text-fg-muted">{t("search-no-results", { query: trimmed })}</p>
+            <p className="fade-in px-4 py-3 text-fg-muted">
+              {t("search-no-results", { query: trimmed })}
+            </p>
           )}
           {results.map((game, index) => (
             <div
               key={game.id}
+              data-slide={game.id}
               id={optionId(index)}
               role="option"
               tabIndex={-1}

@@ -43,7 +43,7 @@ function PortRow({ gameId, port, ports }: { gameId: string; port: PortInfo; port
         </div>
         {port.installed ? (
           <>
-            <Badge tone="success" icon={CircleCheck}>
+            <Badge tone="success" icon={CircleCheck} className="land-in">
               {t("ports-installed", {
                 version: port.installed.version,
                 date: formatDate(locale, port.installed.installed_at),

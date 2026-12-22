@@ -1,5 +1,5 @@
 import type { GameInvite } from "@patina/bindings/GameInvite";
-import { Button } from "@patina/ui";
+import { Button, glideList } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Play, X } from "lucide-react";
 import { useI18n } from "../i18n/I18nProvider";
@@ -17,7 +17,7 @@ export function Invites() {
   }
   if (invites.data.length === 0) return null;
   return (
-    <ul className="flex flex-col gap-2">
+    <ul ref={glideList} className="list-in relative flex flex-col gap-2">
       {invites.data.map((invite) => (
         <InviteRow key={invite.id} invite={invite} />
       ))}
@@ -29,6 +29,7 @@ function InviteRow({ invite }: { invite: GameInvite }) {
   const { locale, t } = useI18n();
   const client = useQueryClient();
   const games = useGames();
+  // Busy until the list is up to date: then the invite leaves and the others close the gap.
   const refresh = () => client.invalidateQueries({ queryKey: keys.invites });
   const accept = useMutation({ mutationFn: () => api.acceptInvite(invite.id), onSuccess: refresh });
   const decline = useMutation({
@@ -67,7 +68,7 @@ function InviteRow({ invite }: { invite: GameInvite }) {
         {t("invite-decline")}
       </Button>
       {error && (
-        <p role="alert" className="basis-full text-danger">
+        <p role="alert" className="reveal-in basis-full text-danger">
           {describeError(t, error)}
         </p>
       )}

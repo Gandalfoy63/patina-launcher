@@ -167,7 +167,11 @@ export function LaunchOptionsForm({
           {t("action-save")}
         </Button>
         <span aria-live="polite" className={save.isError ? "text-danger" : "text-fg-muted"}>
-          {save.isError ? describeError(t, save.error) : save.isSuccess ? t("saved") : null}
+          {(save.isError || save.isSuccess) && (
+            <span key={save.submittedAt} className="reveal-in inline-block">
+              {save.isError ? describeError(t, save.error) : t("saved")}
+            </span>
+          )}
         </span>
       </div>
     </form>

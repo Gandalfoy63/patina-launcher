@@ -1,0 +1,181 @@
+/*
+ * The game page's motion, on top of the shared layer (packages/ui/src/motion.css).
+ * Outside any cascade layer, so it also beats the page rule there: the hero
+ * and the columns bring their parts in themselves instead of rising as blocks.
+ */
+
+/* Arrival: the art settles, the logo follows, then the bar and the sections. */
+.game-page > .game-hero,
+.game-page > .game-body,
+.game-waiting > * {
+  animation: none;
+}
+.game-hero-art {
+  animation: game-art-settle 400ms var(--ease-out-soft) backwards;
+}
+.game-hero-title {
+  animation: game-title-rise 380ms var(--ease-out-soft) var(--motion-stagger) backwards;
+}
+@keyframes game-art-settle {
+  from {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+@keyframes game-title-rise {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+/* The page has up to 25 sections: only those near the first screen rise. */
+.game-sections > :nth-child(n + 6) {
+  animation: none;
+}
+/* What a section shows once loaded takes the skeleton's place without a snap. */
+.game-sections > section > :not(h2, .animate-pulse) {
+  animation: motion-fade 200ms var(--ease-standard) backwards;
+}
+
+/*
+ * Most answers come from this computer in a few milliseconds. A skeleton that
+ * waits a moment before showing never blinks for those.
+ */
+.game-page .animate-pulse,
+.game-waiting .animate-pulse {
+  animation:
+    motion-fade 200ms var(--ease-standard) calc(var(--motion-stagger) * 4) backwards,
+    pulse 2s cubic-bezier(0.4, 0, 0.6, 1) calc(var(--motion-stagger) * 10) infinite;
+}
+
+/* Errors, confirmations and opened details, wherever they appear on the page, as .reveal-in does. */
+.game-page [role="alert"],
+.game-page [role="status"],
+.game-page details[open] > :not(summary) {
+  animation: motion-reveal 220ms var(--ease-out-soft) backwards;
+}
+
+/*
+ * Install, Downloading and Play are different elements, so their colour cannot
+ * transition: the old colour lies over the new one and fades away.
+ */
+.fade-from-play,
+.fade-from-surface {
+  position: relative;
+  isolation: isolate;
+}
+.fade-from-play::before,
+.fade-from-surface::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--color-play);
+  content: "";
+  opacity: 0;
+  animation: game-colour-leaves 250ms var(--ease-standard) backwards;
+}
+.fade-from-surface::before {
+  background: var(--color-surface-raised);
+}
+@keyframes game-colour-leaves {
+  from {
+    opacity: 1;
+  }
+}
+
+/* A milestone is smaller news: its mark lands, nothing else. */
+.milestone-reached > svg {
+  animation: game-press-pop 260ms var(--ease-spring);
+}
+
+/* Thumbs: the icon answers the press when the vote lands (PressButton.tsx). */
+.press-pop > svg {
+  animation: game-press-pop 240ms var(--ease-spring);
+}
+@keyframes game-press-pop {
+  from {
+    transform: scale(0.6) rotate(-10deg);
+  }
+}
+
+/* A list that is busy for an instant must not blink: it only dims when the wait lasts. */
+.quiet-busy button:disabled {
+  transition: opacity var(--duration-base) var(--ease-standard) 150ms;
+}
+
+/* The screenshot viewer: the next picture comes from the side it was asked from. */
+.shot-next {
+  animation: game-shot-next 240ms var(--ease-out-soft) backwards;
+}
+.shot-previous {
+  animation: game-shot-previous 240ms var(--ease-out-soft) backwards;
+}
+@keyframes game-shot-next {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+@keyframes game-shot-previous {
+  from {
+    opacity: 0;
+    transform: translateX(-32px);
+  }
+}
+
+/*
+ * The signature: an achievement unlocks. Its picture seats into the slot like
+ * a cartridge, over the locked one, the row takes the knock, and a streak runs
+ * out along its edge. The knock and the streak start as the picture lands.
+ */
+.achievement-unlocked {
+  --landing: calc(var(--motion-stagger) * 5);
+  position: relative;
+  animation: achievement-knock 200ms var(--ease-standard) var(--landing);
+}
+.achievement-unlocked .achievement-picture {
+  animation: achievement-seat 340ms var(--ease-standard) backwards;
+}
+.achievement-unlocked::after {
+  position: absolute;
+  right: 6px;
+  bottom: -1px;
+  left: 6px;
+  height: 2px;
+  background: var(--color-accent);
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: 0 50%;
+  animation: achievement-streak 400ms var(--ease-out-soft) var(--landing);
+}
+@keyframes achievement-seat {
+  from {
+    transform: translateY(-105%);
+  }
+  55% {
+    transform: translateY(5%);
+  }
+  78% {
+    transform: translateY(-2%);
+  }
+}
+@keyframes achievement-knock {
+  35% {
+    transform: translateY(2px);
+  }
+}
+@keyframes achievement-streak {
+  from {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}

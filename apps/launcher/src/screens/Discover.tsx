@@ -2,7 +2,7 @@ import type { DiscoverFilters } from "@patina/bindings/DiscoverFilters";
 import type { DiscoverRow } from "@patina/bindings/DiscoverRow";
 import type { Ownership } from "@patina/bindings/Ownership";
 import type { Platform } from "@patina/bindings/Platform";
-import { Button, EmptyState, Select, Tabs } from "@patina/ui";
+import { Button, cx, EmptyState, Select, Skeleton, Tabs } from "@patina/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   ChevronDown,
@@ -24,6 +24,7 @@ import {
   SPOTLIGHT_ROW_KINDS,
   SPOTLIGHT_SIZE,
   Spotlight,
+  StoreFrontSkeleton,
 } from "../components/DiscoverSpotlight";
 import { QueryError } from "../components/ErrorMessage";
 import { type Translate, useI18n } from "../i18n/I18nProvider";
@@ -39,6 +40,7 @@ import { Wishlist } from "./discover/Wishlist";
 
 const TABS = ["for-you", "wishlist", "calendar", "taste"] as const;
 type Tab = (typeof TABS)[number];
+const SKELETON_FILTERS = 6;
 const SKELETON_ROWS = 3;
 /** Steam prices are read in US dollars (the catalog asks for the US store). */
 const CATALOG_CURRENCY = "USD";
@@ -192,10 +194,23 @@ function ForYou({ filters, hasFilters, update }: ForYouProps) {
   if (feed.isPending) {
     return (
       <div className="flex flex-col gap-10" aria-busy="true">
-        {Array.from({ length: SKELETON_ROWS }, (_, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size skeleton list
-          <CardRowSkeleton key={index} />
-        ))}
+        <div className="flex flex-wrap gap-2">
+          {Array.from({ length: SKELETON_FILTERS }, (_, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size skeleton list
+            <Skeleton key={index} className="h-10 w-36" />
+          ))}
+        </div>
+        {isBigPicture ? (
+          Array.from({ length: SKELETON_ROWS }, (_, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size skeleton list
+            <CardRowSkeleton key={index} />
+          ))
+        ) : (
+          <>
+            <StoreFrontSkeleton />
+            <CardRowSkeleton />
+          </>
+        )}
       </div>
     );
   }
@@ -234,7 +249,8 @@ function ForYou({ filters, hasFilters, update }: ForYouProps) {
   }
 
   return (
-    <div className="flex flex-col gap-10">
+    // The sections arrive one after the other, instead of the whole tab as one block.
+    <div className="list-in flex animate-none flex-col gap-10">
       <DiscoverFilterBar
         filters={filters}
         genres={feed.data.genres}
@@ -256,25 +272,34 @@ function ForYou({ filters, hasFilters, update }: ForYouProps) {
           </Link>
         </div>
       )}
-      {feed.data.rows.length === 0 ? (
-        <EmptyState
-          icon={FilterX}
-          title={t("discover-filtered-empty")}
-          action={
-            hasFilters ? (
-              <Button variant="secondary" icon={FilterX} onClick={clearFilters}>
-                {t("action-clear-filters")}
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : isBigPicture ? (
-        feed.data.rows.map((row) => (
-          <DiscoverRowView key={`${row.kind}-${row.subject ?? ""}`} row={row} />
-        ))
-      ) : (
-        <StoreFront rows={feed.data.rows} />
-      )}
+      {/* New filters: the old results dim if the new ones take a moment, then change in place. */}
+      <div
+        aria-busy={feed.isPlaceholderData}
+        className={cx(
+          "list-in flex animate-none flex-col gap-10 transition-opacity duration-(--duration-base) ease-standard",
+          feed.isPlaceholderData && "opacity-60 delay-150",
+        )}
+      >
+        {feed.data.rows.length === 0 ? (
+          <EmptyState
+            icon={FilterX}
+            title={t("discover-filtered-empty")}
+            action={
+              hasFilters ? (
+                <Button variant="secondary" icon={FilterX} onClick={clearFilters}>
+                  {t("action-clear-filters")}
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : isBigPicture ? (
+          feed.data.rows.map((row) => (
+            <DiscoverRowView key={`${row.kind}-${row.subject ?? ""}`} row={row} />
+          ))
+        ) : (
+          <StoreFront rows={feed.data.rows} />
+        )}
+      </div>
     </div>
   );
 }

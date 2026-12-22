@@ -4,10 +4,10 @@ import type { RecapGame } from "@patina/bindings/RecapGame";
 import type { RecapPerson } from "@patina/bindings/RecapPerson";
 import type { TopGame } from "@patina/bindings/TopGame";
 import type { YearInReview as Review } from "@patina/bindings/YearInReview";
-import { Button, EmptyState, IconButton, Select, Skeleton } from "@patina/ui";
+import { Button, cx, EmptyState, IconButton, Select, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarRange, ChevronLeft, ChevronRight, CircleCheck, Send, X } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { GoalList } from "../components/Progression";
@@ -16,6 +16,13 @@ import { formatPlaytime } from "../lib/format";
 import { api, fileUrl } from "../lib/ipc";
 import { platformLabel } from "../lib/labels";
 import { keys, useDepotStatus } from "../lib/queries";
+import "../components/home-motion.css";
+import "./recap.css";
+
+/** One size for every slide and for the skeleton: the bar on top and the buttons never move. */
+const STORY_SIZE = "h-full max-h-176 min-h-96 w-full max-w-2xl";
+/** Just after the leaving slide is gone (recap.css). */
+const LEAVE_MS = 180;
 
 /** Shown full window over the shell, so the shell's controller navigation still works. */
 export function YearInReview() {
@@ -32,7 +39,7 @@ export function YearInReview() {
 
   let content: ReactNode;
   if (years.isPending) {
-    content = <Skeleton className="h-96 w-full max-w-2xl" />;
+    content = <Skeleton className={STORY_SIZE} />;
   } else if (years.isError) {
     content = <QueryError error={years.error} onRetry={() => void years.refetch()} />;
   } else if (year === null || !years.data.includes(year)) {
@@ -74,6 +81,9 @@ export function YearInReview() {
 
 type Slide = { id: string; content: ReactNode };
 
+/** The slide shown, and the one still stepping aside after a move. */
+type Position = { index: number; leaving: number | null; direction: 1 | -1 };
+
 function Story({
   year,
   years,
@@ -102,7 +112,7 @@ function Story({
     queryFn: () => api.getDepotRecap(year),
     enabled: isLinked,
   });
-  const [index, setIndex] = useState(0);
+  const [position, setPosition] = useState<Position>({ index: 0, leaving: null, direction: 1 });
 
   const slides: Slide[] = [];
   if (review.data) {
@@ -163,9 +173,28 @@ function Story({
     }
   }
   const last = Math.max(slides.length - 1, 0);
-  const current = Math.min(index, last);
-  const previous = useCallback(() => setIndex((value) => Math.max(value - 1, 0)), []);
-  const next = useCallback(() => setIndex((value) => Math.min(value + 1, last)), [last]);
+  const current = Math.min(position.index, last);
+  const move = useCallback(
+    (direction: 1 | -1) =>
+      setPosition((value) => {
+        const from = Math.min(value.index, last);
+        const to = Math.min(Math.max(from + direction, 0), last);
+        return to === from ? value : { index: to, leaving: from, direction };
+      }),
+    [last],
+  );
+  const previous = useCallback(() => move(-1), [move]);
+  const next = useCallback(() => move(1), [move]);
+
+  // On a timer, not on the end of the animation, which a hidden window may never report.
+  useEffect(() => {
+    if (position.leaving === null) return;
+    const timer = window.setTimeout(
+      () => setPosition((value) => ({ ...value, leaving: null })),
+      LEAVE_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [position]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -181,7 +210,7 @@ function Story({
     return () => window.removeEventListener("keydown", onKey);
   }, [next, previous, onClose]);
 
-  if (review.isPending) return <Skeleton className="h-96 w-full max-w-2xl" />;
+  if (review.isPending) return <Skeleton className={STORY_SIZE} />;
   if (review.isError) {
     return <QueryError error={review.error} onRetry={() => void review.refetch()} />;
   }
@@ -195,25 +224,46 @@ function Story({
     );
   }
   return (
-    <div className="flex w-full max-w-2xl flex-col gap-6">
+    <div className={cx("fade-in flex flex-col gap-6", STORY_SIZE)}>
       <ol
         className="flex gap-1"
         aria-label={t("recap-progress", { current: current + 1, total: slides.length })}
       >
-        {slides.map((slide, position) => (
+        {slides.map((slide, step) => (
           <li
             key={slide.id}
-            aria-current={position === current ? "step" : undefined}
-            className={
-              position <= current
-                ? "h-1 flex-1 rounded-sm bg-accent"
-                : "h-1 flex-1 rounded-sm bg-surface-hover"
-            }
-          />
+            aria-current={step === current ? "step" : undefined}
+            className="h-1 flex-1 overflow-hidden rounded-sm bg-surface-hover"
+          >
+            <div
+              className="recap-step h-full bg-accent"
+              style={{ transform: `scaleX(${step <= current ? 1 : 0})` }}
+            />
+          </li>
         ))}
       </ol>
-      <div className="min-h-96" aria-live="polite">
-        {slides[current]?.content}
+      {/* Slides lie on top of each other and scroll on their own, so a move changes no height. */}
+      <div
+        className="relative min-h-0 flex-1"
+        aria-live="polite"
+        style={{ "--recap-direction": position.direction } as CSSProperties}
+      >
+        {slides.map((slide, step) => {
+          const isLeaving = step === position.leaving && step !== current;
+          if (step !== current && !isLeaving) return null;
+          return (
+            <div
+              key={slide.id}
+              data-leaving={isLeaving || undefined}
+              aria-hidden={isLeaving || undefined}
+              inert={isLeaving}
+              // The margin leaves room for focus rings, which the scrolling edge would cut.
+              className="recap-slide absolute -inset-2 overflow-y-auto overflow-x-hidden p-2"
+            >
+              {slide.content}
+            </div>
+          );
+        })}
       </div>
       <div className="flex items-center justify-between">
         <Button variant="secondary" icon={ChevronLeft} disabled={current === 0} onClick={previous}>
@@ -247,7 +297,7 @@ function Loaded<T>({
   if (query.isError || query.data === undefined) {
     return <QueryError error={query.error} onRetry={() => void query.refetch()} />;
   }
-  return children(query.data);
+  return <div className="fade-in">{children(query.data)}</div>;
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -293,7 +343,7 @@ function Intro({
           />
         )}
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="list-in grid grid-cols-1 gap-4 sm:grid-cols-3">
         <BigFigure
           value={formatPlaytime(locale, review.total_minutes)}
           label={t("recap-playtime")}
@@ -314,7 +364,7 @@ function Intro({
 function GameList({ games }: { games: TopGame[] }) {
   const { locale } = useI18n();
   return (
-    <ol className="flex flex-col gap-2">
+    <ol className="list-in flex flex-col gap-2">
       {games.map((game, position) => {
         const cover = fileUrl(game.cover_path);
         return (
@@ -348,7 +398,7 @@ function Highlights({ review }: { review: Review }) {
   const { locale, t } = useI18n();
   return (
     <Section title={t("recap-highlights")}>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="list-in grid grid-cols-1 gap-4 sm:grid-cols-2">
         {review.top_platform && (
           <BigFigure
             value={platformLabel(t, review.top_platform.platform)}
@@ -383,7 +433,7 @@ function Taste({ review }: { review: Review }) {
   const { locale, t } = useI18n();
   return (
     <Section title={t("recap-taste")}>
-      <ul className="flex flex-col gap-2">
+      <ul className="list-in flex flex-col gap-2">
         {review.genres.map((genre) => (
           <li
             key={genre.genre}
@@ -408,7 +458,7 @@ function Together({ recap }: { recap: PersonalRecap }) {
   return (
     <Section title={t("recap-together")}>
       {!partner && !rare && <p className="text-fg-muted">{t("recap-together-empty")}</p>}
-      <div className="grid grid-cols-1 gap-4">
+      <div className="list-in grid grid-cols-1 gap-4">
         {partner && (
           <BigFigure
             value={partner.person.display_name}
@@ -469,7 +519,7 @@ function DepotYear({ recap }: { recap: DepotRecap }) {
   const { locale, t } = useI18n();
   return (
     <Section title={t("recap-depot")}>
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="list-in grid grid-cols-2 gap-4 sm:grid-cols-4">
         <BigFigure
           value={formatPlaytime(locale, recap.total_minutes)}
           label={t("recap-playtime")}
@@ -536,8 +586,8 @@ function Share({ review }: { review: Review }) {
         {body}
       </blockquote>
       {post.isSuccess ? (
-        <p role="status" className="flex items-center gap-2 text-success">
-          <CircleCheck aria-hidden size={16} />
+        <p role="status" className="reveal-in flex min-h-10 items-center gap-2 text-success">
+          <CircleCheck aria-hidden size={16} className="land-in" />
           {t("recap-shared")}
         </p>
       ) : (
@@ -552,7 +602,7 @@ function Share({ review }: { review: Review }) {
         </Button>
       )}
       {post.isError && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="reveal-in text-danger">
           {describeError(t, post.error)}
         </p>
       )}

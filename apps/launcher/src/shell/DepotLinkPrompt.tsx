@@ -102,7 +102,7 @@ export function DepotLinkPrompt() {
             </p>
           )}
           {link.isError && (
-            <p role="alert" className="flex items-center gap-2 text-danger">
+            <p role="alert" className="reveal-in flex items-center gap-2 text-danger">
               <CircleAlert aria-hidden size={16} />
               {describeError(t, link.error)}
             </p>

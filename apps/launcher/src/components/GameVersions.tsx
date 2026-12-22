@@ -106,9 +106,9 @@ function DepotBuilds({ game, depotGameId }: { game: GameDetail; depotGameId: str
       {older.length === 0 ? (
         <p className="text-fg-muted text-sm">{t("versions-depot-empty")}</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+        <ul className="fade-in flex flex-col divide-y divide-border rounded-md border border-border">
           {older.map((build) => (
-            <li key={build.id} className="flex flex-wrap items-center gap-3 p-3">
+            <li key={build.id} className="flex min-h-16 flex-wrap items-center gap-3 p-3">
               <div className="min-w-0 flex-1">
                 <p className="text-fg">{build.version ?? t("versions-unnamed")}</p>
                 <p className="text-fg-muted text-sm tabular-nums">
@@ -116,7 +116,7 @@ function DepotBuilds({ game, depotGameId }: { game: GameDetail; depotGameId: str
                 </p>
               </div>
               {kept.has(build.id) ? (
-                <Badge tone="success" icon={CircleCheck}>
+                <Badge tone="success" icon={CircleCheck} className="land-in">
                   {t("game-installed")}
                 </Badge>
               ) : (
@@ -138,7 +138,9 @@ function DepotBuilds({ game, depotGameId }: { game: GameDetail; depotGameId: str
           {describeError(t, install.error)}
         </p>
       )}
-      {install.isSuccess && <p className="text-fg-muted text-sm">{t("versions-queued")}</p>}
+      {install.isSuccess && (
+        <p className="reveal-in text-fg-muted text-sm">{t("versions-queued")}</p>
+      )}
     </section>
   );
 }

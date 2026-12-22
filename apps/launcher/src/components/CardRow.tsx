@@ -1,4 +1,4 @@
-import { Skeleton } from "@patina/ui";
+import { glideList, Skeleton } from "@patina/ui";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { useT } from "../i18n/I18nProvider";
@@ -42,7 +42,12 @@ export function CardRow<T>({
           </Link>
         )}
       </div>
-      <ul className="-mx-1 flex gap-4 overflow-x-auto px-1 pb-2 [scrollbar-width:thin]">
+      {/* Focus moving along the row scrolls it: smoothly, so the covers glide under it.
+          A card that joins or leaves makes the others slide. */}
+      <ul
+        ref={glideList}
+        className="-mx-1 flex gap-4 overflow-x-auto scroll-smooth px-1 pb-2 [scrollbar-width:thin]"
+      >
         {items.map((item) => (
           <li key={getKey(item)} className={`${ROW_CARD_WIDTH} shrink-0`}>
             {renderItem(item)}

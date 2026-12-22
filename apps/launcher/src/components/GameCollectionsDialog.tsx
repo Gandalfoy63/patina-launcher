@@ -23,7 +23,8 @@ export function GameCollectionsDialog({
   const client = useQueryClient();
   const collections = useCollections();
   const [name, setName] = useState("");
-  const refresh = () => void client.invalidateQueries({ queryKey: keys.collections });
+  // Returned to the mutations, so they stay pending until the list shows the change.
+  const refresh = () => client.invalidateQueries({ queryKey: keys.collections });
   const toggle = useMutation({
     mutationFn: ({ id, isMember }: { id: string; isMember: boolean }) =>
       api.setCollectionMember(id, gameId, isMember),
@@ -61,12 +62,17 @@ export function GameCollectionsDialog({
           <EmptyState icon={FolderPlus} title={t("collections-empty")} />
         )}
         {manual.length > 0 && (
-          <ul className="flex flex-col gap-3">
+          <ul className="list-in flex flex-col gap-3">
             {manual.map((collection) => (
               <li key={collection.id}>
                 <Checkbox
                   label={collection.name}
-                  checked={collection.game_ids.includes(gameId)}
+                  // The box answers the press at once; a failure puts it back.
+                  checked={
+                    toggle.isPending && toggle.variables.id === collection.id
+                      ? toggle.variables.isMember
+                      : collection.game_ids.includes(gameId)
+                  }
                   disabled={toggle.isPending}
                   onChange={(isMember) => toggle.mutate({ id: collection.id, isMember })}
                 />
@@ -99,7 +105,7 @@ export function GameCollectionsDialog({
           </Button>
         </div>
         {error && (
-          <p role="alert" className="text-danger">
+          <p role="alert" className="reveal-in text-danger">
             {describeError(t, error)}
           </p>
         )}

@@ -1,5 +1,5 @@
 import type { MoveSuggestion } from "@patina/bindings/MoveSuggestion";
-import { Button, EmptyState, Skeleton } from "@patina/ui";
+import { Button, EmptyState, glideList, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FolderInput, HardDrive } from "lucide-react";
 import { Link } from "react-router";
@@ -15,9 +15,10 @@ function SuggestionRow({ suggestion }: { suggestion: MoveSuggestion }) {
   const move = useMutation({
     mutationFn: () => api.moveGame(suggestion.game_id, suggestion.library_folder_id),
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: keys.moveSuggestions });
       void client.invalidateQueries({ queryKey: keys.folders });
       void client.invalidateQueries({ queryKey: keys.movableGame(suggestion.game_id) });
+      // Busy until the list is up to date and the row leaves.
+      return client.invalidateQueries({ queryKey: keys.moveSuggestions });
     },
   });
   const played =
@@ -58,7 +59,7 @@ function SuggestionRow({ suggestion }: { suggestion: MoveSuggestion }) {
         </Button>
       </div>
       {move.isError && (
-        <p role="alert" className="text-danger text-sm">
+        <p role="alert" className="reveal-in text-danger text-sm">
           {describeError(t, move.error)}
         </p>
       )}
@@ -88,7 +89,10 @@ export function MoveSuggestions() {
         />
       )}
       {suggestions.isSuccess && suggestions.data.length > 0 && (
-        <ul className="divide-y divide-border rounded-md border border-border">
+        <ul
+          ref={glideList}
+          className="list-in relative divide-y divide-border rounded-md border border-border"
+        >
           {suggestions.data.map((suggestion) => (
             <SuggestionRow key={suggestion.game_id} suggestion={suggestion} />
           ))}

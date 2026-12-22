@@ -59,7 +59,10 @@ export function InstallFromDrive() {
         {t("drive-choose")}
       </Button>
       {picked && (
-        <div className="flex flex-col gap-3 rounded-md border border-border p-3">
+        <div
+          key={picked.folder}
+          className="reveal-in flex flex-col gap-3 rounded-md border border-border p-3"
+        >
           <div className="flex flex-wrap items-center gap-3">
             <Usb aria-hidden size={16} className="text-fg-muted" />
             <span className="font-semibold text-fg">{picked.game.title}</span>
@@ -110,19 +113,19 @@ export function InstallFromDrive() {
             <p className="text-fg-muted">{t("drive-no-library-folder")}</p>
           )}
           {install.isPending && (
-            <p role="status" className="text-fg-muted text-sm">
+            <p role="status" className="reveal-in text-fg-muted text-sm">
               {t("drive-installing")}
             </p>
           )}
         </div>
       )}
       {install.isSuccess && (
-        <p role="status" className="text-fg-muted text-sm">
+        <p role="status" className="reveal-in text-fg-muted text-sm">
           {t("drive-installed")}
         </p>
       )}
       {error && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="reveal-in text-danger">
           {describeError(t, error)}
         </p>
       )}

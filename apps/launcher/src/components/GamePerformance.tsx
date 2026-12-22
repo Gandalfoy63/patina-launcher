@@ -9,6 +9,7 @@ import {
   buttonClasses,
   cx,
   EmptyState,
+  glideList,
   IconButton,
   Skeleton,
 } from "@patina/ui";
@@ -80,7 +81,7 @@ function CanIRunIt({ gameId }: { gameId: string }) {
         <p className="text-fg-muted text-sm">{t("performance-can-run-unknown")}</p>
       )}
       {check.data?.source && check.data.items.length > 0 && (
-        <>
+        <div className="fade-in flex flex-col gap-3">
           <table className="w-full text-left text-sm">
             <thead className="text-fg-subtle">
               <tr>
@@ -123,7 +124,7 @@ function CanIRunIt({ gameId }: { gameId: string }) {
               </Button>
             )}
           </p>
-        </>
+        </div>
       )}
     </section>
   );
@@ -214,12 +215,20 @@ function SessionReports({
         />
       )}
       {selected && (
-        <ReportDetails report={selected} gameId={gameId} gameKey={gameKey} isLinked={isLinked} />
+        <ReportDetails
+          // Another report replaces this one in place, with a fade.
+          key={selected.id}
+          report={selected}
+          gameId={gameId}
+          gameKey={gameKey}
+          isLinked={isLinked}
+        />
       )}
       {reports.data && reports.data.length > 1 && (
         <ul
+          ref={glideList}
           aria-label={t("performance-reports-earlier")}
-          className="flex flex-col divide-y divide-border rounded-md border border-border"
+          className="fade-in flex flex-col divide-y divide-border rounded-md border border-border"
         >
           {reports.data.map((report) => (
             <ReportRow
@@ -272,7 +281,7 @@ function ReportDetails({
   const temperature = (value: number | null) =>
     value === null ? "-" : t("performance-temperature", { degrees: Math.round(value) });
   return (
-    <div className="flex flex-col gap-4 rounded-md border border-border p-4">
+    <div className="fade-in flex flex-col gap-4 rounded-md border border-border p-4">
       <div className="flex flex-wrap items-center gap-2">
         <p className="min-w-0 flex-1 text-fg-muted text-sm">
           {t("performance-report-when", {
@@ -295,7 +304,7 @@ function ReportDetails({
               {t("performance-report-share")}
             </Button>
           ) : (
-            <Badge icon={CircleCheck} tone="success">
+            <Badge icon={CircleCheck} tone="success" className="land-in">
               {t("performance-report-shared")}
             </Badge>
           ))}
@@ -341,7 +350,7 @@ function ReportRow({
         type="button"
         aria-pressed={isSelected}
         onClick={onSelect}
-        className="flex w-full flex-wrap items-center gap-3 p-3 text-left outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus aria-pressed:bg-surface-raised"
+        className="flex w-full flex-wrap items-center gap-3 p-3 text-left outline-none transition-colors duration-(--duration-fast) ease-standard hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus aria-pressed:bg-surface-raised"
       >
         <Gauge aria-hidden size={16} className={isSelected ? "text-accent" : "text-fg-subtle"} />
         <span className="min-w-0 flex-1 text-fg">
@@ -385,7 +394,7 @@ function CommunityPerformance({ gameKey }: { gameKey: string }) {
         />
       )}
       {community.data && community.data.groups.length > 0 && (
-        <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+        <ul className="fade-in flex flex-col divide-y divide-border rounded-md border border-border">
           {community.data.groups.map((group) => (
             <li
               key={`${group.device}-${group.gpu}-${group.emulator_id}-${group.settings_preset}`}

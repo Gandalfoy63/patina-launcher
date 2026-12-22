@@ -4,10 +4,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
 import { FolderOpen, Puzzle, ShieldCheck, Trash2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { describeError, QueryError } from "../../components/ErrorMessage";
+import { QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
 import { api } from "../../lib/ipc";
 import { keys } from "../../lib/queries";
+import { ErrorLine, MotionList, Reveal, Swap } from "./motion";
 
 const SKELETON_ROWS = 2;
 
@@ -41,11 +42,7 @@ export function PluginsSettings() {
       >
         {t("plugins-install")}
       </Button>
-      {install.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, install.error)}
-        </p>
-      )}
+      <ErrorLine error={install.error} />
       {plugins.isPending && (
         <div className="flex flex-col gap-3" aria-busy="true">
           {Array.from({ length: SKELETON_ROWS }, (_, index) => (
@@ -65,11 +62,11 @@ export function PluginsSettings() {
         />
       )}
       {plugins.isSuccess && plugins.data.length > 0 && (
-        <ul className="flex flex-col gap-3">
+        <MotionList className="flex flex-col gap-3">
           {plugins.data.map((plugin) => (
             <PluginRow key={plugin.id} plugin={plugin} onReview={() => setReviewing(plugin)} />
           ))}
-        </ul>
+        </MotionList>
       )}
       {reviewing && (
         <ApproveDialog
@@ -115,35 +112,38 @@ function PluginRow({ plugin, onReview }: { plugin: PluginInfo; onReview: () => v
           onClick={() => remove.mutate()}
         />
       </div>
-      {plugin.needs_approval ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <Badge tone="warning" icon={TriangleAlert}>
-            {t("plugins-needs-approval")}
-          </Badge>
-          <Button variant="secondary" icon={ShieldCheck} onClick={onReview}>
-            {t("plugins-review")}
-          </Button>
-        </div>
-      ) : (
-        <Switch
-          icon={Puzzle}
-          label={t("plugins-enabled")}
-          checked={plugin.is_enabled}
-          disabled={toggle.isPending}
-          onChange={(checked) => toggle.mutate(checked)}
-        />
-      )}
-      {plugin.last_error && (
+      <Swap
+        id={plugin.needs_approval ? "review" : "ready"}
+        as="div"
+        arrival="fade-in"
+        className="block"
+      >
+        {plugin.needs_approval ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <Badge tone="warning" icon={TriangleAlert}>
+              {t("plugins-needs-approval")}
+            </Badge>
+            <Button variant="secondary" icon={ShieldCheck} onClick={onReview}>
+              {t("plugins-review")}
+            </Button>
+          </div>
+        ) : (
+          <Switch
+            icon={Puzzle}
+            label={t("plugins-enabled")}
+            checked={plugin.is_enabled}
+            disabled={toggle.isPending}
+            onChange={(checked) => toggle.mutate(checked)}
+          />
+        )}
+      </Swap>
+      <Reveal when={Boolean(plugin.last_error)}>
         <p className="flex items-start gap-2 text-fg-muted text-sm">
           <TriangleAlert aria-hidden size={16} className="mt-0.5 shrink-0 text-warning" />
-          {t("plugins-last-error", { error: plugin.last_error })}
+          {t("plugins-last-error", { error: plugin.last_error ?? "" })}
         </p>
-      )}
-      {error && (
-        <p role="alert" className="text-danger">
-          {describeError(t, error)}
-        </p>
-      )}
+      </Reveal>
+      <ErrorLine error={error} />
     </li>
   );
 }
@@ -209,11 +209,7 @@ function ApproveDialog({ plugin, onClose }: { plugin: PluginInfo; onClose: () =>
             </ul>
           </section>
         )}
-        {approve.isError && (
-          <p role="alert" className="text-danger">
-            {describeError(t, approve.error)}
-          </p>
-        )}
+        <ErrorLine error={approve.error} />
       </div>
     </Dialog>
   );

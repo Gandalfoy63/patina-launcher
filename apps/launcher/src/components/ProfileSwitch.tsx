@@ -1,9 +1,10 @@
 import type { Profile } from "@patina/bindings/Profile";
 import { Button, Dialog, Field, Input } from "@patina/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n/I18nProvider";
 import { api } from "../lib/ipc";
+import { shake } from "../shell/motion";
 import { describeError } from "./ErrorMessage";
 
 const MAX_PIN_LENGTH = 8;
@@ -57,6 +58,10 @@ function PinDialog({ target, isPending, error, onSubmit, onClose }: PinDialogPro
   // A new target or a wrong PIN starts from an empty field, never old digits.
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset when these change
   useEffect(() => setPin(""), [target, error]);
+  const fieldRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) shake(fieldRef.current);
+  }, [error]);
   return (
     <Dialog
       isOpen={target !== null}
@@ -74,25 +79,27 @@ function PinDialog({ target, isPending, error, onSubmit, onClose }: PinDialogPro
         </>
       }
     >
-      <Field label={t("pin-label")}>
-        {(id) => (
-          <Input
-            id={id}
-            type="password"
-            inputMode="numeric"
-            autoComplete="off"
-            data-autofocus
-            maxLength={MAX_PIN_LENGTH}
-            value={pin}
-            onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && pin.length >= 4) onSubmit(pin);
-            }}
-          />
-        )}
-      </Field>
+      <div ref={fieldRef}>
+        <Field label={t("pin-label")}>
+          {(id) => (
+            <Input
+              id={id}
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              data-autofocus
+              maxLength={MAX_PIN_LENGTH}
+              value={pin}
+              onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && pin.length >= 4) onSubmit(pin);
+              }}
+            />
+          )}
+        </Field>
+      </div>
       {error && (
-        <p role="alert" className="mt-3 text-danger">
+        <p role="alert" className="reveal-in mt-3 text-danger">
           {describeError(t, error)}
         </p>
       )}

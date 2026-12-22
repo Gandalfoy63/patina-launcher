@@ -7,6 +7,7 @@ import { useI18n } from "../../i18n/I18nProvider";
 import { formatDate } from "../../lib/format";
 import { api } from "../../lib/ipc";
 import { keys } from "../../lib/queries";
+import { MotionList } from "./motion";
 
 /** No-Intro and Redump DAT files: ROMs whose hash is listed get a Verified badge. */
 export function DatFiles() {
@@ -37,7 +38,7 @@ export function DatFiles() {
       {dats.isError && <QueryError error={dats.error} onRetry={() => void dats.refetch()} />}
       {dats.data?.length === 0 && <EmptyState icon={FileCheck} title={t("dat-files-empty")} />}
       {dats.data && dats.data.length > 0 && (
-        <ul className="flex flex-col gap-2">
+        <MotionList className="fade-in flex flex-col gap-2">
           {dats.data.map((dat) => (
             <li
               key={dat.id}
@@ -63,7 +64,7 @@ export function DatFiles() {
               </Button>
             </li>
           ))}
-        </ul>
+        </MotionList>
       )}
       <div className="flex items-center gap-3">
         <Button
@@ -75,7 +76,7 @@ export function DatFiles() {
           {t("action-import-dat")}
         </Button>
         {(add.isError || remove.isError) && (
-          <span role="alert" className="text-danger">
+          <span role="alert" className="reveal-in text-danger">
             {describeError(t, add.error ?? remove.error)}
           </span>
         )}

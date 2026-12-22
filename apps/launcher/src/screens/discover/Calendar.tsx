@@ -31,10 +31,11 @@ export function Calendar() {
 
   if (calendar.isPending) {
     return (
-      <div className="flex flex-col gap-2" aria-busy="true">
+      <div className="flex max-w-3xl flex-col gap-2" aria-busy="true">
+        <Skeleton className="mb-1 h-7 w-40" />
         {Array.from({ length: SKELETON_COUNT }, (_, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size skeleton list
-          <Skeleton key={index} className="h-16 w-full" />
+          <Skeleton key={index} className="h-17.5 w-full" />
         ))}
       </div>
     );
@@ -53,7 +54,7 @@ export function Calendar() {
     );
   }
   return (
-    <div className="flex max-w-3xl flex-col gap-8">
+    <div className="list-in flex max-w-3xl animate-none flex-col gap-8">
       {months.map(([month, entries]) => (
         <section key={month} aria-label={month}>
           <h2 className="mb-3 font-semibold text-fg text-lg">{month}</h2>
@@ -104,7 +105,7 @@ function CalendarRow({ entry }: { entry: CalendarEntry }) {
     </>
   );
   const classes =
-    "flex items-center gap-4 rounded-md border border-border bg-surface/85 p-2 pr-4 outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus";
+    "flex items-center gap-4 rounded-md border border-border bg-surface/85 p-2 pr-4 outline-none transition-colors duration-(--duration-fast) ease-standard hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus";
   if (href) {
     return (
       <Link to={href} className={classes}>

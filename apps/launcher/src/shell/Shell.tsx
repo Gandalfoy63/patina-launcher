@@ -1,4 +1,4 @@
-import { cx, IconButton, Logo } from "@patina/ui";
+import { CountBadge, cx, IconButton, Logo, SelectionMark } from "@patina/ui";
 import { Gamepad2 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
@@ -27,6 +27,7 @@ import { BigPictureShell } from "./BigPictureShell";
 import { DepotLinkPrompt } from "./DepotLinkPrompt";
 import { DiscordLoginResult } from "./DiscordLoginResult";
 import { DownloadsBar } from "./DownloadsBar";
+import { useSlidingItems } from "./motion";
 import { NotificationCenter } from "./NotificationCenter";
 import {
   ChatIcon,
@@ -36,10 +37,10 @@ import {
   GroupsIcon,
   HomeIcon,
   LibraryIcon,
-  type NavIcon,
   RequestsIcon,
   SettingsIcon,
 } from "./navIcons";
+import { type NavItem, tabIndex } from "./navItems";
 import { ProfileMenu } from "./ProfileMenu";
 import { ScanButton } from "./ScanButton";
 import { SearchBox } from "./SearchBox";
@@ -47,24 +48,6 @@ import { TrackingPaused } from "./TrackingPaused";
 
 /** Above this, a sidebar count shows "9+". */
 const MAX_NAV_COUNT = 9;
-
-export type NavItem = {
-  to: string;
-  label: string;
-  icon: NavIcon;
-  /** Unread or waiting items, shown beside the label. */
-  count?: number;
-};
-
-/** The tab a path belongs to: the longest matching prefix, Home only for "/". */
-function tabIndex(items: NavItem[], path: string): number {
-  let best = -1;
-  items.forEach(({ to }, index) => {
-    const isMatch = to === "/" ? path === "/" : path === to || path.startsWith(`${to}/`);
-    if (isMatch && (best === -1 || to.length > (items[best]?.to.length ?? 0))) best = index;
-  });
-  return best;
-}
 
 export function Shell() {
   const t = useT();
@@ -104,6 +87,10 @@ export function Shell() {
     { to: "/settings", label: t("nav-settings"), icon: SettingsIcon },
   ];
 
+  const navRef = useRef<HTMLUListElement>(null);
+  const navKey = [isBigPicture, ...items.map(({ to }) => to)].join(" ");
+  useSlidingItems(navRef, navKey);
+
   // The shoulder buttons read the current tabs and path without reinstalling the poller.
   const switchTab = useRef<(delta: -1 | 1) => void>(() => undefined);
   switchTab.current = (delta) => {
@@ -136,7 +123,11 @@ export function Shell() {
           <Logo size={36} className="hidden lg:inline-flex" />
           <Logo variant="mark" size={32} className="lg:hidden" />
         </div>
-        <ul className="flex flex-1 flex-col gap-1 px-2 py-2">
+        <ul
+          ref={navRef}
+          data-selection-track
+          className="relative isolate flex flex-1 flex-col gap-1 px-2 py-2"
+        >
           {items.map(({ to, label, icon: Icon, count }) => (
             <li key={to}>
               <NavLink
@@ -145,30 +136,32 @@ export function Shell() {
                 title={label}
                 className={({ isActive }) =>
                   cx(
-                    "flex h-10 items-center gap-3 rounded-md px-3 outline-none transition-colors duration-(--duration-fast) ease-standard focus-visible:ring-2 focus-visible:ring-focus",
-                    isActive
-                      ? "bg-surface-raised text-fg"
-                      : "text-fg-muted hover:bg-surface-hover hover:text-fg",
+                    "relative flex h-10 items-center rounded-md px-3 outline-none transition-colors duration-(--duration-fast) ease-standard focus-visible:ring-2 focus-visible:ring-focus",
+                    isActive ? "text-fg" : "text-fg-muted hover:bg-surface-hover hover:text-fg",
                   )
                 }
               >
                 {({ isActive }) => (
                   <>
-                    <Icon
-                      aria-hidden
-                      size={20}
-                      weight={isActive ? "fill" : "regular"}
-                      className={cx("shrink-0", isActive && "text-accent")}
-                    />
-                    <span className="hidden truncate lg:inline">{label}</span>
-                    {count ? (
-                      <span className="ml-auto rounded-sm bg-accent px-1.5 text-on-accent text-xs tabular-nums">
-                        <span className="sr-only">{t("nav-unread", { count })}</span>
-                        <span aria-hidden>
-                          {count > MAX_NAV_COUNT ? `${MAX_NAV_COUNT}+` : count}
-                        </span>
-                      </span>
-                    ) : null}
+                    {isActive && <SelectionMark followsItem />}
+                    <span data-slide={to} className="flex min-w-0 flex-1 items-center gap-3">
+                      <Icon
+                        aria-hidden
+                        data-nav-icon
+                        size={20}
+                        weight={isActive ? "fill" : "regular"}
+                        className={cx("shrink-0", isActive && "text-accent")}
+                      />
+                      <span className="hidden truncate lg:inline">{label}</span>
+                      {count !== undefined && (
+                        <CountBadge
+                          count={count}
+                          max={MAX_NAV_COUNT}
+                          label={t("nav-unread", { count })}
+                          className="ml-auto rounded-sm bg-accent px-1.5 text-on-accent text-xs tabular-nums"
+                        />
+                      )}
+                    </span>
                   </>
                 )}
               </NavLink>

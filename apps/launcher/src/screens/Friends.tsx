@@ -1,6 +1,16 @@
 import type { MyProfile } from "@patina/bindings/MyProfile";
 import type { Person } from "@patina/bindings/Person";
-import { Badge, Button, EmptyState, Field, Input, Skeleton, Tabs } from "@patina/ui";
+import {
+  Badge,
+  Button,
+  EmptyState,
+  Field,
+  glideList,
+  glideSections,
+  Input,
+  Skeleton,
+  Tabs,
+} from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Inbox, Save, Users } from "lucide-react";
 import { useState } from "react";
@@ -9,9 +19,11 @@ import { ChallengeList } from "../components/Challenges";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { ActivityFeed } from "../components/Feed";
 import { PersonRow } from "../components/People";
+import { useChangeMotion } from "../components/useChangeMotion";
 import { useI18n } from "../i18n/I18nProvider";
 import { api } from "../lib/ipc";
 import { keys } from "../lib/queries";
+import "../components/social.css";
 
 const TABS = ["activity", "friends", "requests", "community", "challenges"] as const;
 type Tab = (typeof TABS)[number];
@@ -28,11 +40,12 @@ export function Friends() {
   const people = useQuery({ queryKey: keys.people, queryFn: api.getPeople });
   const me = useQuery({ queryKey: keys.mySocial, queryFn: api.getMySocialProfile });
   const requestCount = people.data?.incoming.length ?? 0;
+  const countRef = useChangeMotion<HTMLSpanElement>(requestCount, "fade");
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-8 p-8">
+    <div ref={glideSections} className="mx-auto flex max-w-4xl flex-col gap-8 p-8">
       <h1 className="font-semibold text-2xl text-fg">{t("friends-title")}</h1>
-      {me.isPending && <Skeleton className="h-28" />}
+      {me.isPending && <Skeleton className="h-34" />}
       {me.isError && <QueryError error={me.error} onRetry={() => void me.refetch()} />}
       {me.data && <MyStatus me={me.data} />}
       <div className="flex items-center gap-3">
@@ -43,7 +56,9 @@ export function Friends() {
           onSelect={(id) => setParams({ tab: id }, { replace: true })}
         />
         {requestCount > 0 && (
-          <Badge tone="accent">{t("friends-waiting", { count: requestCount })}</Badge>
+          <Badge tone="accent" className="land-in">
+            <span ref={countRef}>{t("friends-waiting", { count: requestCount })}</span>
+          </Badge>
         )}
       </div>
       {tab === "challenges" && <ChallengeList />}
@@ -67,7 +82,7 @@ export function Friends() {
         />
       )}
       {people.data && tab === "requests" && (
-        <div className="flex flex-col gap-8">
+        <div ref={glideSections} className="flex flex-col gap-8">
           <PersonList
             title={t("friends-incoming")}
             people={people.data.incoming}
@@ -109,7 +124,7 @@ function PersonList({
   return (
     <section aria-label={title} className="flex flex-col gap-2">
       {title && <h2 className="font-semibold text-fg">{title}</h2>}
-      <ul className="flex flex-col">
+      <ul ref={glideList} className="flex flex-col">
         {people.map((person) => (
           <PersonRow key={person.id} person={person} />
         ))}
@@ -165,7 +180,7 @@ function MyStatus({ me }: { me: MyProfile }) {
         </Button>
       </form>
       {save.isError && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="reveal-in text-danger">
           {describeError(t, save.error)}
         </p>
       )}

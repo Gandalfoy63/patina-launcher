@@ -9,6 +9,7 @@ import { Link } from "react-router";
 import { type Translate, useI18n } from "../i18n/I18nProvider";
 import { api } from "../lib/ipc";
 import { describeError } from "./ErrorMessage";
+import { useChangeMotion } from "./useChangeMotion";
 
 export function presenceText(t: Translate, presence: Presence | null): string {
   if (!presence) return t("presence-offline");
@@ -20,10 +21,15 @@ export function presenceText(t: Translate, presence: Presence | null): string {
   return t(`presence-${presence.state}`);
 }
 
-/** A dot beside the name: the state also shows as text, never colour alone. */
+/**
+ * A dot beside the name: the state also shows as text, never colour alone. It
+ * lands when someone comes online or starts a game while the page is open.
+ */
 export function PresenceDot({ presence }: { presence: Presence | null }) {
+  const dotRef = useChangeMotion<HTMLSpanElement>(presence?.state, "pop");
   return (
     <span
+      ref={dotRef}
       aria-hidden
       className={cx(
         "inline-block size-2.5 shrink-0 rounded-full",
@@ -47,6 +53,7 @@ export function FriendActions({ person }: { person: Person }) {
     onSuccess: refresh,
   });
   const error = add.error ?? remove.error;
+  const actionsRef = useChangeMotion<HTMLDivElement>(person.friendship, "fade");
   const buttons: Record<Friendship, ReactNode> = {
     me: null,
     none: (
@@ -112,10 +119,10 @@ export function FriendActions({ person }: { person: Person }) {
     ),
   };
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div ref={actionsRef} className="flex flex-wrap items-center gap-2">
       {buttons[person.friendship]}
       {error && (
-        <span role="alert" className="text-danger text-sm">
+        <span role="alert" className="reveal-in text-danger text-sm">
           {describeError(t, error)}
         </span>
       )}
@@ -125,6 +132,8 @@ export function FriendActions({ person }: { person: Person }) {
 
 export function PersonRow({ person }: { person: Person }) {
   const { t } = useI18n();
+  const status = `${presenceText(t, person.presence)}${person.status_message && ` · ${person.status_message}`}`;
+  const statusRef = useChangeMotion<HTMLParagraphElement>(status, "fade");
   return (
     <li className="flex items-center gap-4 rounded-md px-3 py-3 hover:bg-surface-hover">
       <PresenceDot presence={person.presence} />
@@ -135,9 +144,8 @@ export function PersonRow({ person }: { person: Person }) {
         >
           {person.display_name}
         </Link>
-        <p className="truncate text-fg-muted text-sm">
-          {presenceText(t, person.presence)}
-          {person.status_message && ` · ${person.status_message}`}
+        <p ref={statusRef} className="truncate text-fg-muted text-sm">
+          {status}
         </p>
       </div>
       <FriendActions person={person} />

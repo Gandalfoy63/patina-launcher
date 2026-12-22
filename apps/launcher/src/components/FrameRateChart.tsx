@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useI18n } from "../i18n/I18nProvider";
+import "./home-motion.css";
 
 const WIDTH = 600;
 const HEIGHT = 120;
@@ -43,7 +44,7 @@ export function FrameRateChart({ timeline, averageFps, durationSeconds }: FrameR
           })}
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           preserveAspectRatio="none"
-          className="h-30 w-full"
+          className="chart-trace h-30 w-full"
           onMouseMove={(event) => {
             const box = event.currentTarget.getBoundingClientRect();
             const x = ((event.clientX - box.left) / box.width) * WIDTH;

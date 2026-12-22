@@ -160,8 +160,10 @@ function goBack(onBack: () => void) {
   });
   if (!target.dispatchEvent(escapeEvent)) return;
   const dialog = document.querySelector<HTMLDialogElement>("dialog[open]");
-  if (dialog) dialog.close();
-  else onBack();
+  // As Escape does it natively, so a shared dialog closes through its owner and
+  // leaves with its animation. A dialog that does not listen just closes.
+  if (!dialog) onBack();
+  else if (dialog.dispatchEvent(new Event("cancel", { cancelable: true }))) dialog.close();
 }
 
 function isTextField(element: Element | null): element is HTMLInputElement | HTMLTextAreaElement {

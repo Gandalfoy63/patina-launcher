@@ -1,0 +1,152 @@
+/*
+ * Motion of Home, Stats, the play picker and Big Picture's home. Transform,
+ * opacity and one clip-path reveal. Unlayered, so these win over the shared
+ * vocabulary in motion.css where an element has both.
+ *
+ * --motion-index is inherited: a chart in the third section of a page starts
+ * with that section, not before it is visible.
+ */
+
+/* A month's bar grows from the axis, each a little after the one before. */
+.chart-bar {
+  transform-origin: 50% 100%;
+  animation: chart-bar var(--motion-enter) var(--ease-out-soft) backwards;
+  animation-delay: calc(
+    (var(--motion-index, 0) + var(--chart-index, 0) * 0.5) *
+    var(--motion-stagger)
+  );
+}
+/*
+ * A ranked bar is full width and slides in from the left, clipped by its
+ * track, so its rounded end keeps its shape. New values slide to their place.
+ */
+.chart-rank {
+  transition: transform var(--duration-slow) var(--ease-out-soft);
+  animation: chart-rank var(--motion-enter) var(--ease-out-soft) backwards;
+  animation-delay: calc((var(--motion-index, 0) + var(--chart-index, 0)) * var(--motion-stagger));
+}
+/* The frame rate line is drawn from the start of the session to its end. */
+.chart-trace {
+  animation: chart-trace var(--motion-enter) var(--ease-standard) backwards;
+  animation-delay: calc(var(--motion-index, 0) * var(--motion-stagger));
+}
+
+/* A goal being deleted steps out; it comes back if deleting fails. */
+.goal-row {
+  transition:
+    transform var(--motion-leave) var(--ease-standard),
+    opacity var(--motion-leave) var(--ease-standard);
+}
+.goal-row[data-leaving] {
+  opacity: 0;
+  transform: translateX(12px);
+}
+
+/*
+ * The play picker's reveal: the slots are there from the start, and each pick
+ * is a cartridge pushed into one. The cover comes down from behind the slot's
+ * top edge and bottoms out, the slot takes the knock, then the words arrive.
+ * Another round lifts the covers back out first.
+ */
+.pick-slot {
+  --pick-delay: calc(var(--pick-index, 0) * 2 * var(--motion-stagger));
+}
+.pick-slot[data-filled] {
+  animation: pick-knock 220ms linear calc(var(--pick-delay) + 4 * var(--motion-stagger));
+}
+.pick-cover {
+  transition: transform 140ms cubic-bezier(0.5, 0, 0.9, 0.5);
+  animation: pick-seat 340ms linear var(--pick-delay) backwards;
+}
+.pick-words {
+  transition: opacity 120ms var(--ease-standard);
+  animation: pick-words 260ms var(--ease-out-soft)
+    calc(var(--pick-delay) + 4 * var(--motion-stagger)) backwards;
+}
+.pick-slot[data-leaving],
+.pick-slot[data-leaving] :is(.pick-cover, .pick-words) {
+  animation: none;
+}
+.pick-slot[data-leaving] .pick-cover {
+  transform: translateY(-115%);
+}
+.pick-slot[data-leaving] .pick-words {
+  opacity: 0;
+}
+
+/* Big Picture: the focused game's art fades in over the one before. */
+.hero-art {
+  animation: motion-fade 400ms var(--ease-standard) backwards;
+}
+/*
+ * The words and buttons of the game shown wide. They wait two beats, so a
+ * logo read from disk is there before the title it replaces was ever seen.
+ */
+.hero-words {
+  animation: hero-words 240ms var(--ease-out-soft) calc(2 * var(--motion-stagger)) backwards;
+}
+
+@keyframes chart-bar {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes chart-rank {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes chart-trace {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes pick-seat {
+  from {
+    transform: translateY(-115%);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  45% {
+    transform: translateY(5px);
+    animation-timing-function: ease-in-out;
+  }
+  72% {
+    transform: translateY(-2px);
+    animation-timing-function: ease-in-out;
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes pick-knock {
+  from {
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1);
+  }
+  30% {
+    transform: translateY(3px);
+    animation-timing-function: ease-in-out;
+  }
+  65% {
+    transform: translateY(-1px);
+    animation-timing-function: ease-in-out;
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes pick-words {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+@keyframes hero-words {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

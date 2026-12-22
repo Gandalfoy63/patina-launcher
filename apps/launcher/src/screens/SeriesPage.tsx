@@ -127,6 +127,7 @@ export function SeriesPage() {
     <div className="flex flex-col gap-6 px-8 py-6">
       <header className="flex flex-col gap-2">
         <h1 className="font-semibold text-fg text-xl">{name}</h1>
+        {games.isPending && <Skeleton className="h-5 w-48" />}
         {games.isSuccess && members.length > 0 && (
           <p className="flex flex-wrap items-center gap-3 text-fg-muted text-sm">
             <span className="tabular-nums">{t("series-count", { count: members.length })}</span>
@@ -143,7 +144,11 @@ export function SeriesPage() {
         <div className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-4">
           {Array.from({ length: SKELETON_CARDS }, (_, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: placeholders have no identity
-            <Skeleton key={index} className="aspect-[2/3]" />
+            <div key={index} className="flex flex-col gap-2">
+              <Skeleton className="aspect-[2/3]" />
+              <Skeleton className="mt-2 h-4 w-3/4" />
+              <Skeleton className="h-6 w-1/2" />
+            </div>
           ))}
         </div>
       )}

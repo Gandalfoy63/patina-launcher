@@ -23,7 +23,7 @@ import {
   Square,
   Trash2,
 } from "lucide-react";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { BrandMark, PlatformIcon, RUNNER_MARKS, StoreIcon } from "../components/BrandIcon";
 import { MonthlyChart } from "../components/Charts";
@@ -45,6 +45,7 @@ import { GameSpeedrun } from "../components/GameSpeedrun";
 import { GameStorage } from "../components/GameStorage";
 import { GameSystemSettings } from "../components/GameSystemSettings";
 import { GameVersions } from "../components/GameVersions";
+import { useBecameTrue } from "../components/gameMotion";
 import { LaunchScripts } from "../components/LaunchScripts";
 import { Leaderboard } from "../components/Leaderboard";
 import { NativePorts } from "../components/NativePorts";
@@ -106,7 +107,8 @@ export function GamePage() {
       </div>
     );
   }
-  return <GameView game={game.data} />;
+  // One page per game: the next one arrives, and nothing of the last one stays.
+  return <GameView key={game.data.summary.id} game={game.data} />;
 }
 
 function GameView({ game }: { game: GameDetail }) {
@@ -116,6 +118,11 @@ function GameView({ game }: { game: GameDetail }) {
   const { summary, stats } = game;
   const actionBarRef = useRef<HTMLDivElement>(null);
   useLandingFocus(actionBarRef, summary.id);
+  // The scrolling region outlives the page: a new game starts at its top.
+  const pageRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    pageRef.current?.closest("[data-page]")?.scrollTo(0, 0);
+  }, []);
   const hero = fileUrl(summary.hero_path ?? summary.header_path);
   const logo = fileUrl(game.logo_path);
   const isLinux = bootstrap.data?.platform === "linux";
@@ -146,20 +153,17 @@ function GameView({ game }: { game: GameDetail }) {
   }, [family]);
 
   return (
-    <article data-platform-family={family}>
+    <article ref={pageRef} data-platform-family={family} className="game-page">
       <header
         className={cx(
-          "relative flex items-end overflow-hidden bg-surface",
+          "game-hero relative flex items-end overflow-hidden bg-surface",
           hero ? "min-h-96" : "min-h-40",
         )}
       >
         {hero && (
-          <img
-            src={hero}
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover"
-            draggable={false}
-          />
+          <div className="game-hero-art absolute inset-0">
+            <img src={hero} alt="" className="h-full w-full object-cover" draggable={false} />
+          </div>
         )}
         {/* The only gradient allowed: a scrim so text stays readable over art. */}
         {hero && (
@@ -182,10 +186,12 @@ function GameView({ game }: { game: GameDetail }) {
             <img
               src={logo}
               alt={summary.title}
-              className="mt-12 max-h-32 max-w-md self-start object-contain object-left"
+              className="game-hero-title mt-12 max-h-32 max-w-md self-start object-contain object-left"
             />
           ) : (
-            <h1 className="mt-12 font-semibold text-4xl text-fg">{summary.title}</h1>
+            <h1 className="game-hero-title mt-12 font-semibold text-4xl text-fg">
+              {summary.title}
+            </h1>
           )}
         </div>
       </header>
@@ -232,7 +238,7 @@ function GameView({ game }: { game: GameDetail }) {
             </Badge>
           ))}
           {summary.is_installed && (
-            <Badge tone="success" icon={CircleCheck}>
+            <Badge tone="success" icon={CircleCheck} className="land-in">
               {t("game-installed")}
             </Badge>
           )}
@@ -254,8 +260,8 @@ function GameView({ game }: { game: GameDetail }) {
         onClose={() => setOpenDialog(null)}
       />
 
-      <div className="grid gap-10 px-8 py-8 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-10">
+      <div className="game-body grid gap-10 px-8 py-8 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="game-sections list-in flex min-w-0 flex-col gap-10">
           <section aria-labelledby="about-heading">
             <h2 id="about-heading" className="mb-4 font-semibold text-fg text-lg">
               {t("section-about")}
@@ -518,7 +524,7 @@ function GameView({ game }: { game: GameDetail }) {
           )}
         </div>
 
-        <aside className="flex min-w-0 flex-col gap-8">
+        <aside className="list-in flex min-w-0 flex-col gap-8">
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-3">
             {game.developer && <Detail label={t("game-developer")} value={game.developer} />}
             {game.publisher && <Detail label={t("game-publisher")} value={game.publisher} />}
@@ -556,7 +562,11 @@ function GameView({ game }: { game: GameDetail }) {
                       <StoreIcon store={source.store} />
                       {storeLabel(t, source.store)}
                     </span>
-                    <Badge tone={source.is_installed ? "success" : "neutral"}>
+                    <Badge
+                      key={source.is_installed ? "installed" : "missing"}
+                      tone={source.is_installed ? "success" : "neutral"}
+                      className="land-in"
+                    >
                       {source.is_installed ? t("game-installed") : t("game-not-installed")}
                     </Badge>
                   </div>
@@ -644,23 +654,25 @@ function ResumeButton({ game }: { game: GameDetail }) {
         size="lg"
         variant="secondary"
         icon={History}
+        className="reveal-in"
         isLoading={resume.isPending}
         onClick={() => resume.mutate()}
       >
         {t("action-resume")}
       </Button>
-      <span className="text-fg-muted text-sm">
+      <span className="reveal-in text-fg-muted text-sm">
         {t("quick-resume-saved", { when: formatRelativeTime(locale, savedAt) })}
       </span>
       <IconButton
         icon={Trash2}
         variant="ghost"
+        className="reveal-in"
         label={t("quick-resume-delete")}
         isLoading={forget.isPending}
         onClick={() => forget.mutate()}
       />
       {(resume.isError || forget.isError) && (
-        <p role="alert" className="order-last basis-full text-danger">
+        <p role="alert" className="reveal-in order-last basis-full text-danger">
           {describeError(t, resume.error ?? forget.error)}
         </p>
       )}
@@ -687,8 +699,27 @@ export function PlayButton({ game }: { game: GameDetail }) {
     enabled: game.summary.is_installed,
   });
   const client = useQueryClient();
-  const play = () => {
-    if (setup.data) {
+  const [isChecking, setIsChecking] = useState(false);
+  // Only a Depot download shows the grey Downloading button that Play takes over from.
+  const hasJustInstalled =
+    useBecameTrue(game.summary.is_installed, gameId) &&
+    game.sources.some((source) => source.store === "depot");
+  const play = async () => {
+    let plan = setup.data;
+    // The check takes a moment on each page: the button only shows it to
+    // someone who pressed Play before the answer, instead of always blinking.
+    if (setup.isPending) {
+      setIsChecking(true);
+      plan = await client
+        .fetchQuery({
+          queryKey: keys.setupPlan(gameId),
+          queryFn: () => api.getSetupPlan(gameId),
+        })
+        // Without an answer the game starts as it is; launching reports its own errors.
+        .catch(() => null);
+      setIsChecking(false);
+    }
+    if (plan) {
       setIsSetupOpen(true);
       return;
     }
@@ -701,44 +732,41 @@ export function PlayButton({ game }: { game: GameDetail }) {
     const storeSource = game.sources.find((source) => STORE_INSTALLS.has(source.store));
     if (storeSource) return <StoreInstallButton gameId={gameId} store={storeSource.store} />;
     return (
-      <Button size="lg" icon={Play} disabled>
+      <Button size="lg" icon={Play} disabled className="min-w-44">
         {t("game-not-installed")}
       </Button>
     );
   }
-  if (game.is_running) {
-    return (
-      <div className="flex items-center gap-3">
-        <Button
-          ref={playRef}
-          size="lg"
-          variant="secondary"
-          icon={Square}
-          onClick={() =>
-            api.stopGame(gameId).catch((error) => setStopError(describeError(t, error)))
-          }
-        >
-          {t("action-stop")}
-        </Button>
-        <span className="text-fg-muted" aria-live="polite">
+  const isRunning = game.is_running;
+  const stop = () => api.stopGame(gameId).catch((error) => setStopError(describeError(t, error)));
+  // Play and Stop are one button, so its colour turns and its size holds.
+  const button = (
+    <div className="flex items-center gap-3">
+      <Button
+        ref={playRef}
+        variant={isRunning ? "secondary" : "primary"}
+        size="lg"
+        icon={isRunning ? Square : Play}
+        isLoading={!isRunning && (launch.isPending || isChecking)}
+        className={cx("icon-land min-w-44", hasJustInstalled && "fade-from-surface")}
+        onClick={() => void (isRunning ? stop() : play())}
+      >
+        <span key={isRunning ? "stop" : "play"} className="swap-in">
+          {isRunning ? t("action-stop") : t("action-play")}
+        </span>
+      </Button>
+      {isRunning && (
+        <span className="reveal-in text-fg-muted" aria-live="polite">
           {stopError ?? t("game-running")}
         </span>
-      </div>
-    );
-  }
+      )}
+    </div>
+  );
+  if (isRunning) return <>{button}</>;
   // The error takes a row of its own at the end of the wrapping action bar.
   return (
     <>
-      <Button
-        ref={playRef}
-        variant="primary"
-        size="lg"
-        icon={Play}
-        isLoading={launch.isPending || setup.isPending}
-        onClick={play}
-      >
-        {t("action-play")}
-      </Button>
+      {button}
       <ResumeButton game={game} />
       {setup.data && (
         <GameSetup
@@ -754,7 +782,10 @@ export function PlayButton({ game }: { game: GameDetail }) {
         />
       )}
       {launch.isError && (
-        <p role="alert" className="order-last flex basis-full items-center gap-3 text-danger">
+        <p
+          role="alert"
+          className="reveal-in order-last flex basis-full items-center gap-3 text-danger"
+        >
           {describeError(t, launch.error)}
           {launch.error instanceof PatinaError && NEEDS_EMULATOR_SETUP.has(launch.error.code) && (
             <Link to={EMULATOR_SETTINGS_PATH} className="text-accent underline">
@@ -782,16 +813,19 @@ function StoreInstallButton({ gameId, store }: { gameId: string; store: Store })
         variant="primary"
         size="lg"
         icon={Download}
+        className="min-w-44"
         isLoading={install.isPending}
         onClick={() => install.mutate()}
       >
         {t(`action-install-with-${store}`)}
       </Button>
       <span className="text-fg-muted" aria-live="polite">
-        {install.isSuccess ? t("game-install-opened") : t("game-owned-not-installed")}
+        <span key={install.isSuccess ? "opened" : "owned"} className="fade-in">
+          {install.isSuccess ? t("game-install-opened") : t("game-owned-not-installed")}
+        </span>
       </span>
       {install.isError && (
-        <p role="alert" className="order-last basis-full text-danger">
+        <p role="alert" className="reveal-in order-last basis-full text-danger">
           {describeError(t, install.error)}
         </p>
       )}
@@ -818,10 +852,15 @@ function InstallButton({ depotGameId }: { depotGameId: string }) {
       <Link
         ref={actionRef}
         to="/downloads"
-        className="inline-flex h-12 items-center gap-3 rounded-md border border-border bg-surface-raised px-5 text-fg outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus"
+        className={cx(
+          "icon-land inline-flex h-12 min-w-44 items-center justify-center gap-3 rounded-md border border-border bg-surface-raised px-5 text-fg outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus",
+          install.isSuccess && "fade-from-play",
+        )}
       >
         <Download aria-hidden size={20} />
-        {active.status === "paused" ? t("download-paused") : t("game-downloading")}
+        <span key={active.status === "paused" ? "paused" : "active"} className="swap-in">
+          {active.status === "paused" ? t("download-paused") : t("game-downloading")}
+        </span>
       </Link>
     );
   }
@@ -832,13 +871,17 @@ function InstallButton({ depotGameId }: { depotGameId: string }) {
         variant="primary"
         size="lg"
         icon={Download}
+        className="min-w-44"
         isLoading={install.isPending || downloads.isPending}
         onClick={() => install.mutate()}
       >
         {t("action-install")}
       </Button>
       {install.isError && (
-        <p role="alert" className="order-last flex basis-full items-center gap-3 text-danger">
+        <p
+          role="alert"
+          className="reveal-in order-last flex basis-full items-center gap-3 text-danger"
+        >
           {describeError(t, install.error)}
         </p>
       )}
@@ -876,10 +919,12 @@ function UpdateButton({ game }: { game: GameDetail }) {
         <Link
           ref={actionRef}
           to="/downloads"
-          className="inline-flex h-12 items-center gap-3 rounded-md border border-border bg-surface-raised px-5 text-fg outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus"
+          className="icon-land inline-flex h-12 min-w-44 items-center justify-center gap-3 rounded-md border border-border bg-surface-raised px-5 text-fg outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus"
         >
           <RefreshCw aria-hidden size={20} />
-          {active.status === "paused" ? t("download-paused") : t("game-updating")}
+          <span key={active.status === "paused" ? "paused" : "active"} className="swap-in">
+            {active.status === "paused" ? t("download-paused") : t("game-updating")}
+          </span>
         </Link>
       ) : (
         <Button
@@ -887,6 +932,7 @@ function UpdateButton({ game }: { game: GameDetail }) {
           variant="secondary"
           size="lg"
           icon={RefreshCw}
+          className="min-w-44"
           isLoading={update.isPending || downloads.isPending}
           onClick={() => update.mutate()}
         >
@@ -900,7 +946,10 @@ function UpdateButton({ game }: { game: GameDetail }) {
         </span>
       </div>
       {update.isError && (
-        <p role="alert" className="order-last flex basis-full items-center gap-3 text-danger">
+        <p
+          role="alert"
+          className="reveal-in order-last flex basis-full items-center gap-3 text-danger"
+        >
           {describeError(t, update.error)}
         </p>
       )}
@@ -927,6 +976,7 @@ function ProtonDbBadge({ gameId }: { gameId: string }) {
   return (
     <Badge
       tone={tone[tier] ?? "neutral"}
+      className="land-in"
       leading={<BrandMark mark={RUNNER_MARKS.protondb} size={12} />}
     >
       {t("protondb-tier", { tier: t(`protondb-${protonDb.data.tier}`) })}
@@ -961,7 +1011,11 @@ function ShortcutButton({ gameId }: { gameId: string }) {
         {t("action-create-shortcut")}
       </Button>
       <span className="text-fg-muted text-xs" aria-live="polite">
-        {status}
+        {status && (
+          <span key={status} className="reveal-in inline-block">
+            {status}
+          </span>
+        )}
       </span>
     </div>
   );
@@ -996,15 +1050,19 @@ export function Detail({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function GamePageSkeleton() {
+function GamePageSkeleton() {
   return (
-    <div aria-busy="true">
-      <Skeleton className="h-80 w-full rounded-none" />
-      <div className="grid grid-cols-4 gap-4 p-8">
-        <Skeleton className="h-20" />
-        <Skeleton className="h-20" />
-        <Skeleton className="h-20" />
-        <Skeleton className="h-20" />
+    // The page's own measures: hero, action bar, columns.
+    <div aria-busy="true" className="game-waiting">
+      <Skeleton className="h-96 w-full rounded-none" />
+      <div className="flex items-center gap-8 px-8 py-4">
+        <Skeleton className="h-12 w-44" />
+        <Skeleton className="h-10 w-32" />
+        <Skeleton className="h-10 w-32" />
+      </div>
+      <div className="grid gap-10 px-8 py-8 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Skeleton className="h-56" />
+        <Skeleton className="h-56" />
       </div>
     </div>
   );
@@ -1033,7 +1091,7 @@ function GameTasteControls({ gameId }: { gameId: string }) {
     },
   });
   if (completion.isPending || feedback.isPending) {
-    return <Skeleton className="h-10 w-48" />;
+    return <Skeleton className="h-10 w-56" />;
   }
   if (completion.isError || feedback.isError) {
     return (
@@ -1043,7 +1101,7 @@ function GameTasteControls({ gameId }: { gameId: string }) {
     );
   }
   return (
-    <div className="flex items-center gap-3">
+    <div className="fade-in flex items-center gap-3">
       <Select
         aria-label={t("completion-label")}
         value={completion.data ?? ""}

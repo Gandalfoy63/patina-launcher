@@ -1,0 +1,24 @@
+/*
+ * Motion of the social screens (friends, chat, groups, requests, the feed), on
+ * top of packages/ui/src/motion.css. What moves when a value changes is in
+ * useChangeMotion.ts, conversations in useThreadMotion.ts.
+ */
+
+/* A tab's panel. */
+.social-panel {
+  animation: social-panel 240ms var(--ease-out-soft) backwards;
+}
+/* A chevron that turns over instead of being replaced. */
+.social-disclosure svg {
+  transition: transform var(--duration-slow) var(--ease-out-soft);
+}
+.social-disclosure[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+@keyframes social-panel {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

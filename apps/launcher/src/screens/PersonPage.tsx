@@ -1,10 +1,11 @@
-import { Button, EmptyState, Skeleton } from "@patina/ui";
+import { Button, EmptyState, glideSections, Skeleton } from "@patina/ui";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, EyeOff, SearchX } from "lucide-react";
 import { useNavigate, useParams } from "react-router";
 import { QueryError } from "../components/ErrorMessage";
 import { FriendActions, PresenceDot, presenceText } from "../components/People";
 import { BadgeShelf, GoalList, LevelBar } from "../components/Progression";
+import { useChangeMotion } from "../components/useChangeMotion";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatDate, formatPlaytime, formatRelativeTime } from "../lib/format";
 import { api, PatinaError } from "../lib/ipc";
@@ -22,11 +23,13 @@ export function PersonPage() {
     queryFn: () => api.getPerson(id),
     enabled: Number.isInteger(id),
   });
+  const presence = presenceText(t, profile.data?.person.presence ?? null);
+  const presenceRef = useChangeMotion<HTMLSpanElement>(presence, "fade");
 
   if (profile.isPending) {
     return (
-      <div className="mx-auto flex max-w-4xl flex-col gap-6 p-8" aria-busy="true">
-        <Skeleton className="h-24" />
+      <div className="mx-auto flex max-w-4xl flex-col gap-8 p-8" aria-busy="true">
+        <Skeleton className="h-52" />
         <Skeleton className="h-48" />
       </div>
     );
@@ -54,7 +57,7 @@ export function PersonPage() {
   }
   const { person, bio, stats, member_since, progression } = profile.data;
   return (
-    <article className="mx-auto flex max-w-4xl flex-col gap-8 p-8">
+    <article ref={glideSections} className="mx-auto flex max-w-4xl flex-col gap-8 p-8">
       <header className="flex flex-col gap-3">
         <Button
           variant="ghost"
@@ -68,7 +71,7 @@ export function PersonPage() {
         <h1 className="font-semibold text-3xl text-fg">{person.display_name}</h1>
         <p className="flex items-center gap-2 text-fg-muted">
           <PresenceDot presence={person.presence} />
-          {presenceText(t, person.presence)}
+          <span ref={presenceRef}>{presence}</span>
         </p>
         {person.status_message && <p className="text-fg">{person.status_message}</p>}
         <p className="text-fg-subtle text-sm">

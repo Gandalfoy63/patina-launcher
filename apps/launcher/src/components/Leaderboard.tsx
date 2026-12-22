@@ -50,7 +50,7 @@ export function Leaderboard({
         />
       </div>
       {board.isPending && (
-        <div className="flex flex-col gap-2" aria-busy="true">
+        <div className="flex flex-col gap-1" aria-busy="true">
           {Array.from({ length: SKELETON_ROWS }, (_, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size skeleton list
             <Skeleton key={index} className="h-9" />
@@ -59,10 +59,16 @@ export function Leaderboard({
       )}
       {board.isError && <QueryError error={board.error} onRetry={() => void board.refetch()} />}
       {board.data && board.data.entries.length === 0 && (
-        <p className="text-fg-muted">{t("leaderboard-empty")}</p>
+        <p className="fade-in text-fg-muted">{t("leaderboard-empty")}</p>
       )}
       {board.data && board.data.entries.length > 0 && (
-        <ol className="flex flex-col gap-1" aria-label={t("leaderboard-title")}>
+        // Keyed by the board shown, so another metric or period deals its rows
+        // again; a refetch of the same board keeps them still.
+        <ol
+          key={`${metric}-${period}`}
+          className="list-in flex flex-col gap-1"
+          aria-label={t("leaderboard-title")}
+        >
           {board.data.entries.map((entry) => (
             <li
               key={entry.person.id}

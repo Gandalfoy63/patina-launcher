@@ -47,13 +47,18 @@ export function DisplayFilterSettings({ settings }: { settings: Settings }) {
       {pack.isPending && <Skeleton className="h-40" />}
       {pack.isError && <QueryError error={pack.error} onRetry={() => void pack.refetch()} />}
       {pack.data && !pack.data.is_available && (
-        <p className="text-fg-muted text-sm">{t("display-filters-needs-retroarch")}</p>
+        <p className="fade-in text-fg-muted text-sm">{t("display-filters-needs-retroarch")}</p>
       )}
       {pack.data?.is_available && (
         <>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="fade-in flex min-h-10 flex-wrap items-center gap-3">
             {pack.data.is_installed ? (
-              <Badge tone="success" icon={CircleCheck}>
+              <Badge
+                tone="success"
+                icon={CircleCheck}
+                // Lands only when it answers the install, not on every visit.
+                className={install.isSuccess ? "land-in" : undefined}
+              >
                 {t("display-filters-pack-installed")}
               </Badge>
             ) : (
@@ -66,7 +71,7 @@ export function DisplayFilterSettings({ settings }: { settings: Settings }) {
               </Button>
             )}
           </div>
-          <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+          <ul className="fade-in flex flex-col divide-y divide-border rounded-md border border-border">
             {pack.data.platforms.map((platform) => {
               const filter = filterOf(platform);
               return (
@@ -101,7 +106,7 @@ export function DisplayFilterSettings({ settings }: { settings: Settings }) {
         </>
       )}
       {(update.isError || install.isError) && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="reveal-in text-danger">
           {describeError(t, update.error ?? install.error)}
         </p>
       )}
@@ -128,18 +133,18 @@ export function GameDisplayFilter({ gameId }: { gameId: string }) {
   const data = filter.data;
   if (!data.is_supported || data.platform_filter.preset === "none") return null;
   return (
-    <div className="max-w-xl">
+    <div className="fade-in max-w-xl">
       <Switch
         label={t("display-filter-game", {
           preset: t(`display-preset-${data.platform_filter.preset}`),
         })}
         description={t("display-filter-game-hint", { platform: platformLabel(t, data.platform) })}
-        checked={data.is_enabled}
+        checked={save.isPending ? save.variables : data.is_enabled}
         disabled={save.isPending}
         onChange={(isEnabled) => save.mutate(isEnabled)}
       />
       {save.isError && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="reveal-in text-danger">
           {describeError(t, save.error)}
         </p>
       )}

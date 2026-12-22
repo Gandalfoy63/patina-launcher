@@ -1,4 +1,4 @@
-import { cx } from "@patina/ui";
+import { cx, isMotionReduced } from "@patina/ui";
 import { ArrowBigUp, CornerDownLeft, Delete } from "lucide-react";
 import {
   type KeyboardEvent,
@@ -190,7 +190,8 @@ export function OnScreenKeyboard() {
 
   const rows = layer === "letters" ? LETTER_ROWS : SYMBOL_ROWS;
   const display = (character: string) => (isShifted ? character.toLocaleUpperCase() : character);
-  const caret = field ? caretOf(field) : 0;
+  // Closed, it still shows for the time it slides away: the caret stays put.
+  const caret = field ? caretOf(field) : text.length;
 
   return (
     <dialog
@@ -201,7 +202,7 @@ export function OnScreenKeyboard() {
       onPointerDown={onPointerDown}
       onPointerUp={onPointerEnd}
       onPointerLeave={onPointerEnd}
-      className="sheet-in fixed inset-x-0 top-auto bottom-0 z-50 m-0 w-full max-w-none border-border border-t bg-surface p-4 text-fg shadow-overlay"
+      className="shell-keyboard fixed inset-x-0 top-auto bottom-0 z-50 m-0 w-full max-w-none border-border border-t bg-surface p-4 text-fg shadow-overlay"
     >
       <div className="mx-auto flex max-w-5xl flex-col gap-3">
         <p
@@ -215,7 +216,7 @@ export function OnScreenKeyboard() {
           {text.slice(caret)}
         </p>
         <fieldset
-          className="flex min-h-10 gap-2 border-0 p-0"
+          className={cx("flex min-h-12 gap-2 border-0 p-0", accentsOf && "list-in")}
           aria-label={t(accentsOf ? "osk-accents" : "osk-suggestions")}
         >
           {accentsOf
@@ -238,7 +239,7 @@ export function OnScreenKeyboard() {
               ))}
         </fieldset>
         {rows.map((row) => (
-          <div key={row} className="flex justify-center gap-2">
+          <div key={row} className="fade-in flex justify-center gap-2">
             {[...row].map((character) => (
               <Key
                 key={character}
@@ -299,11 +300,23 @@ type KeyProps = {
   "data-accent"?: boolean;
 };
 
-function Key({ children, isWide, isSpace, ...props }: KeyProps) {
+const PRESS_MS = 140;
+
+function Key({ children, isWide, isSpace, onClick, ...props }: KeyProps) {
   return (
     <button
       type="button"
       {...props}
+      onClick={(event) => {
+        // On the click itself: a controller never makes a button `:active`.
+        if (!isMotionReduced()) {
+          event.currentTarget.animate([{ transform: "scale(0.92)" }, {}], {
+            duration: PRESS_MS,
+            easing: "ease-out",
+          });
+        }
+        onClick();
+      }}
       className={cx(
         "flex h-12 items-center justify-center rounded-md bg-surface-raised px-3 text-fg hover:bg-surface-hover",
         isSpace ? "min-w-72 flex-1" : isWide ? "min-w-20" : "w-12",

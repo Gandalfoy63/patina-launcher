@@ -9,6 +9,7 @@ import {
   Logo,
   Progress,
   Select,
+  SelectionMark,
   Skeleton,
   Switch,
 } from "@patina/ui";
@@ -18,6 +19,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   CircleAlert,
+  CircleCheck,
   Download,
   ExternalLink,
   FolderPlus,
@@ -73,6 +75,7 @@ import { DatFiles } from "./settings/DatFiles";
 import { Depot } from "./settings/Depot";
 import { Emulators } from "./settings/Emulators";
 import { Metadata } from "./settings/Metadata";
+import { ErrorLine, MotionList, Reveal } from "./settings/motion";
 import { PluginsSettings } from "./settings/Plugins";
 import { PrivacySettingsSection } from "./settings/Privacy";
 import { Profiles } from "./settings/Profiles";
@@ -149,7 +152,7 @@ export function Settings() {
         className="h-full min-h-0 w-64 shrink-0 overflow-y-auto border-border border-r bg-surface/60 px-3 py-6"
       >
         <h1 className="mb-4 px-3 font-semibold text-fg text-lg">{t("settings-title")}</h1>
-        <ul className="flex flex-col gap-1">
+        <ul data-selection-track className="relative isolate flex flex-col gap-1">
           {sections.map(({ id, label, icon: Icon }) => {
             const isSelected = id === selected.id;
             return (
@@ -159,12 +162,11 @@ export function Settings() {
                   replace
                   aria-current={isSelected ? "page" : undefined}
                   className={cx(
-                    "flex h-10 items-center gap-3 rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-focus",
-                    isSelected
-                      ? "bg-surface-raised text-fg"
-                      : "text-fg-muted hover:bg-surface-hover hover:text-fg",
+                    "relative flex h-10 items-center gap-3 rounded-md px-3 outline-none transition-colors duration-(--duration-fast) ease-standard focus-visible:ring-2 focus-visible:ring-focus",
+                    isSelected ? "text-fg" : "text-fg-muted hover:bg-surface-hover hover:text-fg",
                   )}
                 >
+                  {isSelected && <SelectionMark />}
                   <Icon
                     aria-hidden
                     size={20}
@@ -179,18 +181,19 @@ export function Settings() {
         </ul>
       </nav>
       <section
+        // A new section opens at its top, not at the last one's scroll position.
+        key={selected.id}
         data-nav-region
-        data-page
         aria-labelledby="settings-section-title"
-        className="min-w-0 flex-1 overflow-y-auto px-10 py-8"
+        className="settings-pane min-w-0 flex-1 overflow-y-auto px-10 py-8"
       >
-        <div className="max-w-2xl">
+        <div data-page className="max-w-2xl">
           <h2
             id="settings-section-title"
             className="mb-6 flex items-center gap-3 font-semibold text-fg text-xl"
           >
             <selected.icon aria-hidden size={24} weight="duotone" className="text-accent" />
-            {selected.label}
+            <span>{selected.label}</span>
           </h2>
           {bootstrap.isPending && <Skeleton className="h-64" />}
           {bootstrap.isError && (
@@ -339,7 +342,7 @@ function GeneralSettings({ settings }: { settings: SettingsValue }) {
         checked={settings.auto_scan}
         onChange={(checked) => change({ auto_scan: checked })}
       />
-      {settings.auto_scan && (
+      <Reveal when={settings.auto_scan}>
         <Field icon={Timer} label={t("setting-auto-scan-interval")}>
           {(id) => (
             <Select
@@ -353,7 +356,7 @@ function GeneralSettings({ settings }: { settings: SettingsValue }) {
             />
           )}
         </Field>
-      )}
+      </Reveal>
       {import.meta.env.DEV && (
         // Development builds only: walk through first-run setup again.
         <div className="flex flex-col items-start gap-2 border-border border-t pt-6">
@@ -368,11 +371,7 @@ function GeneralSettings({ settings }: { settings: SettingsValue }) {
           <p className="text-fg-subtle text-sm">{t("settings-replay-onboarding-help")}</p>
         </div>
       )}
-      {update.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, update.error)}
-        </p>
-      )}
+      <ErrorLine error={update.error} />
     </div>
   );
 }
@@ -412,7 +411,7 @@ function LibraryFolders() {
         <EmptyState icon={FolderPlus} title={t("library-folders-empty")} />
       )}
       {folders.data && folders.data.length > 0 && (
-        <ul className="flex flex-col gap-2">
+        <MotionList className="fade-in flex flex-col gap-2">
           {folders.data.map((folder) => (
             <li
               key={folder.id}
@@ -453,7 +452,7 @@ function LibraryFolders() {
               </Button>
             </li>
           ))}
-        </ul>
+        </MotionList>
       )}
       <div className="flex items-center gap-3">
         <Button
@@ -465,7 +464,7 @@ function LibraryFolders() {
           {t("action-add-folder")}
         </Button>
         {(add.isError || remove.isError) && (
-          <span role="alert" className="text-danger">
+          <span role="alert" className="reveal-in text-danger">
             {describeError(t, add.error ?? remove.error)}
           </span>
         )}
@@ -505,7 +504,7 @@ function Compatibility() {
       )}
       {runners.data?.length === 0 && <EmptyState icon={Wine} title={t("runners-empty")} />}
       {runners.data && runners.data.length > 0 && (
-        <ul className="flex flex-col gap-2">
+        <MotionList className="flex flex-col gap-2">
           {runners.data.map((runner) => (
             <li
               key={runner.path}
@@ -524,7 +523,7 @@ function Compatibility() {
               </div>
             </li>
           ))}
-        </ul>
+        </MotionList>
       )}
       <div className="flex flex-col gap-3">
         <Button
@@ -536,23 +535,24 @@ function Compatibility() {
         >
           {t("action-install-proton")}
         </Button>
-        {progress && (
-          <Progress
-            value={progress.total ? progress.received / progress.total : undefined}
-            label={t("proton-downloading", {
-              received: formatBytes(locale, progress.received),
-              total: progress.total ? formatBytes(locale, progress.total) : "",
-            })}
-          />
-        )}
-        {install.isSuccess && (
-          <p className="text-fg-muted">{t("proton-installed", { name: install.data.name })}</p>
-        )}
-        {install.isError && (
-          <p role="alert" className="text-danger">
-            {describeError(t, install.error)}
+        <Reveal when={progress !== null}>
+          {progress && (
+            <Progress
+              value={progress.total ? progress.received / progress.total : undefined}
+              label={t("proton-downloading", {
+                received: formatBytes(locale, progress.received),
+                total: progress.total ? formatBytes(locale, progress.total) : "",
+              })}
+            />
+          )}
+        </Reveal>
+        <Reveal when={install.isSuccess}>
+          <p className="flex items-center gap-2 text-fg-muted">
+            <CircleCheck aria-hidden size={16} className="land-in text-success" />
+            {t("proton-installed", { name: install.data?.name ?? "" })}
           </p>
-        )}
+        </Reveal>
+        <ErrorLine error={install.error} />
       </div>
     </div>
   );

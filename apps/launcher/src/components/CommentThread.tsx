@@ -1,6 +1,6 @@
 import type { Comment } from "@patina/bindings/Comment";
 import type { PersonRef } from "@patina/bindings/PersonRef";
-import { Button, IconButton, Skeleton, Textarea } from "@patina/ui";
+import { Button, glideList, IconButton, Skeleton, Textarea } from "@patina/ui";
 import { type QueryKey, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Send, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
@@ -48,7 +48,7 @@ function CommentRow({ comment, source }: { comment: Comment; source: CommentSour
         </p>
         <p className="whitespace-pre-line text-fg">{comment.body}</p>
         {remove.isError && (
-          <p role="alert" className="text-danger text-sm">
+          <p role="alert" className="reveal-in text-danger text-sm">
             {describeError(t, remove.error)}
           </p>
         )}
@@ -93,7 +93,7 @@ export function CommentThread({ source }: { source: CommentSource }) {
         <p className="text-fg-muted text-sm">{t("feed-no-comments")}</p>
       )}
       {comments.data && comments.data.length > 0 && (
-        <ul className="flex flex-col gap-3">
+        <ul ref={glideList} className="fade-in flex flex-col gap-3">
           {comments.data.map((comment) => (
             <CommentRow key={comment.id} comment={comment} source={source} />
           ))}
@@ -128,7 +128,7 @@ export function CommentThread({ source }: { source: CommentSource }) {
         </Button>
       </form>
       {add.isError && (
-        <p role="alert" className="text-danger text-sm">
+        <p role="alert" className="reveal-in text-danger text-sm">
           {describeError(t, add.error)}
         </p>
       )}

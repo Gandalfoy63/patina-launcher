@@ -5,7 +5,17 @@ import type { Platform } from "@patina/bindings/Platform";
 import type { PlatformEmulators } from "@patina/bindings/PlatformEmulators";
 import type { Settings } from "@patina/bindings/Settings";
 import type { SystemFileKind } from "@patina/bindings/SystemFileKind";
-import { Badge, Button, EmptyState, Field, Progress, Select, Skeleton, Switch } from "@patina/ui";
+import {
+  Badge,
+  Button,
+  cx,
+  EmptyState,
+  Field,
+  Progress,
+  Select,
+  Skeleton,
+  Switch,
+} from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -33,7 +43,7 @@ import { Link } from "react-router";
 import { EmulatorLogo, PlatformIcon } from "../../components/BrandIcon";
 import { ComboEditor, isComplete } from "../../components/ControllerCombos";
 import { DisplayFilterSettings } from "../../components/DisplayFilters";
-import { describeError, QueryError } from "../../components/ErrorMessage";
+import { QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
 import { formatBytes } from "../../lib/format";
 import { api } from "../../lib/ipc";
@@ -45,6 +55,7 @@ import {
   useDepotStatus,
   useUpdateSettings,
 } from "../../lib/queries";
+import { ErrorLine, Reveal, Swap } from "./motion";
 
 const INSTALL_PROGRESS_EVENT = "emulator-install-progress";
 
@@ -54,6 +65,9 @@ const SYSTEM_FILE_EXTENSIONS: Record<SystemFileKind, string[]> = {
   switch_firmware: ["zip"],
   ps2_bios: ["bin", "rom"],
 };
+
+/** Enough to fill the view, so the sections below do not show and then drop away. */
+const PLATFORM_SKELETONS = ["first", "second", "third"];
 
 /** One card per platform: which emulator, its install, and its system files. */
 export function Emulators({ settings }: { settings: Settings }) {
@@ -69,13 +83,14 @@ export function Emulators({ settings }: { settings: Settings }) {
   return (
     <div className="flex flex-col gap-6">
       <p className="text-fg-muted">{t("emulators-description")}</p>
-      {emulators.isPending && <Skeleton className="h-48" />}
+      {emulators.isPending &&
+        PLATFORM_SKELETONS.map((key) => <Skeleton key={key} className="h-48" />)}
       {emulators.isError && (
         <QueryError error={emulators.error} onRetry={() => void emulators.refetch()} />
       )}
       {emulators.data?.length === 0 && <EmptyState icon={Gamepad2} title={t("emulators-empty")} />}
       {depot.isError && (
-        <p role="alert" className="text-fg-subtle text-sm">
+        <p role="alert" className="reveal-in text-fg-subtle text-sm">
           {t("system-files-depot-error")}
         </p>
       )}
@@ -111,11 +126,7 @@ function NativePortsSetting({ settings }: { settings: Settings }) {
         checked={settings.native_ports_enabled}
         onChange={(checked) => update.mutate({ ...settings, native_ports_enabled: checked })}
       />
-      {update.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, update.error)}
-        </p>
-      )}
+      <ErrorLine error={update.error} />
     </section>
   );
 }
@@ -152,11 +163,7 @@ function GamepadDriverSetting({ settings }: { settings: Settings }) {
           />
         )}
       </Field>
-      {update.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, update.error)}
-        </p>
-      )}
+      <ErrorLine error={update.error} />
     </section>
   );
 }
@@ -180,11 +187,7 @@ function GlobalCombos({ settings }: { settings: Settings }) {
           if (isComplete(next)) update.mutate({ ...settings, controller_combos: next });
         }}
       />
-      {update.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, update.error)}
-        </p>
-      )}
+      <ErrorLine error={update.error} />
     </section>
   );
 }
@@ -235,11 +238,7 @@ function PlatformCard({
           />
         )}
       </Field>
-      {update.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, update.error)}
-        </p>
-      )}
+      <ErrorLine error={update.error} />
       {selected && (
         <EmulatorDetails
           platform={platform.platform}
@@ -266,6 +265,13 @@ function EmulatorDetails({
   const { locale, t } = useI18n();
   const client = useQueryClient();
   const [progress, setProgress] = useState<InstallProgress | null>(null);
+  const [seatedId, setSeatedId] = useState<string | null>(null);
+  // The logo seats once: choosing another emulator and coming back is not news.
+  const [shownId, setShownId] = useState(emulator.id);
+  if (shownId !== emulator.id) {
+    setShownId(emulator.id);
+    setSeatedId(null);
+  }
   const refresh = () => void client.invalidateQueries({ queryKey: keys.emulators });
   const install = useMutation({
     mutationFn: () => api.installEmulator(emulator.id),
@@ -289,17 +295,29 @@ function EmulatorDetails({
   const isManaged = emulator.installed_version !== null;
   const usesSystemCopy = !isManaged && emulator.system_program !== null;
   const error = install.error ?? uninstall.error;
+  // Waits for the installed state, so the logo drops in together with its badge.
+  const isSeating = isManaged && seatedId === emulator.id;
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="flex items-center gap-2 font-semibold text-fg">
-          <EmulatorLogo emulatorId={emulator.id} size={28} className="shrink-0 rounded-sm" />
+      <div className={cx("flex flex-wrap items-center gap-3", isSeating && "settings-knock")}>
+        <Swap
+          id={emulator.id}
+          arrival="fade-in"
+          className="flex items-center gap-2 font-semibold text-fg"
+        >
+          <EmulatorLogo
+            emulatorId={emulator.id}
+            size={28}
+            className={cx("shrink-0 rounded-sm", isSeating && "settings-seat")}
+          />
           {emulator.name}
-        </span>
-        <InstallState emulator={emulator} />
+        </Swap>
+        <Swap id={`${emulator.id} ${installStateOf(emulator)}`} className="inline-flex min-w-0">
+          <InstallState emulator={emulator} />
+        </Swap>
         {isRecommended && (
-          <span title={t("emulator-recommended-help")}>
+          <span className="fade-in" title={t("emulator-recommended-help")}>
             <Badge tone="info" icon={ThumbsUp}>
               {t("emulator-recommended")}
             </Badge>
@@ -312,7 +330,10 @@ function EmulatorDetails({
               size="sm"
               icon={Download}
               isLoading={install.isPending}
-              onClick={() => install.mutate()}
+              onClick={() => {
+                setSeatedId(null);
+                install.mutate(undefined, { onSuccess: () => setSeatedId(emulator.id) });
+              }}
             >
               {isManaged ? t("action-update") : t("action-install")}
             </Button>
@@ -321,6 +342,7 @@ function EmulatorDetails({
             <Button
               variant="ghost"
               size="sm"
+              className="fade-in"
               icon={Trash2}
               isLoading={uninstall.isPending}
               disabled={install.isPending}
@@ -331,28 +353,32 @@ function EmulatorDetails({
           )}
         </div>
       </div>
-      {progress && (
-        <Progress
-          value={progress.total ? progress.received / progress.total : undefined}
-          label={t("emulator-downloading", {
-            received: formatBytes(locale, progress.received),
-            total: progress.total ? formatBytes(locale, progress.total) : "",
-          })}
-        />
-      )}
-      {error && (
-        <p role="alert" className="text-danger">
-          {describeError(t, error)}
-        </p>
-      )}
+      <Reveal when={progress !== null}>
+        {progress && (
+          <Progress
+            value={progress.total ? progress.received / progress.total : undefined}
+            label={t("emulator-downloading", {
+              received: formatBytes(locale, progress.received),
+              total: progress.total ? formatBytes(locale, progress.total) : "",
+            })}
+          />
+        )}
+      </Reveal>
+      <ErrorLine error={error} />
       {emulator.system_files.length > 0 &&
         (usesSystemCopy ? (
-          <p className="text-fg-subtle text-sm">{t("system-files-own-copy")}</p>
+          <p className="fade-in text-fg-subtle text-sm">{t("system-files-own-copy")}</p>
         ) : (
           <SystemFiles platform={platform} emulator={emulator} depotKinds={depotKinds} />
         ))}
     </div>
   );
+}
+
+function installStateOf(emulator: EmulatorStatus): string {
+  if (emulator.installed_version) return "installed";
+  if (emulator.system_program) return "system";
+  return emulator.is_installable ? "missing" : "unavailable";
 }
 
 function InstallState({ emulator }: { emulator: EmulatorStatus }) {
@@ -447,7 +473,7 @@ function SystemFiles({
   const error = importFile.error ?? fromDepot.error ?? ask.error;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="fade-in flex flex-col gap-2">
       <h4 className="font-semibold text-fg text-sm">{t("system-files-title")}</h4>
       <p className="text-fg-subtle text-sm">{t("system-files-help")}</p>
       <ul className="flex flex-col gap-2">
@@ -458,19 +484,22 @@ function SystemFiles({
           >
             <SystemFileIcon kind={file.kind} />
             <span className="flex-1 text-fg">{t(`system-file-${file.kind}`)}</span>
-            {file.is_present ? (
-              <Badge tone="success" icon={CircleCheck}>
-                {t("system-file-present")}
-              </Badge>
-            ) : (
-              <Badge tone="warning" icon={CircleAlert}>
-                {t("system-file-missing")}
-              </Badge>
-            )}
+            <Swap id={file.is_present ? "present" : "missing"}>
+              {file.is_present ? (
+                <Badge tone="success" icon={CircleCheck}>
+                  {t("system-file-present")}
+                </Badge>
+              ) : (
+                <Badge tone="warning" icon={CircleAlert}>
+                  {t("system-file-missing")}
+                </Badge>
+              )}
+            </Swap>
             {depotKinds.includes(file.kind) && (
               <Button
                 variant="secondary"
                 size="sm"
+                className="fade-in"
                 icon={Server}
                 isLoading={fromDepot.isPending && fromDepot.variables === file.kind}
                 disabled={importFile.isPending}
@@ -486,7 +515,7 @@ function SystemFiles({
               (isRequested(file.kind) ? (
                 <Link
                   to="/requests"
-                  className="inline-flex h-8 items-center gap-2 rounded-md px-3 text-accent text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-focus"
+                  className="fade-in inline-flex h-8 items-center gap-2 rounded-md px-3 text-accent text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-focus"
                 >
                   <Inbox aria-hidden size={16} />
                   {t("system-file-requested")}
@@ -515,11 +544,7 @@ function SystemFiles({
           </li>
         ))}
       </ul>
-      {error && (
-        <p role="alert" className="text-danger">
-          {describeError(t, error)}
-        </p>
-      )}
+      <ErrorLine error={error} />
     </div>
   );
 }

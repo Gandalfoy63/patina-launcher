@@ -106,12 +106,15 @@ export function GameControllerCombos({ gameId }: { gameId: string }) {
   }
   // The form restarts from the saved value after each save.
   return (
-    <CombosForm
-      key={JSON.stringify(combos.data.game)}
-      gameId={gameId}
-      global={combos.data.global}
-      game={combos.data.game}
-    />
+    // The fade is out here, so it does not replay with the form.
+    <div className="fade-in">
+      <CombosForm
+        key={JSON.stringify(combos.data.game)}
+        gameId={gameId}
+        global={combos.data.global}
+        game={combos.data.game}
+      />
+    </div>
   );
 }
 

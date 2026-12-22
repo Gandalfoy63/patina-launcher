@@ -7,6 +7,7 @@ import {
   Dialog,
   EmptyState,
   Field,
+  glideList,
   IconButton,
   Input,
   Select,
@@ -36,11 +37,14 @@ import { api } from "../lib/ipc";
 import { keys, useDepotStatus } from "../lib/queries";
 import { CommentThread, PersonLink } from "./CommentThread";
 import { describeError, QueryError } from "./ErrorMessage";
+import { PressButton } from "./PressButton";
 
 const MAX_NAME_CHARACTERS = 80;
 const MAX_DESCRIPTION_CHARACTERS = 4000;
 const MAX_CONFIG_FILES = 50;
 const NEW_MODPACK = "new";
+/** Keeps the size of a button that turns from ghost to secondary, which has a border. */
+const GHOST_BORDER = "border border-transparent";
 
 /** Modpacks people shared on the Depot for this game, and sharing the active profile. */
 export function Modpacks({ gameId, gameKey }: { gameId: string; gameKey: string }) {
@@ -76,7 +80,10 @@ export function Modpacks({ gameId, gameKey }: { gameId: string; gameKey: string 
         />
       )}
       {modpacks.data && modpacks.data.length > 0 && (
-        <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+        <ul
+          ref={glideList}
+          className="fade-in flex flex-col divide-y divide-border rounded-md border border-border"
+        >
           {modpacks.data.map((modpack) => (
             <ModpackRow key={modpack.id} modpack={modpack} onOpen={() => setOpenId(modpack.id)} />
           ))}
@@ -209,7 +216,7 @@ function ModpackBody({
   const isMine = summary.is_mine;
   const error = rate.error ?? remove.error ?? install.error;
   return (
-    <div className="flex flex-col gap-4">
+    <div className="fade-in flex flex-col gap-4">
       <header className="flex flex-col gap-1">
         <p className="font-semibold text-fg text-lg">{summary.name}</p>
         <p className="text-fg-muted text-sm">
@@ -231,24 +238,26 @@ function ModpackBody({
         >
           {t("modpacks-install")}
         </Button>
-        <Button
+        <PressButton
           variant={summary.my_rating === true ? "secondary" : "ghost"}
           icon={ThumbsUp}
-          aria-pressed={summary.my_rating === true}
+          className={cx(summary.my_rating !== true && GHOST_BORDER)}
+          isPressed={summary.my_rating === true}
           disabled={rate.isPending}
           onClick={() => rate.mutate(summary.my_rating === true ? null : true)}
         >
           {t("modpacks-rate-up", { count: summary.positive })}
-        </Button>
-        <Button
+        </PressButton>
+        <PressButton
           variant={summary.my_rating === false ? "secondary" : "ghost"}
           icon={ThumbsDown}
-          aria-pressed={summary.my_rating === false}
+          className={cx(summary.my_rating !== false && GHOST_BORDER)}
+          isPressed={summary.my_rating === false}
           disabled={rate.isPending}
           onClick={() => rate.mutate(summary.my_rating === false ? null : false)}
         >
           {t("modpacks-rate-down", { count: summary.negative })}
-        </Button>
+        </PressButton>
         {isMine && (
           <Button
             variant="danger"
@@ -440,7 +449,7 @@ function ShareForm({
   }
   return (
     <form
-      className="flex flex-col gap-4"
+      className="fade-in flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (name.trim()) share.mutate();
@@ -493,7 +502,7 @@ function ShareForm({
         <p className="font-semibold">{t("modpacks-config-files")}</p>
         <p className="text-fg-muted text-sm">{t("modpacks-config-files-hint")}</p>
         {configPaths.length > 0 && (
-          <ul className="flex flex-col gap-1">
+          <ul ref={glideList} className="fade-in flex flex-col gap-1">
             {configPaths.map((path) => (
               <li key={path} className="flex items-center gap-2 text-sm">
                 <FileText aria-hidden size={14} />

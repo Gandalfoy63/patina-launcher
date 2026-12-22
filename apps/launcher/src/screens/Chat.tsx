@@ -2,7 +2,18 @@ import type { ChatMessage } from "@patina/bindings/ChatMessage";
 import type { ChatPage } from "@patina/bindings/ChatPage";
 import type { Conversation } from "@patina/bindings/Conversation";
 import type { NewChatMessage } from "@patina/bindings/NewChatMessage";
-import { Button, cx, EmptyState, IconButton, Select, Skeleton, Textarea } from "@patina/ui";
+import {
+  arriveList,
+  Button,
+  CountBadge,
+  cx,
+  EmptyState,
+  IconButton,
+  Select,
+  SelectionMark,
+  Skeleton,
+  Textarea,
+} from "@patina/ui";
 import {
   type InfiniteData,
   useInfiniteQuery,
@@ -11,14 +22,17 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Ban, Flag, MessageSquare, Send, ShieldCheck, Trash2 } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link, NavLink, useParams } from "react-router";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { toPresenceGame, useRecentGames } from "../components/Feed";
+import { useChangeMotion } from "../components/useChangeMotion";
+import { useThreadMotion } from "../components/useThreadMotion";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatDate, formatRelativeTime } from "../lib/format";
 import { api } from "../lib/ipc";
 import { keys, useChatStatus, useGames } from "../lib/queries";
+import "../components/social.css";
 
 const SKELETON_ROWS = 5;
 const MAX_MESSAGE_CHARACTERS = 2000;
@@ -50,7 +64,11 @@ export function Chat() {
           <p className="text-fg-muted">{t("chat-no-friends")}</p>
         )}
         {conversations.data && conversations.data.length > 0 && (
-          <ul className="flex flex-col gap-1 overflow-y-auto">
+          <ul
+            ref={arriveList}
+            data-selection-track
+            className="relative isolate flex flex-col gap-1 overflow-y-auto"
+          >
             {conversations.data.map((conversation) => (
               <ConversationLink key={conversation.person.id} conversation={conversation} />
             ))}
@@ -60,6 +78,18 @@ export function Chat() {
       <section className="flex min-w-0 flex-1 flex-col rounded-lg border border-border bg-surface">
         {open ? (
           <Thread key={open.person.id} conversation={open} />
+        ) : openId && !conversations.data ? (
+          // Nobody knows yet whether the person is there. A failure shows beside the list.
+          conversations.isPending && (
+            <>
+              <div className="border-border border-b px-4 py-3">
+                <Skeleton className="my-1 h-6 w-40" />
+              </div>
+              <div className="flex min-h-0 flex-1 flex-col p-4">
+                <ThreadSkeleton />
+              </div>
+            </>
+          )
         ) : (
           <EmptyState
             className="m-auto"
@@ -83,7 +113,10 @@ function ChatLimitNotice() {
       ? t("chat-key-disabled")
       : t("chat-muted", { date: formatDate(locale, status.data?.muted_until ?? 0) });
   return (
-    <p role="status" className="flex items-start gap-2 rounded-md bg-surface-raised p-3 text-sm">
+    <p
+      role="status"
+      className="reveal-in flex items-start gap-2 rounded-md bg-surface-raised p-3 text-sm"
+    >
       <ShieldCheck aria-hidden size={16} className="mt-0.5 shrink-0 text-warning" />
       {text}
     </p>
@@ -94,38 +127,53 @@ function ConversationLink({ conversation }: { conversation: Conversation }) {
   const { locale, t } = useI18n();
   const last = conversation.last_message;
   const preview = last ? (last.is_deleted ? t("chat-deleted") : last.body) : t("chat-say-hello");
+  const previewRef = useChangeMotion<HTMLParagraphElement>(preview, "fade");
   return (
     <li>
       <NavLink
         to={`/chat/${conversation.person.id}`}
         className={({ isActive }) =>
           cx(
-            "flex items-center gap-3 rounded-md px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-focus",
-            isActive ? "bg-surface-raised" : "hover:bg-surface-hover",
+            "relative flex items-center gap-3 rounded-md px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-focus",
+            !isActive && "hover:bg-surface-hover",
           )
         }
       >
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2">
-            <span className="truncate font-semibold text-fg">
-              {conversation.person.display_name}
-            </span>
-            {last && (
-              <span className="ml-auto shrink-0 text-fg-subtle text-xs">
-                {formatRelativeTime(locale, last.created_at)}
-              </span>
-            )}
-          </p>
-          <p className="truncate text-fg-muted text-sm">{preview}</p>
-        </div>
-        {conversation.unread > 0 && (
-          <span className="rounded-sm bg-accent px-1.5 text-on-accent text-xs tabular-nums">
-            <span className="sr-only">{t("nav-unread", { count: conversation.unread })}</span>
-            <span aria-hidden>{conversation.unread}</span>
-          </span>
+        {({ isActive }) => (
+          <>
+            {isActive && <SelectionMark />}
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-2">
+                <span className="truncate font-semibold text-fg">
+                  {conversation.person.display_name}
+                </span>
+                {last && (
+                  <span className="ml-auto shrink-0 text-fg-subtle text-xs">
+                    {formatRelativeTime(locale, last.created_at)}
+                  </span>
+                )}
+              </p>
+              <p ref={previewRef} className="truncate text-fg-muted text-sm">
+                {preview}
+              </p>
+            </div>
+            <UnreadCount count={conversation.unread} />
+          </>
         )}
       </NavLink>
     </li>
+  );
+}
+
+/** How many messages wait, in a conversation's or a group's row. */
+export function UnreadCount({ count }: { count: number }) {
+  const { t } = useI18n();
+  return (
+    <CountBadge
+      count={count}
+      label={t("nav-unread", { count })}
+      className="rounded-sm bg-accent px-1.5 text-on-accent text-xs tabular-nums"
+    />
   );
 }
 
@@ -146,9 +194,15 @@ function Message({ message, isMine }: { message: ChatMessage; isMine: boolean })
     ? games.data?.find((game) => game.game_key === message.game?.game_key)
     : undefined;
   const error = remove.error ?? report.error;
+  const bodyRef = useChangeMotion<HTMLDivElement>(message.is_deleted, "fade");
   return (
-    <li className={cx("group flex flex-col gap-1", isMine ? "items-end" : "items-start")}>
+    <li
+      data-message-id={message.id}
+      data-mine={isMine || undefined}
+      className={cx("group flex flex-col gap-1", isMine ? "items-end" : "items-start")}
+    >
       <div
+        ref={bodyRef}
         className={cx(
           "max-w-[75%] rounded-lg px-3 py-2",
           isMine ? "bg-surface-raised" : "border border-border",
@@ -191,10 +245,14 @@ function Message({ message, isMine }: { message: ChatMessage; isMine: boolean })
             onClick={() => report.mutate()}
           />
         )}
-        {isReported && <span role="status">{t("chat-reported")}</span>}
+        {isReported && (
+          <span role="status" className="reveal-in">
+            {t("chat-reported")}
+          </span>
+        )}
       </div>
       {error && (
-        <p role="alert" className="text-danger text-sm">
+        <p role="alert" className="reveal-in text-danger text-sm">
           {describeError(t, error)}
         </p>
       )}
@@ -202,11 +260,21 @@ function Message({ message, isMine }: { message: ChatMessage; isMine: boolean })
   );
 }
 
+/** Bubbles where the last messages will be, so the thread arrives in place. */
+export function ThreadSkeleton() {
+  return (
+    <div className="mt-auto flex flex-col gap-3" aria-busy="true">
+      <Skeleton className="h-10 w-1/2" />
+      <Skeleton className="h-16 w-3/5" />
+      <Skeleton className="h-10 w-2/5 self-end" />
+    </div>
+  );
+}
+
 function Thread({ conversation }: { conversation: Conversation }) {
   const { t } = useI18n();
   const client = useQueryClient();
   const person = conversation.person;
-  const endRef = useRef<HTMLLIElement>(null);
   const thread = useInfiniteQuery<
     ChatPage,
     Error,
@@ -228,19 +296,20 @@ function Thread({ conversation }: { conversation: Conversation }) {
     onSuccess: () => client.invalidateQueries({ queryKey: ["chat"] }),
   });
   const messages = [...(thread.data?.pages ?? [])].reverse().flatMap((page) => page.messages);
-  const newestId = messages.at(-1)?.id;
+  const { boxRef, listRef } = useThreadMotion(
+    thread.data !== undefined,
+    messages[0]?.id,
+    messages.at(-1)?.id,
+  );
   const { mutate: markAsRead } = markRead;
 
   useEffect(() => {
     if (conversation.unread > 0 && document.hasFocus()) markAsRead();
   }, [conversation.unread, markAsRead]);
-  useEffect(() => {
-    if (newestId !== undefined) endRef.current?.scrollIntoView({ block: "end" });
-  }, [newestId]);
 
   return (
     <>
-      <header className="flex items-center gap-3 border-border border-b px-4 py-3">
+      <header className="fade-in flex items-center gap-3 border-border border-b px-4 py-3">
         <Link
           to={`/people/${person.id}`}
           className="rounded-sm font-semibold text-fg text-lg outline-none hover:underline focus-visible:ring-2 focus-visible:ring-focus"
@@ -258,7 +327,10 @@ function Thread({ conversation }: { conversation: Conversation }) {
           {conversation.is_blocked ? t("chat-unblock") : t("chat-block")}
         </Button>
       </header>
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
+      <div
+        ref={boxRef}
+        className="relative flex min-h-0 flex-1 flex-col overflow-y-auto p-4 [overflow-anchor:none]"
+      >
         {thread.hasNextPage && (
           <Button
             variant="secondary"
@@ -270,26 +342,33 @@ function Thread({ conversation }: { conversation: Conversation }) {
             {t("chat-older")}
           </Button>
         )}
-        {thread.isPending && <Skeleton className="h-32" />}
+        {thread.isPending && <ThreadSkeleton />}
         {thread.isError && (
           <QueryError error={thread.error} onRetry={() => void thread.refetch()} />
         )}
         {thread.isSuccess && messages.length === 0 && (
-          <p className="m-auto text-fg-muted">{t("chat-empty", { name: person.display_name })}</p>
+          <p className="fade-in m-auto text-fg-muted">
+            {t("chat-empty", { name: person.display_name })}
+          </p>
         )}
-        <ol className="mt-auto flex flex-col gap-3" aria-label={t("chat-messages")}>
-          {messages.map((message) => (
-            <Message
-              key={message.id}
-              message={message}
-              isMine={message.from_user_id !== person.id}
-            />
-          ))}
-          <li ref={endRef} aria-hidden />
-        </ol>
+        {thread.data && (
+          <ol
+            ref={listRef}
+            className="fade-in relative mt-auto flex flex-col gap-3"
+            aria-label={t("chat-messages")}
+          >
+            {messages.map((message) => (
+              <Message
+                key={message.id}
+                message={message}
+                isMine={message.from_user_id !== person.id}
+              />
+            ))}
+          </ol>
+        )}
       </div>
       {(markRead.isError || block.isError) && (
-        <p role="alert" className="px-4 text-danger">
+        <p role="alert" className="reveal-in px-4 text-danger">
           {describeError(t, markRead.error ?? block.error)}
         </p>
       )}
@@ -301,7 +380,7 @@ function Thread({ conversation }: { conversation: Conversation }) {
           }}
         />
       ) : (
-        <p className="border-border border-t p-4 text-fg-muted">
+        <p className="fade-in border-border border-t p-4 text-fg-muted">
           {conversation.is_blocked ? t("chat-you-blocked") : t("chat-cannot-send")}
         </p>
       )}
@@ -374,7 +453,7 @@ export function Composer({ onSend }: { onSend: (message: NewChatMessage) => Prom
         </Button>
       </div>
       {send.isError && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="reveal-in text-danger">
           {describeError(t, send.error)}
         </p>
       )}

@@ -116,13 +116,21 @@ export function FeedbackButtons({
               feedback.mutate(isActive ? null : value);
             }}
             className={cx(
-              "flex size-7 items-center justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-focus",
+              "flex size-7 items-center justify-center rounded-sm outline-none transition-[color,background-color,scale] duration-(--duration-fast) ease-standard focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.94]",
               isActive
                 ? "bg-accent text-on-accent"
                 : "bg-surface-raised/90 text-fg-muted hover:bg-surface-hover hover:text-fg",
             )}
           >
-            <Icon aria-hidden size={14} />
+            {/* The chosen icon springs to a slightly larger size and stays there. */}
+            <Icon
+              aria-hidden
+              size={14}
+              className={cx(
+                "transition-[scale] duration-(--motion-pop) ease-(--ease-spring)",
+                isActive && "scale-[1.15]",
+              )}
+            />
           </button>
         );
       })}

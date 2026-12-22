@@ -38,3 +38,50 @@ body {
     transform: scaleX(1);
   }
 }
+
+/* The featured art: each picture loads out of sight, then fades in over the
+   one before it, which stays until it is covered. */
+.spotlight-art {
+  animation: motion-fade 320ms var(--ease-standard) backwards;
+}
+
+/* The game's logo seats like a cartridge: it drops in and settles. */
+.spotlight-logo {
+  animation: spotlight-seat 320ms var(--ease-spring) backwards;
+  animation-delay: calc(var(--motion-stagger) * 2);
+}
+@keyframes spotlight-seat {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+/* The pick's words: the old ones leave fast, the new ones settle in their place. */
+.spotlight-text-in {
+  animation: motion-swap 240ms var(--ease-out-soft) backwards;
+  animation-delay: var(--motion-stagger);
+}
+.spotlight-text-out {
+  animation: motion-fade-out 120ms var(--ease-standard) forwards;
+}
+
+/* Taste bars grow from the middle to their weight. */
+.taste-bar {
+  animation: motion-grow 400ms var(--ease-out-soft) backwards;
+}
+
+/* The price line draws from the oldest price to today's. The box is a little
+   larger than the line, so its stroke is never cut. */
+.price-line {
+  animation: price-line 400ms var(--ease-standard) backwards;
+  animation-delay: calc(var(--motion-stagger) * 2);
+}
+@keyframes price-line {
+  from {
+    clip-path: inset(-4px 100% -4px -4px);
+  }
+  to {
+    clip-path: inset(-4px);
+  }
+}

@@ -1,7 +1,7 @@
 import type { Accent } from "@patina/bindings/Accent";
 import type { Settings } from "@patina/bindings/Settings";
 import type { ThemeBase } from "@patina/bindings/ThemeBase";
-import { Button, Field, IconButton, Select, Skeleton, Switch } from "@patina/ui";
+import { Button, cx, Field, IconButton, Select, Skeleton, Switch } from "@patina/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
@@ -14,10 +14,11 @@ import {
   Trash2,
   Wind,
 } from "lucide-react";
-import { describeError, QueryError } from "../../components/ErrorMessage";
+import { QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
 import { api } from "../../lib/ipc";
 import { keys, useThemes, useUpdateSettings } from "../../lib/queries";
+import { crossFadeTheme, ErrorLine, MotionList } from "./motion";
 
 const BASES: ThemeBase[] = ["dark", "light", "high_contrast"];
 const ACCENTS: Accent[] = ["sky", "violet", "rose", "teal"];
@@ -29,6 +30,10 @@ export function Appearance({ settings }: { settings: Settings }) {
   const update = useUpdateSettings();
   const themes = useThemes();
   const change = (patch: Partial<Settings>) => update.mutate({ ...settings, ...patch });
+  const changeColours = (patch: Partial<Settings>) => {
+    crossFadeTheme();
+    change(patch);
+  };
   const importTheme = useMutation({
     mutationFn: async () => {
       const picked = await open({
@@ -45,6 +50,7 @@ export function Appearance({ settings }: { settings: Settings }) {
   const removeTheme = useMutation({
     mutationFn: async (themeId: string) => {
       if (settings.custom_theme_id === themeId) {
+        crossFadeTheme();
         await update.mutateAsync({ ...settings, custom_theme_id: null });
       }
       await api.deleteTheme(themeId);
@@ -60,7 +66,7 @@ export function Appearance({ settings }: { settings: Settings }) {
           <Select
             id={id}
             value={settings.theme}
-            onChange={(value) => change({ theme: value as ThemeBase })}
+            onChange={(value) => changeColours({ theme: value as ThemeBase })}
             options={BASES.map((base) => ({ value: base, label: t(`appearance-theme-${base}`) }))}
           />
         )}
@@ -76,14 +82,23 @@ export function Appearance({ settings }: { settings: Settings }) {
                 key={accent}
                 variant={isChosen ? "secondary" : "ghost"}
                 aria-pressed={isChosen}
-                onClick={() => change({ accent })}
+                onClick={() => {
+                  if (!isChosen) changeColours({ accent });
+                }}
               >
                 <span
                   aria-hidden
                   data-accent-swatch={accent}
                   className="inline-flex size-4 items-center justify-center rounded-sm"
                 >
-                  {isChosen && <Check size={12} className="text-on-accent" />}
+                  {/* Always there, so the check lands on the new accent and leaves the old one. */}
+                  <Check
+                    size={12}
+                    className={cx(
+                      "text-on-accent transition-transform duration-(--motion-pop) ease-(--ease-spring)",
+                      !isChosen && "scale-0",
+                    )}
+                  />
                 </span>
                 {t(`appearance-accent-${accent}`)}
               </Button>
@@ -133,7 +148,7 @@ export function Appearance({ settings }: { settings: Settings }) {
           <QueryError error={themes.error} onRetry={() => void themes.refetch()} />
         )}
         {themes.isSuccess && themes.data.length === 0 && (
-          <p className="text-fg-muted">{t("appearance-no-themes")}</p>
+          <p className="fade-in text-fg-muted">{t("appearance-no-themes")}</p>
         )}
         {themes.isSuccess && themes.data.length > 0 && (
           <Field icon={Palette} label={t("appearance-active-theme")}>
@@ -141,7 +156,7 @@ export function Appearance({ settings }: { settings: Settings }) {
               <Select
                 id={id}
                 value={settings.custom_theme_id ?? ""}
-                onChange={(value) => change({ custom_theme_id: value || null })}
+                onChange={(value) => changeColours({ custom_theme_id: value || null })}
                 options={[
                   { value: "", label: t("appearance-no-custom-theme") },
                   ...themes.data.map((theme) => ({ value: theme.id, label: theme.name })),
@@ -151,7 +166,7 @@ export function Appearance({ settings }: { settings: Settings }) {
           </Field>
         )}
         {themes.isSuccess && themes.data.length > 0 && (
-          <ul className="flex flex-col gap-2">
+          <MotionList className="fade-in flex flex-col gap-2">
             {themes.data.map((theme) => (
               <li
                 key={theme.id}
@@ -173,7 +188,7 @@ export function Appearance({ settings }: { settings: Settings }) {
                 />
               </li>
             ))}
-          </ul>
+          </MotionList>
         )}
         <Button
           variant="secondary"
@@ -186,11 +201,7 @@ export function Appearance({ settings }: { settings: Settings }) {
         </Button>
       </section>
 
-      {error && (
-        <p role="alert" className="text-danger">
-          {describeError(t, error)}
-        </p>
-      )}
+      <ErrorLine error={error} />
     </div>
   );
 }

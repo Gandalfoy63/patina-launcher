@@ -36,11 +36,11 @@ export function NexusPanel({ gameId }: { gameId: string }) {
   const { account, game, candidates } = status.data;
 
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-border p-4">
+    <div className="fade-in flex flex-col gap-3 rounded-md border border-border p-4">
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="font-semibold text-fg">Nexus Mods</h3>
         {account && (
-          <span className="flex items-center gap-2 text-fg-muted">
+          <span className="reveal-in flex items-center gap-2 text-fg-muted">
             {t("nexus-signed-in-as", { name: account.name })}
             {account.is_premium && (
               <Badge tone="accent" icon={Star}>
@@ -68,11 +68,13 @@ export function NexusPanel({ gameId }: { gameId: string }) {
       </div>
       {!account && (
         <p className="text-fg-muted">
-          {signIn.isPending ? t("nexus-sign-in-waiting") : t("nexus-sign-in-hint")}
+          <span key={signIn.isPending ? "waiting" : "hint"} className="fade-in">
+            {signIn.isPending ? t("nexus-sign-in-waiting") : t("nexus-sign-in-hint")}
+          </span>
         </p>
       )}
       {account && game && (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="reveal-in flex flex-wrap items-center gap-3">
           <p className="flex-1 text-fg-muted">{t("nexus-download-hint")}</p>
           <Button
             variant="secondary"
@@ -87,7 +89,7 @@ export function NexusPanel({ gameId }: { gameId: string }) {
         <p className="text-fg-muted">{t("nexus-no-game")}</p>
       )}
       {account && !game && candidates.length > 0 && (
-        <div className="flex flex-col gap-2">
+        <div className="reveal-in flex flex-col gap-2">
           <p className="text-fg-muted">{t("nexus-pick-game")}</p>
           <ul className="flex flex-wrap gap-2">
             {candidates.map((candidate) => (

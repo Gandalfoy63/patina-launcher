@@ -1,5 +1,5 @@
 import type { SaveEntry } from "@patina/bindings/SaveEntry";
-import { Badge, Button, Dialog, EmptyState, Skeleton } from "@patina/ui";
+import { Badge, Button, Dialog, EmptyState, glideList, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CloudOff, HardDrive, History, Save, Server } from "lucide-react";
 import { useState } from "react";
@@ -70,7 +70,7 @@ export function GameSaves({ gameId }: { gameId: string }) {
       {overview.entries.length === 0 ? (
         <p className="rounded-md border border-border p-4 text-fg-muted">{t("saves-empty")}</p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul ref={glideList} className="flex flex-col gap-2">
           {overview.entries.map((entry) => (
             <li
               key={entry.id}

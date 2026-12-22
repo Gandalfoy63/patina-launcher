@@ -71,12 +71,13 @@ function ArchivedGame({ gameId }: { gameId: string }) {
             <Button
               variant="danger"
               icon={Trash2}
+              className="fade-in"
               isLoading={remove.isPending}
               onClick={() => remove.mutate()}
             >
               {t("storage-delete-archive")}
             </Button>
-            <Button variant="ghost" onClick={() => setIsConfirming(false)}>
+            <Button variant="ghost" className="fade-in" onClick={() => setIsConfirming(false)}>
               {t("action-cancel")}
             </Button>
           </>
@@ -92,7 +93,7 @@ function ArchivedGame({ gameId }: { gameId: string }) {
         )}
       </div>
       {isConfirming && (
-        <p className="text-fg-muted text-sm">{t("storage-delete-archive-confirm")}</p>
+        <p className="reveal-in text-fg-muted text-sm">{t("storage-delete-archive-confirm")}</p>
       )}
       {restore.isPending && (
         <p role="status" className="text-fg-muted text-sm">

@@ -1,9 +1,9 @@
 import type { DiscoverItem } from "@patina/bindings/DiscoverItem";
 import type { DiscoverRow } from "@patina/bindings/DiscoverRow";
-import { Badge, buttonClasses, cx } from "@patina/ui";
+import { Badge, buttonClasses, cx, SelectionMark, Skeleton } from "@patina/ui";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ArrowRight, Gift, Heart, Minus, ThumbsDown, ThumbsUp } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { type Translate, useI18n } from "../i18n/I18nProvider";
 import { formatPrice } from "../lib/format";
@@ -12,6 +12,7 @@ import { useReducedMotion } from "../lib/motion";
 import { useStoreMedia } from "../lib/queries";
 import { REVIEW_TONE_CLASSES, type ReviewTone, reviewSummary } from "../lib/reviews";
 import { itemCaption, itemHref, matchExplanation } from "./DiscoverCard";
+import { useLeaving } from "./discoverMotion";
 import { StoreHoverCard } from "./StoreHoverCard";
 
 /** Games beside the spotlight, like the Epic Games Store's front page. */
@@ -21,6 +22,12 @@ const COLUMN_SIZE = 5;
 const COLUMN_KINDS = ["top_sellers", "new_releases", "on_sale"] as const;
 /** The trailer starts once a game has been shown this long, as on Steam. */
 const TRAILER_DELAY_MS = 1200;
+/** Past the art's fade in styles.css, when what it covers can go. */
+const ART_COVERED_MS = 400;
+/** Decoding ahead avoids a blank frame, but a picture never waits longer for it. */
+const DECODE_LIMIT_MS = 500;
+/** Pictures kept under the newest while someone sweeps over the picks. */
+const MAX_COVERED = 3;
 
 const TONE_ICONS: Record<ReviewTone, typeof ThumbsUp> = {
   positive: ThumbsUp,
@@ -153,78 +160,244 @@ function ReviewLine({ item, className }: { item: DiscoverItem; className?: strin
 
 type Shown = { kind: "hero" } | { kind: "screenshot"; index: number };
 
+/** An image that stays out of sight until it is loaded and decoded, then plays `arrival`. */
+function ArrivingImage({
+  src,
+  arrival,
+  className,
+  onReady,
+  onError,
+}: {
+  src: string;
+  arrival: string;
+  className: string;
+  onReady?: () => void;
+  onError?: () => void;
+}) {
+  const [isReady, setIsReady] = useState(false);
+  const isMounted = useRef(false);
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+  const reveal = async (image: HTMLImageElement) => {
+    // A refused decode still leaves a loaded image, which the browser decodes as it paints.
+    const decoded = image.decode().catch(() => undefined);
+    const limit = new Promise((resolve) => setTimeout(resolve, DECODE_LIMIT_MS));
+    await Promise.race([decoded, limit]);
+    // Another picture may have taken its place meanwhile.
+    if (!isMounted.current) return;
+    setIsReady(true);
+    onReady?.();
+  };
+  return (
+    <img
+      src={src}
+      alt=""
+      draggable={false}
+      onLoad={(event) => void reveal(event.currentTarget)}
+      onError={onError}
+      className={cx(className, isReady ? arrival : "invisible")}
+    />
+  );
+}
+
+/**
+ * One picture in the stack. `blank` covers the game before with an empty
+ * surface; `kept` failed to load and leaves the same game's picture below.
+ */
+type ArtLayer = {
+  id: number;
+  src: string | null;
+  owner: string;
+  state: "loading" | "shown" | "blank" | "kept";
+};
+
+/** Never reused: a late answer from a dropped picture must not settle another one. */
+let lastLayerId = 0;
+
+/** Puts a picture on top, dropping any that was still loading. */
+function stackArt(layers: ArtLayer[], src: string | null, owner: string): ArtLayer[] {
+  const settled = layers.filter((layer) => layer.state !== "loading");
+  const top = settled.at(-1);
+  if (top && top.src === src && top.owner === owner) return settled;
+  lastLayerId += 1;
+  return [
+    ...settled.slice(-MAX_COVERED),
+    { id: lastLayerId, src, owner, state: src === null ? "blank" : "loading" },
+  ];
+}
+
+/** What stays once the newest picture has faded in. */
+function dropCovered(layers: ArtLayer[]): ArtLayer[] {
+  const newest = layers.at(-1);
+  if (!newest || newest.state === "loading") return layers;
+  if (newest.state !== "kept") return [newest];
+  const below = layers.findLast((layer) => layer.state === "shown" && layer.owner === newest.owner);
+  return below ? [below, newest] : [newest];
+}
+
+/** The art of `owner`: what is on screen stays until the next picture is ready to cover it. */
+function ArtStack({ src, owner }: { src: string | null; owner: string }) {
+  const [layers, setLayers] = useState<ArtLayer[]>(() => stackArt([], src, owner));
+  const newest = layers.at(-1);
+  if (newest?.src !== src || newest.owner !== owner) setLayers(stackArt(layers, src, owner));
+
+  useEffect(() => {
+    if (layers.length < 2 || layers.at(-1)?.state === "loading") return;
+    const timer = setTimeout(() => setLayers((now) => dropCovered(now)), ART_COVERED_MS);
+    return () => clearTimeout(timer);
+  }, [layers]);
+
+  const settle = (id: number, hasLoaded: boolean) =>
+    setLayers((now) =>
+      now.map((layer) => {
+        if (layer.id !== id) return layer;
+        if (hasLoaded) return { ...layer, state: "shown" };
+        const hasOwnArt = now.some(
+          (other) => other.state === "shown" && other.owner === layer.owner,
+        );
+        return { ...layer, state: hasOwnArt ? "kept" : "blank" };
+      }),
+    );
+
+  return layers.map(({ id, src: art, state }) => {
+    if (state === "kept") return null;
+    if (state === "blank" || art === null) {
+      return <div key={id} className="spotlight-art absolute inset-0 bg-surface-raised" />;
+    }
+    return (
+      <ArrivingImage
+        key={`${id}-${art}`}
+        src={art}
+        arrival="spotlight-art"
+        className="absolute inset-0 h-full w-full object-cover"
+        onReady={() => settle(id, true)}
+        onError={() => settle(id, false)}
+      />
+    );
+  });
+}
+
+/** The silent trailer, shown only once it really plays, so it never fades in empty. */
+function Trailer({ src, isShown }: { src: string; isShown: boolean }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [hasPlayed, setHasPlayed] = useState(false);
+  useEffect(() => {
+    // A refused play leaves the art in place, which is fine.
+    if (isShown) void video.current?.play().catch(() => undefined);
+    else video.current?.pause();
+  }, [isShown]);
+  return (
+    <video
+      ref={video}
+      src={src}
+      muted
+      loop
+      playsInline
+      aria-hidden
+      onPlaying={() => setHasPlayed(true)}
+      className={cx(
+        "absolute inset-0 h-full w-full object-cover transition-opacity duration-(--duration-slow) ease-standard",
+        isShown && hasPlayed ? "opacity-100" : "opacity-0",
+      )}
+    />
+  );
+}
+
+/** The current value after the one it replaces, which is still fading out. */
+function withLeaving(leaving: string | null, current: string | null): string[] {
+  return [leaving === current ? null : leaving, current].filter((src) => src !== null);
+}
+
 /** The large slot: sharp hero art with the logo, then the silent trailer. */
 function FeaturedMedia({ item, shown }: { item: DiscoverItem; shown: Shown }) {
   const media = useStoreMedia(item.catalog_id, "featured");
   const isReduced = useReducedMotion();
-  const [isTrailerDue, setTrailerDue] = useState(false);
+  // The game whose wait is over, so the next one never starts with its trailer due.
+  const [dueKey, setDueKey] = useState<string | null>(null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: restart the wait for each game
   useEffect(() => {
-    setTrailerDue(false);
     if (isReduced) return;
-    const timer = setTimeout(() => setTrailerDue(true), TRAILER_DELAY_MS);
-    return () => clearTimeout(timer);
+    const timer = setTimeout(() => setDueKey(item.key), TRAILER_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      setDueKey(null);
+    };
   }, [item.key, isReduced]);
 
   const data = media.data;
-  const hero = fileUrl(data?.hero_path ?? null);
   const logo = fileUrl(data?.logo_path ?? null);
   const trailer = fileUrl(data?.trailer_path ?? null);
   const screenshot =
     shown.kind === "screenshot"
       ? fileUrl(data?.screenshots_full[shown.index] ?? data?.screenshots[shown.index] ?? null)
       : null;
-  const isTrailerShown = shown.kind === "hero" && isTrailerDue && trailer !== null;
+  // While the sharp art loads, the capsule holds the place.
+  const art =
+    screenshot ?? fileUrl(data?.hero_path ?? null) ?? fileUrl(item.header_path ?? item.cover_path);
+  const isTrailerShown = shown.kind === "hero" && dueKey === item.key;
+  const { leaving: leavingLogo } = useLeaving(logo, logo);
+  const { leaving: leavingTrailer } = useLeaving(trailer, trailer);
 
   return (
-    <div className="relative aspect-[2/1] w-full overflow-hidden bg-surface-raised">
-      {/* While the sharp art loads, the capsule holds the place. */}
-      {!hero && <Capsule item={item} className="absolute inset-0" />}
-      {hero && (
-        <img
-          src={hero}
-          alt=""
-          draggable={false}
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-      )}
-      {trailer && (
-        <video
-          key={trailer}
-          src={trailer}
-          muted
-          loop
-          playsInline
-          aria-hidden
+    // The images here bring their own fade.
+    <div
+      data-still-images
+      className="relative aspect-[2/1] w-full overflow-hidden bg-surface-raised"
+    >
+      <ArtStack src={art} owner={item.key} />
+      {withLeaving(leavingTrailer, trailer).map((src) => (
+        <Trailer key={src} src={src} isShown={src === trailer && isTrailerShown} />
+      ))}
+      {withLeaving(leavingLogo, logo).map((src) => (
+        <ArrivingImage
+          key={src}
+          src={src}
+          arrival="spotlight-logo"
           className={cx(
-            "absolute inset-0 h-full w-full object-cover transition-opacity duration-(--duration-slow) ease-standard",
-            isTrailerShown ? "opacity-100" : "opacity-0",
+            "absolute bottom-6 left-6 max-h-[38%] max-w-[42%] object-contain object-left-bottom transition-opacity duration-(--duration-slow) ease-standard",
+            src === logo && shown.kind === "hero" ? "opacity-100" : "opacity-0",
           )}
-          ref={(video) => {
-            if (!video) return;
-            if (isTrailerShown) void video.play().catch(() => undefined);
-            else video.pause();
-          }}
         />
-      )}
-      {screenshot && (
-        <img
-          src={screenshot}
-          alt=""
-          draggable={false}
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-      )}
-      {logo && shown.kind === "hero" && (
-        <img
-          src={logo}
-          alt=""
-          draggable={false}
-          className="absolute bottom-6 left-6 max-h-[38%] max-w-[42%] object-contain object-left-bottom"
-        />
-      )}
+      ))}
     </div>
+  );
+}
+
+/**
+ * Words about the current pick. On a change the old ones fade out over the
+ * same spot, out of the layout, while the new ones settle in.
+ */
+function PickText({
+  item,
+  className,
+  leavingClassName,
+  children,
+}: {
+  item: DiscoverItem;
+  className?: string;
+  leavingClassName: string;
+  children: (item: DiscoverItem) => ReactNode;
+}) {
+  const { leaving, hasChanged } = useLeaving(item, item.key);
+  return (
+    <>
+      {leaving && leaving.key !== item.key && (
+        <div
+          key={leaving.key}
+          aria-hidden
+          className={cx(className, "spotlight-text-out absolute", leavingClassName)}
+        >
+          {children(leaving)}
+        </div>
+      )}
+      <div key={item.key} className={cx(className, hasChanged && "spotlight-text-in")}>
+        {children(item)}
+      </div>
+    </>
   );
 }
 
@@ -249,15 +422,13 @@ export function Spotlight({ items }: { items: DiscoverItem[] }) {
   const selected = picks.find((item) => item.key === selectedKey) ?? picks[0];
   const media = useStoreMedia(selected?.catalog_id ?? null, "featured");
   if (!selected) return null;
-  const reason = matchExplanation(selected, t);
   const thumbnails = media.data?.screenshots ?? [];
   const select = (key: string) => {
     setSelectedKey(key);
     setShown({ kind: "hero" });
   };
   const advance = () => {
-    const index = picks.findIndex((item) => item.key === selected.key);
-    const next = picks[(index + 1) % picks.length];
+    const next = picks[(picks.indexOf(selected) + 1) % picks.length];
     if (next) select(next.key);
   };
 
@@ -285,28 +456,26 @@ export function Spotlight({ items }: { items: DiscoverItem[] }) {
           </ItemLink>
           <ItemLink
             item={selected}
-            className="truncate px-4 pt-4 font-semibold text-fg text-xl outline-none hover:underline focus-visible:underline"
+            className="relative block px-4 pt-4 font-semibold text-fg text-xl outline-none hover:underline focus-visible:underline"
           >
-            {selected.title}
+            <PickText item={selected} className="truncate" leavingClassName="inset-x-4 top-4">
+              {(item) => item.title}
+            </PickText>
           </ItemLink>
           <div className="flex flex-wrap items-start gap-x-6 gap-y-3 px-4 pt-2 pb-4">
-            <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1.5">
-              {reason && <p className="text-fg-muted text-sm">{reason}</p>}
-              <ReviewLine item={selected} className="text-sm" />
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                {selected.genres.slice(0, 3).map((genre) => (
-                  <Badge key={genre}>{genre}</Badge>
-                ))}
-                {selected.is_wishlisted && (
-                  <Badge tone="info" icon={Heart}>
-                    {t("discover-wishlisted")}
-                  </Badge>
-                )}
-              </div>
+            <div className="relative min-w-0 flex-1 basis-64">
+              <PickText
+                item={selected}
+                className="flex flex-col gap-1.5"
+                leavingClassName="inset-x-0 top-0"
+              >
+                {(item) => <PickDetails item={item} />}
+              </PickText>
             </div>
-            <div className="flex flex-col items-end gap-3">
+            {/* The height with screenshots, so the page below never moves when they load or a pick has none. */}
+            <div className="flex min-h-27 flex-col items-end justify-end gap-3">
               {thumbnails.length > 0 && (
-                <ul className="flex gap-2" aria-label={t("spotlight-screenshots")}>
+                <ul className="list-in flex gap-2" aria-label={t("spotlight-screenshots")}>
                   {thumbnails.map((shot, index) => (
                     <li key={shot}>
                       <button
@@ -317,7 +486,7 @@ export function Spotlight({ items }: { items: DiscoverItem[] }) {
                         onFocus={() => setShown({ kind: "screenshot", index })}
                         onBlur={() => setShown({ kind: "hero" })}
                         className={cx(
-                          "block w-24 overflow-hidden rounded-sm border outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                          "block w-24 overflow-hidden rounded-sm border bg-surface-raised outline-none transition-colors duration-(--duration-fast) ease-standard focus-visible:ring-2 focus-visible:ring-focus",
                           shown.kind === "screenshot" && shown.index === index
                             ? "border-accent"
                             : "border-border hover:border-border-strong",
@@ -335,7 +504,15 @@ export function Spotlight({ items }: { items: DiscoverItem[] }) {
                 </ul>
               )}
               <div className="flex items-center gap-3">
-                <PriceBlock item={selected} />
+                <div className="relative">
+                  <PickText
+                    item={selected}
+                    className="flex items-center whitespace-nowrap"
+                    leavingClassName="inset-y-0 right-0"
+                  >
+                    {(item) => <PriceBlock item={item} />}
+                  </PickText>
+                </div>
                 <ItemLink item={selected} className={buttonClasses("secondary", "sm")}>
                   {t("discover-view")}
                   <ArrowRight aria-hidden size={14} />
@@ -344,19 +521,24 @@ export function Spotlight({ items }: { items: DiscoverItem[] }) {
             </div>
           </div>
         </div>
-        <ol className="flex flex-col gap-1" aria-label={t("discover-spotlight-picks")}>
+        <ol
+          data-selection-track
+          className="relative isolate grid min-w-0 auto-rows-fr grid-cols-1 gap-1 self-start"
+          aria-label={t("discover-spotlight-picks")}
+        >
           {picks.map((item) => {
             const isSelected = item.key === selected.key;
             return (
-              <li key={item.key}>
+              <li key={item.key} className="relative grid grid-cols-1">
+                {isSelected && (
+                  <SelectionMark className="inset-0 -z-10 rounded-md border-accent border-l-2 bg-surface-raised" />
+                )}
                 <ItemLink
                   item={item}
                   onFocus={() => select(item.key)}
                   className={cx(
-                    "relative flex items-center gap-3 overflow-hidden rounded-md border-l-2 p-2 outline-none transition-colors duration-(--duration-fast) ease-standard focus-visible:ring-2 focus-visible:ring-focus",
-                    isSelected
-                      ? "border-accent bg-surface-raised text-fg"
-                      : "border-transparent text-fg-muted hover:bg-surface-hover hover:text-fg",
+                    "relative flex items-center gap-3 overflow-hidden rounded-md border-transparent border-l-2 p-2 outline-none transition-colors duration-(--duration-fast) ease-standard focus-visible:ring-2 focus-visible:ring-focus",
+                    isSelected ? "text-fg" : "text-fg-muted hover:bg-surface-hover hover:text-fg",
                   )}
                 >
                   <Capsule item={item} className="aspect-[460/215] w-28 shrink-0 rounded-sm" />
@@ -381,6 +563,62 @@ export function Spotlight({ items }: { items: DiscoverItem[] }) {
         </ol>
       </div>
     </section>
+  );
+}
+
+/** Why it was picked, what players say, and what it is. */
+function PickDetails({ item }: { item: DiscoverItem }) {
+  const { t } = useI18n();
+  const reason = matchExplanation(item, t);
+  return (
+    <>
+      {reason && <p className="text-fg-muted text-sm">{reason}</p>}
+      <ReviewLine item={item} className="text-sm" />
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        {item.genres.slice(0, 3).map((genre) => (
+          <Badge key={genre}>{genre}</Badge>
+        ))}
+        {item.is_wishlisted && (
+          <Badge tone="info" icon={Heart}>
+            {t("discover-wishlisted")}
+          </Badge>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** The front page's lead and ranked columns while they load, in their own shape. */
+export function StoreFrontSkeleton() {
+  return (
+    <>
+      <div className="flex flex-col gap-4">
+        <Skeleton className="h-8 w-56" />
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="overflow-hidden rounded-lg border border-border bg-surface/85">
+            <Skeleton className="aspect-[2/1] w-full rounded-none" />
+            <div className="px-4 pt-4 pb-4">
+              <Skeleton className="h-8 w-64" />
+              <div className="flex h-29 flex-col gap-2 pt-2">
+                <Skeleton className="h-5 w-80 max-w-full" />
+                <Skeleton className="h-5 w-40" />
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-col gap-1">
+            {Array.from({ length: SPOTLIGHT_SIZE }, (_, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size skeleton list
+              <Skeleton key={index} className="h-18.5 w-full" />
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="grid gap-4 xl:grid-cols-3">
+        {COLUMN_KINDS.map((kind) => (
+          <Skeleton key={kind} className="h-111 rounded-lg" />
+        ))}
+      </div>
+    </>
   );
 }
 

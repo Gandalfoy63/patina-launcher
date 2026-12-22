@@ -3,7 +3,17 @@ import type { GameSummary } from "@patina/bindings/GameSummary";
 import type { Platform } from "@patina/bindings/Platform";
 import type { SmartFilter } from "@patina/bindings/SmartFilter";
 import type { Store } from "@patina/bindings/Store";
-import { Button, cx, Dialog, EmptyState, IconButton, Select, Skeleton } from "@patina/ui";
+import {
+  Button,
+  cx,
+  Dialog,
+  EASE_OUT_SOFT,
+  EmptyState,
+  IconButton,
+  isMotionReduced,
+  Select,
+  Skeleton,
+} from "@patina/ui";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   FilterX,
@@ -16,7 +26,7 @@ import {
   Timer,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { PlatformIcon, StoreIcon } from "../components/BrandIcon";
 import { Cover } from "../components/Cover";
@@ -31,6 +41,7 @@ import { platformLabel, storeLabel } from "../lib/labels";
 import { hasPlayMode, isPlayMode, PLAY_MODES } from "../lib/multiplayer";
 import { useBootstrap, useCollections, useGames, useSearch } from "../lib/queries";
 import { SHORT_SESSION_MINUTES } from "../lib/sessions";
+import "../components/library-motion.css";
 
 type Sort = "title" | "recent" | "playtime" | "added";
 type InstalledFilter = "all" | "yes" | "no";
@@ -42,6 +53,9 @@ const GRID_GAP = 16;
 const CARD_CAPTION_HEIGHT = 48;
 const LIST_ROW_HEIGHT = 56;
 const SKELETON_CARDS = 18;
+const SKELETON_ROWS = 12;
+/** An answer to a press: under 250 ms, with the same curve as --ease-out-soft. */
+const RESULT_FADE = { duration: 220, easing: EASE_OUT_SOFT };
 const REMEMBERED_FILTERS_KEY = "patina.library.filters";
 
 function sortGames(games: GameSummary[], sort: Sort): GameSummary[] {
@@ -64,17 +78,19 @@ function playersOf(value: string | null) {
 
 /** Filters, sort and view live in the URL, so Back and links restore them. */
 function useLibraryParams() {
-  const [params, setParams] = useSearchParams();
+  const [urlParams, setParams] = useSearchParams();
 
   // Opening the Library with no filters in the URL restores the last ones used, once.
-  const hasRestored = useRef(false);
+  // They apply from the first render, so the grid never shows unfiltered while the URL catches up.
+  const [restoring, setRestoring] = useState(() =>
+    urlParams.size === 0 ? localStorage.getItem(REMEMBERED_FILTERS_KEY) : null,
+  );
   useEffect(() => {
-    if (hasRestored.current) return;
-    hasRestored.current = true;
-    const remembered = localStorage.getItem(REMEMBERED_FILTERS_KEY);
-    if (params.size === 0 && remembered)
-      setParams(new URLSearchParams(remembered), { replace: true });
-  }, [params, setParams]);
+    if (!restoring) return;
+    if (urlParams.size > 0) setRestoring(null);
+    else setParams(new URLSearchParams(restoring), { replace: true });
+  }, [restoring, urlParams, setParams]);
+  const params = restoring && urlParams.size === 0 ? new URLSearchParams(restoring) : urlParams;
 
   const sortParam = params.get("sort");
   const installedParam = params.get("installed");
@@ -101,6 +117,7 @@ function useLibraryParams() {
       else next.set(key, value);
     }
     localStorage.setItem(REMEMBERED_FILTERS_KEY, next.toString());
+    setRestoring(null);
     setParams(next, { replace: true });
   };
   return { ...state, update };
@@ -194,6 +211,31 @@ export function Library() {
     members,
   ]);
 
+  // Until a new search or the chosen collection is known, the last results stay:
+  // no flash of an empty or unfiltered library.
+  const isResolving =
+    (filters.query !== "" && (search.isPending || search.isPlaceholderData)) ||
+    (filters.collection !== null && collections.isPending);
+  const resultKey = [
+    filters.query,
+    filters.installed,
+    filters.store,
+    filters.platform,
+    filters.isShort,
+    filters.players,
+    filters.series,
+    filters.sort,
+    filters.isMissingArt,
+    filters.collection,
+  ].join("|");
+  const settledRef = useRef<{ games: GameSummary[]; key: string } | null>(null);
+  const shown = isResolving ? settledRef.current : { games: visible, key: resultKey };
+  const shownCount = shown?.games.length ?? 0;
+  useLayoutEffect(() => {
+    if (!isResolving && games.isSuccess) settledRef.current = { games: visible, key: resultKey };
+  }, [isResolving, games.isSuccess, visible, resultKey]);
+  const density = bootstrap.data?.settings.grid_density ?? "comfortable";
+
   const stores = useMemo(
     () => [...new Set(allGames.flatMap((game) => game.stores))].sort(),
     [allGames],
@@ -214,22 +256,28 @@ export function Library() {
 
   const filterControls = (
     <>
-      <fieldset className="flex gap-1">
+      <fieldset>
         <legend className="sr-only">{t("view-label")}</legend>
-        <IconButton
-          icon={LayoutGrid}
-          label={t("view-grid")}
-          aria-pressed={filters.view === "grid"}
-          variant={filters.view === "grid" ? "secondary" : "ghost"}
-          onClick={() => filters.update({ view: null })}
-        />
-        <IconButton
-          icon={List}
-          label={t("view-list")}
-          aria-pressed={filters.view === "list"}
-          variant={filters.view === "list" ? "secondary" : "ghost"}
-          onClick={() => filters.update({ view: "list" })}
-        />
+        <div className="view-switch relative flex gap-1" data-view={filters.view}>
+          <span
+            aria-hidden
+            className="view-switch-key absolute top-0 left-0 size-10 rounded-md border border-border bg-surface-raised"
+          />
+          <IconButton
+            icon={LayoutGrid}
+            label={t("view-grid")}
+            aria-pressed={filters.view === "grid"}
+            className="relative"
+            onClick={() => filters.update({ view: null })}
+          />
+          <IconButton
+            icon={List}
+            label={t("view-list")}
+            aria-pressed={filters.view === "list"}
+            className="relative"
+            onClick={() => filters.update({ view: "list" })}
+          />
+        </div>
       </fieldset>
       <Select
         aria-label={t("filter-installed-label")}
@@ -320,9 +368,9 @@ export function Library() {
         <div className="flex min-h-9 items-center gap-3">
           <h1 className="font-semibold text-fg text-xl">
             {t("library-title")}
-            {games.data && (
-              <span className="ml-3 font-normal text-fg-subtle text-sm tabular-nums">
-                {t("library-count", { count: visible.length })}
+            {games.data && shown && (
+              <span className="fade-in ml-3 font-normal text-fg-subtle text-sm tabular-nums">
+                {t("library-count", { count: shownCount })}
               </span>
             )}
           </h1>
@@ -331,6 +379,7 @@ export function Library() {
               variant="secondary"
               size="sm"
               icon={X}
+              className="fade-in"
               onClick={() => filters.update({ q: null })}
             >
               {t("library-query", { query: filters.query })}
@@ -353,6 +402,7 @@ export function Library() {
               variant="secondary"
               size="sm"
               icon={X}
+              className="fade-in"
               onClick={() => filters.update({ art: null })}
             >
               {t("library-no-art-folder", { count: missingArtCount })}
@@ -364,6 +414,7 @@ export function Library() {
                 variant="ghost"
                 size="sm"
                 icon={FolderClosed}
+                className="fade-in"
                 onClick={() => filters.update({ art: "missing" })}
               >
                 {t("library-no-art-folder", { count: missingArtCount })}
@@ -375,6 +426,7 @@ export function Library() {
               variant="secondary"
               size="sm"
               icon={X}
+              className="fade-in"
               onClick={() => filters.update({ series: null })}
             >
               {t("library-series", { series: filters.series })}
@@ -397,8 +449,12 @@ export function Library() {
         )}
       </div>
 
-      {games.isPending ? (
-        <GridSkeleton />
+      {games.isPending || (games.isSuccess && !shown) ? (
+        filters.view === "list" ? (
+          <ListSkeleton />
+        ) : (
+          <GridSkeleton density={density} hasCaption={!isBigPicture} />
+        )
       ) : games.isError ? (
         <div className="p-8">
           <QueryError error={games.error} onRetry={() => void games.refetch()} />
@@ -410,15 +466,17 @@ export function Library() {
           title={t("home-empty-title")}
           description={t("home-empty-description")}
         />
-      ) : visible.length === 0 && members !== null && members.size === 0 ? (
+      ) : shownCount === 0 && members !== null && members.size === 0 ? (
         <EmptyState
+          key="collection"
           className="mt-24"
           icon={FolderOpen}
           title={t("collection-empty-title")}
           description={t("collection-empty-description")}
         />
-      ) : visible.length === 0 ? (
+      ) : shownCount === 0 ? (
         <EmptyState
+          key="filtered"
           className="mt-24"
           icon={FilterX}
           title={t("library-filtered-empty")}
@@ -445,12 +503,9 @@ export function Library() {
           }
         />
       ) : filters.view === "list" ? (
-        <GameList games={visible} />
+        <GameList games={shown?.games ?? []} resultKey={shown?.key ?? ""} />
       ) : (
-        <GameGrid
-          games={visible}
-          density={bootstrap.data?.settings.grid_density ?? "comfortable"}
-        />
+        <GameGrid games={shown?.games ?? []} resultKey={shown?.key ?? ""} density={density} />
       )}
     </div>
   );
@@ -459,24 +514,47 @@ export function Library() {
 function useElementWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
-    const observer = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0));
+    // What the observer reports may only render after a paint; this read renders before it.
+    setWidth(element.getBoundingClientRect().width);
+    const observer = new ResizeObserver(([entry]) => {
+      // Zero means hidden: keep the last layout for when it shows again.
+      if (entry && entry.contentRect.width > 0) setWidth(entry.contentRect.width);
+    });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
   return { ref, width };
 }
 
+/**
+ * Fades the results in as one block when a filter, the sort or the search
+ * changes them. Not when the same view refetches, and never item by item.
+ * The view mounting is the page's own entrance.
+ */
+function useResultFade(ref: RefObject<HTMLElement | null>, resultKey: string) {
+  const lastKey = useRef(resultKey);
+  useLayoutEffect(() => {
+    if (lastKey.current === resultKey) return;
+    lastKey.current = resultKey;
+    if (!isMotionReduced()) ref.current?.animate([{ opacity: 0 }, {}], RESULT_FADE);
+  }, [ref, resultKey]);
+}
+
 function GameGrid({
   games,
+  resultKey,
   density,
 }: {
   games: GameSummary[];
+  resultKey: string;
   density: keyof typeof CARD_MIN_WIDTH;
 }) {
-  const { ref, width } = useElementWidth<HTMLDivElement>();
+  const ref = useRef<HTMLDivElement>(null);
+  const { ref: listRef, width } = useElementWidth<HTMLUListElement>();
+  useResultFade(ref, resultKey);
   // Big Picture cards show their caption over the cover, not under it.
   const isBigPicture = useBigPicture().data?.is_on ?? false;
   const captionHeight = isBigPicture ? 0 : CARD_CAPTION_HEIGHT;
@@ -487,7 +565,8 @@ function GameGrid({
   const cardWidth =
     width > 0 ? (width - GRID_GAP * (columns - 1)) / columns : CARD_MIN_WIDTH[density];
   const rowHeight = (cardWidth * 3) / 2 + captionHeight + GRID_GAP;
-  const rowCount = Math.ceil(games.length / columns);
+  // Nothing until the width is known: one frame of giant covers would show otherwise.
+  const rowCount = width > 0 ? Math.ceil(games.length / columns) : 0;
 
   const virtualizer = useVirtualizer({
     count: rowCount,
@@ -496,11 +575,12 @@ function GameGrid({
     overscan: 3,
   });
   // biome-ignore lint/correctness/useExhaustiveDependencies: cached row sizes are stale when the row height changes
-  useEffect(() => virtualizer.measure(), [virtualizer, rowHeight]);
+  useLayoutEffect(() => virtualizer.measure(), [virtualizer, rowHeight]);
 
   return (
-    <div ref={ref} className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
-      <ul className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+    // The scrollbar keeps its place, so short and long results share the same columns.
+    <div ref={ref} className="min-h-0 flex-1 overflow-y-auto px-8 py-6 [scrollbar-gutter:stable]">
+      <ul ref={listRef} className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
         {virtualizer.getVirtualItems().map((row) => (
           <li
             key={row.key}
@@ -521,9 +601,10 @@ function GameGrid({
   );
 }
 
-function GameList({ games }: { games: GameSummary[] }) {
+function GameList({ games, resultKey }: { games: GameSummary[]; resultKey: string }) {
   const { locale, t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
+  useResultFade(ref, resultKey);
   const virtualizer = useVirtualizer({
     count: games.length,
     getScrollElement: () => ref.current,
@@ -534,7 +615,7 @@ function GameList({ games }: { games: GameSummary[] }) {
     "grid grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-4";
 
   return (
-    <div ref={ref} className="min-h-0 flex-1 overflow-y-auto px-8 py-4">
+    <div ref={ref} className="min-h-0 flex-1 overflow-y-auto px-8 py-4 [scrollbar-gutter:stable]">
       <div>
         <div
           aria-hidden
@@ -592,17 +673,53 @@ function GameList({ games }: { games: GameSummary[] }) {
   );
 }
 
-function GridSkeleton() {
+/** The same columns, gaps and caption height as the grid, so the covers land in place. */
+function GridSkeleton({
+  density,
+  hasCaption,
+}: {
+  density: keyof typeof CARD_MIN_WIDTH;
+  hasCaption: boolean;
+}) {
   return (
     <div
-      className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-4 px-8 py-6"
+      className="grid min-h-0 flex-1 content-start gap-4 overflow-hidden px-8 py-6 [scrollbar-gutter:stable]"
+      style={{
+        gridTemplateColumns: `repeat(auto-fill, minmax(${CARD_MIN_WIDTH[density]}px, 1fr))`,
+      }}
       aria-busy="true"
     >
       {Array.from({ length: SKELETON_CARDS }, (_, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size skeleton list
         <div key={index}>
           <Skeleton className="aspect-[2/3] w-full" />
-          <Skeleton className="mt-2 h-4 w-3/4" />
+          {hasCaption && (
+            <div className="pt-2" style={{ height: CARD_CAPTION_HEIGHT }}>
+              <Skeleton className="h-4 w-3/4" />
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ListSkeleton() {
+  return (
+    <div
+      className="min-h-0 flex-1 overflow-hidden px-8 py-4 [scrollbar-gutter:stable]"
+      aria-busy="true"
+    >
+      <div className="h-10 border-border border-b" />
+      {Array.from({ length: SKELETON_ROWS }, (_, index) => (
+        <div
+          // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size skeleton list
+          key={index}
+          className="flex items-center gap-3 px-2"
+          style={{ height: LIST_ROW_HEIGHT }}
+        >
+          <Skeleton className="aspect-[2/3] w-7" />
+          <Skeleton className="h-4 w-1/3" />
         </div>
       ))}
     </div>

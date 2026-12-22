@@ -1,6 +1,6 @@
 import type { DepotStatus } from "@patina/bindings/DepotStatus";
 import type { Settings } from "@patina/bindings/Settings";
-import { Badge, Button, Dialog, Field, Input, Select, Skeleton, Switch } from "@patina/ui";
+import { Badge, Button, cx, Dialog, Field, Input, Select, Skeleton, Switch } from "@patina/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AtSign,
@@ -32,6 +32,7 @@ import { useI18n } from "../../i18n/I18nProvider";
 import { formatBytes, formatRelativeTime } from "../../lib/format";
 import { api } from "../../lib/ipc";
 import { keys, useDepotStatus, useUpdateSettings } from "../../lib/queries";
+import { ErrorLine, Reveal, useChanged } from "./motion";
 
 const MINUTES_PER_HOUR = 60;
 const BYTES_PER_KIB = 1024;
@@ -43,6 +44,7 @@ const SPEED_LIMITS = [0, 1024, 5 * 1024, 10 * 1024, 25 * 1024, 50 * 1024];
 export function Depot({ settings, isChild }: { settings: Settings; isChild: boolean }) {
   const { t } = useI18n();
   const status = useDepotStatus();
+  const hasLinkChanged = useChanged(status.data?.is_linked);
 
   return (
     <div className="flex flex-col gap-10">
@@ -56,11 +58,15 @@ export function Depot({ settings, isChild }: { settings: Settings; isChild: bool
         )}
         {status.data &&
           (status.data.is_linked ? (
-            <LinkedDepot status={status.data} isChild={isChild} />
+            <LinkedDepot
+              status={status.data}
+              isChild={isChild}
+              className={cx(hasLinkChanged && "reveal-in")}
+            />
           ) : isChild ? (
             <p className="text-fg-muted">{t("depot-child-not-allowed")}</p>
           ) : (
-            <div className="flex flex-col gap-8">
+            <div className={cx("flex flex-col gap-8", hasLinkChanged && "reveal-in")}>
               <LinkForm />
               <DiscordSignIn />
             </div>
@@ -92,7 +98,7 @@ function LanSharing({ settings }: { settings: Settings }) {
         checked={settings.lan_sharing}
         onChange={(checked) => update.mutate({ ...settings, lan_sharing: checked })}
       />
-      {settings.lan_sharing && (
+      <Reveal when={settings.lan_sharing}>
         <Field icon={Network} label={t("settings-lan-scope")}>
           {(id) => (
             <Select
@@ -108,12 +114,8 @@ function LanSharing({ settings }: { settings: Settings }) {
             />
           )}
         </Field>
-      )}
-      {update.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, update.error)}
-        </p>
-      )}
+      </Reveal>
+      <ErrorLine error={update.error} />
     </section>
   );
 }
@@ -179,11 +181,7 @@ function DesktopNotifications({ settings }: { settings: Settings }) {
         checked={settings.notify_chat}
         onChange={(checked) => update.mutate({ ...settings, notify_chat: checked })}
       />
-      {update.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, update.error)}
-        </p>
-      )}
+      <ErrorLine error={update.error} />
     </section>
   );
 }
@@ -235,7 +233,7 @@ export function LinkForm({ onLinked }: { onLinked?: () => void }) {
           {t("action-link-depot")}
         </Button>
         {link.isError && (
-          <span role="alert" className="flex items-center gap-2 text-danger">
+          <span role="alert" className="reveal-in flex items-center gap-2 text-danger">
             <CircleAlert aria-hidden size={16} />
             {describeError(t, link.error)}
           </span>
@@ -285,9 +283,11 @@ function DiscordSignIn() {
         <Button type="submit" icon={LogIn} isLoading={start.isPending} disabled={!canStart}>
           {t("action-sign-in-discord")}
         </Button>
-        {start.isSuccess && <span className="text-fg-muted">{t("discord-sign-in-waiting")}</span>}
+        {start.isSuccess && (
+          <span className="reveal-in text-fg-muted">{t("discord-sign-in-waiting")}</span>
+        )}
         {start.isError && (
-          <span role="alert" className="flex items-center gap-2 text-danger">
+          <span role="alert" className="reveal-in flex items-center gap-2 text-danger">
             <CircleAlert aria-hidden size={16} />
             {describeError(t, start.error)}
           </span>
@@ -297,7 +297,15 @@ function DiscordSignIn() {
   );
 }
 
-function LinkedDepot({ status, isChild }: { status: DepotStatus; isChild: boolean }) {
+function LinkedDepot({
+  status,
+  isChild,
+  className,
+}: {
+  status: DepotStatus;
+  isChild: boolean;
+  className?: string;
+}) {
   const { locale, t } = useI18n();
   const client = useQueryClient();
   const [isConfirming, setIsConfirming] = useState(false);
@@ -315,7 +323,12 @@ function LinkedDepot({ status, isChild }: { status: DepotStatus; isChild: boolea
   });
 
   return (
-    <div className="flex flex-col gap-4 rounded-lg border border-border bg-surface/85 p-4">
+    <div
+      className={cx(
+        "flex flex-col gap-4 rounded-lg border border-border bg-surface/85 p-4",
+        className,
+      )}
+    >
       <div className="flex items-start gap-3">
         <Server aria-hidden size={20} className="mt-0.5 shrink-0 text-accent" />
         <div className="min-w-0 flex-1">
@@ -342,10 +355,12 @@ function LinkedDepot({ status, isChild }: { status: DepotStatus; isChild: boolea
           </Button>
         )}
         {sync.isSuccess && (
-          <span className="text-fg-muted">{t("depot-sync-done", { count: sync.data })}</span>
+          <span className="reveal-in text-fg-muted">
+            {t("depot-sync-done", { count: sync.data })}
+          </span>
         )}
         {sync.isError && (
-          <span role="alert" className="text-danger">
+          <span role="alert" className="reveal-in text-danger">
             {describeError(t, sync.error)}
           </span>
         )}
@@ -373,7 +388,7 @@ function LinkedDepot({ status, isChild }: { status: DepotStatus; isChild: boolea
       >
         <p className="text-fg-muted">{t("depot-unlink-description")}</p>
         {unlink.isError && (
-          <p role="alert" className="mt-3 text-danger">
+          <p role="alert" className="reveal-in mt-3 text-danger">
             {describeError(t, unlink.error)}
           </p>
         )}
@@ -440,7 +455,9 @@ function DownloadSchedule({ settings }: { settings: Settings }) {
           )}
         </Field>
       </div>
-      {isAnyTime && <p className="text-fg-muted">{t("download-window-any-time")}</p>}
+      <Reveal when={isAnyTime}>
+        <p className="text-fg-muted">{t("download-window-any-time")}</p>
+      </Reveal>
       <Switch
         icon={CloudDownload}
         label={t("setting-predownload-updates")}
@@ -473,11 +490,7 @@ function DownloadSchedule({ settings }: { settings: Settings }) {
           />
         )}
       </Field>
-      {update.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, update.error)}
-        </p>
-      )}
+      <ErrorLine error={update.error} />
     </section>
   );
 }

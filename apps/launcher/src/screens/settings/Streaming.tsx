@@ -18,10 +18,11 @@ import {
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
-import { describeError, QueryError } from "../../components/ErrorMessage";
+import { QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
 import { api } from "../../lib/ipc";
 import { keys, useUpdateSettings } from "../../lib/queries";
+import { ErrorLine, Reveal, Swap } from "./motion";
 
 /** Moonlight sees Patina's installed games through Sunshine on this PC. */
 function SunshineSettings() {
@@ -43,15 +44,22 @@ function SunshineSettings() {
       {status.isPending && <Skeleton className="h-10" />}
       {status.isError && <QueryError error={status.error} onRetry={() => void status.refetch()} />}
       {status.data && !status.data.is_found && (
-        <Badge tone="neutral" icon={CircleSlash}>
+        <Badge tone="neutral" icon={CircleSlash} className="fade-in">
           {t("sunshine-not-found")}
         </Badge>
       )}
       {status.data?.is_found && (
         <>
-          <Badge tone={status.data.registered > 0 ? "success" : "neutral"} icon={CircleCheck}>
-            {t("sunshine-registered", { count: status.data.registered })}
-          </Badge>
+          <Swap
+            id={String(status.data.registered)}
+            as="div"
+            arrival="fade-in"
+            className="flex flex-col"
+          >
+            <Badge tone={status.data.registered > 0 ? "success" : "neutral"} icon={CircleCheck}>
+              {t("sunshine-registered", { count: status.data.registered })}
+            </Badge>
+          </Swap>
           <div className="flex flex-wrap gap-2">
             <Button
               icon={MonitorPlay}
@@ -63,6 +71,7 @@ function SunshineSettings() {
             {status.data.registered > 0 && (
               <Button
                 variant="ghost"
+                className="fade-in"
                 icon={Trash2}
                 isLoading={unregister.isPending}
                 onClick={() => unregister.mutate()}
@@ -74,11 +83,7 @@ function SunshineSettings() {
           <p className="text-fg-subtle text-sm">{t("sunshine-restart-hint")}</p>
         </>
       )}
-      {error && (
-        <p role="alert" className="text-danger">
-          {describeError(t, error)}
-        </p>
-      )}
+      <ErrorLine error={error} />
     </section>
   );
 }
@@ -102,7 +107,7 @@ function WakeSettings() {
       )}
       {devices.data && others.length === 0 && <EmptyState icon={Monitor} title={t("wake-empty")} />}
       {others.length > 0 && (
-        <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+        <ul className="fade-in flex flex-col divide-y divide-border rounded-md border border-border">
           {others.map((device) => (
             <li key={device.key_id} className="flex items-center gap-3 p-3">
               <Monitor aria-hidden size={16} className="shrink-0 text-fg-muted" />
@@ -124,16 +129,12 @@ function WakeSettings() {
           ))}
         </ul>
       )}
-      {wake.isSuccess && (
+      <Reveal when={wake.isSuccess}>
         <p role="status" className="text-fg-muted text-sm">
           {t("wake-sent")}
         </p>
-      )}
-      {wake.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, wake.error)}
-        </p>
-      )}
+      </Reveal>
+      <ErrorLine error={wake.error} />
     </section>
   );
 }
@@ -211,56 +212,63 @@ function ObsSettings({ settings }: { settings: Settings }) {
           {t("action-save")}
         </Button>
       </form>
-      {secrets.data?.has_obs_password ? (
-        <div className="flex items-center gap-3">
-          <Badge tone="success" icon={KeyRound}>
-            {t("obs-password-saved")}
-          </Badge>
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={Trash2}
-            isLoading={removePassword.isPending}
-            onClick={() => removePassword.mutate()}
+      <Swap
+        id={secrets.data?.has_obs_password ? "saved" : "none"}
+        as="div"
+        arrival="fade-in"
+        className="block"
+      >
+        {secrets.data?.has_obs_password ? (
+          <div className="flex items-center gap-3">
+            <Badge tone="success" icon={KeyRound}>
+              {t("obs-password-saved")}
+            </Badge>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={Trash2}
+              isLoading={removePassword.isPending}
+              onClick={() => removePassword.mutate()}
+            >
+              {t("obs-password-remove")}
+            </Button>
+          </div>
+        ) : (
+          <form
+            className="flex items-end gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              savePassword.mutate();
+            }}
           >
-            {t("obs-password-remove")}
-          </Button>
-        </div>
-      ) : (
-        <form
-          className="flex items-end gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            savePassword.mutate();
-          }}
-        >
-          <Field
-            icon={Lock}
-            label={t("obs-password")}
-            description={t("obs-password-hint")}
-            className="flex-1"
-          >
-            {(id) => (
-              <Input
-                id={id}
-                type="password"
-                autoComplete="off"
-                spellCheck={false}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            )}
-          </Field>
-          <Button
-            type="submit"
-            variant="secondary"
-            isLoading={savePassword.isPending}
-            disabled={!password.trim()}
-          >
-            {t("action-save")}
-          </Button>
-        </form>
-      )}
+            <Field
+              icon={Lock}
+              label={t("obs-password")}
+              description={t("obs-password-hint")}
+              className="flex-1"
+            >
+              {(id) => (
+                <Input
+                  id={id}
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+              )}
+            </Field>
+            <Button
+              type="submit"
+              variant="secondary"
+              isLoading={savePassword.isPending}
+              disabled={!password.trim()}
+            >
+              {t("action-save")}
+            </Button>
+          </form>
+        )}
+      </Swap>
       <div className="flex items-center gap-3">
         <Button
           variant="secondary"
@@ -271,16 +279,12 @@ function ObsSettings({ settings }: { settings: Settings }) {
           {t("obs-load-scenes")}
         </Button>
         {scenes.isSuccess && (
-          <span role="status" className="text-fg-muted text-sm">
+          <span role="status" className="reveal-in text-fg-muted text-sm">
             {t("obs-connected", { count: scenes.data.length })}
           </span>
         )}
       </div>
-      {scenes.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, scenes.error)}
-        </p>
-      )}
+      <ErrorLine error={scenes.error} />
       <div className="grid gap-3 sm:grid-cols-2">
         <Field icon={Gamepad2} label={t("obs-game-scene")}>
           {(id) => (
@@ -310,14 +314,10 @@ function ObsSettings({ settings }: { settings: Settings }) {
         checked={settings.now_playing_file}
         onChange={(checked) => change({ now_playing_file: checked })}
       />
-      {settings.now_playing_file && nowPlaying.data && (
+      <Reveal when={settings.now_playing_file && Boolean(nowPlaying.data)}>
         <p className="break-all font-mono text-fg-muted text-sm">{nowPlaying.data}</p>
-      )}
-      {error && (
-        <p role="alert" className="text-danger">
-          {describeError(t, error)}
-        </p>
-      )}
+      </Reveal>
+      <ErrorLine error={error} />
     </section>
   );
 }

@@ -15,6 +15,7 @@ import {
   Dialog,
   EmptyState,
   Field,
+  glideList,
   IconButton,
   Input,
   Select,
@@ -42,6 +43,7 @@ import { api } from "../lib/ipc";
 import { keys, useDepotStatus } from "../lib/queries";
 import { BUTTONS } from "./ControllerCombos";
 import { describeError, QueryError } from "./ErrorMessage";
+import { PressIconButton } from "./PressButton";
 
 const KEY_NAMES = [
   ..."abcdefghijklmnopqrstuvwxyz0123456789",
@@ -376,19 +378,27 @@ function BindingList({
     <fieldset className="flex flex-col gap-3 rounded-md border border-border p-3">
       <legend className="px-1 text-fg">{t("remap-bindings")}</legend>
       <p className="text-fg-muted text-sm">{t("remap-bindings-hint")}</p>
-      {set.bindings.map((binding, index) => (
-        <BindingRow
-          key={binding.from}
-          binding={binding}
-          choices={[binding.from, ...free]}
-          sets={sets}
-          ownIndex={ownIndex}
-          onChange={(next) => update(index, next)}
-          onRemove={() =>
-            onChange({ ...set, bindings: set.bindings.filter((_, position) => position !== index) })
-          }
-        />
-      ))}
+      {set.bindings.length > 0 && (
+        // Keyed by set: another set's buttons are a new list, not moves in this one.
+        <div key={ownIndex} ref={glideList} className="flex flex-col gap-3">
+          {set.bindings.map((binding, index) => (
+            <BindingRow
+              key={binding.from}
+              binding={binding}
+              choices={[binding.from, ...free]}
+              sets={sets}
+              ownIndex={ownIndex}
+              onChange={(next) => update(index, next)}
+              onRemove={() =>
+                onChange({
+                  ...set,
+                  bindings: set.bindings.filter((_, position) => position !== index),
+                })
+              }
+            />
+          ))}
+        </div>
+      )}
       <div>
         <Button
           icon={Plus}
@@ -685,7 +695,10 @@ function SharedLayouts({ gameId, gameKey }: { gameId: string; gameKey: string })
       ) : layouts.data.length === 0 ? (
         <p className="text-fg-muted text-sm">{t("remap-shared-empty")}</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+        <ul
+          ref={glideList}
+          className="fade-in flex flex-col divide-y divide-border rounded-md border border-border"
+        >
           {layouts.data.map((layout) => (
             <SharedRow key={layout.id} gameId={gameId} gameKey={gameKey} layout={layout} />
           ))}
@@ -739,18 +752,18 @@ function SharedRow({
           {layout.notes && <p className="whitespace-pre-line text-fg text-sm">{layout.notes}</p>}
         </div>
         <div className="flex items-center gap-1">
-          <IconButton
+          <PressIconButton
             icon={ThumbsUp}
             label={t("emulator-data-rate-up", { count: layout.positive })}
-            aria-pressed={layout.my_rating === true}
+            isPressed={layout.my_rating === true}
             disabled={layout.is_mine}
             onClick={() => vote(true)}
           />
           <span className="text-fg-muted text-sm tabular-nums">{layout.positive}</span>
-          <IconButton
+          <PressIconButton
             icon={ThumbsDown}
             label={t("emulator-data-rate-down", { count: layout.negative })}
-            aria-pressed={layout.my_rating === false}
+            isPressed={layout.my_rating === false}
             disabled={layout.is_mine}
             onClick={() => vote(false)}
           />

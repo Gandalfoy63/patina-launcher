@@ -1,6 +1,6 @@
 import type { Challenge } from "@patina/bindings/Challenge";
 import type { ChallengeGoal } from "@patina/bindings/ChallengeGoal";
-import { Button, Dialog, Field, Input, Select, Skeleton } from "@patina/ui";
+import { arriveList, Button, Dialog, Field, glideList, Input, Select, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Flag, Trash2, Trophy } from "lucide-react";
 import { useState } from "react";
@@ -11,6 +11,7 @@ import { api } from "../lib/ipc";
 import { keys, useGames } from "../lib/queries";
 import { describeError, QueryError } from "./ErrorMessage";
 import { toPresenceGame } from "./Feed";
+import "./social.css";
 
 type GoalKind = ChallengeGoal["kind"];
 const GOAL_KINDS: GoalKind[] = ["beat_game", "most_playtime", "unlock_achievement"];
@@ -48,9 +49,9 @@ export function ChallengeList({ groupId }: { groupId?: number }) {
   if (challenges.isError) {
     return <QueryError error={challenges.error} onRetry={() => void challenges.refetch()} />;
   }
-  if (shown.length === 0) return <p className="text-fg-muted">{t("challenges-none")}</p>;
+  if (shown.length === 0) return <p className="fade-in text-fg-muted">{t("challenges-none")}</p>;
   return (
-    <ul className="flex flex-col gap-3" aria-label={t("challenges-title")}>
+    <ul ref={arriveList} className="flex flex-col gap-3" aria-label={t("challenges-title")}>
       {shown.map((challenge) => (
         <ChallengeCard key={challenge.id} challenge={challenge} showGroup={groupId === undefined} />
       ))}
@@ -108,7 +109,7 @@ function ChallengeCard({ challenge, showGroup }: { challenge: Challenge; showGro
           {hasStarted ? t("challenge-no-results") : t("challenge-not-started")}
         </p>
       ) : (
-        <ol className="flex flex-col gap-1" aria-label={t("challenge-results")}>
+        <ol ref={glideList} className="flex flex-col gap-1" aria-label={t("challenge-results")}>
           {challenge.results.slice(0, SHOWN_RESULTS).map((entry) => (
             <li key={entry.person.id} className="flex items-center gap-3 text-sm">
               <span className="flex w-8 items-center gap-1 text-fg tabular-nums">
@@ -136,7 +137,7 @@ function ChallengeCard({ challenge, showGroup }: { challenge: Challenge; showGro
         </p>
       )}
       {remove.isError && (
-        <p role="alert" className="text-danger text-sm">
+        <p role="alert" className="reveal-in text-danger text-sm">
           {describeError(t, remove.error)}
         </p>
       )}
@@ -259,10 +260,10 @@ export function ChallengeDialog({ groupId, onClose }: { groupId: number; onClose
           )}
         </Field>
         {kind === "unlock_achievement" && gameId !== "" && (
-          <Field label={t("challenge-achievement")}>
+          <Field className="reveal-in" label={t("challenge-achievement")}>
             {(id) =>
               achievements.isPending ? (
-                <Skeleton className="h-9" />
+                <Skeleton className="h-10" />
               ) : tracked.length === 0 ? (
                 <p id={id} className="text-fg-muted text-sm">
                   {t("challenge-no-achievements")}
@@ -299,7 +300,7 @@ export function ChallengeDialog({ groupId, onClose }: { groupId: number; onClose
         </Field>
         <p className="text-fg-muted text-sm">{t("challenge-help")}</p>
         {save.isError && (
-          <p role="alert" className="text-danger">
+          <p role="alert" className="reveal-in text-danger">
             {describeError(t, save.error)}
           </p>
         )}

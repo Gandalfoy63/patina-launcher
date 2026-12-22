@@ -4,7 +4,7 @@ import type { PlatformFolderPreset } from "@patina/bindings/PlatformFolderPreset
 import { Button, Checkbox, Dialog, Skeleton, Switch } from "@patina/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { FolderTree } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider";
 import { api } from "../lib/ipc";
 import { platformLabel } from "../lib/labels";
@@ -74,15 +74,18 @@ export function PlatformFoldersDialog({
     if (create.isSuccess) doneRef.current?.focus();
   }, [create.isSuccess]);
 
-  // Every console starts selected each time the dialog opens.
-  useEffect(() => {
+  // Every console starts selected each time the dialog opens, before it is painted.
+  useLayoutEffect(() => {
     if (!isOpen || !presets.data) return;
     setSelected(new Set(presets.data.map((preset) => preset.platform)));
     setWithFormats(true);
     reset();
+  }, [isOpen, presets.data, reset]);
+  useEffect(() => {
+    if (!isOpen || !presets.data) return;
     // The list arrives after the dialog opened and focused its close button.
     presetRowRef.current?.querySelector("button")?.focus();
-  }, [isOpen, presets.data, reset]);
+  }, [isOpen, presets.data]);
 
   const all = presets.data ?? [];
   const folderCount = all
@@ -134,7 +137,7 @@ export function PlatformFoldersDialog({
         <QueryError error={presets.error} onRetry={() => void presets.refetch()} />
       )}
       {create.isSuccess && (
-        <div aria-live="polite" className="flex flex-col gap-2 text-fg">
+        <div aria-live="polite" className="fade-in flex flex-col gap-2 text-fg">
           <p>
             {t("platform-folders-result", {
               created: create.data.created,
@@ -149,7 +152,7 @@ export function PlatformFoldersDialog({
         </div>
       )}
       {presets.data && !create.isSuccess && (
-        <div className="flex flex-col gap-5">
+        <div className="fade-in flex flex-col gap-5">
           <p className="text-fg-muted">{t("platform-folders-description")}</p>
           <div ref={presetRowRef} className="flex flex-wrap gap-2">
             <Button size="sm" onClick={() => choose(all.map((preset) => preset.platform))}>
@@ -193,7 +196,7 @@ export function PlatformFoldersDialog({
         </div>
       )}
       {create.isError && (
-        <p role="alert" className="mt-3 text-danger">
+        <p role="alert" className="reveal-in mt-3 text-danger">
           {describeError(t, create.error)}
         </p>
       )}

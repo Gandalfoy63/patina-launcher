@@ -1,5 +1,5 @@
 import type { RomPatch } from "@patina/bindings/RomPatch";
-import { Badge, Button, EmptyState, IconButton, Skeleton } from "@patina/ui";
+import { Badge, Button, EmptyState, glideList, IconButton, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
 import { FilePlus, Languages, Trash2 } from "lucide-react";
@@ -59,7 +59,10 @@ export function RomPatches({ gameId }: { gameId: string }) {
       {patches.data.length === 0 ? (
         <EmptyState icon={Languages} title={t("rom-patches-empty")} />
       ) : (
-        <fieldset className="flex flex-col divide-y divide-border rounded-md border border-border">
+        <fieldset
+          ref={glideList}
+          className="flex flex-col divide-y divide-border rounded-md border border-border"
+        >
           <legend className="sr-only">{t("rom-patches-play")}</legend>
           <label className="flex cursor-pointer items-center gap-3 p-3">
             <input

@@ -1,0 +1,20 @@
+/*
+ * The library's own motion, on top of the shared vocabulary in
+ * packages/ui/src/motion.css. Transform and opacity only.
+ */
+
+/*
+ * The view switch: one raised key that slides between the two icons and seats
+ * with a slight overshoot, like a cartridge. The buttons above it stay clear.
+ */
+.view-switch-key {
+  transition: transform 240ms var(--ease-spring);
+}
+/* One button and the gap-1 between them. */
+.view-switch[data-view="list"] .view-switch-key {
+  transform: translateX(calc(100% + 0.25rem));
+}
+.view-switch [aria-pressed="true"] {
+  background-color: transparent;
+  color: var(--color-fg);
+}

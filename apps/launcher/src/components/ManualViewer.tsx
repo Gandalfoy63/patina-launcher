@@ -1,5 +1,5 @@
 import type { ScanMedia } from "@patina/bindings/ScanMedia";
-import { Button, Dialog, Skeleton } from "@patina/ui";
+import { Button, cx, Dialog, Skeleton } from "@patina/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, ExternalLink, ZoomIn, ZoomOut } from "lucide-react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
@@ -96,7 +96,16 @@ function ManualPage({
           {t("manual-page-error")}
         </p>
       )}
-      <canvas ref={canvasRef} aria-label={t("manual-page", { page: pageNumber })} role="img" />
+      {/* Hidden while it is drawn, so a page fades in whole instead of filling up. */}
+      <canvas
+        ref={canvasRef}
+        aria-label={t("manual-page", { page: pageNumber })}
+        role="img"
+        className={cx(
+          "transition-opacity duration-(--duration-base) ease-standard",
+          isDrawing && "opacity-0",
+        )}
+      />
     </div>
   );
 }

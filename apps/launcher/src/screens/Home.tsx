@@ -28,6 +28,7 @@ import { api, fileUrl } from "../lib/ipc";
 import { keys, useDepotStatus, useGame, useGames, useImportLibrary } from "../lib/queries";
 import { SHORT_SESSION_MINUTES } from "../lib/sessions";
 import { PlayButton } from "./GamePage";
+import "../components/home-motion.css";
 
 const ROW_LENGTH = 20;
 const SKELETON_ROWS = 3;
@@ -74,6 +75,12 @@ export function Home() {
     return (
       <div className="flex flex-col gap-10 p-8" aria-busy="true">
         <Skeleton className="h-80 rounded-lg" />
+        <Skeleton className="h-10 w-96" />
+        <div className="grid gap-4 lg:grid-cols-3">
+          <Skeleton className="h-56 rounded-lg lg:h-80" />
+          <Skeleton className="h-56 rounded-lg lg:h-80" />
+          <Skeleton className="h-56 rounded-lg lg:h-80" />
+        </div>
         {Array.from({ length: SKELETON_ROWS }, (_, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size skeleton list
           <GameRowSkeleton key={index} />
@@ -105,7 +112,7 @@ export function Home() {
   }
   return (
     <div className="flex flex-col gap-10 p-8">
-      {rows.resume && <ResumeBanner game={rows.resume} />}
+      {rows.resume && <ResumeBanner key={rows.resume.id} game={rows.resume} />}
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" icon={Sparkles} onClick={() => setOpenDialog("picker")}>
           {t("picker-open")}
@@ -182,7 +189,7 @@ function ResumeBanner({ game }: { game: GameSummary }) {
         aria-hidden
         className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/50 to-transparent"
       />
-      <div className="relative flex w-full flex-col gap-4 p-6">
+      <div className="hero-words relative flex w-full flex-col gap-4 p-6">
         <p className="font-semibold text-fg-muted text-sm">{t("home-continue")}</p>
         {logo ? (
           <img
@@ -197,7 +204,7 @@ function ResumeBanner({ game }: { game: GameSummary }) {
           </h2>
         )}
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          {detail.data ? <PlayButton game={detail.data} /> : <Skeleton className="h-11 w-32" />}
+          {detail.data ? <PlayButton game={detail.data} /> : <Skeleton className="h-12 w-44" />}
           <Link to={`/game/${game.id}`} className={buttonClasses("secondary", "lg")}>
             {t("home-open-game")}
           </Link>
@@ -236,7 +243,9 @@ function Panel({
 }) {
   const t = useT();
   return (
-    <section className="flex min-h-56 flex-col gap-3 rounded-lg border border-border bg-surface/80 p-4">
+    // As tall as five rows where the panels sit side by side, so nothing below
+    // moves when their content arrives.
+    <section className="flex min-h-56 flex-col lg:min-h-80 gap-3 rounded-lg border border-border bg-surface/80 p-4">
       <header className="flex items-center gap-2">
         <Icon aria-hidden size={16} className="text-fg-subtle" />
         <h2 className="flex-1 font-semibold text-fg">{title}</h2>
@@ -253,16 +262,16 @@ function Panel({
 
 function PanelSkeleton() {
   return (
-    <div className="flex flex-col gap-2" aria-busy="true">
-      <Skeleton className="h-10" />
-      <Skeleton className="h-10" />
-      <Skeleton className="h-10" />
+    <div className="flex flex-col gap-1" aria-busy="true">
+      <Skeleton className="h-12" />
+      <Skeleton className="h-12" />
+      <Skeleton className="h-12" />
     </div>
   );
 }
 
 function PanelEmpty({ children }: { children: ReactNode }) {
-  return <p className="my-auto text-center text-fg-subtle text-sm">{children}</p>;
+  return <p className="fade-in my-auto text-center text-fg-subtle text-sm">{children}</p>;
 }
 
 function PlaytimePanel() {
@@ -281,7 +290,7 @@ function PlaytimePanel() {
         (stats.data.total_minutes === 0 ? (
           <PanelEmpty>{t("stats-none-played")}</PanelEmpty>
         ) : (
-          <dl className="grid grid-cols-2 gap-4">
+          <dl className="list-in grid grid-cols-2 gap-4">
             <Figure label={t("stats-total-playtime")}>
               {formatPlaytime(locale, stats.data.total_minutes)}
             </Figure>
@@ -308,14 +317,17 @@ function Figure({
 }: {
   label: string;
   icon?: typeof Flame;
-  children: ReactNode;
+  children: string;
 }) {
   return (
     <div className="flex flex-col gap-1">
       <dt className="text-fg-subtle text-xs">{label}</dt>
       <dd className="flex items-center gap-1.5 font-semibold text-fg text-lg tabular-nums">
         {Icon && <Icon aria-hidden size={16} className="text-fg-subtle" />}
-        {children}
+        {/* Keyed by the value: one that changes while Home is open fades over. */}
+        <span key={children} className="fade-in">
+          {children}
+        </span>
       </dd>
     </div>
   );
@@ -334,7 +346,7 @@ function AchievementsPanel() {
         (unlocks.data.length === 0 ? (
           <PanelEmpty>{t("home-achievements-empty")}</PanelEmpty>
         ) : (
-          <ul className="flex flex-col gap-1">
+          <ul className="list-in flex flex-col gap-1">
             {unlocks.data.slice(0, PANEL_ITEMS).map((unlock) => (
               <UnlockRow key={`${unlock.game_id}:${unlock.achievement.api_name}`} unlock={unlock} />
             ))}
@@ -403,7 +415,7 @@ function CommunityPanel() {
         (feed.data.items.length === 0 ? (
           <PanelEmpty>{t("home-community-empty")}</PanelEmpty>
         ) : (
-          <ul className="flex flex-col gap-1">
+          <ul className="list-in flex flex-col gap-1">
             {feed.data.items.slice(0, PANEL_ITEMS).map((activity) => (
               <ActivityRow key={activity.id} activity={activity} />
             ))}

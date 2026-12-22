@@ -42,13 +42,14 @@ export function Stats() {
       </div>
       {stats.isPending ? (
         <div className="flex flex-col gap-6" aria-busy="true">
+          {/* The heights of the tiles and of the monthly chart they stand for. */}
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             {Array.from({ length: SKELETON_TILES }, (_, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size skeleton list
-              <Skeleton key={index} className="h-24" />
+              <Skeleton key={index} className="h-23.5" />
             ))}
           </div>
-          <Skeleton className="h-56" />
+          <Skeleton className="h-65.5" />
         </div>
       ) : stats.isError ? (
         <QueryError error={stats.error} onRetry={() => void stats.refetch()} />
@@ -67,11 +68,12 @@ export function Stats() {
   );
 }
 
+/** Sections of the page itself, not one block, so each rises in on its own. */
 function StatsView({ stats }: { stats: LibraryStats }) {
   const { locale, t } = useI18n();
   const { completion } = stats;
   return (
-    <div className="flex flex-col gap-6">
+    <>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatTile
           icon={Hourglass}
@@ -173,7 +175,7 @@ function StatsView({ stats }: { stats: LibraryStats }) {
           />
         </div>
       </section>
-    </div>
+    </>
   );
 }
 
@@ -192,7 +194,10 @@ function StatTile({
         <Icon aria-hidden size={16} />
         {label}
       </span>
-      <span className="font-semibold text-2xl text-fg tabular-nums">{value}</span>
+      {/* Keyed by the value: one that changes while the page is open fades over. */}
+      <span key={value} className="fade-in font-semibold text-2xl text-fg tabular-nums">
+        {value}
+      </span>
     </div>
   );
 }

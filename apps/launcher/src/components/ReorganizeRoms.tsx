@@ -3,7 +3,7 @@ import type { TransferMode } from "@patina/bindings/TransferMode";
 import { Badge, Button, Checkbox, Dialog, EmptyState, Field, Select, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, FolderCheck, FolderTree, Undo2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes, formatRelativeTime } from "../lib/format";
 import { api } from "../lib/ipc";
@@ -49,6 +49,7 @@ export function ReorganizeRoms() {
           <Button
             variant="ghost"
             icon={Undo2}
+            className="fade-in"
             isLoading={undoLast.isPending}
             onClick={() => undoLast.mutate()}
           >
@@ -59,8 +60,10 @@ export function ReorganizeRoms() {
           </Button>
         )}
         <span aria-live="polite" className={undoLast.isError ? "text-danger" : "text-fg-muted"}>
-          {undoLast.isError && describeError(t, undoLast.error)}
-          {undoLast.data && t("reorganize-undone", { count: undoLast.data.done })}
+          {undoLast.isError && <span className="fade-in">{describeError(t, undoLast.error)}</span>}
+          {undoLast.data && (
+            <span className="fade-in">{t("reorganize-undone", { count: undoLast.data.done })}</span>
+          )}
         </span>
       </div>
       <ReorganizeDialog isOpen={isOpen} onClose={() => setIsOpen(false)} />
@@ -86,8 +89,8 @@ export function ReorganizeDialog({ isOpen, onClose }: { isOpen: boolean; onClose
     },
   });
 
-  // Every game starts selected each time a new plan arrives.
-  useEffect(() => {
+  // Every game starts selected each time a new plan arrives, before it is painted.
+  useLayoutEffect(() => {
     if (plan.data) setSelected(new Set(plan.data.items.map((item) => item.source_id)));
   }, [plan.data]);
 
@@ -132,7 +135,7 @@ export function ReorganizeDialog({ isOpen, onClose }: { isOpen: boolean; onClose
       {plan.isPending && <Skeleton className="h-48" />}
       {plan.isError && <QueryError error={plan.error} onRetry={() => void plan.refetch()} />}
       {apply.isSuccess && (
-        <p aria-live="polite" className="text-fg">
+        <p aria-live="polite" className="fade-in text-fg">
           {t("reorganize-result", { done: apply.data.done, failed: apply.data.failed })}
         </p>
       )}
@@ -153,7 +156,7 @@ export function ReorganizeDialog({ isOpen, onClose }: { isOpen: boolean; onClose
         />
       )}
       {apply.isError && (
-        <p role="alert" className="mt-3 text-danger">
+        <p role="alert" className="reveal-in mt-3 text-danger">
           {describeError(t, apply.error)}
         </p>
       )}
@@ -190,7 +193,7 @@ function PlanBody({
     .reduce((sum, item) => sum + item.size_bytes, 0);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="fade-in flex flex-col gap-4">
       {plan.items.length > 0 && (
         <>
           <Field label={t("reorganize-mode")}>

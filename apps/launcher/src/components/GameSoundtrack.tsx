@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider";
 import { api, fileUrl } from "../lib/ipc";
 import { keys } from "../lib/queries";
+import { SwapLabel } from "../shell/motion";
 import { QueryError } from "./ErrorMessage";
 
 const SECONDS_PER_MINUTE = 60;
@@ -58,7 +59,7 @@ export function GameSoundtrack({ gameId }: { gameId: string }) {
     return <QueryError error={tracks.error} onRetry={() => void tracks.refetch()} />;
   }
   if (list.length === 0) {
-    return <p className="text-fg-muted">{t("soundtrack-empty")}</p>;
+    return <p className="fade-in text-fg-muted">{t("soundtrack-empty")}</p>;
   }
 
   const play = (next: number) => setIndex((next + list.length) % list.length);
@@ -75,7 +76,7 @@ export function GameSoundtrack({ gameId }: { gameId: string }) {
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="fade-in flex flex-col gap-3">
       {/* biome-ignore lint/a11y/useMediaCaption: music has no words to caption. */}
       <audio
         ref={audio}
@@ -100,7 +101,11 @@ export function GameSoundtrack({ gameId }: { gameId: string }) {
           onClick={() => index !== null && play(index - 1)}
         />
         <Button variant="secondary" icon={isPlaying ? Pause : Play} onClick={toggle}>
-          {isPlaying ? t("soundtrack-pause") : t("soundtrack-play")}
+          <SwapLabel
+            isSwapped={isPlaying}
+            label={t("soundtrack-play")}
+            swapped={t("soundtrack-pause")}
+          />
         </Button>
         <IconButton
           icon={SkipForward}
@@ -109,7 +114,7 @@ export function GameSoundtrack({ gameId }: { gameId: string }) {
           onClick={() => index !== null && play(index + 1)}
         />
         {track && (
-          <span className="min-w-0 flex-1 truncate text-fg">
+          <span key={index} className="fade-in min-w-0 flex-1 truncate text-fg">
             {track.title}
             <span className="ml-2 text-fg-muted text-sm tabular-nums">
               {clock(position.current)} / {clock(position.duration)}
@@ -117,14 +122,20 @@ export function GameSoundtrack({ gameId }: { gameId: string }) {
           </span>
         )}
       </div>
-      {track && (
-        <Progress
-          value={position.duration ? position.current / position.duration : 0}
-          label={t("soundtrack-progress")}
-        />
-      )}
+      {/* The bar's room is always there, so the list below does not jump at the first track. */}
+      <div className="h-1.5">
+        {track && (
+          // Keyed by track: the bar starts over instead of running backwards.
+          <div key={index} className="fade-in">
+            <Progress
+              value={position.duration ? position.current / position.duration : 0}
+              label={t("soundtrack-progress")}
+            />
+          </div>
+        )}
+      </div>
       {playError && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="reveal-in text-danger">
           {t("soundtrack-cannot-play")}
         </p>
       )}
@@ -137,8 +148,8 @@ export function GameSoundtrack({ gameId }: { gameId: string }) {
               onClick={() => play(position)}
               className={
                 position === index
-                  ? "flex w-full items-center gap-3 px-3 py-2 text-left text-accent outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                  : "flex w-full items-center gap-3 px-3 py-2 text-left text-fg outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus"
+                  ? "flex w-full items-center gap-3 px-3 py-2 text-left text-accent outline-none transition-colors duration-(--duration-fast) ease-standard focus-visible:ring-2 focus-visible:ring-focus"
+                  : "flex w-full items-center gap-3 px-3 py-2 text-left text-fg outline-none transition-colors duration-(--duration-fast) ease-standard hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus"
               }
             >
               <Music aria-hidden size={14} className="shrink-0 text-fg-muted" />

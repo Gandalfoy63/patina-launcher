@@ -1,5 +1,6 @@
 import type { GameSummary } from "@patina/bindings/GameSummary";
-import { useMemo } from "react";
+import { cx } from "@patina/ui";
+import { useEffect, useMemo, useState } from "react";
 import { useMatch } from "react-router";
 import { fileUrl } from "../lib/ipc";
 import { useGames } from "../lib/queries";
@@ -7,6 +8,9 @@ import { useGames } from "../lib/queries";
 function art(game: GameSummary | undefined): string | null {
   return fileUrl(game?.hero_path ?? game?.header_path ?? game?.cover_path);
 }
+
+/** A little longer than the cross-fade, then the old art is let go. */
+const SWAP_MS = 450;
 
 /**
  * The ambient background: the open game's art, or the last played game's,
@@ -28,16 +32,48 @@ export function Backdrop() {
     return art(lastPlayed);
   }, [games.data, openGameId]);
 
+  // One art dissolves into the next, once the next has loaded: never a cut or a blank.
+  const [shown, setShown] = useState<string | null>(null);
+  const [previous, setPrevious] = useState<string | null>(null);
+  const show = (next: string) => {
+    setPrevious(shown === next ? null : shown);
+    setShown(next);
+  };
+  // Back to art that is still fading out: it is loaded already and says nothing.
+  if (source && source !== shown && source === previous) show(source);
+  useEffect(() => {
+    if (!previous) return;
+    const timer = window.setTimeout(() => setPrevious(null), SWAP_MS);
+    return () => window.clearTimeout(timer);
+  }, [previous]);
+
   if (!source) return null;
+  const layers = [...new Set([previous, shown, source])].filter((layer) => layer !== null);
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-      <img
-        key={source}
-        src={source}
-        alt=""
-        draggable={false}
-        className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-2xl"
-      />
+    <div
+      aria-hidden
+      data-still-images
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+    >
+      {layers.map((layer) => (
+        <img
+          key={layer}
+          src={layer}
+          alt=""
+          draggable={false}
+          onLoad={(event) => {
+            if (layer !== source || layer === shown) return;
+            // A cached image can load before its first style is computed, and
+            // would then skip the fade: computing it here gives it a start.
+            void getComputedStyle(event.currentTarget).opacity;
+            show(layer);
+          }}
+          className={cx(
+            "absolute inset-0 h-full w-full scale-110 object-cover blur-2xl transition-opacity duration-400 ease-standard",
+            layer === shown ? "opacity-60" : "opacity-0",
+          )}
+        />
+      ))}
       <div className="absolute inset-0 bg-gradient-to-b from-canvas/30 via-canvas/65 to-canvas/95" />
     </div>
   );

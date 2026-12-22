@@ -19,7 +19,11 @@ export function Wishlist() {
       <div className={GRID} aria-busy="true">
         {Array.from({ length: SKELETON_COUNT }, (_, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size skeleton list
-          <Skeleton key={index} className="aspect-[2/3] w-full" />
+          <div key={index} className="flex flex-col gap-1">
+            <Skeleton className="mb-1 aspect-[2/3] w-full" />
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-3 w-1/2" />
+          </div>
         ))}
       </div>
     );

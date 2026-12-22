@@ -7,6 +7,7 @@ import {
   Dialog,
   EmptyState,
   Field,
+  glideList,
   IconButton,
   Input,
   Select,
@@ -18,6 +19,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import {
   ArrowDown,
   ArrowUp,
+  Check,
   Copy,
   FilePlus,
   Info,
@@ -138,7 +140,10 @@ function ReadyMods({
         />
       ) : (
         <>
-          <ol className="flex flex-col divide-y divide-border rounded-md border border-border">
+          <ol
+            ref={glideList}
+            className="quiet-busy flex flex-col divide-y divide-border rounded-md border border-border"
+          >
             {data.mods.map((mod, index) => (
               <ModRow
                 key={mod.id}
@@ -243,7 +248,7 @@ function ModRow({
           </Badge>
         )}
         {mod.is_enabled && (wins > 0 || loses > 0) && (
-          <p className="mt-1 flex items-center gap-2 text-fg-muted text-sm">
+          <p className="reveal-in mt-1 flex items-center gap-2 text-fg-muted text-sm">
             <TriangleAlert aria-hidden size={14} className="shrink-0 text-warning" />
             {[
               wins > 0 ? t("mods-overrides", { count: wins }) : null,
@@ -511,8 +516,15 @@ function SteamLaunchOption({ option }: { option: string }) {
         <code className="min-w-0 flex-1 truncate rounded-sm bg-surface-raised px-2 py-1 text-sm">
           {option}
         </code>
-        <Button variant="secondary" icon={Copy} onClick={() => copy.mutate()}>
-          {copy.isSuccess ? t("mods-copied") : t("mods-copy")}
+        <Button
+          variant="secondary"
+          icon={copy.isSuccess ? Check : Copy}
+          className="icon-land"
+          onClick={() => copy.mutate()}
+        >
+          <span key={copy.isSuccess ? "copied" : "copy"} className="swap-in">
+            {copy.isSuccess ? t("mods-copied") : t("mods-copy")}
+          </span>
         </Button>
       </div>
     </div>

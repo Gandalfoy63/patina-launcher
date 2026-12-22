@@ -1,6 +1,16 @@
 import type { GameSaveStates } from "@patina/bindings/GameSaveStates";
 import type { ReceivedSaveState } from "@patina/bindings/ReceivedSaveState";
-import { Badge, Button, EmptyState, Field, IconButton, Input, Select, Skeleton } from "@patina/ui";
+import {
+  Badge,
+  Button,
+  EmptyState,
+  Field,
+  glideList,
+  IconButton,
+  Input,
+  Select,
+  Skeleton,
+} from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Send, Trash2, TriangleAlert, Users } from "lucide-react";
 import { useState } from "react";
@@ -53,7 +63,7 @@ function SendForm({ gameId, states }: { gameId: string; states: GameSaveStates }
   const chosenFriend = friendId || String(people.data.friends[0]?.id ?? "");
   return (
     <form
-      className="flex flex-col gap-3"
+      className="fade-in flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
         send.mutate({ file: chosenFile, friend: Number(chosenFriend) });
@@ -151,7 +161,10 @@ export function SharedSaveStates({ gameId }: { gameId: string }) {
       {states.data.received.length === 0 ? (
         <EmptyState icon={Users} title={t("save-states-empty")} />
       ) : (
-        <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+        <ul
+          ref={glideList}
+          className="flex flex-col divide-y divide-border rounded-md border border-border"
+        >
           {states.data.received.map((received) => {
             const found = warnings(t, received);
             const state = received.shared;
@@ -203,7 +216,10 @@ export function SharedSaveStates({ gameId }: { gameId: string }) {
       {states.data.sent.length > 0 && (
         <>
           <h3 className="font-semibold text-fg">{t("save-states-sent-list")}</h3>
-          <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+          <ul
+            ref={glideList}
+            className="fade-in flex flex-col divide-y divide-border rounded-md border border-border"
+          >
             {states.data.sent.map((state) => (
               <li key={state.id} className="flex items-center gap-3 p-3">
                 <div className="min-w-0 flex-1">

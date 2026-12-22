@@ -7,6 +7,7 @@ import { describeError, QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
 import { api } from "../../lib/ipc";
 import { keys, useUpdateSettings } from "../../lib/queries";
+import { ErrorLine, Reveal } from "./motion";
 
 const CHANNELS: UpdateChannel[] = ["stable", "beta"];
 
@@ -49,7 +50,7 @@ export function AppUpdates({ settings }: { settings: Settings }) {
       {check.isPending && <Skeleton className="h-10" />}
       {check.isError && <QueryError error={check.error} onRetry={() => void check.refetch()} />}
       {check.isSuccess && !check.data && (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="fade-in flex flex-wrap items-center gap-3">
           <span className="flex items-center gap-2 text-fg-muted">
             <CircleCheck aria-hidden size={16} className="text-success" />
             {t("app-updates-current")}
@@ -60,7 +61,7 @@ export function AppUpdates({ settings }: { settings: Settings }) {
         </div>
       )}
       {check.isSuccess && check.data && (
-        <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+        <div className="fade-in flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
           <p className="font-semibold text-fg">
             {t("app-updates-available", {
               version: check.data.version,
@@ -79,19 +80,15 @@ export function AppUpdates({ settings }: { settings: Settings }) {
           >
             {t("action-install-update")}
           </Button>
-          {install.isError && (
+          <Reveal when={install.isError}>
             <p role="alert" className="flex items-center gap-2 text-danger">
               <CircleAlert aria-hidden size={16} />
               {describeError(t, install.error)}
             </p>
-          )}
+          </Reveal>
         </div>
       )}
-      {update.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(t, update.error)}
-        </p>
-      )}
+      <ErrorLine error={update.error} />
     </section>
   );
 }

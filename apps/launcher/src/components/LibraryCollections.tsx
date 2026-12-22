@@ -83,7 +83,7 @@ export function LibraryCollections({
     </Field>
   );
   const errorLine = error && (
-    <p role="alert" className="mt-4 text-danger">
+    <p role="alert" className="reveal-in mt-4 text-danger">
       {describeError(t, error)}
     </p>
   );
@@ -112,7 +112,7 @@ export function LibraryCollections({
         />
       )}
       {canSave && (
-        <Button variant="ghost" icon={Save} onClick={() => setDialog("save")}>
+        <Button variant="ghost" icon={Save} className="fade-in" onClick={() => setDialog("save")}>
           {t("action-save-filters")}
         </Button>
       )}
@@ -122,6 +122,7 @@ export function LibraryCollections({
             icon={Pencil}
             label={t("action-rename-collection")}
             variant="ghost"
+            className="fade-in"
             onClick={() => {
               setName(selected.name);
               setDialog("rename");
@@ -131,6 +132,7 @@ export function LibraryCollections({
             icon={Trash2}
             label={t("action-delete-collection")}
             variant="ghost"
+            className="fade-in"
             onClick={() => setDialog("delete")}
           />
         </>

@@ -12,7 +12,7 @@ export function TrackingPaused() {
   return (
     <Link
       to="/settings?tab=privacy"
-      className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-focus"
+      className="fade-in rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-focus"
     >
       <Badge tone="warning">
         <span className="flex items-center gap-1">

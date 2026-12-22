@@ -28,13 +28,13 @@ function ScanImage({ media, label }: { media: ScanMedia; label: string }) {
     queryFn: () => api.getScanFile(media.id, media.format),
     staleTime: Number.POSITIVE_INFINITY,
   });
-  if (file.isPending) return <Skeleton className="aspect-[3/4] w-full" />;
+  if (file.isPending) return <Skeleton className="h-[70vh] w-full" />;
   if (file.isError) {
     return <QueryError error={file.error} onRetry={() => void file.refetch()} />;
   }
   const source = fileUrl(file.data);
   if (!source) return <EmptyState icon={ImageOff} title={t("scans-image-missing")} />;
-  return <img src={source} alt={label} className="max-h-[70vh] w-full object-contain" />;
+  return <img src={source} alt={label} className="h-[70vh] w-full object-contain" />;
 }
 
 function ScanDialog({

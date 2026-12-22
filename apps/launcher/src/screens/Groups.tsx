@@ -5,14 +5,17 @@ import type { GroupMessagePage } from "@patina/bindings/GroupMessagePage";
 import type { GroupRole } from "@patina/bindings/GroupRole";
 import type { GroupSummary } from "@patina/bindings/GroupSummary";
 import {
+  arriveList,
   Button,
   cx,
   Dialog,
   EmptyState,
   Field,
+  glideList,
   IconButton,
   Input,
   Select,
+  SelectionMark,
   Skeleton,
   Tabs,
   Textarea,
@@ -35,18 +38,21 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from "react-router";
 import { ChallengeDialog, ChallengeList } from "../components/Challenges";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { toPresenceGame } from "../components/Feed";
 import { Leaderboard } from "../components/Leaderboard";
+import { useChangeMotion } from "../components/useChangeMotion";
+import { useThreadMotion } from "../components/useThreadMotion";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatRelativeTime } from "../lib/format";
 import { api, fileUrl } from "../lib/ipc";
 import { keys, useGames } from "../lib/queries";
-import { Composer } from "./Chat";
+import { Composer, ThreadSkeleton, UnreadCount } from "./Chat";
 import { GroupEvents } from "./GroupEvents";
+import "../components/social.css";
 
 const SKELETON_ROWS = 4;
 const MAX_NAME_CHARACTERS = 60;
@@ -102,7 +108,11 @@ export function Groups() {
           <p className="text-fg-muted">{t("groups-none")}</p>
         )}
         {groups.data && groups.data.length > 0 && (
-          <ul className="flex flex-col gap-1 overflow-y-auto">
+          <ul
+            ref={arriveList}
+            data-selection-track
+            className="relative isolate flex flex-col gap-1 overflow-y-auto"
+          >
             {groups.data.map((group) => (
               <GroupLink key={group.id} group={group} />
             ))}
@@ -134,24 +144,24 @@ function GroupLink({ group }: { group: GroupSummary }) {
         to={`/groups/${group.id}`}
         className={({ isActive }) =>
           cx(
-            "flex items-center gap-3 rounded-md px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-focus",
-            isActive ? "bg-surface-raised" : "hover:bg-surface-hover",
+            "relative flex items-center gap-3 rounded-md px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-focus",
+            !isActive && "hover:bg-surface-hover",
           )
         }
       >
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold text-fg">{group.name}</p>
-          <p className="truncate text-fg-muted text-sm">
-            {group.my_role
-              ? t("groups-member-count", { count: group.member_count })
-              : t("groups-invited")}
-          </p>
-        </div>
-        {group.unread > 0 && (
-          <span className="rounded-sm bg-accent px-1.5 text-on-accent text-xs tabular-nums">
-            <span className="sr-only">{t("nav-unread", { count: group.unread })}</span>
-            <span aria-hidden>{group.unread}</span>
-          </span>
+        {({ isActive }) => (
+          <>
+            {isActive && <SelectionMark />}
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold text-fg">{group.name}</p>
+              <p className="truncate text-fg-muted text-sm">
+                {group.my_role
+                  ? t("groups-member-count", { count: group.member_count })
+                  : t("groups-invited")}
+              </p>
+            </div>
+            <UnreadCount count={group.unread} />
+          </>
         )}
       </NavLink>
     </li>
@@ -241,12 +251,32 @@ function GroupDialog({
           )}
         </Field>
         {save.isError && (
-          <p role="alert" className="text-danger">
+          <p role="alert" className="reveal-in text-danger">
             {describeError(t, save.error)}
           </p>
         )}
       </div>
     </Dialog>
+  );
+}
+
+/** The panel's own shape: name and member count, tabs, then the open tab. */
+function GroupSkeleton({ isChat }: { isChat: boolean }) {
+  return (
+    <>
+      <div className="flex flex-col gap-1 px-4 py-3">
+        <Skeleton className="h-7 w-48" />
+        <Skeleton className="h-5 w-24" />
+      </div>
+      <div className="flex h-10 items-center gap-6 border-border border-b px-4">
+        <Skeleton className="h-4 w-16" />
+        <Skeleton className="h-4 w-16" />
+        <Skeleton className="h-4 w-16" />
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col p-4">
+        {isChat ? <ThreadSkeleton /> : <Skeleton className="h-40" />}
+      </div>
+    </>
   );
 }
 
@@ -259,7 +289,7 @@ function GroupView({ groupId }: { groupId: number }) {
   const requested = params.get("tab") as Tab | null;
   const tab: Tab = requested && tabs.includes(requested) ? requested : "chat";
 
-  if (detail.isPending) return <Skeleton className="m-4 h-40" />;
+  if (detail.isPending) return <GroupSkeleton isChat={tab === "chat"} />;
   if (detail.isError) {
     return (
       <div className="p-4">
@@ -283,7 +313,7 @@ function GroupView({ groupId }: { groupId: number }) {
       {tab === "chat" && <GroupChat summary={group.summary} />}
       {tab === "events" && <GroupEvents group={group} />}
       {tab === "leaderboard" && (
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        <div className="social-panel min-h-0 flex-1 overflow-y-auto p-4">
           <Leaderboard
             queryKey={keys.groupLeaderboard(group.summary.id)}
             load={(metric, period) => api.getGroupLeaderboard(group.summary.id, metric, period)}
@@ -307,7 +337,7 @@ function GroupHeader({ group }: { group: GroupDetail }) {
     ? fileUrl(games.data?.find((game) => game.game_key === banner.game_key)?.hero_path ?? null)
     : null;
   return (
-    <header className="relative overflow-hidden rounded-t-lg">
+    <header className="fade-in relative overflow-hidden rounded-t-lg">
       {hero && (
         <>
           <img src={hero} alt="" className="absolute inset-0 h-full w-full object-cover" />
@@ -352,7 +382,7 @@ function InvitePanel({ group }: { group: GroupDetail }) {
   return (
     <>
       <GroupHeader group={group} />
-      <div className="flex flex-col gap-4 p-4">
+      <div className="social-panel flex flex-col gap-4 p-4">
         <p className="text-fg">{t("groups-invite-text")}</p>
         <div className="flex gap-2">
           <Button
@@ -375,7 +405,7 @@ function InvitePanel({ group }: { group: GroupDetail }) {
         </div>
         <MemberList group={group} />
         {error && (
-          <p role="alert" className="text-danger">
+          <p role="alert" className="reveal-in text-danger">
             {describeError(t, error)}
           </p>
         )}
@@ -388,7 +418,6 @@ function GroupChat({ summary }: { summary: GroupSummary }) {
   const { t } = useI18n();
   const client = useQueryClient();
   const me = useMe();
-  const endRef = useRef<HTMLLIElement>(null);
   const thread = useInfiniteQuery<
     GroupMessagePage,
     Error,
@@ -406,19 +435,23 @@ function GroupChat({ summary }: { summary: GroupSummary }) {
     onSuccess: () => client.invalidateQueries({ queryKey: keys.groups }),
   });
   const messages = [...(thread.data?.pages ?? [])].reverse().flatMap((page) => page.messages);
-  const newestId = messages.at(-1)?.id;
+  const { boxRef, listRef } = useThreadMotion(
+    thread.data !== undefined,
+    messages[0]?.id,
+    messages.at(-1)?.id,
+  );
   const { mutate: markAsRead } = markRead;
 
   useEffect(() => {
     if (summary.unread > 0 && document.hasFocus()) markAsRead();
   }, [summary.unread, markAsRead]);
-  useEffect(() => {
-    if (newestId !== undefined) endRef.current?.scrollIntoView({ block: "end" });
-  }, [newestId]);
 
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
+      <div
+        ref={boxRef}
+        className="relative flex min-h-0 flex-1 flex-col overflow-y-auto p-4 [overflow-anchor:none]"
+      >
         {thread.hasNextPage && (
           <Button
             variant="secondary"
@@ -430,28 +463,33 @@ function GroupChat({ summary }: { summary: GroupSummary }) {
             {t("chat-older")}
           </Button>
         )}
-        {thread.isPending && <Skeleton className="h-32" />}
+        {thread.isPending && <ThreadSkeleton />}
         {thread.isError && (
           <QueryError error={thread.error} onRetry={() => void thread.refetch()} />
         )}
         {thread.isSuccess && messages.length === 0 && (
-          <p className="m-auto text-fg-muted">{t("groups-chat-empty")}</p>
+          <p className="fade-in m-auto text-fg-muted">{t("groups-chat-empty")}</p>
         )}
-        <ol className="mt-auto flex flex-col gap-3" aria-label={t("chat-messages")}>
-          {messages.map((message) => (
-            <GroupChatMessage
-              key={message.id}
-              groupId={summary.id}
-              message={message}
-              isMine={message.author.id === me.data?.profile.person.id}
-              canModerate={summary.my_role !== "member"}
-            />
-          ))}
-          <li ref={endRef} aria-hidden />
-        </ol>
+        {thread.data && (
+          <ol
+            ref={listRef}
+            className="fade-in relative mt-auto flex flex-col gap-3"
+            aria-label={t("chat-messages")}
+          >
+            {messages.map((message) => (
+              <GroupChatMessage
+                key={message.id}
+                groupId={summary.id}
+                message={message}
+                isMine={message.author.id === me.data?.profile.person.id}
+                canModerate={summary.my_role !== "member"}
+              />
+            ))}
+          </ol>
+        )}
       </div>
       {markRead.isError && (
-        <p role="alert" className="px-4 text-danger">
+        <p role="alert" className="reveal-in px-4 text-danger">
           {describeError(t, markRead.error)}
         </p>
       )}
@@ -486,8 +524,13 @@ function GroupChatMessage({
   const libraryGame = message.game
     ? games.data?.find((game) => game.game_key === message.game?.game_key)
     : undefined;
+  const bodyRef = useChangeMotion<HTMLDivElement>(message.is_deleted, "fade");
   return (
-    <li className={cx("flex flex-col gap-1", isMine ? "items-end" : "items-start")}>
+    <li
+      data-message-id={message.id}
+      data-mine={isMine || undefined}
+      className={cx("flex flex-col gap-1", isMine ? "items-end" : "items-start")}
+    >
       {!isMine && (
         <Link
           to={`/people/${message.author.id}`}
@@ -497,6 +540,7 @@ function GroupChatMessage({
         </Link>
       )}
       <div
+        ref={bodyRef}
         className={cx(
           "max-w-[75%] rounded-lg px-3 py-2",
           isMine ? "bg-surface-raised" : "border border-border",
@@ -532,7 +576,7 @@ function GroupChatMessage({
         )}
       </div>
       {remove.isError && (
-        <p role="alert" className="text-danger text-sm">
+        <p role="alert" className="reveal-in text-danger text-sm">
           {describeError(t, remove.error)}
         </p>
       )}
@@ -543,7 +587,7 @@ function GroupChatMessage({
 function MemberList({ group, onAction }: { group: GroupDetail; onAction?: MemberAction }) {
   const { t } = useI18n();
   return (
-    <ul className="flex flex-col gap-1" aria-label={t("groups-tab-members")}>
+    <ul ref={glideList} className="flex flex-col gap-1" aria-label={t("groups-tab-members")}>
       {group.members.map((member) => (
         <li
           key={member.person.id}
@@ -653,7 +697,7 @@ function GroupMembers({ group }: { group: GroupDetail }) {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+    <div className="social-panel flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
       <MemberList group={group} onAction={action} />
       {myRole !== "member" && (
         <section aria-labelledby="group-invite" className="flex flex-col gap-2">
@@ -692,7 +736,11 @@ function GroupMembers({ group }: { group: GroupDetail }) {
             </div>
           )}
           {group.invited.length > 0 && (
-            <ul className="flex flex-col gap-1" aria-label={t("groups-invited-people")}>
+            <ul
+              ref={glideList}
+              className="flex flex-col gap-1"
+              aria-label={t("groups-invited-people")}
+            >
               {group.invited.map((person) => (
                 <li key={person.id} className="flex items-center gap-3 px-3 py-1">
                   <span className="flex-1 text-fg-muted">{person.display_name}</span>
@@ -723,7 +771,7 @@ function GroupMembers({ group }: { group: GroupDetail }) {
         </Button>
       )}
       {error && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="reveal-in text-danger">
           {describeError(t, error)}
         </p>
       )}
@@ -772,7 +820,7 @@ function GroupGames({ group }: { group: GroupDetail }) {
   const addable = (games.data ?? []).filter((game) => !listed.has(game.game_key));
   const error = add.error ?? remove.error ?? setBanner.error;
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+    <div className="social-panel flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
       <div className="flex items-center gap-2">
         <Select
           aria-label={t("groups-add-game")}
@@ -796,7 +844,7 @@ function GroupGames({ group }: { group: GroupDetail }) {
       {group.games.length === 0 ? (
         <p className="text-fg-muted">{t("groups-no-games")}</p>
       ) : (
-        <ul className="flex flex-col gap-1" aria-label={t("groups-tab-games")}>
+        <ul ref={glideList} className="flex flex-col gap-1" aria-label={t("groups-tab-games")}>
           {group.games.map((entry, index) => {
             const libraryGame = games.data?.find((game) => game.game_key === entry.game.game_key);
             const canRemove = canModerate || entry.added_by.id === me.data?.profile.person.id;
@@ -845,7 +893,7 @@ function GroupGames({ group }: { group: GroupDetail }) {
         </ul>
       )}
       {error && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="reveal-in text-danger">
           {describeError(t, error)}
         </p>
       )}
@@ -867,7 +915,7 @@ function GroupSettings({ group }: { group: GroupDetail }) {
     },
   });
   return (
-    <div className="flex flex-col gap-4 p-4">
+    <div className="social-panel flex flex-col gap-4 p-4">
       <Button variant="secondary" className="self-start" onClick={() => setIsEditing(true)}>
         {t("action-edit-group")}
       </Button>
@@ -878,7 +926,7 @@ function GroupSettings({ group }: { group: GroupDetail }) {
           </h3>
           <p className="max-w-prose text-fg-muted">{t("groups-delete-help")}</p>
           {isConfirming ? (
-            <div className="flex gap-2">
+            <div className="fade-in flex gap-2">
               <Button
                 variant="danger"
                 icon={Trash2}
@@ -902,7 +950,7 @@ function GroupSettings({ group }: { group: GroupDetail }) {
             </Button>
           )}
           {remove.isError && (
-            <p role="alert" className="text-danger">
+            <p role="alert" className="reveal-in text-danger">
               {describeError(t, remove.error)}
             </p>
           )}
@@ -923,7 +971,7 @@ function GroupChallenges({ group }: { group: GroupDetail }) {
   const [isSetting, setIsSetting] = useState(false);
   const canModerate = group.summary.my_role !== "member";
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+    <div className="social-panel flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
       {canModerate && (
         <Button
           variant="secondary"

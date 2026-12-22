@@ -1,7 +1,17 @@
 import type { DownloadItem } from "@patina/bindings/DownloadItem";
 import type { DownloadProgress } from "@patina/bindings/DownloadProgress";
 import type { Platform } from "@patina/bindings/Platform";
-import { Badge, Button, EmptyState, IconButton, Progress, Skeleton } from "@patina/ui";
+import {
+  Badge,
+  Button,
+  cx,
+  EmptyState,
+  glideList,
+  glideSections,
+  IconButton,
+  Progress,
+  Skeleton,
+} from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDown,
@@ -17,21 +27,25 @@ import {
   Server,
   X,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { BandwidthGraph } from "../components/BandwidthGraph";
 import { PlatformIcon } from "../components/BrandIcon";
 import { describeError, QueryError } from "../components/ErrorMessage";
+import { useChangeMotion } from "../components/useChangeMotion";
 import { useI18n } from "../i18n/I18nProvider";
 import { GRAPH_SAMPLES, useLiveProgress } from "../lib/downloadProgress";
 import { formatBytes, formatPlaytime, formatRelativeTime } from "../lib/format";
 import { api } from "../lib/ipc";
 import { platformLabel } from "../lib/labels";
 import { keys, useDepotStatus, useDownloads } from "../lib/queries";
+import "./downloads.css";
 
 const SECONDS_PER_MINUTE = 60;
 const ACTIVE = new Set(["downloading", "verifying", "installing"]);
 const WAITING = new Set(["queued", "paused"]);
+/** A download that finished this recently seats into the list; older ones are just there. */
+const JUST_FINISHED_MS = 4000;
 const DEPOT_SETTINGS_PATH = "/settings?tab=depot";
 
 function useDownloadAction<T>(action: (value: T) => Promise<void>) {
@@ -75,10 +89,10 @@ function SpaceForecast() {
     queryFn: api.getSpaceForecast,
     refetchInterval: QUOTA_REFRESH_MS,
   });
-  if (forecast.isPending) return <Skeleton className="h-10" />;
+  if (forecast.isPending) return <Skeleton className="h-12" />;
   if (forecast.isError) {
     return (
-      <p role="alert" className="text-danger">
+      <p role="alert" className="reveal-in text-danger">
         {describeError(t, forecast.error)}
       </p>
     );
@@ -147,12 +161,16 @@ export function Downloads() {
   useEffect(() => {
     const page = pageRef.current;
     if (!page) return;
+    const stopGliding = glideSections(page);
     const remember = (event: FocusEvent) => {
       const row = (event.target as HTMLElement).closest<HTMLElement>("[data-download-id]");
       if (row) lastFocusedId.current = row.dataset.downloadId ?? null;
     };
     page.addEventListener("focusin", remember);
-    return () => page.removeEventListener("focusin", remember);
+    return () => {
+      stopGliding?.();
+      page.removeEventListener("focusin", remember);
+    };
   }, []);
   useEffect(() => {
     const page = pageRef.current;
@@ -234,6 +252,8 @@ export function Downloads() {
 
       {current && (
         <CurrentDownload
+          // The next download is another card: it arrives, and keeps no error of the last one.
+          key={current.id}
           item={current}
           progress={live.progress?.id === current.id ? live.progress : null}
           samples={live.progress?.id === current.id ? live.samples : []}
@@ -245,7 +265,7 @@ export function Downloads() {
           <h2 id="queue-heading" className="font-semibold text-fg">
             {t("downloads-queue", { count: queue.length })}
           </h2>
-          <ul className="flex flex-col gap-2">
+          <ul ref={glideList} className="flex flex-col gap-2">
             {queue.map((item, index) => (
               <QueueRow
                 key={item.id}
@@ -263,7 +283,7 @@ export function Downloads() {
           <h2 id="failed-heading" className="font-semibold text-fg">
             {t("downloads-failed")}
           </h2>
-          <ul className="flex flex-col gap-2">
+          <ul ref={glideList} className="flex flex-col gap-2">
             {failed.map((item) => (
               <FailedRow key={item.id} item={item} />
             ))}
@@ -276,7 +296,7 @@ export function Downloads() {
           <h2 id="completed-heading" className="font-semibold text-fg">
             {t("downloads-completed")}
           </h2>
-          <ul className="flex flex-col gap-2">
+          <ul ref={glideList} className="flex flex-col gap-2">
             {completed.map((item) => (
               <CompletedRow key={item.id} item={item} />
             ))}
@@ -332,6 +352,7 @@ function CurrentDownload({
 
   return (
     <section
+      data-leaves
       data-download-id={item.id}
       aria-labelledby="current-heading"
       className="flex flex-col gap-4 rounded-lg border border-border bg-surface/85 p-6"
@@ -360,11 +381,12 @@ function CurrentDownload({
       </div>
       <BandwidthGraph samples={samples} capacity={GRAPH_SAMPLES} />
       <Progress
+        className="download-progress"
         value={total > 0 ? downloaded / total : undefined}
         label={t("download-progress-label", { title: item.title })}
       />
       <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
-        <Stat label={t("download-status")} value={statusText} />
+        <Stat label={t("download-status")} value={statusText} fades />
         <Stat
           label={t("download-speed-label")}
           value={
@@ -392,7 +414,7 @@ function CurrentDownload({
         />
       </dl>
       {error && (
-        <p role="alert" className="flex items-center gap-2 text-danger">
+        <p role="alert" className="reveal-in flex items-center gap-2 text-danger">
           <CircleAlert aria-hidden size={16} />
           {describeError(t, error)}
         </p>
@@ -401,11 +423,15 @@ function CurrentDownload({
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+/** `fades` is for words that change now and then, not for numbers that change all the time. */
+function Stat({ label, value, fades = false }: { label: string; value: string; fades?: boolean }) {
+  const valueRef = useChangeMotion<HTMLElement>(fades ? value : null, "fade");
   return (
     <div>
       <dt className="text-fg-subtle text-xs">{label}</dt>
-      <dd className="text-fg tabular-nums">{value}</dd>
+      <dd ref={valueRef} className="text-fg tabular-nums">
+        {value}
+      </dd>
     </div>
   );
 }
@@ -427,6 +453,7 @@ function QueueRow({
   const resume = useDownloadAction(() => api.resumeDownload(item.id));
   const cancel = useDownloadAction(() => api.cancelDownload(item.id));
   const isPaused = item.status === "paused";
+  const badgeRef = useChangeMotion<HTMLSpanElement>(isPaused, "fade");
   const error = move.error ?? pause.error ?? resume.error ?? cancel.error;
 
   return (
@@ -440,13 +467,15 @@ function QueueRow({
           <span className="text-fg-muted text-sm tabular-nums">
             {formatBytes(locale, item.total_bytes)}
           </span>
-          {isPaused ? (
-            <Badge icon={Pause}>{t("download-paused")}</Badge>
-          ) : item.is_background ? (
-            <Badge icon={Clock}>{t("download-scheduled")}</Badge>
-          ) : (
-            <Badge>{t("download-queued")}</Badge>
-          )}
+          <span ref={badgeRef} className="inline-flex">
+            {isPaused ? (
+              <Badge icon={Pause}>{t("download-paused")}</Badge>
+            ) : item.is_background ? (
+              <Badge icon={Clock}>{t("download-scheduled")}</Badge>
+            ) : (
+              <Badge>{t("download-queued")}</Badge>
+            )}
+          </span>
           <IconButton
             icon={ArrowUp}
             label={t("action-move-up")}
@@ -488,7 +517,7 @@ function QueueRow({
         />
       )}
       {error && (
-        <p role="alert" className="text-danger text-sm">
+        <p role="alert" className="reveal-in text-danger text-sm">
           {describeError(t, error)}
         </p>
       )}
@@ -532,13 +561,30 @@ function FailedRow({ item }: { item: DownloadItem }) {
 
 function CompletedRow({ item }: { item: DownloadItem }) {
   const { locale, t } = useI18n();
+  // Decided once: the row must neither replay nor lose its landing later.
+  const [isJustFinished] = useState(
+    () => item.finished_at !== null && Date.now() - item.finished_at * 1000 < JUST_FINISHED_MS,
+  );
   return (
-    <li className="flex items-center justify-between gap-4 rounded-md border border-border bg-surface/85 px-4 py-3">
+    <li
+      data-own-entrance={isJustFinished || undefined}
+      className={cx(
+        "relative flex items-center justify-between gap-4 rounded-md border border-border bg-surface/85 px-4 py-3",
+        isJustFinished && "download-seated",
+      )}
+    >
+      {isJustFinished && (
+        <span aria-hidden className="download-streaks">
+          <span />
+          <span />
+          <span />
+        </span>
+      )}
       <Title item={item} />
       <div className="flex shrink-0 items-center gap-3 text-fg-muted text-sm">
         <span className="tabular-nums">{formatBytes(locale, item.total_bytes)}</span>
         {item.finished_at !== null && <span>{formatRelativeTime(locale, item.finished_at)}</span>}
-        <Badge tone="success" icon={CircleCheck}>
+        <Badge tone="success" icon={CircleCheck} className="download-badge">
           {t("download-installed")}
         </Badge>
       </div>

@@ -14,11 +14,11 @@ import {
   UserRound,
 } from "lucide-react";
 import { useState } from "react";
-import { describeError } from "../../components/ErrorMessage";
 import { useProfileSwitch } from "../../components/ProfileSwitch";
 import { useI18n } from "../../i18n/I18nProvider";
 import { api } from "../../lib/ipc";
 import { useUpdateSettings } from "../../lib/queries";
+import { ErrorLine, MotionList, Reveal, Swap } from "./motion";
 
 /** PEGI ages; they match `profiles::AGE_LIMITS` in the backend. */
 const AGE_LIMITS = [3, 7, 12, 16, 18] as const;
@@ -74,7 +74,7 @@ export function Profiles({ bootstrap }: { bootstrap: Bootstrap }) {
           updateSettings.mutate({ ...bootstrap.settings, hide_adult_content: checked });
         }}
       />
-      <ul className="flex flex-col gap-2">
+      <MotionList className="flex flex-col gap-2">
         {bootstrap.profiles.map((profile) => {
           const isActive = profile.id === bootstrap.active_profile_id;
           return (
@@ -92,21 +92,23 @@ export function Profiles({ bootstrap }: { bootstrap: Bootstrap }) {
                 <Badge>{t("profile-age-limit-badge", { age: profile.age_limit })}</Badge>
               )}
               {profile.has_pin && <Badge icon={KeyRound}>{t("profile-has-pin")}</Badge>}
-              {isActive ? (
-                <Badge tone="accent">{t("profile-active")}</Badge>
-              ) : (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  isLoading={
-                    profileSwitch.mutation.isPending &&
-                    profileSwitch.mutation.variables?.profileId === profile.id
-                  }
-                  onClick={() => profileSwitch.switchTo(profile)}
-                >
-                  {t("action-switch")}
-                </Button>
-              )}
+              <Swap id={isActive ? "active" : "other"}>
+                {isActive ? (
+                  <Badge tone="accent">{t("profile-active")}</Badge>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    isLoading={
+                      profileSwitch.mutation.isPending &&
+                      profileSwitch.mutation.variables?.profileId === profile.id
+                    }
+                    onClick={() => profileSwitch.switchTo(profile)}
+                  >
+                    {t("action-switch")}
+                  </Button>
+                )}
+              </Swap>
               {!isLocked && (
                 <Button variant="ghost" size="sm" icon={Pencil} onClick={() => setEditing(profile)}>
                   {t("action-edit")}
@@ -125,7 +127,7 @@ export function Profiles({ bootstrap }: { bootstrap: Bootstrap }) {
             </li>
           );
         })}
-      </ul>
+      </MotionList>
       {!isLocked && (
         <Button
           variant="secondary"
@@ -136,11 +138,7 @@ export function Profiles({ bootstrap }: { bootstrap: Bootstrap }) {
           {t("action-add-profile")}
         </Button>
       )}
-      {error && (
-        <p role="alert" className="text-danger">
-          {describeError(t, error)}
-        </p>
-      )}
+      <ErrorLine error={error} />
       {profileSwitch.dialog}
 
       <Dialog
@@ -306,7 +304,7 @@ function EditProfileDialog({ profile, isActive, onClose }: EditProfileDialogProp
           disabled={isActive}
           onChange={setIsChild}
         />
-        {!isChild && (
+        <Reveal when={!isChild}>
           <Field
             label={profile.has_pin ? t("profile-change-pin") : t("profile-set-pin")}
             description={t("profile-pin-help")}
@@ -326,8 +324,8 @@ function EditProfileDialog({ profile, isActive, onClose }: EditProfileDialogProp
               />
             )}
           </Field>
-        )}
-        {!isChild && profile.has_pin && (
+        </Reveal>
+        <Reveal when={!isChild && profile.has_pin}>
           <Switch
             icon={KeyRound}
             label={t("profile-remove-pin")}
@@ -337,13 +335,11 @@ function EditProfileDialog({ profile, isActive, onClose }: EditProfileDialogProp
               if (checked) setPin("");
             }}
           />
-        )}
-        {!isPinValid && <p className="text-fg-muted">{t("profile-pin-length")}</p>}
-        {save.isError && (
-          <p role="alert" className="text-danger">
-            {describeError(t, save.error)}
-          </p>
-        )}
+        </Reveal>
+        <Reveal when={!isPinValid}>
+          <p className="text-fg-muted">{t("profile-pin-length")}</p>
+        </Reveal>
+        <ErrorLine error={save.error} />
       </div>
     </Dialog>
   );

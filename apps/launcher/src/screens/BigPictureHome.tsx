@@ -5,7 +5,7 @@ import type { GameSummary } from "@patina/bindings/GameSummary";
 import { Button, buttonClasses, cx, EmptyState, Field, Select, Skeleton } from "@patina/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Gamepad2, Info, Moon, RefreshCw } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { CardRow, CardRowSkeleton } from "../components/CardRow";
 import { DiscoverCard, itemHref } from "../components/DiscoverCard";
@@ -21,8 +21,15 @@ import { platformLabel } from "../lib/labels";
 import { isLocalParty } from "../lib/multiplayer";
 import { keys, useBootstrap, useGame, useGames, useImportLibrary } from "../lib/queries";
 import { PlayButton } from "./GamePage";
+import "../components/home-motion.css";
 
 const ROW_LENGTH = 20;
+/** Just after a new hero art has fully covered the one before (home-motion.css). */
+const ART_FADE_MS = 420;
+/** Arts on top of each other while focus runs along a row. */
+const MAX_ART_LAYERS = 3;
+/** For a row that takes its skeleton's place: it does not wait its turn on the page again. */
+const NO_DELAY = { "--motion-index": 0 } as CSSProperties;
 const NO_FILTERS: DiscoverFilters = {
   platform: null,
   genre: null,
@@ -52,10 +59,10 @@ function GameNightSeats({ seats }: { seats: GameNightSeat[] }) {
   const setSeat = useSetGameNightSeat();
   const profiles = bootstrap.data?.profiles ?? [];
   if (seats.length === 0) {
-    return <p className="w-full text-fg-muted text-sm">{t("game-night-no-controllers")}</p>;
+    return <p className="fade-in w-full text-fg-muted text-sm">{t("game-night-no-controllers")}</p>;
   }
   return (
-    <fieldset className="flex w-full flex-col gap-3">
+    <fieldset className="fade-in flex w-full flex-col gap-3">
       <legend className="mb-2 text-fg-muted text-sm">{t("game-night-seats-hint")}</legend>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
         {seats.map((seat, index) => (
@@ -83,7 +90,7 @@ function GameNightSeats({ seats }: { seats: GameNightSeat[] }) {
         ))}
       </ul>
       {setSeat.isError && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="reveal-in text-danger">
           {describeError(t, setSeat.error)}
         </p>
       )}
@@ -99,7 +106,7 @@ function GameNightBar({ isOn, seats }: { isOn: boolean; seats: GameNightSeat[] }
     <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-surface px-6 py-4">
       <Moon aria-hidden className="size-6 text-accent" />
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="font-semibold text-fg">
+        <span key={String(isOn)} className="fade-in font-semibold text-fg">
           {isOn ? t("game-night-on") : t("game-night-title")}
         </span>
         <span className="text-fg-muted text-sm">{t("game-night-description")}</span>
@@ -112,7 +119,7 @@ function GameNightBar({ isOn, seats }: { isOn: boolean; seats: GameNightSeat[] }
         {isOn ? t("game-night-end") : t("game-night-start")}
       </Button>
       {setGameNight.isError && (
-        <p role="alert" className="w-full text-danger">
+        <p role="alert" className="reveal-in w-full text-danger">
           {describeError(t, setGameNight.error)}
         </p>
       )}
@@ -254,7 +261,8 @@ export function BigPictureHome() {
     <div className="flex min-h-full flex-col" data-platform-family={family}>
       <HeroArt source={artOf(shown)} />
       {shown && <Hero focused={shown} />}
-      <div ref={rowsRef} className="flex flex-col gap-10 px-12 pb-12">
+      {/* Each row rises on its own, the game night row included when it joins. */}
+      <div ref={rowsRef} className="list-in flex animate-none flex-col gap-10 px-12 pb-12">
         <GameNightBar isOn={isGameNight} seats={bigPicture.data?.seats ?? []} />
         {isGameNight &&
           (rows.partyGames.length > 0 ? (
@@ -268,17 +276,21 @@ export function BigPictureHome() {
         {discover.isPending ? (
           <CardRowSkeleton />
         ) : (
-          <CardRow
-            title={t("discover-row-recommended")}
-            items={recommended}
-            getKey={(item) => item.key}
-            seeAllHref="/discover"
-            renderItem={(item) => (
-              <div data-focus-key={`item:${item.key}`}>
-                <DiscoverCard item={item} />
-              </div>
-            )}
-          />
+          recommended.length > 0 && (
+            <div className="min-w-0" style={NO_DELAY}>
+              <CardRow
+                title={t("discover-row-recommended")}
+                items={recommended}
+                getKey={(item) => item.key}
+                seeAllHref="/discover"
+                renderItem={(item) => (
+                  <div data-focus-key={`item:${item.key}`}>
+                    <DiscoverCard item={item} />
+                  </div>
+                )}
+              />
+            </div>
+          )
         )}
         {discover.isError && (
           <QueryError error={discover.error} onRetry={() => void discover.refetch()} />
@@ -288,20 +300,71 @@ export function BigPictureHome() {
   );
 }
 
+type ArtLayer = { id: number; source: string };
+
+/**
+ * The arts to draw, oldest first. A new one joins once it is decoded, so it
+ * fades in whole over the one before; arts that focus only passes by never
+ * join. The covered ones go on a timer.
+ */
+function useArtLayers(source: string | null): ArtLayer[] {
+  const [layers, setLayers] = useState<ArtLayer[]>([]);
+  const nextId = useRef(0);
+  useEffect(() => {
+    if (!source) {
+      setLayers([]);
+      return;
+    }
+    let isCurrent = true;
+    const show = () => {
+      if (!isCurrent) return;
+      const id = nextId.current++;
+      setLayers((current) =>
+        current.at(-1)?.source === source
+          ? current
+          : [...current, { id, source }].slice(-MAX_ART_LAYERS),
+      );
+    };
+    const image = new Image();
+    image.src = source;
+    // An art that cannot be decoded joins too: the wrong game's must not stay.
+    image.decode().then(show, show);
+    return () => {
+      isCurrent = false;
+    };
+  }, [source]);
+  useEffect(() => {
+    if (layers.length < 2) return;
+    const timer = window.setTimeout(() => setLayers((current) => current.slice(-1)), ART_FADE_MS);
+    return () => window.clearTimeout(timer);
+  }, [layers]);
+  return layers;
+}
+
 /** The focused game's art behind the page, under a scrim that keeps text readable. */
 function HeroArt({ source }: { source: string | null }) {
   const settings = useBootstrap().data?.settings;
   const isMoving = settings?.big_picture_motion ?? true;
+  const layers = useArtLayers(source);
   if (!source) return null;
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-      <img
-        key={source}
-        src={source}
-        alt=""
-        draggable={false}
-        className={cx("absolute inset-0 h-full w-full object-cover", isMoving && "ten-foot-pan")}
-      />
+    // Still itself, against the page's own entrance: a backdrop that rises would show its edge.
+    <div
+      aria-hidden
+      data-still-images
+      className="pointer-events-none fixed inset-0 -z-10 animate-none overflow-hidden"
+    >
+      {layers.map((layer) => (
+        // The fade and the slow pan are both animations, so each has its own element.
+        <div key={layer.id} className="hero-art absolute inset-0">
+          <img
+            src={layer.source}
+            alt=""
+            draggable={false}
+            className={cx("h-full w-full object-cover", isMoving && "ten-foot-pan")}
+          />
+        </div>
+      ))}
       <div className="absolute inset-0 bg-linear-to-t from-canvas via-canvas/75 to-transparent" />
     </div>
   );
@@ -312,10 +375,13 @@ function Hero({ focused }: { focused: Focused }) {
   return <ItemHero item={focused.item} />;
 }
 
-function HeroFrame({ children }: { children: ReactNode }) {
+/** `entry` names what is shown: another one arrives anew, the same one refreshes in place. */
+function HeroFrame({ entry, children }: { entry: string; children: ReactNode }) {
   return (
-    <div data-row className="flex min-h-[45vh] flex-col justify-end gap-4 px-12 pt-12 pb-8">
-      {children}
+    <div data-row className="flex min-h-[45vh] flex-col justify-end px-12 pt-12 pb-8">
+      <div key={entry} className="hero-words flex flex-col gap-4">
+        {children}
+      </div>
     </div>
   );
 }
@@ -331,7 +397,7 @@ function GameHero({ game }: { game: GameSummary }) {
     actionRef.current?.querySelector<HTMLButtonElement>("button:not([disabled])")?.click(),
   );
   return (
-    <HeroFrame>
+    <HeroFrame entry={game.id}>
       {logo ? (
         <img
           src={logo}
@@ -346,7 +412,7 @@ function GameHero({ game }: { game: GameSummary }) {
         {game.playtime_minutes > 0 && ` · ${formatPlaytime(locale, game.playtime_minutes)}`}
       </p>
       <div ref={actionRef} className="flex flex-wrap items-center gap-3">
-        {detail.isPending && <Skeleton className="h-12 w-40" />}
+        {detail.isPending && <Skeleton className="h-12 w-44" />}
         {detail.isError && (
           <QueryError error={detail.error} onRetry={() => void detail.refetch()} />
         )}
@@ -368,7 +434,7 @@ function ItemHero({ item }: { item: DiscoverItem }) {
   const { t } = useI18n();
   const href = itemHref(item);
   return (
-    <HeroFrame>
+    <HeroFrame entry={item.key}>
       <h1 className="max-w-3xl font-semibold text-4xl text-fg">{item.title}</h1>
       {href && (
         <div>
@@ -387,7 +453,7 @@ function BigPictureHomeSkeleton() {
     <div className="flex flex-col" aria-busy="true">
       <div className="flex min-h-[45vh] flex-col justify-end gap-4 px-12 pb-8">
         <Skeleton className="h-16 w-96" />
-        <Skeleton className="h-12 w-40" />
+        <Skeleton className="h-12 w-44" />
       </div>
       <div className="flex flex-col gap-10 px-12">
         <CardRowSkeleton />

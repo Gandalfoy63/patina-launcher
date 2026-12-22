@@ -5,7 +5,16 @@ import type { PersonRef } from "@patina/bindings/PersonRef";
 import type { PresenceGame } from "@patina/bindings/PresenceGame";
 import type { Reaction } from "@patina/bindings/Reaction";
 import type { Visibility } from "@patina/bindings/Visibility";
-import { Button, cx, EmptyState, IconButton, Select, Skeleton, Textarea } from "@patina/ui";
+import {
+  Button,
+  cx,
+  EmptyState,
+  glideList,
+  IconButton,
+  Select,
+  Skeleton,
+  Textarea,
+} from "@patina/ui";
 import {
   type InfiniteData,
   useInfiniteQuery,
@@ -14,7 +23,6 @@ import {
 } from "@tanstack/react-query";
 import {
   ChevronDown,
-  ChevronUp,
   Laugh,
   type LucideIcon,
   MessageSquare,
@@ -25,7 +33,7 @@ import {
   Trash2,
   Trophy,
 } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { type Translate, useI18n } from "../i18n/I18nProvider";
 import { formatPlaytime, formatRelativeTime } from "../lib/format";
 import { api } from "../lib/ipc";
@@ -34,6 +42,8 @@ import { InstallButton } from "../screens/Requests";
 import { CommentThread, PersonLink } from "./CommentThread";
 import { describeError, QueryError } from "./ErrorMessage";
 import { Invites } from "./Invites";
+import { useChangeMotion } from "./useChangeMotion";
+import "./social.css";
 
 const SKELETON_ROWS = 4;
 const REACTIONS: { reaction: Reaction; icon: LucideIcon }[] = [
@@ -48,39 +58,48 @@ const EVENING_SECONDS = 6 * 60 * 60;
 const TAGGABLE_GAMES = 30;
 const MAX_POST_CHARACTERS = 2000;
 
-type FeedEntry =
-  | { type: "single"; activity: Activity }
-  | { type: "evening"; author: PersonRef; activities: Activity[] };
+/** One person's played entries of the same evening, newest first, or any other entry alone. */
+type FeedEntry = [Activity, ...Activity[]];
 
 /** Joins one person's played entries of the same evening, as the spec's grouping asks. */
-export function groupFeed(activities: Activity[]): FeedEntry[] {
+function groupFeed(activities: Activity[]): FeedEntry[] {
   const entries: FeedEntry[] = [];
   for (const activity of activities) {
     const previous = entries.at(-1);
-    const author = activity.author;
-    const isPlayed = activity.kind.kind === "played" && author;
-    if (isPlayed && previous) {
-      const last = previous.type === "single" ? previous.activity : previous.activities.at(-1);
-      const isSameEvening =
-        last?.kind.kind === "played" &&
-        last.author?.id === author.id &&
-        last.created_at - activity.created_at < EVENING_SECONDS;
-      if (isSameEvening && previous.type === "single") {
-        entries[entries.length - 1] = {
-          type: "evening",
-          author,
-          activities: [previous.activity, activity],
-        };
-        continue;
-      }
-      if (isSameEvening && previous.type === "evening") {
-        previous.activities.push(activity);
-        continue;
-      }
-    }
-    entries.push({ type: "single", activity });
+    const last = previous?.at(-1);
+    const isSameEvening =
+      activity.kind.kind === "played" &&
+      activity.author &&
+      last?.kind.kind === "played" &&
+      last.author?.id === activity.author.id &&
+      last.created_at - activity.created_at < EVENING_SECONDS;
+    if (previous && isSameEvening) previous.push(activity);
+    else entries.push([activity]);
   }
   return entries;
+}
+
+/**
+ * A React key per entry that lasts while it grows at either end, so its card
+ * keeps its open comments and never leaves and arrives again. An entry takes
+ * the key any of its activities had before.
+ */
+function useEntryKeys(entries: FeedEntry[]): number[] {
+  const known = useRef(new Map<number, number>());
+  const lastKey = useRef(0);
+  const taken = new Set<number>();
+  return entries.map((entry) => {
+    let key = entry
+      .map(({ id }) => known.current.get(id))
+      .find((old) => old !== undefined && !taken.has(old));
+    if (key === undefined) {
+      lastKey.current += 1;
+      key = lastKey.current;
+    }
+    taken.add(key);
+    for (const { id } of entry) known.current.set(id, key);
+    return key;
+  });
 }
 
 function names(locale: string, people: PersonRef[]): string {
@@ -149,36 +168,73 @@ function Reactions({ activity }: { activity: Activity }) {
       api.reactToActivity(activity.id, { reaction, is_on: isOn }),
     onSettled: () => client.invalidateQueries({ queryKey: keys.feed }),
   });
+  // Shown as pressed at once; a failure puts it back beside its error.
+  const sent = react.isPending ? react.variables : null;
   return (
     <div className="flex flex-wrap items-center gap-1">
-      {REACTIONS.map(({ reaction, icon: Icon }) => {
-        const count = activity.reactions.find((item) => item.reaction === reaction);
-        const isMine = count?.is_mine ?? false;
+      {REACTIONS.map(({ reaction, icon }) => {
+        const stored = activity.reactions.find((item) => item.reaction === reaction);
+        const wasMine = stored?.is_mine ?? false;
+        const isMine = sent?.reaction === reaction ? sent.isOn : wasMine;
         return (
-          <button
+          <ReactionButton
             key={reaction}
-            type="button"
-            aria-pressed={isMine}
-            aria-label={t(`feed-reaction-${reaction}`)}
-            title={t(`feed-reaction-${reaction}`)}
+            icon={icon}
+            label={t(`feed-reaction-${reaction}`)}
+            isMine={isMine}
+            count={(stored?.count ?? 0) + Number(isMine) - Number(wasMine)}
             disabled={react.isPending}
-            onClick={() => react.mutate({ reaction, isOn: !isMine })}
-            className={cx(
-              "flex h-8 items-center gap-1 rounded-md px-2 text-sm outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus",
-              isMine ? "bg-surface-raised text-accent" : "text-fg-muted",
-            )}
-          >
-            <Icon aria-hidden size={16} />
-            {count && <span className="tabular-nums">{count.count}</span>}
-          </button>
+            onToggle={() => react.mutate({ reaction, isOn: !isMine })}
+          />
         );
       })}
       {react.isError && (
-        <span role="alert" className="text-danger text-sm">
+        <span role="alert" className="reveal-in text-danger text-sm">
           {describeError(t, react.error)}
         </span>
       )}
     </div>
+  );
+}
+
+function ReactionButton({
+  icon: Icon,
+  label,
+  isMine,
+  count,
+  disabled,
+  onToggle,
+}: {
+  icon: LucideIcon;
+  label: string;
+  isMine: boolean;
+  count: number;
+  disabled: boolean;
+  onToggle: () => void;
+}) {
+  const iconRef = useChangeMotion<SVGSVGElement>(isMine, "pop");
+  const countRef = useChangeMotion<HTMLSpanElement>(count, "count");
+  return (
+    <button
+      type="button"
+      aria-pressed={isMine}
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onToggle}
+      className={cx(
+        "flex h-8 items-center gap-1 rounded-md px-2 text-sm outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus",
+        "transition-[color,background-color,scale] duration-(--duration-fast) ease-standard active:scale-[0.94]",
+        isMine ? "bg-surface-raised text-accent" : "text-fg-muted",
+      )}
+    >
+      <Icon ref={iconRef} aria-hidden size={16} />
+      {count > 0 && (
+        <span ref={countRef} className="inline-block tabular-nums">
+          {count}
+        </span>
+      )}
+    </button>
   );
 }
 
@@ -196,7 +252,13 @@ function Comments({ activityId }: { activityId: number }) {
   );
 }
 
-function ActivityCard({ activity, isNested = false }: { activity: Activity; isNested?: boolean }) {
+function ActivityCard({
+  activity,
+  onToggleComments,
+}: {
+  activity: Activity;
+  onToggleComments?: (isOpen: boolean) => void;
+}) {
   const { locale, t } = useI18n();
   const client = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
@@ -204,13 +266,9 @@ function ActivityCard({ activity, isNested = false }: { activity: Activity; isNe
     mutationFn: () => api.removeActivity(activity.id),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.feed }),
   });
+  const commentsRef = useChangeMotion<HTMLSpanElement>(activity.comment_count, "count");
   return (
-    <article
-      className={cx(
-        "flex flex-col gap-3",
-        !isNested && "rounded-lg border border-border bg-surface p-4",
-      )}
-    >
+    <article className="flex flex-col gap-3">
       <header className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-fg">{headline(t, locale, activity)}</p>
@@ -236,61 +294,100 @@ function ActivityCard({ activity, isNested = false }: { activity: Activity; isNe
           size="sm"
           icon={MessageSquare}
           aria-expanded={isOpen}
-          onClick={() => setIsOpen(!isOpen)}
+          onClick={() => {
+            setIsOpen(!isOpen);
+            onToggleComments?.(!isOpen);
+          }}
         >
-          {t("feed-comments", { count: activity.comment_count })}
+          <span ref={commentsRef} className="inline-block">
+            {t("feed-comments", { count: activity.comment_count })}
+          </span>
         </Button>
       </div>
       {remove.isError && (
-        <p role="alert" className="text-danger text-sm">
+        <p role="alert" className="reveal-in text-danger text-sm">
           {describeError(t, remove.error)}
         </p>
       )}
-      {isOpen && <Comments activityId={activity.id} />}
+      {isOpen && (
+        <div className="reveal-in">
+          <Comments activityId={activity.id} />
+        </div>
+      )}
     </article>
   );
 }
 
-function EveningCard({ author, activities }: { author: PersonRef; activities: Activity[] }) {
+/**
+ * A card of the feed. Loading more or a new session can turn one entry into an
+ * evening while it is on screen, so both are this component and the entries
+ * stay in the same place inside it.
+ */
+function FeedCard({ activities }: { activities: FeedEntry }) {
   const { locale, t } = useI18n();
+  // Open comments keep an entry in sight when others join it.
   const [isOpen, setIsOpen] = useState(false);
+  const [wasExpanded, setWasExpanded] = useState(false);
+  const [newest] = activities;
+  const isEvening = activities.length > 1;
   const minutes = activities.reduce(
     (total, activity) => total + (activity.kind.kind === "played" ? activity.kind.minutes : 0),
     0,
   );
   return (
-    <article className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
-      <header className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-fg">
-            {t("feed-evening", {
-              name: author.display_name,
-              count: activities.length,
-              duration: formatPlaytime(locale, minutes),
-            })}
-          </p>
-          <p className="text-fg-subtle text-sm">
-            {formatRelativeTime(locale, activities[0]?.created_at ?? 0)}
-          </p>
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={isOpen ? ChevronUp : ChevronDown}
-          aria-expanded={isOpen}
-          onClick={() => setIsOpen(!isOpen)}
+    <div
+      // A lone entry is an article itself. A role, because another element would start the card over.
+      role={isEvening ? "article" : undefined}
+      className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
+    >
+      {isEvening && (
+        <header className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-fg">
+              {t("feed-evening", {
+                name: newest.author?.display_name ?? "",
+                count: activities.length,
+                duration: formatPlaytime(locale, minutes),
+              })}
+            </p>
+            <p className="text-fg-subtle text-sm">
+              {formatRelativeTime(locale, newest.created_at)}
+            </p>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={ChevronDown}
+            className="social-disclosure"
+            aria-expanded={isOpen}
+            onClick={() => {
+              setIsOpen(!isOpen);
+              setWasExpanded(true);
+            }}
+          >
+            {isOpen ? t("feed-collapse") : t("feed-expand")}
+          </Button>
+        </header>
+      )}
+      {(isOpen || !isEvening) && (
+        <div
+          ref={glideList}
+          className={cx(
+            "flex flex-col gap-4",
+            isEvening && "border-border border-l-2 pl-4",
+            isEvening && wasExpanded && "reveal-in",
+          )}
         >
-          {isOpen ? t("feed-collapse") : t("feed-expand")}
-        </Button>
-      </header>
-      {isOpen && (
-        <div className="flex flex-col gap-4 border-border border-l-2 pl-4">
           {activities.map((activity) => (
-            <ActivityCard key={activity.id} activity={activity} isNested />
+            <ActivityCard
+              key={activity.id}
+              activity={activity}
+              onToggleComments={isEvening ? undefined : setIsOpen}
+            />
           ))}
         </div>
       )}
-    </article>
+    </div>
   );
 }
 
@@ -377,7 +474,7 @@ function Composer() {
         </Button>
       </div>
       {post.isError && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="reveal-in text-danger">
           {describeError(t, post.error)}
         </p>
       )}
@@ -400,9 +497,10 @@ export function ActivityFeed() {
     initialPageParam: null,
     getNextPageParam: (page) => page.next_before ?? undefined,
   });
-  const activities = feed.data?.pages.flatMap((page) => page.items) ?? [];
+  const entries = groupFeed(feed.data?.pages.flatMap((page) => page.items) ?? []);
+  const entryKeys = useEntryKeys(entries);
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={glideList} className="flex flex-col gap-4">
       <Invites />
       <Composer />
       {feed.isPending && (
@@ -414,24 +512,16 @@ export function ActivityFeed() {
         </div>
       )}
       {feed.isError && <QueryError error={feed.error} onRetry={() => void feed.refetch()} />}
-      {feed.isSuccess && activities.length === 0 && (
+      {feed.isSuccess && entries.length === 0 && (
         <EmptyState
           icon={Newspaper}
           title={t("feed-empty-title")}
           description={t("feed-empty-description")}
         />
       )}
-      {groupFeed(activities).map((entry) =>
-        entry.type === "single" ? (
-          <ActivityCard key={entry.activity.id} activity={entry.activity} />
-        ) : (
-          <EveningCard
-            key={entry.activities[0]?.id}
-            author={entry.author}
-            activities={entry.activities}
-          />
-        ),
-      )}
+      {entries.map((entry, index) => (
+        <FeedCard key={entryKeys[index]} activities={entry} />
+      ))}
       {feed.hasNextPage && (
         <Button
           variant="secondary"
@@ -443,7 +533,7 @@ export function ActivityFeed() {
         </Button>
       )}
       {feed.isFetchNextPageError && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="reveal-in text-danger">
           {describeError(t, feed.error)}
         </p>
       )}
