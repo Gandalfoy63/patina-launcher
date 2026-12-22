@@ -15,6 +15,7 @@ const STEAMGRIDDB_KEY_PAGE = "https://www.steamgriddb.com/profile/preferences/ap
 const STEAM_KEY_PAGE = "https://steamcommunity.com/dev/apikey";
 const RETROACHIEVEMENTS_SETTINGS_PAGE = "https://retroachievements.org/settings";
 const IGDB_ACCOUNT_PAGE = "https://api-docs.igdb.com/#account-creation";
+const MODIO_KEY_PAGE = "https://mod.io/me/access";
 
 /** Outside sources for details and artwork. Keys live in the system keyring. */
 export function Metadata({ settings }: { settings: Settings }) {
@@ -70,6 +71,13 @@ export function Metadata({ settings }: { settings: Settings }) {
               { secret: "retro_achievements_user", label: t("metadata-username") },
               { secret: "retro_achievements_key", label: t("metadata-api-key") },
             ]}
+          />
+          <KeyCard
+            title="mod.io"
+            description={t("metadata-modio-help")}
+            link={MODIO_KEY_PAGE}
+            isSaved={status.data.has_modio}
+            fields={[{ secret: "modio_api_key", label: t("metadata-api-key") }]}
           />
           <KeyCard
             title="IGDB"

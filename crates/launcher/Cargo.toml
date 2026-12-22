@@ -36,6 +36,7 @@ fluent-bundle.workspace = true
 gilrs.workspace = true
 keyring.workspace = true
 futures-util.workspace = true
+md-5.workspace = true
 reqwest.workspace = true
 rcgen.workspace = true
 rustls.workspace = true

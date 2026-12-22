@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT source_mod_id, source_file_id FROM mods WHERE game_id = ? AND source = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "source_mod_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "mods",
+            "name": "source_mod_id"
+          }
+        }
+      },
+      {
+        "name": "source_file_id",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "mods",
+            "name": "source_file_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "5fd91120ca66a14d31058e3ecfcabc14497e2cacb13e72cfb61b6f8261fbbb26"
+}

@@ -1506,3 +1506,24 @@ mods-emulated = Les mods des jeux émulés passent par l'émulateur.
 mods-store-client = L'application d'une autre boutique lance ce jeu, Patina ne peut donc pas lui appliquer de mods.
 mods-anti-cheat = Ce jeu utilise un anti-triche. Patina ne lui applique pas de mods : des fichiers de jeu modifiés peuvent faire bannir un compte.
 mods-unsupported = Ce système ne permet pas à Patina de présenter des mods aux jeux. Sous Linux, les espaces de noms utilisateur doivent être autorisés.
+mods-browse-modio = Parcourir mod.io
+metadata-modio-help = Trouvez et installez des mods depuis mod.io sur les pages de jeu. Utilise votre propre clé d'API en lecture seule.
+modio-title = Mods sur mod.io
+modio-no-key = Ajoutez votre clé d'API mod.io
+modio-no-key-hint = Patina trouve et télécharge les mods de mod.io avec votre propre clé, enregistrée dans le trousseau du système.
+modio-open-settings = Ouvrir les paramètres
+modio-no-game = Ce jeu n'est pas sur mod.io
+modio-no-game-hint = Aucun jeu sur mod.io ne porte ce nom. Vous pouvez toujours ajouter des mods depuis des fichiers.
+modio-pick-game = Choisissez ce jeu sur mod.io :
+modio-search = Rechercher des mods pour { $game }
+modio-search-action = Rechercher
+modio-no-results = Aucun mod trouvé
+modio-downloads = { $count ->
+    [one] 1 téléchargement
+   *[other] { $count } téléchargements
+}
+modio-installed = Installé
+modio-page = Page
+modio-open-page = Ouvrir la page mod.io de { $name }
+modio-install = Installer
+modio-update = Mettre à jour

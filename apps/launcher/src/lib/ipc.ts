@@ -57,6 +57,8 @@ import type { LeaderboardMetric } from "@patina/bindings/LeaderboardMetric";
 import type { LeaderboardPeriod } from "@patina/bindings/LeaderboardPeriod";
 import type { LibraryFolder } from "@patina/bindings/LibraryFolder";
 import type { LibraryStats } from "@patina/bindings/LibraryStats";
+import type { ModioMod } from "@patina/bindings/ModioMod";
+import type { ModioStatus } from "@patina/bindings/ModioStatus";
 import type { MonthTime } from "@patina/bindings/MonthTime";
 import type { MyProfile } from "@patina/bindings/MyProfile";
 import type { NetplayHost } from "@patina/bindings/NetplayHost";
@@ -278,6 +280,13 @@ export const api = {
     call<void>("activate_mod_profile", { gameId, profileId }),
   deleteModProfile: (gameId: string, profileId: number) =>
     call<void>("delete_mod_profile", { gameId, profileId }),
+  getModioStatus: (gameId: string) => call<ModioStatus>("get_modio_status", { gameId }),
+  linkModioGame: (gameId: string, modioGameId: number) =>
+    call<void>("link_modio_game", { gameId, modioGameId }),
+  searchModioMods: (gameId: string, query: string) =>
+    call<ModioMod[]>("search_modio_mods", { gameId, query }),
+  installModioMod: (gameId: string, modioModId: number) =>
+    call<void>("install_modio_mod", { gameId, modioModId }),
   setOverlayInjection: (gameId: string, isOptedIn: boolean) =>
     call<void>("set_overlay_injection", { gameId, isOptedIn }),
   addScreenshots: (gameId: string, paths: string[]) =>

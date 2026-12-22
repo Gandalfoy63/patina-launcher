@@ -411,6 +411,15 @@ fn mod_name(archive: &Path) -> String {
     stem.chars().take(MAX_MOD_NAME_LENGTH).collect()
 }
 
+/// Where an installed mod came from.
+pub(crate) struct ModOrigin {
+    pub source: &'static str,
+    pub source_mod_id: Option<String>,
+    pub source_file_id: Option<String>,
+    pub name: String,
+    pub version: Option<String>,
+}
+
 /// Unpacks a mod archive the person picked and adds it at the end of every
 /// profile, enabled in the active one.
 pub async fn install_file(
@@ -418,6 +427,46 @@ pub async fn install_file(
     game_id: &str,
     archive: &Path,
     subfolder: Option<&str>,
+) -> CommandResult<i64> {
+    let origin = ModOrigin {
+        source: "file",
+        source_mod_id: None,
+        source_file_id: None,
+        name: mod_name(archive),
+        version: None,
+    };
+    install_archive(state, game_id, archive, subfolder, origin).await
+}
+
+/// The mod already installed from the same source page, for updates.
+async fn installed_from(
+    state: &AppState,
+    game_id: &str,
+    origin: &ModOrigin,
+) -> CommandResult<Option<(i64, Option<String>)>> {
+    let Some(source_mod_id) = origin.source_mod_id.as_deref() else {
+        return Ok(None);
+    };
+    let row = sqlx::query!(
+        r#"SELECT id AS "id!", subfolder FROM mods
+           WHERE game_id = ? AND source = ? AND source_mod_id = ?"#,
+        game_id,
+        origin.source,
+        source_mod_id
+    )
+    .fetch_optional(&state.pool)
+    .await?;
+    Ok(row.map(|row| (row.id, row.subfolder)))
+}
+
+/// Unpacks `archive` as a new mod, or over the mod installed from the same
+/// source page, which keeps its place and state in every profile.
+pub(crate) async fn install_archive(
+    state: &AppState,
+    game_id: &str,
+    archive: &Path,
+    subfolder: Option<&str>,
+    origin: ModOrigin,
 ) -> CommandResult<i64> {
     ensure_ready(state, game_id).await?;
     ensure_not_running(state, game_id)?;
@@ -427,33 +476,46 @@ pub async fn install_file(
             "pick a .zip or .7z file",
         ));
     }
+    let existing = installed_from(state, game_id, &origin).await?;
     let subfolder = subfolder
         .map(str::trim)
         .filter(|subfolder| !subfolder.is_empty())
-        .map(str::to_owned);
-    let name = mod_name(archive);
+        .map(str::to_owned)
+        .or_else(|| {
+            existing
+                .as_ref()
+                .and_then(|(_, subfolder)| subfolder.clone())
+        });
     let active_id = active_profile(state, game_id).await?;
     let now = now_seconds();
-    let mod_id = sqlx::query_scalar!(
-        "INSERT INTO mods (game_id, name, source, subfolder, installed_at)
-         VALUES (?, ?, 'file', ?, ?) RETURNING id AS \"id!\"",
-        game_id,
-        name,
-        subfolder,
-        now
-    )
-    .fetch_one(&state.pool)
-    .await?;
+    let mod_id = match &existing {
+        Some((id, _)) => *id,
+        None => {
+            sqlx::query_scalar!(
+                "INSERT INTO mods (game_id, name, source, source_mod_id, subfolder, installed_at)
+                 VALUES (?, ?, ?, ?, ?, ?) RETURNING id AS \"id!\"",
+                game_id,
+                origin.name,
+                origin.source,
+                origin.source_mod_id,
+                subfolder,
+                now
+            )
+            .fetch_one(&state.pool)
+            .await?
+        }
+    };
 
     let staging_root = staged_dir(state, game_id);
     let archive = archive.to_path_buf();
+    let staged_subfolder = subfolder.clone();
     let staged = tokio::task::spawn_blocking(move || {
         std::fs::create_dir_all(&staging_root)?;
         patina_mods::staging::stage(
             &archive,
             &staging_root,
             &mod_id.to_string(),
-            subfolder.as_deref().map(Path::new),
+            staged_subfolder.as_deref().map(Path::new),
         )
         .map_err(std::io::Error::other)
     })
@@ -461,9 +523,11 @@ pub async fn install_file(
     let staged = match staged {
         Ok(staged) => staged,
         Err(error) => {
-            sqlx::query!("DELETE FROM mods WHERE id = ?", mod_id)
-                .execute(&state.pool)
-                .await?;
+            if existing.is_none() {
+                sqlx::query!("DELETE FROM mods WHERE id = ?", mod_id)
+                    .execute(&state.pool)
+                    .await?;
+            }
             return Err(CommandError::new(ErrorCode::WrongFile, error.to_string()));
         }
     };
@@ -473,25 +537,33 @@ pub async fn install_file(
     let size_bytes = i64::try_from(staged.size_bytes).unwrap_or(i64::MAX);
     let mut transaction = state.pool.begin().await?;
     sqlx::query!(
-        "UPDATE mods SET files = ?, size_bytes = ? WHERE id = ?",
+        "UPDATE mods SET name = ?, version = ?, source_file_id = ?, files = ?, size_bytes = ?,
+                installed_at = ?
+         WHERE id = ?",
+        origin.name,
+        origin.version,
+        origin.source_file_id,
         files,
         size_bytes,
+        now,
         mod_id
     )
     .execute(&mut *transaction)
     .await?;
-    sqlx::query!(
-        "INSERT INTO mod_profile_entries (profile_id, mod_id, position, is_enabled)
-         SELECT profiles.id, ?,
-                COALESCE((SELECT MAX(position) + 1 FROM mod_profile_entries WHERE profile_id = profiles.id), 0),
-                profiles.id = ?
-         FROM mod_profiles profiles WHERE profiles.game_id = ?",
-        mod_id,
-        active_id,
-        game_id
-    )
-    .execute(&mut *transaction)
-    .await?;
+    if existing.is_none() {
+        sqlx::query!(
+            "INSERT INTO mod_profile_entries (profile_id, mod_id, position, is_enabled)
+             SELECT profiles.id, ?,
+                    COALESCE((SELECT MAX(position) + 1 FROM mod_profile_entries WHERE profile_id = profiles.id), 0),
+                    profiles.id = ?
+             FROM mod_profiles profiles WHERE profiles.game_id = ?",
+            mod_id,
+            active_id,
+            game_id
+        )
+        .execute(&mut *transaction)
+        .await?;
+    }
     transaction.commit().await?;
     write_plan(state, game_id).await?;
     Ok(mod_id)

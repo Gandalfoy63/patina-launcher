@@ -1509,3 +1509,24 @@ mods-emulated = Mods for emulated games go through the emulator.
 mods-store-client = Another store's app starts this game, so Patina cannot apply mods to it.
 mods-anti-cheat = This game uses anti-cheat. Patina does not apply mods to it: changed game files can get an account banned.
 mods-unsupported = This system does not let Patina show mods to games. On Linux, user namespaces must be allowed.
+mods-browse-modio = Browse mod.io
+metadata-modio-help = Find and install mods from mod.io on game pages. Uses your own read-only API key.
+modio-title = Mods on mod.io
+modio-no-key = Add your mod.io API key
+modio-no-key-hint = Patina finds and downloads mods from mod.io with your own key, saved in the system keyring.
+modio-open-settings = Open settings
+modio-no-game = This game is not on mod.io
+modio-no-game-hint = No game on mod.io has this name. You can still add mods from files.
+modio-pick-game = Pick this game on mod.io:
+modio-search = Search mods for { $game }
+modio-search-action = Search
+modio-no-results = No mods found
+modio-downloads = { $count ->
+    [one] 1 download
+   *[other] { $count } downloads
+}
+modio-installed = Installed
+modio-page = Page
+modio-open-page = Open the mod.io page of { $name }
+modio-install = Install
+modio-update = Update

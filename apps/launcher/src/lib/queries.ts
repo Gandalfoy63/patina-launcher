@@ -60,6 +60,8 @@ export const keys = {
   recorder: ["clips", "recorder"] as const,
   plugins: ["plugins"] as const,
   gameMods: (gameId: string) => ["mods", gameId] as const,
+  modioStatus: (gameId: string) => ["mods", gameId, "modio"] as const,
+  modioMods: (gameId: string, query: string) => ["mods", gameId, "modio", "search", query] as const,
   overlaySupport: (gameId: string) => ["overlay", "support", gameId] as const,
   community: (gameId: string) => ["community", gameId] as const,
   compatibility: (gameId: string) => ["compatibility", gameId] as const,

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE mods SET name = ?, version = ?, source_file_id = ?, files = ?, size_bytes = ?,\n                installed_at = ?\n         WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "95665389297410d88dafbc5be00d25219a3e3e66db29046650c35302706b9c51"
+}

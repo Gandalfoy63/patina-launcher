@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO mod_game_links (game_id, modio_game_id, modio_game_name) VALUES (?, ?, ?)\n         ON CONFLICT (game_id) DO UPDATE SET modio_game_id = excluded.modio_game_id,\n             modio_game_name = excluded.modio_game_name",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "63a0e0db175135087d796bf59e46331e7798d89b8ce0ec6f55a63d6fc8fa0953"
+}

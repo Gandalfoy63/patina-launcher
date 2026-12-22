@@ -23,6 +23,8 @@ pub enum Secret {
     /// RetroAchievements username and Web API key, for achievement progress.
     RetroAchievementsUser,
     RetroAchievementsKey,
+    /// The user's own mod.io API key, for finding and downloading mods.
+    ModioApiKey,
 }
 
 impl Secret {
@@ -34,6 +36,7 @@ impl Secret {
             Self::SteamWebApiKey => "steam-web-api-key",
             Self::RetroAchievementsUser => "retroachievements-user",
             Self::RetroAchievementsKey => "retroachievements-key",
+            Self::ModioApiKey => "modio-api-key",
         }
     }
 }
@@ -45,6 +48,7 @@ pub struct SecretStatus {
     pub has_igdb: bool,
     pub has_steam_web_api: bool,
     pub has_retroachievements: bool,
+    pub has_modio: bool,
     /// False when the keyring cannot be reached; keys cannot be saved then.
     pub is_keyring_available: bool,
 }
@@ -101,6 +105,7 @@ pub fn status() -> SecretStatus {
         has(Secret::SteamWebApiKey),
         has(Secret::RetroAchievementsUser),
         has(Secret::RetroAchievementsKey),
+        has(Secret::ModioApiKey),
     ) {
         (
             Ok(steamgriddb),
@@ -109,11 +114,13 @@ pub fn status() -> SecretStatus {
             Ok(steam),
             Ok(retro_user),
             Ok(retro_key),
+            Ok(modio),
         ) => SecretStatus {
             has_retroachievements: retro_user && retro_key,
             has_steamgriddb: steamgriddb,
             has_igdb: client_id && client_secret,
             has_steam_web_api: steam,
+            has_modio: modio,
             is_keyring_available: true,
         },
         _ => SecretStatus::default(),

@@ -36,6 +36,7 @@ pub mod library;
 pub mod live;
 pub mod metadata;
 pub mod model;
+pub mod modio;
 pub mod mods;
 pub mod netplay;
 pub mod notifications;
@@ -330,6 +331,10 @@ pub fn run() -> anyhow::Result<()> {
             commands::rename_mod_profile,
             commands::activate_mod_profile,
             commands::delete_mod_profile,
+            commands::get_modio_status,
+            commands::link_modio_game,
+            commands::search_modio_mods,
+            commands::install_modio_mod,
             commands::get_year_in_review,
             commands::get_review_years,
             commands::get_personal_recap,

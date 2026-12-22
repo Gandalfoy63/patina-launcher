@@ -2381,3 +2381,40 @@ pub async fn delete_mod_profile(
 ) -> CommandResult<()> {
     crate::mods::delete_profile(&state, &game_id, profile_id).await
 }
+
+#[tauri::command]
+pub async fn get_modio_status(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<crate::modio::ModioStatus> {
+    crate::modio::status(&state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn link_modio_game(
+    state: State<'_, AppState>,
+    game_id: String,
+    modio_game_id: i64,
+) -> CommandResult<()> {
+    crate::modio::link(&state, &game_id, modio_game_id).await
+}
+
+#[tauri::command]
+pub async fn search_modio_mods(
+    state: State<'_, AppState>,
+    game_id: String,
+    query: String,
+) -> CommandResult<Vec<crate::modio::ModioMod>> {
+    crate::modio::search(&state, &game_id, &query).await
+}
+
+#[tauri::command]
+pub async fn install_modio_mod(
+    state: State<'_, AppState>,
+    game_id: String,
+    modio_mod_id: i64,
+) -> CommandResult<()> {
+    crate::profiles::ensure_not_child(&state).await?;
+    crate::modio::install(&state, &game_id, modio_mod_id).await?;
+    Ok(())
+}

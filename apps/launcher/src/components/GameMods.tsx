@@ -21,6 +21,7 @@ import {
   FilePlus,
   Info,
   Layers,
+  PackageSearch,
   Pencil,
   Plus,
   ShieldAlert,
@@ -33,6 +34,7 @@ import { formatBytes } from "../lib/format";
 import { api } from "../lib/ipc";
 import { keys } from "../lib/queries";
 import { describeError, QueryError } from "./ErrorMessage";
+import { ModioBrowser } from "./ModioBrowser";
 
 const ARCHIVE_EXTENSIONS = ["zip", "7z"];
 
@@ -84,6 +86,7 @@ function ReadyMods({ gameId, data }: { gameId: string; data: GameModsData }) {
     onSettled: refresh,
   });
   const [isAdding, setIsAdding] = useState(false);
+  const [isBrowsing, setIsBrowsing] = useState(false);
 
   const order = data.mods.map((mod) => mod.id);
   const move = (index: number, offset: number) => {
@@ -110,9 +113,7 @@ function ReadyMods({ gameId, data }: { gameId: string; data: GameModsData }) {
           title={t("mods-empty")}
           description={t("mods-empty-hint")}
           action={
-            <Button icon={FilePlus} onClick={() => setIsAdding(true)}>
-              {t("mods-add")}
-            </Button>
+            <AddButtons onAdd={() => setIsAdding(true)} onBrowse={() => setIsBrowsing(true)} />
           }
         />
       ) : (
@@ -134,11 +135,7 @@ function ReadyMods({ gameId, data }: { gameId: string; data: GameModsData }) {
               />
             ))}
           </ol>
-          <div>
-            <Button icon={FilePlus} onClick={() => setIsAdding(true)}>
-              {t("mods-add")}
-            </Button>
-          </div>
+          <AddButtons onAdd={() => setIsAdding(true)} onBrowse={() => setIsBrowsing(true)} />
         </>
       )}
 
@@ -149,12 +146,27 @@ function ReadyMods({ gameId, data }: { gameId: string; data: GameModsData }) {
       )}
       {data.conflicts.length > 0 && <Conflicts data={data} />}
       {data.steam_launch_option && <SteamLaunchOption option={data.steam_launch_option} />}
+      <ModioBrowser gameId={gameId} isOpen={isBrowsing} onClose={() => setIsBrowsing(false)} />
       <AddModDialog
         gameId={gameId}
         isOpen={isAdding}
         onClose={() => setIsAdding(false)}
         onAdded={refresh}
       />
+    </div>
+  );
+}
+
+function AddButtons({ onAdd, onBrowse }: { onAdd: () => void; onBrowse: () => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button icon={PackageSearch} onClick={onBrowse}>
+        {t("mods-browse-modio")}
+      </Button>
+      <Button variant="ghost" icon={FilePlus} onClick={onAdd}>
+        {t("mods-add")}
+      </Button>
     </div>
   );
 }
