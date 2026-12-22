@@ -29,6 +29,24 @@ export function useBigPictureEvents() {
   }, [client]);
 }
 
+/** F11 enters or leaves Big Picture from the keyboard. In the Linux session it stays on. */
+export function useBigPictureShortcut() {
+  const bigPicture = useBigPicture();
+  const setBigPicture = useSetBigPicture();
+  const isOn = bigPicture.data?.is_on ?? false;
+  const isSession = bigPicture.data?.is_session ?? false;
+  const { mutate } = setBigPicture;
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "F11" || event.repeat || isSession) return;
+      event.preventDefault();
+      mutate(!isOn);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOn, isSession, mutate]);
+}
+
 export function useSetBigPicture() {
   const client = useQueryClient();
   return useMutation({

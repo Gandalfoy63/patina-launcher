@@ -440,13 +440,16 @@ function GameGrid({
   density: keyof typeof CARD_MIN_WIDTH;
 }) {
   const { ref, width } = useElementWidth<HTMLDivElement>();
+  // Big Picture cards show their caption over the cover, not under it.
+  const isBigPicture = useBigPicture().data?.is_on ?? false;
+  const captionHeight = isBigPicture ? 0 : CARD_CAPTION_HEIGHT;
   const columns = Math.max(
     1,
     Math.floor((width + GRID_GAP) / (CARD_MIN_WIDTH[density] + GRID_GAP)),
   );
   const cardWidth =
     width > 0 ? (width - GRID_GAP * (columns - 1)) / columns : CARD_MIN_WIDTH[density];
-  const rowHeight = (cardWidth * 3) / 2 + CARD_CAPTION_HEIGHT + GRID_GAP;
+  const rowHeight = (cardWidth * 3) / 2 + captionHeight + GRID_GAP;
   const rowCount = Math.ceil(games.length / columns);
 
   const virtualizer = useVirtualizer({

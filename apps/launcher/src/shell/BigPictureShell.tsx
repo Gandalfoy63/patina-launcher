@@ -1,9 +1,10 @@
 import { cx, IconButton, Logo } from "@patina/ui";
-import { Power } from "lucide-react";
+import { Minimize2, Power } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router";
 import { ButtonGlyph, type GlyphButton } from "../components/ButtonGlyph";
 import { useI18n } from "../i18n/I18nProvider";
+import { useBigPicture, useSetBigPicture } from "../lib/bigPicture";
 import { TEXT_ENTRY_EVENT } from "../lib/gamepad";
 import { useGamepadAction, useGamepadActionLabels } from "../lib/gamepadActions";
 import { Backdrop } from "./Backdrop";
@@ -73,6 +74,8 @@ function openSearch() {
 export function BigPictureShell({ items }: { items: NavItem[] }) {
   const { t } = useI18n();
   const [isPowerOpen, setIsPowerOpen] = useState(false);
+  const setBigPicture = useSetBigPicture();
+  const isSession = useBigPicture().data?.is_session ?? false;
   useGamepadAction("y", t("big-picture-hint-search"), openSearch);
   useGamepadAction("start", t("big-picture-hint-power"), () => setIsPowerOpen(true));
 
@@ -124,6 +127,15 @@ export function BigPictureShell({ items }: { items: NavItem[] }) {
             <ProfileMenu opens="down" />
           </div>
           <Clock />
+          {!isSession && (
+            <IconButton
+              icon={Minimize2}
+              label={t("big-picture-leave")}
+              title={t("big-picture-leave-hint")}
+              variant="ghost"
+              onClick={() => setBigPicture.mutate(false)}
+            />
+          )}
           <IconButton
             icon={Power}
             label={t("power-title")}

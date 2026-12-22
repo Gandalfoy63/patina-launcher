@@ -815,6 +815,8 @@ settings-lan-scope-depot_people = Toute personne autorisée par le Depot
 
 # Big Picture
 big-picture-open = Ouvrir Big Picture
+big-picture-leave = Quitter Big Picture
+big-picture-leave-hint = Quitter Big Picture (F11)
 big-picture-hint-select = Choisir
 big-picture-hint-back = Retour
 big-picture-hint-search = Rechercher

@@ -15,7 +15,12 @@ import {
 import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useT } from "../i18n/I18nProvider";
-import { useBigPicture, useBigPictureEvents, useSetBigPicture } from "../lib/bigPicture";
+import {
+  useBigPicture,
+  useBigPictureEvents,
+  useBigPictureShortcut,
+  useSetBigPicture,
+} from "../lib/bigPicture";
 import { installGamepadNavigation } from "../lib/gamepad";
 import {
   useBackendEvents,
@@ -65,6 +70,7 @@ export function Shell() {
   const navigate = useNavigate();
   useBackendEvents();
   useBigPictureEvents();
+  useBigPictureShortcut();
   useActivityReport();
   const depot = useDepotStatus();
   const location = useLocation();
