@@ -26,6 +26,7 @@ import {
   Layers,
   PanelBottomClose,
   Power,
+  RotateCcw,
   Save,
   ScanSearch,
   Timer,
@@ -351,6 +352,20 @@ function GeneralSettings({ settings }: { settings: SettingsValue }) {
             />
           )}
         </Field>
+      )}
+      {import.meta.env.DEV && (
+        // Development builds only: walk through first-run setup again.
+        <div className="flex flex-col items-start gap-2 border-border border-t pt-6">
+          <Button
+            variant="secondary"
+            icon={RotateCcw}
+            isLoading={update.isPending}
+            onClick={() => change({ is_onboarded: false })}
+          >
+            {t("settings-replay-onboarding")}
+          </Button>
+          <p className="text-fg-subtle text-sm">{t("settings-replay-onboarding-help")}</p>
+        </div>
       )}
       {update.isError && (
         <p role="alert" className="text-danger">
