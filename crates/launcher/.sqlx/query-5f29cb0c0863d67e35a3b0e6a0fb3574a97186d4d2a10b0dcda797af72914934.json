@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS (SELECT 1 FROM remote_install_downloads WHERE profile_id = ? AND remote_id = ?)\n               AS \"is_taken!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "is_taken!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5f29cb0c0863d67e35a3b0e6a0fb3574a97186d4d2a10b0dcda797af72914934"
+}

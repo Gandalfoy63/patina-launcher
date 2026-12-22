@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO remote_install_downloads (profile_id, remote_id, download_id) VALUES (?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "507c16e778b2338bafd6bb1cfface250a4e65bc73a0aec67b8e6b2b384509fee"
+}

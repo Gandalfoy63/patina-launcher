@@ -70,7 +70,7 @@ impl DownloadStatus {
         }
     }
 
-    fn parse(text: &str) -> Self {
+    pub(crate) fn parse(text: &str) -> Self {
         match text {
             "downloading" => Self::Downloading,
             "paused" => Self::Paused,

@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT remote_id, download_id FROM remote_install_downloads WHERE profile_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "remote_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "remote_install_downloads",
+            "name": "remote_id"
+          }
+        }
+      },
+      {
+        "name": "download_id",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "remote_install_downloads",
+            "name": "download_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "29c8107b18ba80575664a32d2f71745e962eac26b78f0e273628612f317d0e78"
+}

@@ -49,6 +49,7 @@ pub mod profiles;
 pub mod progress;
 pub mod protondb;
 pub mod recap;
+pub mod remote;
 pub mod reorganize;
 pub mod runners;
 pub mod saves;
@@ -463,6 +464,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
     tauri::async_runtime::spawn(progress::run(app.clone()));
     tauri::async_runtime::spawn(recap::run(app.clone()));
     tauri::async_runtime::spawn(clips::run(app.clone()));
+    tauri::async_runtime::spawn(remote::run(app.clone()));
     tauri::async_runtime::spawn(forward_notifications(app.clone()));
 
     let handle = app.clone();
@@ -519,6 +521,14 @@ pub async fn sync_depot_now(app: &AppHandle) -> error::CommandResult<usize> {
     let state = app.state::<AppState>();
     let count = depot::sync_catalog(&state).await?;
     import::reindex(&state).await?;
+    // Remote installs need the catalog the sync just brought, and the
+    // Depot this PC's folders and free space.
+    if let Err(error) = remote::report_device(&state).await {
+        tracing::warn!(?error, "could not report this PC to the Depot");
+    }
+    if let Err(error) = remote::take_queue(&state).await {
+        tracing::warn!(?error, "could not take this PC's remote installs");
+    }
     let _ = app.emit(import::LIBRARY_CHANGED_EVENT, ());
     Ok(count)
 }

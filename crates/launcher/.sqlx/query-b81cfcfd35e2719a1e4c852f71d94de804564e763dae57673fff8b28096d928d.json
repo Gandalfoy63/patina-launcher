@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM remote_install_downloads WHERE profile_id = ? AND remote_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "b81cfcfd35e2719a1e4c852f71d94de804564e763dae57673fff8b28096d928d"
+}

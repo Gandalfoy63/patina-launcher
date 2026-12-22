@@ -70,7 +70,7 @@ pub fn system_info(app: &AppHandle) -> SystemInfo {
     }
 }
 
-fn is_steam_deck() -> bool {
+pub(crate) fn is_steam_deck() -> bool {
     let read = |name: &str| std::fs::read_to_string(Path::new(DMI_DIR).join(name));
     let (Ok(vendor), Ok(product)) = (read("board_vendor"), read("product_name")) else {
         return false;

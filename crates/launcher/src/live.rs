@@ -225,6 +225,12 @@ async fn handle(app: &AppHandle, profile_id: &str, event: LiveEvent) {
             crate::groups::handle_invite(app, profile_id, group_id).await;
             return;
         }
+        LiveEvent::RemoteInstallsChanged => {
+            if let Err(error) = crate::remote::take_queue(&state).await {
+                tracing::warn!(?error, "could not take this PC's remote installs");
+            }
+            return;
+        }
         LiveEvent::Alert { kind } => NotificationBody::DepotAlert { alert: kind },
     };
     if let Err(error) =

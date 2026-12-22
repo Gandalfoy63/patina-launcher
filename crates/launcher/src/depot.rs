@@ -24,6 +24,9 @@ use patina_core::lan::{LanPeer, LanRegistration, LanTicketCheck, LanTicketGrant}
 use patina_core::manifest::SetupManifest;
 use patina_core::modpacks::{Modpack, ModpackRating, ModpackSummary, NewModpack};
 use patina_core::netplay::{GameInvite, NewInvite};
+use patina_core::remote::{
+    Device, DeviceReport, NewRemoteInstall, RemoteInstall, RemoteInstallUpdate,
+};
 use patina_core::requests::{CreateRequest, DepotRequest, OpenRequest};
 use patina_core::saves::{SAVE_CHECKSUM_HEADER, SaveSnapshot, UploadSaveQuery};
 use patina_core::social::{
@@ -489,6 +492,59 @@ impl DepotClient {
         self.send(reqwest::Method::PUT, "/social/reviews", Some(review))
             .await
             .map(|_| ())
+    }
+
+    pub async fn report_device(&self, report: &DeviceReport) -> CommandResult<()> {
+        self.send(reqwest::Method::PUT, "/devices/me", Some(report))
+            .await
+            .map(|_| ())
+    }
+
+    pub async fn devices(&self) -> CommandResult<Vec<Device>> {
+        self.get_json("/devices").await
+    }
+
+    pub async fn remote_installs(&self) -> CommandResult<Vec<RemoteInstall>> {
+        self.get_json("/remote-installs").await
+    }
+
+    /// What this PC was asked to install.
+    pub async fn remote_queue(&self) -> CommandResult<Vec<RemoteInstall>> {
+        self.get_json("/remote-installs/queue").await
+    }
+
+    pub async fn create_remote_install(
+        &self,
+        request: &NewRemoteInstall,
+    ) -> CommandResult<RemoteInstall> {
+        let response = self
+            .send(reqwest::Method::POST, "/remote-installs", Some(request))
+            .await?;
+        Ok(response.json().await?)
+    }
+
+    pub async fn update_remote_install(
+        &self,
+        install_id: i64,
+        update: &RemoteInstallUpdate,
+    ) -> CommandResult<()> {
+        self.send(
+            reqwest::Method::PUT,
+            &format!("/remote-installs/{install_id}"),
+            Some(update),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn cancel_remote_install(&self, install_id: i64) -> CommandResult<()> {
+        self.send::<()>(
+            reqwest::Method::DELETE,
+            &format!("/remote-installs/{install_id}"),
+            None,
+        )
+        .await
+        .map(|_| ())
     }
 
     pub async fn modpacks(&self, game_key: &str) -> CommandResult<Vec<ModpackSummary>> {

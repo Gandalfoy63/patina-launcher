@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT r.remote_id, d.status AS \"status?\", d.total_bytes AS \"total_bytes?\",\n                  d.downloaded_bytes AS \"downloaded_bytes?\", d.error\n           FROM remote_install_downloads r LEFT JOIN downloads d ON d.id = r.download_id\n           WHERE r.profile_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "remote_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "remote_install_downloads",
+            "name": "remote_id"
+          }
+        }
+      },
+      {
+        "name": "status?",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "downloads",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "name": "total_bytes?",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "downloads",
+            "name": "total_bytes"
+          }
+        }
+      },
+      {
+        "name": "downloaded_bytes?",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "downloads",
+            "name": "downloaded_bytes"
+          }
+        }
+      },
+      {
+        "name": "error",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "downloads",
+            "name": "error"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "1a2f0b85d53d86d1fd67984aa17cab24b0a083b37ac2f21d90ef77bc767adedd"
+}
