@@ -52,6 +52,10 @@ fn read_installed(install_path: &Path) -> Option<InstalledBuild> {
 
 /// After a sync: records which installed Depot games have a newer build.
 /// Returns the games whose update appeared since the last sync.
+/// Between the game id and the build id in the manifest id of an extra
+/// version; such copies stay at their build.
+pub const EXTRA_VERSION_SEPARATOR: &str = "#";
+
 pub async fn refresh(
     pool: &SqlitePool,
     profile_id: &str,
@@ -60,8 +64,10 @@ pub async fn refresh(
     let store = Store::Depot.id();
     let installed = sqlx::query!(
         r#"SELECT external_id, install_path AS "install_path!" FROM game_sources
-           WHERE store = ? AND is_installed = 1 AND install_path IS NOT NULL"#,
-        store
+           WHERE store = ? AND is_installed = 1 AND install_path IS NOT NULL
+             AND instr(external_id, ?) = 0"#,
+        store,
+        EXTRA_VERSION_SEPARATOR
     )
     .fetch_all(pool)
     .await?;
@@ -174,9 +180,11 @@ pub async fn installed_depot_copy(
     let store = Store::Depot.id();
     let row = sqlx::query!(
         r#"SELECT external_id, install_path AS "install_path!" FROM game_sources
-           WHERE game_id = ? AND store = ? AND is_installed = 1 AND install_path IS NOT NULL"#,
+           WHERE game_id = ? AND store = ? AND is_installed = 1 AND install_path IS NOT NULL
+             AND instr(external_id, ?) = 0"#,
         game_id,
-        store
+        store,
+        EXTRA_VERSION_SEPARATOR
     )
     .fetch_optional(pool)
     .await?

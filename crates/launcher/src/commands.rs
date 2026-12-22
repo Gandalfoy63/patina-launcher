@@ -456,6 +456,35 @@ pub async fn start_download(
     Ok(item)
 }
 
+/// Every build of a Depot game the key may download, newest first.
+#[tauri::command]
+pub async fn list_depot_builds(
+    state: State<'_, AppState>,
+    depot_game_id: String,
+) -> CommandResult<Vec<patina_core::api::DepotBuild>> {
+    Ok(crate::depot::client(&state)
+        .await?
+        .game(&depot_game_id)
+        .await?
+        .builds)
+}
+
+/// Installs one Depot build beside the game's main copy.
+#[tauri::command]
+pub async fn install_depot_version(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    depot_game_id: String,
+    build_id: String,
+    library_folder_id: Option<i64>,
+) -> CommandResult<crate::downloads::DownloadItem> {
+    let item =
+        crate::downloads::enqueue_version(&state, &depot_game_id, &build_id, library_folder_id)
+            .await?;
+    let _ = app.emit(crate::downloads::CHANGED_EVENT, ());
+    Ok(item)
+}
+
 /// Downloads the newest Depot build of an installed game over it.
 #[tauri::command]
 pub async fn update_game(

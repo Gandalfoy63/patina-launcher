@@ -1887,3 +1887,15 @@ gamepad-driver-label = Pilote pour le remappage de la manette
 gamepad-driver-hint = ViGEmBus n'est plus maintenu par ses auteurs ; installez-le vous-même si vous voulez le remappage. Sans pilote, les dispositions ne s'appliquent pas.
 gamepad-driver-none = Aucun
 gamepad-driver-vigem = ViGEmBus
+
+## Plusieurs versions
+section-versions = Versions
+versions-only-one = Une seule copie est installée.
+versions-play = Copie à lancer
+versions-play-hint = Jouer lance cette copie. Les sauvegardes rangées hors du dossier du jeu sont communes à toutes les copies.
+versions-play-default = La copie principale
+versions-depot = Autres builds sur le Depot
+versions-depot-empty = Le Depot ne garde aucun build plus ancien de ce jeu.
+versions-unnamed = Build sans nom
+versions-install = Installer cette version
+versions-queued = Ajouté aux téléchargements. Elle s'installe à côté de la copie principale et n'est jamais mise à jour.

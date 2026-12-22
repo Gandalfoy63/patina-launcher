@@ -400,6 +400,8 @@ pub fn run() -> anyhow::Result<()> {
             commands::use_shared_layout,
             commands::rate_shared_layout,
             commands::delete_shared_layout,
+            commands::list_depot_builds,
+            commands::install_depot_version,
             commands::get_modpack_comments,
             commands::add_modpack_comment,
             commands::delete_modpack_comment,

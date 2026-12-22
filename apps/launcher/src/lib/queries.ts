@@ -64,6 +64,7 @@ export const keys = {
   modioStatus: (gameId: string) => ["mods", gameId, "modio"] as const,
   modpacks: (gameKey: string) => ["modpacks", gameKey] as const,
   progression: ["progression"] as const,
+  depotBuilds: (depotGameId: string) => ["depot", "builds", depotGameId] as const,
   remapStatus: ["remap", "status"] as const,
   gameLayout: (gameId: string) => ["remap", "layout", gameId] as const,
   sharedLayouts: (gameKey: string) => ["remap", "shared", gameKey] as const,

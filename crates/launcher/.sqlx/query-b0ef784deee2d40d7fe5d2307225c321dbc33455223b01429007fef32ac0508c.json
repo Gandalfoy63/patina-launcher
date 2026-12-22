@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT store, install_path, launch_kind, launch_target, launch_arguments, launch_working_directory\n         FROM game_sources\n         WHERE game_id = ? AND is_installed = 1 AND launch_kind IS NOT NULL\n         ORDER BY id = ? DESC, store = 'manual' DESC, id\n         LIMIT 1",
+  "query": "SELECT store, install_path, launch_kind, launch_target, launch_arguments, launch_working_directory\n         FROM game_sources\n         WHERE game_id = ? AND is_installed = 1 AND launch_kind IS NOT NULL\n         ORDER BY id = ? DESC, store = 'manual' DESC, instr(external_id, '#') > 0, id\n         LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -82,5 +82,5 @@
       true
     ]
   },
-  "hash": "d85a0597c26e74b76c1dfd38c71bd4d3410851c2107225ff3c5fa4da06cd94cd"
+  "hash": "b0ef784deee2d40d7fe5d2307225c321dbc33455223b01429007fef32ac0508c"
 }

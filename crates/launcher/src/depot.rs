@@ -897,6 +897,19 @@ impl DepotClient {
         self.get_json(&format!("/games/{game_id}")).await
     }
 
+    /// One build of a game, for installing an older version.
+    pub async fn game_build(
+        &self,
+        game_id: &str,
+        build_id: &str,
+    ) -> CommandResult<DepotGameDetail> {
+        if !is_canonical_key(game_id) || !is_canonical_key(build_id) {
+            return Err(CommandError::not_found("Depot build"));
+        }
+        self.get_json(&format!("/games/{game_id}?build={build_id}"))
+            .await
+    }
+
     pub async fn system_files(&self) -> CommandResult<Vec<DepotSystemFile>> {
         self.get_json("/system-files").await
     }

@@ -308,6 +308,31 @@ enum Placement {
     New(Option<i64>),
     /// Over the installed copy in this folder.
     Update(PathBuf),
+    /// This build beside the main copy, in its own folder.
+    Version {
+        library_folder_id: Option<i64>,
+        build_id: String,
+    },
+}
+
+/// Installs one build of a Depot game beside its main copy, to keep and
+/// play an older version.
+pub async fn enqueue_version(
+    state: &AppState,
+    depot_game_id: &str,
+    build_id: &str,
+    library_folder_id: Option<i64>,
+) -> CommandResult<DownloadItem> {
+    queue(
+        state,
+        depot_game_id,
+        Placement::Version {
+            library_folder_id,
+            build_id: build_id.to_owned(),
+        },
+        false,
+    )
+    .await
 }
 
 async fn queue(
@@ -332,7 +357,10 @@ async fn queue(
     }
 
     let client = depot::reachable_client_for(&state.pool, &state.profile_id()).await?;
-    let detail = client.game(depot_game_id).await?;
+    let detail = match &placement {
+        Placement::Version { build_id, .. } => client.game_build(depot_game_id, build_id).await?,
+        Placement::New(_) | Placement::Update(_) => client.game(depot_game_id).await?,
+    };
     if let Some(unsafe_file) = detail
         .files
         .iter()
@@ -345,7 +373,11 @@ async fn queue(
         ));
     }
     let library_folder = match &placement {
-        Placement::New(folder_id) => pick_library_folder(&state.pool, *folder_id).await?,
+        Placement::New(folder_id)
+        | Placement::Version {
+            library_folder_id: folder_id,
+            ..
+        } => pick_library_folder(&state.pool, *folder_id).await?,
         Placement::Update(installed) => library_folder_holding(&state.pool, installed).await?,
     };
     // An update shows and checks the space for the files that changed only.
@@ -356,7 +388,7 @@ async fn queue(
                 tokio::task::spawn_blocking(move || delta::installed_checksums(&installed)).await?;
             delta::changed_bytes(&detail, &checksums)
         }
-        Placement::New(_) => detail
+        Placement::New(_) | Placement::Version { .. } => detail
             .files
             .iter()
             .map(|file| u64::try_from(file.size_bytes).unwrap_or(0))
@@ -371,14 +403,26 @@ async fn queue(
         ));
     }
     let is_update = matches!(placement, Placement::Update(_));
+    let is_extra_version = matches!(placement, Placement::Version { .. });
     let target = match placement {
         Placement::Update(installed) => installed,
-        Placement::New(_) => {
+        Placement::New(_) | Placement::Version { .. } => {
+            // An extra version gets its own folder, named after it.
+            let name = if is_extra_version {
+                let version = detail
+                    .game
+                    .version
+                    .clone()
+                    .unwrap_or_else(|| detail.game.build_id.chars().take(8).collect());
+                format!("{} {version}", detail.game.title)
+            } else {
+                detail.game.title.clone()
+            };
             let target = patina_importers::library_folder::game_folder(
                 &library_folder,
                 detail.game.platform,
                 &detail.game.format,
-                &patina_importers::library_folder::folder_name(&detail.game.title),
+                &patina_importers::library_folder::folder_name(&name),
             );
             if target.join(MANIFEST_DIR).join(MANIFEST_FILE).exists() {
                 return Err(CommandError::new(
@@ -398,14 +442,15 @@ async fn queue(
     let now = now_seconds();
     let inserted = sqlx::query!(
         "INSERT INTO downloads (profile_id, depot_game_id, title, platform, status, is_background, is_update,
-             position, library_folder, target_folder, total_bytes, detail, created_at)
-         VALUES (?, ?, ?, ?, 'queued', ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM downloads), ?, ?, ?, ?, ?)",
+             is_extra_version, position, library_folder, target_folder, total_bytes, detail, created_at)
+         VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM downloads), ?, ?, ?, ?, ?)",
         profile_id,
         depot_game_id,
         detail.game.title,
         platform,
         is_background,
         is_update,
+        is_extra_version,
         library_text,
         target_text,
         total,
@@ -637,6 +682,7 @@ struct Job {
     detail: DepotGameDetail,
     total_bytes: i64,
     is_update: bool,
+    is_extra_version: bool,
 }
 
 /// The next download allowed to run now, if any.
@@ -651,7 +697,8 @@ async fn next_job(state: &AppState) -> CommandResult<Option<Job>> {
         && !(settings.pause_downloads_while_playing && is_playing);
     let rows = sqlx::query!(
         r#"SELECT id AS "id!", profile_id, is_background AS "is_background: bool", library_folder,
-                  target_folder, detail, total_bytes, is_update AS "is_update: bool"
+                  target_folder, detail, total_bytes, is_update AS "is_update: bool",
+                  is_extra_version AS "is_extra_version: bool"
            FROM downloads WHERE status = 'queued' ORDER BY is_background, position"#
     )
     .fetch_all(&state.pool)
@@ -678,6 +725,7 @@ async fn next_job(state: &AppState) -> CommandResult<Option<Job>> {
             detail,
             total_bytes: row.total_bytes,
             is_update: row.is_update,
+            is_extra_version: row.is_extra_version,
         }));
     }
     Ok(None)
@@ -1147,11 +1195,16 @@ async fn run_job(
     let detail = job.detail.clone();
     let staging_for_install = staging.clone();
     let is_update = job.is_update;
+    let is_extra_version = job.is_extra_version;
     tokio::task::spawn_blocking(move || {
         if is_update {
             install_update(&staging_for_install, &target, &detail)
         } else {
-            install(&staging_for_install, &target, &detail)
+            install(&staging_for_install, &target, &detail)?;
+            if is_extra_version {
+                mark_extra_version(&target, &detail)?;
+            }
+            Ok(())
         }
     })
     .await??;
@@ -1188,6 +1241,25 @@ pub fn install(staging: &Path, target: &Path, detail: &DepotGameDetail) -> Comma
     }
     std::fs::rename(staging, target)?;
     Ok(())
+}
+
+/// Blocking: gives an installed extra version its own manifest id, so the
+/// library keeps it as a separate copy that updates leave alone.
+fn mark_extra_version(target: &Path, detail: &DepotGameDetail) -> CommandResult<()> {
+    let path = target.join(MANIFEST_DIR).join(MANIFEST_FILE);
+    let text = std::fs::read_to_string(&path)?;
+    let mut manifest: GameManifest = serde_json::from_str(&text)
+        .map_err(|error| CommandError::new(ErrorCode::Internal, error.to_string()))?;
+    manifest.id = extra_version_id(&detail.game.id, &detail.game.build_id);
+    std::fs::write(&path, manifest.to_json())?;
+    Ok(())
+}
+
+pub fn extra_version_id(game_id: &str, build_id: &str) -> String {
+    format!(
+        "{game_id}{}{build_id}",
+        crate::updates::EXTRA_VERSION_SEPARATOR
+    )
 }
 
 /// Blocking: puts a newer build in place of the installed one. The player's
@@ -1420,6 +1492,38 @@ mod tests {
         assert_eq!(games[0].store, Store::Depot);
         assert_eq!(games[0].external_id, detail().game.id);
         assert!(games[0].is_installed);
+    }
+
+    #[test]
+    fn an_extra_version_is_its_own_copy_in_the_library() {
+        let library = tempfile::tempdir().unwrap();
+        for (folder, staging_id, is_extra) in [
+            ("pc/native/Patina Quest", "1", false),
+            ("pc/native/Patina Quest 1.0", "2", true),
+        ] {
+            let staging = library.path().join(STAGING_DIR).join(staging_id);
+            std::fs::create_dir_all(&staging).unwrap();
+            std::fs::write(staging.join("quest.exe"), b"MZ").unwrap();
+            let target = library.path().join(folder);
+            install(&staging, &target, &detail()).unwrap();
+            if is_extra {
+                mark_extra_version(&target, &detail()).unwrap();
+            }
+        }
+        use patina_importers::LibrarySource;
+        let mut ids: Vec<String> =
+            patina_importers::library_folder::LibraryFolderSource::new(library.path())
+                .scan()
+                .unwrap()
+                .into_iter()
+                .map(|game| game.external_id)
+                .collect();
+        ids.sort();
+        let game = detail().game;
+        assert_eq!(
+            ids,
+            vec![game.id.clone(), extra_version_id(&game.id, &game.build_id)]
+        );
     }
 
     #[test]

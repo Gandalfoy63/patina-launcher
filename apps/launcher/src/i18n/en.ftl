@@ -1890,3 +1890,15 @@ gamepad-driver-label = Driver for controller remapping
 gamepad-driver-hint = ViGEmBus is no longer maintained by its authors; install it yourself if you want remapping. With none, layouts are not applied.
 gamepad-driver-none = None
 gamepad-driver-vigem = ViGEmBus
+
+## Multiple versions
+section-versions = Versions
+versions-only-one = One copy is installed.
+versions-play = Copy to play
+versions-play-hint = Play starts this copy. Saves kept outside the game folder are shared by every copy.
+versions-play-default = The main copy
+versions-depot = Other builds on the Depot
+versions-depot-empty = The Depot keeps no older build of this game.
+versions-unnamed = Unnamed build
+versions-install = Install this version
+versions-queued = Added to downloads. It installs beside the main copy and is never updated.

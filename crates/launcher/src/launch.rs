@@ -304,7 +304,7 @@ async fn pick_source(
         "SELECT store, install_path, launch_kind, launch_target, launch_arguments, launch_working_directory
          FROM game_sources
          WHERE game_id = ? AND is_installed = 1 AND launch_kind IS NOT NULL
-         ORDER BY id = ? DESC, store = 'manual' DESC, id
+         ORDER BY id = ? DESC, store = 'manual' DESC, instr(external_id, '#') > 0, id
          LIMIT 1",
         game_id,
         preferred

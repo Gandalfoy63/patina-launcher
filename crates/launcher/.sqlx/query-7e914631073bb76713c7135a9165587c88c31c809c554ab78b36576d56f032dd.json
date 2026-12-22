@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT external_id, install_path AS \"install_path!\" FROM game_sources\n           WHERE game_id = ? AND store = ? AND is_installed = 1 AND install_path IS NOT NULL",
+  "query": "SELECT external_id, install_path AS \"install_path!\" FROM game_sources\n           WHERE game_id = ? AND store = ? AND is_installed = 1 AND install_path IS NOT NULL\n             AND instr(external_id, ?) = 0",
   "describe": {
     "columns": [
       {
@@ -27,12 +27,12 @@
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 3
     },
     "nullable": [
       false,
       true
     ]
   },
-  "hash": "752384160b20716fa17f27eeba8164ae02596be08de686260959e90a087b93f5"
+  "hash": "7e914631073bb76713c7135a9165587c88c31c809c554ab78b36576d56f032dd"
 }

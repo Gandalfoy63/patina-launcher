@@ -19,6 +19,7 @@ import type { Completion } from "@patina/bindings/Completion";
 import type { Conversation } from "@patina/bindings/Conversation";
 import type { CreateRequest } from "@patina/bindings/CreateRequest";
 import type { DatFile } from "@patina/bindings/DatFile";
+import type { DepotBuild } from "@patina/bindings/DepotBuild";
 import type { DepotGameInLibrary } from "@patina/bindings/DepotGameInLibrary";
 import type { DepotRecap } from "@patina/bindings/DepotRecap";
 import type { DepotRequest } from "@patina/bindings/DepotRequest";
@@ -317,6 +318,10 @@ export const api = {
   nexusSignOut: () => call<void>("nexus_sign_out"),
   linkNexusGame: (gameId: string, domain: string) =>
     call<void>("link_nexus_game", { gameId, domain }),
+  listDepotBuilds: (depotGameId: string) =>
+    call<DepotBuild[]>("list_depot_builds", { depotGameId }),
+  installDepotVersion: (depotGameId: string, buildId: string) =>
+    call<DownloadItem>("install_depot_version", { depotGameId, buildId, libraryFolderId: null }),
   getRemapStatus: () => call<RemapStatus>("get_remap_status"),
   getGameLayout: (gameId: string) => call<GameLayout | null>("get_game_layout", { gameId }),
   saveGameLayout: (gameId: string, layout: GameLayout | null) =>
