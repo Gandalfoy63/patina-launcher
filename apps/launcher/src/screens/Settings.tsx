@@ -15,11 +15,13 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   ArchiveRestore,
   CircleAlert,
   Clapperboard,
   Download,
+  ExternalLink,
   FolderPlus,
   FolderTree,
   Gamepad2,
@@ -47,6 +49,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import studioLogo from "../assets/gandasdev.svg";
 import { BrandMark, RUNNER_MARKS } from "../components/BrandIcon";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { InstallFromDrive } from "../components/InstallFromDrive";
@@ -236,15 +239,38 @@ export function Settings() {
   );
 }
 
+const STUDIO_URL = "https://gandasdev.duckdns.org";
+
 function About({ version }: { version: string }) {
   const { t } = useI18n();
   return (
-    <div className="flex items-start gap-4">
-      <Logo variant="mark" size={40} />
-      <div className="flex flex-col gap-1 text-fg-muted">
-        <p className="font-semibold text-fg">{t("about-version", { version })}</p>
-        <p>{t("about-licence")}</p>
+    <div className="flex flex-col gap-8">
+      <div className="flex items-center gap-6">
+        <Logo variant="mark" size={88} />
+        <div className="flex flex-col gap-1">
+          <p className="font-semibold text-2xl text-fg">Patina</p>
+          <p className="text-fg-muted text-lg tabular-nums">
+            {t("about-version-number", { version })}
+          </p>
+          <p className="text-fg-muted">{t("about-licence")}</p>
+        </div>
       </div>
+      <section
+        aria-labelledby="about-studio"
+        className="flex flex-wrap items-center gap-6 rounded-lg border border-border bg-surface p-6"
+      >
+        <img src={studioLogo} alt="" width={72} height={72} className="size-18 shrink-0" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <p className="text-fg-muted text-sm">{t("about-made-by")}</p>
+          <h3 id="about-studio" className="font-semibold text-fg text-xl">
+            GandasDev Team
+          </h3>
+          <p className="text-fg-muted">GandasDev Studio</p>
+        </div>
+        <Button variant="secondary" icon={ExternalLink} onClick={() => void openUrl(STUDIO_URL)}>
+          {t("about-visit-studio")}
+        </Button>
+      </section>
     </div>
   );
 }

@@ -203,8 +203,10 @@ action-add-profile = Ajouter un profil
 profile-name = Nom
 profile-delete-title = Supprimer ce profil ?
 profile-delete-body = { $name }, son temps de jeu et son historique sont supprimés. Les jeux restent installés.
-about-version = Patina { $version }
+about-version-number = Version { $version }
 about-licence = Patina est un logiciel libre sous licence GNU GPL 3.0.
+about-made-by = Créé par
+about-visit-studio = Visiter le studio
 
 ## Onboarding
 

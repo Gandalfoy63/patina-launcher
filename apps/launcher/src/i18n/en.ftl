@@ -206,8 +206,10 @@ action-add-profile = Add profile
 profile-name = Name
 profile-delete-title = Delete this profile?
 profile-delete-body = { $name } and its playtime and launch history are removed. Games stay installed.
-about-version = Patina { $version }
+about-version-number = Version { $version }
 about-licence = Patina is free software under the GNU GPL 3.0 licence.
+about-made-by = Made by
+about-visit-studio = Visit the studio
 
 ## Onboarding
 
