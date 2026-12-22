@@ -8,14 +8,18 @@ use std::ffi::{OsStr, OsString};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::process::Command;
 
-/// Set by the AppImage's start scripts without naming its folder.
-const OWN_VARIABLES: [&str; 7] = [
+/// Set by the AppImage's start scripts, or by Patina for the AppImage's web
+/// engine, without naming its folder.
+const OWN_VARIABLES: [&str; 10] = [
     "APPDIR",
     "APPIMAGE",
     "ARGV0",
     "OWD",
     "GTK_THEME",
     "GST_REGISTRY_REUSE_PLUGIN_SCANNER",
+    "WEBKIT_FORCE_DMABUF_RENDERER",
+    "WEBKIT_GST_DISABLE_GL_SINK",
+    "WEBKIT_SKIA_ENABLE_CPU_RENDERING",
     "PYTHONDONTWRITEBYTECODE",
 ];
 

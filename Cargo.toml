@@ -5,7 +5,7 @@ members = ["crates/*"]
 exclude = ["shared"]
 
 [workspace.package]
-version = "0.1.2"
+version = "0.1.3"
 edition = "2024"
 rust-version = "1.100.1"
 license = "GPL-3.0-only"
@@ -82,6 +82,8 @@ hudhook = { version = "0.9.3", default-features = false }
 # Marks the overlay window for gamescope's overlay layer (X11 property). Already in the tree.
 x11rb = { version = "0.13.2", default-features = false }
 raw-window-handle = "0.6.2"
+# The version Tauri uses.
+webkit2gtk = { version = "3.1.0", features = ["v2_20"] }
 # Plugins: WebAssembly components with a WIT contract, sandboxed WASI (no
 # folders, no sockets). 51.0.2: 52.0.0 was a day old when checked.
 wasmtime = { version = "=51.0.2", default-features = false, features = ["cranelift", "component-model", "runtime", "std"] }

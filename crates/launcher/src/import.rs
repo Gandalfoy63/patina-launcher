@@ -379,7 +379,10 @@ async fn fetch_missing_steam_artwork(app: &AppHandle) -> CommandResult<()> {
 
 pub async fn reindex(state: &AppState) -> CommandResult<()> {
     let documents = library::search_documents(&state.pool).await?;
-    if let Err(error) = state.search.replace_all(&documents) {
+    let search = state.search.clone();
+    // Writing the index is processor work: on the async threads it would
+    // hold up every other command.
+    if let Err(error) = tokio::task::spawn_blocking(move || search.replace_all(&documents)).await? {
         tracing::error!(%error, "could not rebuild the search index");
     }
     Ok(())

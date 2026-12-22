@@ -100,10 +100,14 @@ pub mod themes;
 pub mod transfer;
 pub mod tray;
 pub mod updates;
+#[cfg(target_os = "linux")]
+pub mod web_engine;
+#[cfg(target_os = "linux")]
+mod web_recovery;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
@@ -186,6 +190,8 @@ pub fn run() -> anyhow::Result<()> {
         )
         .setup(|app| {
             setup(app.handle())?;
+            #[cfg(target_os = "linux")]
+            web_recovery::install(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -564,7 +570,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
 
     app.manage(AppState {
         pool,
-        search: patina_search::SearchIndex::new()?,
+        search: Arc::new(patina_search::SearchIndex::new()?),
         http: state::http_client(),
         paths,
         profile_id: RwLock::new(profile_id),

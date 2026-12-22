@@ -10,6 +10,8 @@ fn main() -> anyhow::Result<()> {
     if let Some(command) = with_mods_command()? {
         return run_with_mods(command);
     }
+    #[cfg(target_os = "linux")]
+    patina_launcher::web_engine::prepare();
     patina_launcher::run()
 }
 

@@ -78,7 +78,7 @@ pub struct RunningGame {
 
 pub struct AppState {
     pub pool: SqlitePool,
-    pub search: SearchIndex,
+    pub search: std::sync::Arc<SearchIndex>,
     pub http: reqwest::Client,
     pub paths: AppPaths,
     pub profile_id: RwLock<String>,

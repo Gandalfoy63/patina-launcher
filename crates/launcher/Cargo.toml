@@ -96,6 +96,8 @@ rustix.workspace = true
 # Marks the overlay window for gamescope.
 x11rb.workspace = true
 raw-window-handle.workspace = true
+# Reloads the window after its web process crashed.
+webkit2gtk.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
