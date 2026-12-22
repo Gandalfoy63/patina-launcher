@@ -1060,6 +1060,15 @@ pub async fn get_catalog_game(
 }
 
 #[tauri::command]
+pub async fn get_store_media(
+    state: State<'_, AppState>,
+    catalog_id: String,
+    wanted: crate::store_media::MediaUse,
+) -> CommandResult<crate::store_media::StoreMediaPaths> {
+    crate::store_media::media(&state, &catalog_id, wanted).await
+}
+
+#[tauri::command]
 pub async fn set_wishlisted(
     state: State<'_, AppState>,
     catalog_id: String,

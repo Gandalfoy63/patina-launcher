@@ -145,16 +145,27 @@ impl Signals {
         points
     }
 
-    /// Whether a game belongs behind a row's "More" button.
+    /// Whether a game belongs behind a row's "More" button. A game whose
+    /// reviews were not read yet is never held back: Discover would be
+    /// empty until the first read finishes.
     pub fn is_held_back(&self, points: &Points) -> bool {
-        self.reception() == Reception::Negative
-            || (self.popular_rank.is_none() && points.total < MIN_POINTS_SHOWN)
+        self.is_read()
+            && (self.reception() == Reception::Negative
+                || (self.popular_rank.is_none() && points.total < MIN_POINTS_SHOWN))
     }
 
     /// Too few reviews to know, and not among the most anticipated or
     /// wishlisted: such games show only in New releases.
     pub fn is_unproven(&self) -> bool {
-        self.reception() == Reception::Unrated && self.popular_rank.is_none() && !self.is_wishlisted
+        self.is_read()
+            && self.reception() == Reception::Unrated
+            && self.popular_rank.is_none()
+            && !self.is_wishlisted
+    }
+
+    /// Whether the store's reviews were read; a count of 0 is a read.
+    fn is_read(&self) -> bool {
+        self.review_count.is_some()
     }
 }
 
@@ -320,6 +331,13 @@ mod tests {
         let ordered = diversify(items, |item| item.1, |item| &item.2);
         let names: Vec<&str> = ordered.iter().map(|item| item.0).collect();
         assert_eq!(names, ["shooter a", "puzzle", "shooter b", "shooter c"]);
+    }
+
+    #[test]
+    fn games_not_read_yet_stay_visible() {
+        let unread = Signals::default();
+        assert!(!unread.is_unproven());
+        assert!(!unread.is_held_back(&unread.points(Some(10))));
     }
 
     #[test]

@@ -78,6 +78,7 @@ import type { LeaderboardMetric } from "@patina/bindings/LeaderboardMetric";
 import type { LeaderboardPeriod } from "@patina/bindings/LeaderboardPeriod";
 import type { LibraryFolder } from "@patina/bindings/LibraryFolder";
 import type { LibraryStats } from "@patina/bindings/LibraryStats";
+import type { MediaUse } from "@patina/bindings/MediaUse";
 import type { ModioMod } from "@patina/bindings/ModioMod";
 import type { ModioStatus } from "@patina/bindings/ModioStatus";
 import type { Modpack } from "@patina/bindings/Modpack";
@@ -153,6 +154,7 @@ import type { SharedLayout } from "@patina/bindings/SharedLayout";
 import type { SharedSaveState } from "@patina/bindings/SharedSaveState";
 import type { SmartFilter } from "@patina/bindings/SmartFilter";
 import type { SpeedrunView } from "@patina/bindings/SpeedrunView";
+import type { StoreMediaPaths } from "@patina/bindings/StoreMediaPaths";
 import type { SunshineStatus } from "@patina/bindings/SunshineStatus";
 import type { SystemCapabilities } from "@patina/bindings/SystemCapabilities";
 import type { SystemFileKind } from "@patina/bindings/SystemFileKind";
@@ -615,6 +617,8 @@ export const api = {
   getDiscover: (filters: DiscoverFilters) => call<DiscoverFeed>("get_discover", { filters }),
   refreshCatalog: () => call<void>("refresh_catalog"),
   getCatalogGame: (catalogId: string) => call<CatalogGameDetail>("get_catalog_game", { catalogId }),
+  getStoreMedia: (catalogId: string, wanted: MediaUse) =>
+    call<StoreMediaPaths>("get_store_media", { catalogId, wanted }),
   setWishlisted: (catalogId: string, isWishlisted: boolean) =>
     call<void>("set_wishlisted", { catalogId, isWishlisted }),
   getWishlist: () => call<DiscoverItem[]>("get_wishlist"),

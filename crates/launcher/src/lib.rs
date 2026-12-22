@@ -90,6 +90,7 @@ pub mod speedrun;
 pub mod state;
 pub mod stats;
 pub mod storage;
+pub mod store_media;
 pub mod sunshine;
 pub mod system;
 pub mod system_profile;
@@ -251,6 +252,7 @@ pub fn run() -> anyhow::Result<()> {
             commands::get_discover,
             commands::refresh_catalog,
             commands::get_catalog_game,
+            commands::get_store_media,
             commands::set_wishlisted,
             commands::get_wishlist,
             commands::get_calendar,

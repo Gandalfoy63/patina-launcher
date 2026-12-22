@@ -695,6 +695,167 @@ pub fn has_ai_disclosure(page: &str) -> bool {
     })
 }
 
+/// Steam's trailer host; microtrailer paths from `GetItems` are relative to it.
+const TRAILER_HOST: &str = "https://video.fastly.steamstatic.com/store_trailers";
+/// Screenshots for a store front: 4, as on Steam's carousel.
+pub const MEDIA_SCREENSHOTS: usize = 4;
+
+/// Sharp art for a large slot: the library hero (1920 x 620), the logo,
+/// screenshots in two sizes and a short silent preview trailer.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StoreMedia {
+    pub hero_url: Option<String>,
+    pub logo_url: Option<String>,
+    /// 600 x 338, for thumbnails and hover cards.
+    pub screenshot_urls: Vec<String>,
+    /// 1920 x 1080, for the large slot.
+    pub screenshot_full_urls: Vec<String>,
+    /// Eight seconds, 854 x 480, WebM.
+    pub microtrailer_url: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct MediaBody {
+    response: MediaResponse,
+}
+
+#[derive(Deserialize)]
+struct MediaResponse {
+    #[serde(default)]
+    store_items: Vec<MediaItem>,
+}
+
+#[derive(Deserialize)]
+struct MediaItem {
+    appid: Option<u64>,
+    assets: Option<ItemAssets>,
+    screenshots: Option<MediaScreenshots>,
+    trailers: Option<MediaTrailers>,
+}
+
+#[derive(Deserialize)]
+struct MediaScreenshots {
+    #[serde(default)]
+    all_ages_screenshots: Vec<MediaScreenshot>,
+}
+
+#[derive(Deserialize)]
+struct MediaScreenshot {
+    filename: String,
+    #[serde(default)]
+    ordinal: u32,
+}
+
+#[derive(Deserialize)]
+struct MediaTrailers {
+    #[serde(default)]
+    highlights: Vec<MediaTrailer>,
+}
+
+#[derive(Deserialize)]
+struct MediaTrailer {
+    #[serde(default)]
+    microtrailer: Vec<MediaFile>,
+}
+
+#[derive(Deserialize)]
+struct MediaFile {
+    filename: String,
+    #[serde(rename = "type")]
+    mime: Option<String>,
+}
+
+/// A relative CDN path is used only when it stays plain: no `..`, no
+/// scheme, no query tricks beyond Steam's `?t=` version.
+fn is_plain_path(path: &str) -> bool {
+    !path.is_empty()
+        && !path.contains("..")
+        && !path.contains("://")
+        && !path.starts_with('/')
+        && path
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"/_-.?=".contains(&byte))
+}
+
+/// `ss_<hash>.jpg?t=1` becomes `ss_<hash>.600x338.jpg?t=1`.
+fn sized_screenshot(path: &str, size: &str) -> Option<String> {
+    let (file, query) = path.split_once('?').unwrap_or((path, ""));
+    let stem = file.strip_suffix(".jpg")?;
+    let query = if query.is_empty() {
+        String::new()
+    } else {
+        format!("?{query}")
+    };
+    Some(format!("{ASSET_HOST}/{stem}.{size}.jpg{query}"))
+}
+
+/// Media for one app from a `GetItems` answer, or `None` when Steam has
+/// no such app.
+pub fn parse_media(app_id: &str, body: &str) -> Result<Option<StoreMedia>> {
+    let body: MediaBody = serde_json::from_str(body)
+        .map_err(|error| crate::MetadataError::Format(error.to_string()))?;
+    let Some(item) = body
+        .response
+        .store_items
+        .into_iter()
+        .find(|item| item.appid.map(|id| id.to_string()).as_deref() == Some(app_id))
+    else {
+        return Ok(None);
+    };
+    let hero_url = item
+        .assets
+        .as_ref()
+        .and_then(|assets| assets.url(assets.library_hero.as_ref()));
+    let mut shots = item
+        .screenshots
+        .map(|shots| shots.all_ages_screenshots)
+        .unwrap_or_default();
+    shots.sort_by_key(|shot| shot.ordinal);
+    let plain: Vec<&str> = shots
+        .iter()
+        .map(|shot| shot.filename.as_str())
+        .filter(|path| is_plain_path(path) && path.starts_with("steam/apps/"))
+        .take(MEDIA_SCREENSHOTS)
+        .collect();
+    let microtrailer_url = item
+        .trailers
+        .into_iter()
+        .flat_map(|trailers| trailers.highlights)
+        .flat_map(|trailer| trailer.microtrailer)
+        .find(|file| file.mime.as_deref() == Some("video/webm") && is_plain_path(&file.filename))
+        .map(|file| format!("{TRAILER_HOST}/{}", file.filename));
+    Ok(Some(StoreMedia {
+        hero_url,
+        logo_url: Some(format!("{ASSET_HOST}/steam/apps/{app_id}/logo.png")),
+        screenshot_urls: plain
+            .iter()
+            .filter_map(|path| sized_screenshot(path, "600x338"))
+            .collect(),
+        screenshot_full_urls: plain
+            .iter()
+            .filter_map(|path| sized_screenshot(path, "1920x1080"))
+            .collect(),
+        microtrailer_url,
+    }))
+}
+
+/// Art, screenshots and trailers for one app, in one keyless call.
+pub async fn fetch_media(http: &reqwest::Client, app_id: &str) -> Result<String> {
+    let appid: u64 = app_id
+        .parse()
+        .map_err(|_| crate::MetadataError::Format("not an app id".to_owned()))?;
+    let request = serde_json::json!({
+        "ids": [{ "appid": appid }],
+        "context": { "language": "english", "country_code": PRICE_COUNTRY },
+        "data_request": { "include_assets": true, "include_screenshots": true, "include_trailers": true },
+    })
+    .to_string();
+    let url = reqwest::Url::parse_with_params(ITEMS_URL, &[("input_json", request)])
+        .map_err(|error| crate::MetadataError::Format(error.to_string()))?;
+    let response = check_status(http.get(url).send().await?)?;
+    Ok(response.text().await?)
+}
+
 const PLAYERS_URL: &str =
     "https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/";
 
@@ -824,6 +985,41 @@ mod tests {
             <div id="game_area_content_descriptors"><h2>Mature Content Description</h2></div>"#;
         assert!(!has_ai_disclosure(quoted));
         assert!(!has_ai_disclosure("<html>Portal 2</html>"));
+    }
+
+    #[test]
+    fn reads_media_and_refuses_odd_paths() {
+        let body = r#"{"response":{"store_items":[{"appid":1145360,
+            "assets":{"asset_url_format":"steam/apps/1145360/${FILENAME}?t=1","library_hero":"library_hero.jpg"},
+            "screenshots":{"all_ages_screenshots":[
+                {"filename":"steam/apps/1145360/ss_b.jpg?t=1","ordinal":2},
+                {"filename":"steam/apps/1145360/ss_a.jpg?t=1","ordinal":1},
+                {"filename":"../../etc/passwd.jpg","ordinal":3}]},
+            "trailers":{"highlights":[{"microtrailer":[
+                {"filename":"1145360/312686/abc/1/microtrailer.webm","type":"video/webm"},
+                {"filename":"1145360/312686/abc/1/microtrailer.mp4","type":"video/mp4"}]}]}}]}}"#;
+        let media = parse_media("1145360", body).unwrap().unwrap();
+        assert_eq!(
+            media.hero_url.as_deref(),
+            Some(
+                "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1145360/library_hero.jpg?t=1"
+            )
+        );
+        assert_eq!(
+            media.screenshot_urls,
+            [
+                "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1145360/ss_a.600x338.jpg?t=1",
+                "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1145360/ss_b.600x338.jpg?t=1",
+            ]
+        );
+        assert!(media.screenshot_full_urls[0].ends_with("ss_a.1920x1080.jpg?t=1"));
+        assert_eq!(
+            media.microtrailer_url.as_deref(),
+            Some(
+                "https://video.fastly.steamstatic.com/store_trailers/1145360/312686/abc/1/microtrailer.webm"
+            )
+        );
+        assert_eq!(parse_media("7", body).unwrap(), None);
     }
 
     #[test]

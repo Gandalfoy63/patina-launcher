@@ -23,6 +23,7 @@ export const keys = {
   reorganizeUndo: ["reorganize-undo"] as const,
   discover: (filters: object) => ["discover", filters] as const,
   catalogGame: (catalogId: string) => ["catalog-game", catalogId] as const,
+  storeMedia: (catalogId: string, wanted: string) => ["store-media", catalogId, wanted] as const,
   gamePrices: (gameId: string) => ["prices", "game", gameId] as const,
   catalogPrices: (catalogId: string) => ["prices", "catalog", catalogId] as const,
   wishlist: ["wishlist"] as const,
@@ -305,3 +306,20 @@ export const useCollections = () =>
   useQuery({ queryKey: keys.collections, queryFn: api.listCollections });
 
 export const useThemes = () => useQuery({ queryKey: keys.themes, queryFn: api.listThemes });
+
+/**
+ * Screenshots, hero, logo and trailer for a store game, downloaded on first
+ * use and cached on disk for a week; never refetched while the app runs.
+ */
+export const useStoreMedia = (
+  catalogId: string | null,
+  wanted: "hover" | "featured",
+  isEnabled = true,
+) =>
+  useQuery({
+    queryKey: keys.storeMedia(catalogId ?? "", wanted),
+    queryFn: () => api.getStoreMedia(catalogId ?? "", wanted),
+    enabled: isEnabled && catalogId !== null,
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false,
+  });

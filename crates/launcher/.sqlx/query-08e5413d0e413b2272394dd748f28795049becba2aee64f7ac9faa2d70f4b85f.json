@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT steam_app_id FROM catalog_games WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "steam_app_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "steam_app_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "08e5413d0e413b2272394dd748f28795049becba2aee64f7ac9faa2d70f4b85f"
+}

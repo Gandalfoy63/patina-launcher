@@ -10,6 +10,8 @@ import { type Translate, useI18n } from "../i18n/I18nProvider";
 import { formatDate, formatPrice } from "../lib/format";
 import { api, fileUrl } from "../lib/ipc";
 import { invalidateDiscover } from "../lib/queries";
+import { REVIEW_TONE_CLASSES, reviewSummary } from "../lib/reviews";
+import { StoreHoverCard } from "./StoreHoverCard";
 
 /** Where a card leads: the store game page, the owned game, or the giveaway page. */
 export function itemHref(item: DiscoverItem): string | null {
@@ -49,21 +51,6 @@ export function pointsExplanation(item: DiscoverItem, t: Translate): string | nu
   if (points.deal > 0) parts.push(t("points-deal", { points: points.deal }));
   if (points.ai_penalty > 0) parts.push(t("points-ai", { points: points.ai_penalty }));
   return t("points-summary", { total: points.total, parts: parts.join(", ") });
-}
-
-/** Matches `MIN_REVIEWS_TO_JUDGE` in `patina_recommend::quality`. */
-const MIN_REVIEWS_TO_JUDGE = 30;
-
-/** The reviews line: share of positive reviews and how many, or how few. */
-export function reviewsLabel(item: DiscoverItem, locale: string, t: Translate): string | null {
-  const count = item.review_count;
-  if (count === null) return null;
-  if (count === 0) return t("reviews-none");
-  const formatted = new Intl.NumberFormat(locale, { notation: "compact" }).format(count);
-  if (item.percent_positive === null || count < MIN_REVIEWS_TO_JUDGE) {
-    return t("reviews-few", { count, formatted });
-  }
-  return t("reviews-positive", { percent: item.percent_positive, formatted });
 }
 
 export function matchExplanation(item: DiscoverItem, t: Translate): string | null {
@@ -148,11 +135,7 @@ export function DiscoverCard({ item }: { item: DiscoverItem }) {
   const [hasFailed, setHasFailed] = useState(false);
   const source = hasFailed ? null : fileUrl(item.cover_path);
   const href = itemHref(item);
-  const explanation =
-    [matchExplanation(item, t), pointsExplanation(item, t)]
-      .filter((part) => part !== null)
-      .join("\n") || null;
-  const reviews = reviewsLabel(item, locale, t);
+  const reviews = reviewSummary(item.percent_positive, item.review_count, locale, t);
   const discount = item.price?.discount_percent ?? 0;
 
   const cover = (
@@ -215,9 +198,18 @@ export function DiscoverCard({ item }: { item: DiscoverItem }) {
           {itemCaption(item, locale, t)}
         </p>
         {reviews && (
-          <p className="flex items-center gap-1 truncate text-fg-subtle text-xs tabular-nums">
-            <ThumbsUp aria-hidden size={12} />
-            {reviews}
+          <p
+            className={cx(
+              "flex items-center gap-1 truncate text-xs",
+              REVIEW_TONE_CLASSES[reviews.tone],
+            )}
+          >
+            {reviews.tone === "negative" ? (
+              <ThumbsDown aria-hidden size={12} className="shrink-0" />
+            ) : (
+              <ThumbsUp aria-hidden size={12} className="shrink-0" />
+            )}
+            <span className="truncate">{reviews.label}</span>
           </p>
         )}
       </div>
@@ -228,32 +220,33 @@ export function DiscoverCard({ item }: { item: DiscoverItem }) {
     "group block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas";
 
   return (
-    <div className="group/card relative">
-      {href ? (
-        <Link to={href} title={explanation ?? undefined} className={linkClasses}>
-          {body}
-        </Link>
-      ) : (
-        <a
-          href={item.store_url ?? "#"}
-          title={explanation ?? undefined}
-          className={linkClasses}
-          onClick={(event) => {
-            event.preventDefault();
-            if (item.store_url) void openUrl(item.store_url);
-          }}
-        >
-          {body}
-        </a>
-      )}
-      <FeedbackButtons
-        itemKey={item.key}
-        current={item.feedback}
-        className={cx(
-          "absolute right-2 opacity-0 transition-opacity duration-(--duration-fast) ease-standard focus-within:opacity-100 group-hover/card:opacity-100",
-          reviews ? "bottom-18" : "bottom-14",
+    <StoreHoverCard item={item}>
+      <div className="group/card relative">
+        {href ? (
+          <Link to={href} className={linkClasses}>
+            {body}
+          </Link>
+        ) : (
+          <a
+            href={item.store_url ?? "#"}
+            className={linkClasses}
+            onClick={(event) => {
+              event.preventDefault();
+              if (item.store_url) void openUrl(item.store_url);
+            }}
+          >
+            {body}
+          </a>
         )}
-      />
-    </div>
+        <FeedbackButtons
+          itemKey={item.key}
+          current={item.feedback}
+          className={cx(
+            "absolute right-2 opacity-0 transition-opacity duration-(--duration-fast) ease-standard focus-within:opacity-100 group-hover/card:opacity-100",
+            reviews ? "bottom-18" : "bottom-14",
+          )}
+        />
+      </div>
+    </StoreHoverCard>
   );
 }

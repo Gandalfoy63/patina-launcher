@@ -467,9 +467,23 @@ reviews-few = { $count ->
     [one] Un avis
    *[other] { $formatted } avis
 }
-reviews-positive = { $percent } % positifs sur { $formatted }
 discover-show-more = Plus ({ $count })
 discover-show-less = Afficher moins
+hover-released = Sorti le { $date }
+hover-coming = Sortie prévue { $date }
+hover-reviews = Toutes les évaluations
+spotlight-screenshots = Captures d'écran
+spotlight-screenshot = Capture { $number }
+reviews-band = { $band } ({ $formatted })
+reviews-overwhelmingly-positive = Extrêmement positives
+reviews-very-positive = Très positives
+reviews-positive-band = Positives
+reviews-mostly-positive = Plutôt positives
+reviews-mixed = Moyennes
+reviews-mostly-negative = Plutôt négatives
+reviews-negative = Négatives
+reviews-very-negative = Très négatives
+reviews-overwhelmingly-negative = Extrêmement négatives
 match-percent = { $percent } % de correspondance
 match-played = Vous avez joué { $hours } h à { $title }
 match-likes = aime { $reasons }

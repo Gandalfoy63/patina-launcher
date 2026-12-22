@@ -50,7 +50,7 @@ pub fn steam_id(app_id: &str) -> String {
 }
 
 /// A folder name for a catalog id: `steam:620` becomes `steam-620`.
-fn image_folder(data_dir: &Path, id: &str) -> PathBuf {
+pub(crate) fn image_folder(data_dir: &Path, id: &str) -> PathBuf {
     let safe: String = id
         .chars()
         .map(|character| {
@@ -89,10 +89,12 @@ pub async fn refresh(app: &AppHandle, is_forced: bool) -> CommandResult<()> {
     }
     // Store pages left over from an interrupted run are read even while the
     // lists are fresh; with nothing pending this is one query.
-    if refresh_details(app).await? > 0 {
+    // Reviews come in a few batched calls and decide what Discover shows,
+    // so they go before the slow page-by-page reads.
+    if refresh_reception(&state).await? > 0 {
         let _ = app.emit(CATALOG_CHANGED_EVENT, ());
     }
-    if refresh_reception(&state).await? > 0 {
+    if refresh_details(app).await? > 0 {
         let _ = app.emit(CATALOG_CHANGED_EVENT, ());
     }
     if refresh_ai_disclosures(&state).await? > 0 {

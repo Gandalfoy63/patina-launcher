@@ -470,9 +470,23 @@ reviews-few = { $count ->
     [one] One review
    *[other] { $formatted } reviews
 }
-reviews-positive = { $percent }% positive of { $formatted }
 discover-show-more = More ({ $count })
 discover-show-less = Show less
+hover-released = Released { $date }
+hover-coming = Coming { $date }
+hover-reviews = All reviews
+spotlight-screenshots = Screenshots
+spotlight-screenshot = Screenshot { $number }
+reviews-band = { $band } ({ $formatted })
+reviews-overwhelmingly-positive = Overwhelmingly Positive
+reviews-very-positive = Very Positive
+reviews-positive-band = Positive
+reviews-mostly-positive = Mostly Positive
+reviews-mixed = Mixed
+reviews-mostly-negative = Mostly Negative
+reviews-negative = Negative
+reviews-very-negative = Very Negative
+reviews-overwhelmingly-negative = Overwhelmingly Negative
 match-percent = { $percent }% match
 match-played = You played { $title } { $hours } h
 match-likes = likes { $reasons }
