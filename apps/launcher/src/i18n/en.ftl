@@ -1941,3 +1941,8 @@ roulette-empty-description = Every game has been played or finished. Mark games 
 home-short-sessions = I have { $minutes } minutes
 home-quick = Quick sessions, { $minutes } minutes or less
 filter-short-sessions = Sessions of { $minutes } min or less
+
+## Quick resume
+action-resume = Resume
+quick-resume-saved = Saved { $when }
+quick-resume-delete = Delete the quick-resume state

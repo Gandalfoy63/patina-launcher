@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT serial FROM game_sources WHERE game_id = ? AND serial IS NOT NULL ORDER BY id LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "serial",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "serial"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "f8989053cec7ad433e6e4c95ac18a10f3a58ff6acd0b59895e314903d20d0dd9"
+}

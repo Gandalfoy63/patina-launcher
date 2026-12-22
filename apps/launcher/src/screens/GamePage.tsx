@@ -1,7 +1,7 @@
 import type { Completion } from "@patina/bindings/Completion";
 import type { GameDetail } from "@patina/bindings/GameDetail";
 import type { Store } from "@patina/bindings/Store";
-import { Badge, Button, cx, EmptyState, Select, Skeleton } from "@patina/ui";
+import { Badge, Button, cx, EmptyState, IconButton, Select, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import {
@@ -11,6 +11,7 @@ import {
   Download,
   FolderOpen,
   FolderPlus,
+  History,
   Hourglass,
   Link2,
   type LucideIcon,
@@ -20,6 +21,7 @@ import {
   SearchX,
   ShieldCheck,
   Square,
+  Trash2,
 } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -523,6 +525,57 @@ function useFocusWhenLost(ref: RefObject<HTMLElement | null>, state: string) {
 
 const NEEDS_EMULATOR_SETUP = new Set<string>(["emulator_missing", "system_files_missing"]);
 
+/** Resume: an emulated game from the state its emulator saved on quit. */
+function ResumeButton({ game }: { game: GameDetail }) {
+  const { locale, t } = useI18n();
+  const client = useQueryClient();
+  const gameId = game.summary.id;
+  const isEmulated = game.sources.some((source) => source.launch_kind === "rom");
+  const status = useQuery({
+    queryKey: keys.quickResume(gameId),
+    queryFn: () => api.getQuickResume(gameId),
+    enabled: isEmulated,
+  });
+  const resume = useMutation({
+    mutationFn: () => api.resumeGame(gameId),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.game(gameId) }),
+  });
+  const forget = useMutation({
+    mutationFn: () => api.deleteQuickResume(gameId),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.quickResume(gameId) }),
+  });
+  const savedAt = status.data?.saved_at ?? null;
+  if (!status.data?.is_supported || savedAt === null) return null;
+  return (
+    <>
+      <Button
+        size="lg"
+        variant="secondary"
+        icon={History}
+        isLoading={resume.isPending}
+        onClick={() => resume.mutate()}
+      >
+        {t("action-resume")}
+      </Button>
+      <span className="text-fg-muted text-sm">
+        {t("quick-resume-saved", { when: formatRelativeTime(locale, savedAt) })}
+      </span>
+      <IconButton
+        icon={Trash2}
+        variant="ghost"
+        label={t("quick-resume-delete")}
+        isLoading={forget.isPending}
+        onClick={() => forget.mutate()}
+      />
+      {(resume.isError || forget.isError) && (
+        <p role="alert" className="order-last basis-full text-danger">
+          {describeError(t, resume.error ?? forget.error)}
+        </p>
+      )}
+    </>
+  );
+}
+
 export function PlayButton({ game }: { game: GameDetail }) {
   const { t } = useI18n();
   const launch = useLaunchGame();
@@ -594,6 +647,7 @@ export function PlayButton({ game }: { game: GameDetail }) {
       >
         {t("action-play")}
       </Button>
+      <ResumeButton game={game} />
       {setup.data && (
         <GameSetup
           gameId={gameId}

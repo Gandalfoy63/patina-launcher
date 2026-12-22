@@ -29,18 +29,22 @@ impl Installation {
     }
 }
 
-/// Patina's folders, then the game's own settings: RetroArch loads the
-/// files given to `--appendconfig` in order, separated by `|`.
+/// Patina's folders, the game's own settings, then quick resume: RetroArch
+/// loads the files given to `--appendconfig` in order, separated by `|`.
 fn append_configs(data_dir: &Path) -> OsString {
     let patina = data_dir.join(retroarch::PATINA_CONFIG_FILE);
-    let game = data_dir.join(crate::game_settings::RETROARCH_GAME_CONFIG_FILE);
     if data_dir.to_string_lossy().contains('|') {
         // A `|` in the folder would split the list: Patina's file only.
         return patina.into_os_string();
     }
     let mut list = patina.into_os_string();
-    list.push("|");
-    list.push(game);
+    for file in [
+        crate::game_settings::RETROARCH_GAME_CONFIG_FILE,
+        crate::quick_resume::RETROARCH_RESUME_CONFIG_FILE,
+    ] {
+        list.push("|");
+        list.push(data_dir.join(file));
+    }
     list
 }
 
@@ -59,6 +63,8 @@ pub struct GameLaunch<'a> {
     /// RetroArch: the core for the game's platform, installed beforehand.
     pub core: Option<&'a Path>,
     pub netplay: Option<&'a NetplaySession>,
+    /// PCSX2: the quick-resume state to boot.
+    pub state_file: Option<&'a Path>,
 }
 
 pub fn game_command(
@@ -71,6 +77,7 @@ pub fn game_command(
         is_fullscreen,
         core,
         netplay,
+        state_file,
     } = *launch;
     let mut arguments: Vec<OsString> = Vec::new();
     let mut working_directory = installation.program().parent().map(Path::to_path_buf);
@@ -121,6 +128,9 @@ pub fn game_command(
             arguments.push("-batch".into());
             if is_fullscreen {
                 arguments.push("-fullscreen".into());
+            }
+            if let Some(state) = state_file {
+                arguments.extend(crate::quick_resume::pcsx2_arguments(state));
             }
             arguments.push("--".into());
             arguments.push(game.into());
@@ -185,6 +195,7 @@ mod tests {
             is_fullscreen,
             core: None,
             netplay: None,
+            state_file: None,
         }
     }
 
@@ -203,15 +214,16 @@ mod tests {
                 is_fullscreen: true,
                 core: Some(Path::new("/e/retroarch/data/cores/snes9x_libretro.so")),
                 netplay: Some(&session),
+                state_file: None,
             },
         );
-        let config = Path::new("/e/retroarch/data").join("retroarch.cfg");
+        let data = Path::new("/e/retroarch/data");
+        let config = data.join("retroarch.cfg");
         let patina = format!(
-            "{}|{}",
-            Path::new("/e/retroarch/data").join("patina.cfg").display(),
-            Path::new("/e/retroarch/data")
-                .join("patina-game.cfg")
-                .display()
+            "{}|{}|{}",
+            data.join("patina.cfg").display(),
+            data.join("patina-game.cfg").display(),
+            data.join("patina-resume.cfg").display()
         );
         assert_eq!(
             strings(&command),
@@ -255,6 +267,31 @@ mod tests {
                 "/e/pcsx2/data",
                 "-batch",
                 "-fullscreen",
+                "--",
+                "/g/game.iso"
+            ]
+        );
+    }
+
+    #[test]
+    fn pcsx2_boots_the_quick_resume_state() {
+        let state = Path::new("/e/pcsx2/data/sstates/SLUS-20062 (A1B2C3D4).resume.p2s");
+        let command = game_command(
+            find("pcsx2").unwrap(),
+            &managed("/e/pcsx2", "/e/pcsx2/data"),
+            &GameLaunch {
+                state_file: Some(state),
+                ..launch(Path::new("/g/game.iso"), false)
+            },
+        );
+        assert_eq!(
+            strings(&command),
+            [
+                "-datapath",
+                "/e/pcsx2/data",
+                "-batch",
+                "-statefile",
+                state.to_str().unwrap(),
                 "--",
                 "/g/game.iso"
             ]

@@ -11,6 +11,7 @@ mod ini;
 pub mod install;
 pub mod launch;
 pub mod pcsx2;
+pub mod quick_resume;
 pub mod registry;
 pub mod release;
 pub mod requirements;

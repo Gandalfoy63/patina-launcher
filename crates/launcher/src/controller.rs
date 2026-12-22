@@ -236,9 +236,8 @@ fn newest_emulated_game(app: &AppHandle) -> Option<(String, HotkeyCombos)> {
 }
 
 fn quit_emulated_game(app: &AppHandle, game_id: &str) {
-    let state = app.state::<AppState>();
     tracing::info!("controller combo: quitting the emulated game");
-    if let Err(error) = crate::launch::stop_game(&state, game_id) {
+    if let Err(error) = crate::launch::quit_game(app, game_id, true) {
         tracing::warn!(?error, "could not quit the game");
     }
 }

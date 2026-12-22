@@ -1938,3 +1938,8 @@ roulette-empty-description = Chaque jeu a été joué ou terminé. Marquez des j
 home-short-sessions = J'ai { $minutes } minutes
 home-quick = Sessions courtes, { $minutes } minutes ou moins
 filter-short-sessions = Sessions de { $minutes } min ou moins
+
+## Reprise rapide
+action-resume = Reprendre
+quick-resume-saved = Enregistré { $when }
+quick-resume-delete = Supprimer l'état de reprise rapide

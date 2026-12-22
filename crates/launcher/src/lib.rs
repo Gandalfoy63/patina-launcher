@@ -57,6 +57,7 @@ pub mod profiles;
 pub mod progress;
 pub mod progression;
 pub mod protondb;
+pub mod quick_resume;
 pub mod recap;
 pub mod remap;
 pub mod remote;
@@ -404,6 +405,9 @@ pub fn run() -> anyhow::Result<()> {
             commands::list_depot_builds,
             commands::install_depot_version,
             commands::pick_games,
+            commands::resume_game,
+            commands::get_quick_resume,
+            commands::delete_quick_resume,
             commands::spin_backlog_roulette,
             commands::skip_game_tonight,
             commands::get_modpack_comments,

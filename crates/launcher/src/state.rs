@@ -66,6 +66,9 @@ pub struct RunningGame {
     pub has_cheats: bool,
     /// The controller combos for this run.
     pub combos: patina_core::controller::HotkeyCombos,
+    /// The emulator answers the quit combo itself (PCSX2's own hotkey), so
+    /// Patina gives it time to save before ending it.
+    pub quits_on_combo: bool,
 }
 
 pub struct AppState {

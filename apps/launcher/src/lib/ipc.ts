@@ -111,6 +111,7 @@ import type { Progression } from "@patina/bindings/Progression";
 import type { ProtonDbSummary } from "@patina/bindings/ProtonDbSummary";
 import type { PublicLinkStatus } from "@patina/bindings/PublicLinkStatus";
 import type { PublishModpack } from "@patina/bindings/PublishModpack";
+import type { QuickResumeStatus } from "@patina/bindings/QuickResumeStatus";
 import type { QuotaUsage } from "@patina/bindings/QuotaUsage";
 import type { ReactionUpdate } from "@patina/bindings/ReactionUpdate";
 import type { RecorderStatus } from "@patina/bindings/RecorderStatus";
@@ -320,6 +321,9 @@ export const api = {
   nexusSignOut: () => call<void>("nexus_sign_out"),
   linkNexusGame: (gameId: string, domain: string) =>
     call<void>("link_nexus_game", { gameId, domain }),
+  resumeGame: (gameId: string) => call<void>("resume_game", { gameId }),
+  getQuickResume: (gameId: string) => call<QuickResumeStatus>("get_quick_resume", { gameId }),
+  deleteQuickResume: (gameId: string) => call<void>("delete_quick_resume", { gameId }),
   pickGames: (request: PickRequest) => call<PickedGame[]>("pick_games", { request }),
   spinBacklogRoulette: (seen: string[], seed: number) =>
     call<PickedGame | null>("spin_backlog_roulette", { seen, seed }),

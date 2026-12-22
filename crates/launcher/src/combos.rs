@@ -65,15 +65,17 @@ impl ComboControl {
     }
 
     /// Sends the combo's command to the game's emulator, when it takes one.
-    pub fn send(&self, game_id: &str, action: ComboAction) {
+    /// Sends the combo's command to the game's emulator. False when the
+    /// emulator takes no commands or has stopped reading them.
+    pub fn send(&self, game_id: &str, action: ComboAction) -> bool {
         let Some(line) = patina_emulators::retroarch::stdin_command(action) else {
-            return;
+            return false;
         };
         let commands = self.commands.lock().expect("combos lock is never poisoned");
-        if let Some(sender) = commands.get(game_id) {
-            // A closed channel means the game is stopping.
-            let _ = sender.send(line);
-        }
+        // A closed channel means the game is stopping.
+        commands
+            .get(game_id)
+            .is_some_and(|sender| sender.send(line).is_ok())
     }
 }
 

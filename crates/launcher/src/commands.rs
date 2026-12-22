@@ -629,8 +629,8 @@ pub async fn install_from_store(app: AppHandle, game_id: String) -> CommandResul
 }
 
 #[tauri::command]
-pub fn stop_game(state: State<'_, AppState>, game_id: String) -> CommandResult<()> {
-    crate::launch::stop_game(&state, &game_id)
+pub fn stop_game(app: AppHandle, game_id: String) -> CommandResult<()> {
+    crate::launch::quit_game(&app, &game_id, false)
 }
 
 #[tauri::command]
@@ -2924,4 +2924,24 @@ pub async fn spin_backlog_roulette(
 #[tauri::command]
 pub async fn skip_game_tonight(state: State<'_, AppState>, game_id: String) -> CommandResult<()> {
     crate::picker::skip_tonight(&state.pool, &state.profile_id(), &game_id).await
+}
+
+/// Starts an emulated game from its quick-resume state.
+#[tauri::command]
+pub async fn resume_game(app: AppHandle, game_id: String) -> CommandResult<()> {
+    crate::launch::launch_with(&app, &game_id, None, true).await
+}
+
+#[tauri::command]
+pub async fn get_quick_resume(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<crate::quick_resume::QuickResumeStatus> {
+    crate::quick_resume::status(&state, &game_id).await
+}
+
+/// Deletes a game's quick-resume state, so Play and Resume start fresh.
+#[tauri::command]
+pub async fn delete_quick_resume(state: State<'_, AppState>, game_id: String) -> CommandResult<()> {
+    crate::quick_resume::delete(&state, &game_id).await
 }

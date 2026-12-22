@@ -152,12 +152,13 @@ pub fn write_patina_config(data_dir: &Path) -> Result<()> {
     std::fs::write(&path, lines.join("\n") + "\n").map_err(io_error(&path))
 }
 
-/// The line RetroArch reads on standard input for a combo; quitting is
-/// Patina's own.
+/// The line RetroArch reads on standard input for a combo. Quitting this
+/// way, rather than ending the process, lets RetroArch write the
+/// quick-resume state and the game's saves.
 pub fn stdin_command(action: patina_core::controller::ComboAction) -> Option<&'static str> {
     use patina_core::controller::ComboAction;
     match action {
-        ComboAction::Quit => None,
+        ComboAction::Quit => Some("QUIT\n"),
         ComboAction::SaveState => Some("SAVE_STATE\n"),
         ComboAction::LoadState => Some("LOAD_STATE\n"),
         ComboAction::Screenshot => Some("SCREENSHOT\n"),

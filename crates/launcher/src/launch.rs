@@ -24,11 +24,11 @@ const PROCESS_POLL_INTERVAL: Duration = Duration::from_secs(5);
 /// How long a store client may take to start the game.
 const STORE_START_GRACE: Duration = Duration::from_secs(180);
 
-struct SourceRow {
+pub(crate) struct SourceRow {
     store: String,
     install_path: Option<String>,
-    launch_kind: Option<String>,
-    launch_target: Option<String>,
+    pub(crate) launch_kind: Option<String>,
+    pub(crate) launch_target: Option<String>,
     launch_arguments: String,
     launch_working_directory: Option<String>,
 }
@@ -84,14 +84,16 @@ pub async fn install_from_store(app: &AppHandle, game_id: &str) -> CommandResult
 }
 
 pub async fn launch_game(app: &AppHandle, game_id: &str) -> CommandResult<()> {
-    launch_with(app, game_id, None).await
+    launch_with(app, game_id, None, false).await
 }
 
-/// Starts a game, optionally hosting or joining netplay in its emulator.
+/// Starts a game, optionally hosting or joining netplay in its emulator, or
+/// from its quick-resume state.
 pub async fn launch_with(
     app: &AppHandle,
     game_id: &str,
     netplay: Option<NetplaySession>,
+    is_resume: bool,
 ) -> CommandResult<()> {
     let state = app.state::<AppState>();
     if state.is_running(game_id) {
@@ -135,6 +137,7 @@ pub async fn launch_with(
         is_armed: true,
     };
     let mut combos = patina_core::controller::HotkeyCombos::default();
+    let mut quits_on_combo = false;
     let tracking = match kind {
         "uri" => {
             app.opener()
@@ -209,9 +212,11 @@ pub async fn launch_with(
                 &options,
                 netplay.as_ref(),
                 &combos,
+                is_resume,
             )
             .await?;
             has_cheats = emulator.has_cheats;
+            quits_on_combo = emulator.quits_on_combo;
             let mut command = tokio::process::Command::from(emulator.command);
             command.envs(&options.environment);
             command.envs(remap_environment.iter().cloned());
@@ -255,6 +260,7 @@ pub async fn launch_with(
                 is_tracked,
                 has_cheats,
                 combos,
+                quits_on_combo,
             },
         );
     state.social.wake.notify_one();
@@ -293,7 +299,7 @@ pub async fn launch_with(
     Ok(())
 }
 
-async fn pick_source(
+pub(crate) async fn pick_source(
     state: &AppState,
     game_id: &str,
     options: &LaunchOptions,
@@ -361,6 +367,8 @@ struct EmulatorCommand {
     has_cheats: bool,
     /// RetroArch reads the combos' commands on standard input.
     takes_commands: bool,
+    /// PCSX2 quits on its own hotkey for the quit combo.
+    quits_on_combo: bool,
 }
 
 async fn build_emulator_command(
@@ -370,6 +378,7 @@ async fn build_emulator_command(
     options: &LaunchOptions,
     netplay: Option<&NetplaySession>,
     combos: &patina_core::controller::HotkeyCombos,
+    is_resume: bool,
 ) -> CommandResult<EmulatorCommand> {
     let settings = crate::db::load_settings(&state.pool).await?;
     let (emulator, installation) = game_emulator(state, game_id, options).await?;
@@ -411,16 +420,35 @@ async fn build_emulator_command(
     crate::emulator_data::before_launch(state, game_id, emulator, &installation).await?;
     // Only copies Patina installed: a system copy keeps its own settings.
     let mut takes_commands = false;
+    let mut quits_on_combo = false;
+    let mut state_file = None;
     if let patina_emulators::launch::Installation::Managed { data_dir, .. } = &installation {
+        use patina_emulators::quick_resume::{self, ResumeMode};
+        let mode = match (netplay.is_some(), is_resume) {
+            (true, _) => ResumeMode::Off,
+            (false, true) => ResumeMode::LoadAndSave,
+            (false, false) => ResumeMode::SaveOnQuit,
+        };
         if emulator.id == "pcsx2" {
-            let (data_dir, combos) = (data_dir.clone(), combos.clone());
+            let (folder, game_combos) = (data_dir.clone(), combos.clone());
             tokio::task::spawn_blocking(move || {
-                patina_emulators::pcsx2::write_hotkeys(&data_dir, &combos)
+                patina_emulators::pcsx2::write_hotkeys(&folder, &game_combos)?;
+                quick_resume::enable_pcsx2_resume(&folder)
+            })
+            .await??;
+            quits_on_combo = !combos.quit.is_empty();
+            if mode == ResumeMode::LoadAndSave {
+                state_file = crate::quick_resume::pcsx2_state(state, game_id, data_dir).await?;
+            }
+        }
+        if emulator.data_layout == patina_emulators::registry::DataLayout::RetroArchConfig {
+            takes_commands = true;
+            let data_dir = data_dir.clone();
+            tokio::task::spawn_blocking(move || {
+                quick_resume::write_retroarch_config(&data_dir, mode)
             })
             .await??;
         }
-        takes_commands =
-            emulator.data_layout == patina_emulators::registry::DataLayout::RetroArchConfig;
     }
     let built = patina_emulators::launch::game_command(
         emulator,
@@ -430,6 +458,7 @@ async fn build_emulator_command(
             is_fullscreen: settings.emulators_fullscreen,
             core: core.as_deref(),
             netplay,
+            state_file: state_file.as_deref(),
         },
     );
     let mut command = std::process::Command::new(&built.program);
@@ -445,6 +474,7 @@ async fn build_emulator_command(
         command,
         has_cheats,
         takes_commands,
+        quits_on_combo,
     })
 }
 
@@ -591,6 +621,50 @@ async fn finish_session(app: &AppHandle, game_id: &str, played_from: Option<i64>
             duration_seconds: i32::try_from(duration).unwrap_or(i32::MAX),
         },
     );
+}
+
+/// How long an emulator asked to quit gets to save before Patina ends it.
+const QUIT_GRACE: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// Quits a game Patina started. An emulator that can be asked to quit
+/// (RetroArch through its commands, PCSX2 on its own quit hotkey) closes
+/// itself, writing its saves and quick-resume state; it is ended only if
+/// still running after [`QUIT_GRACE`]. Anything else ends at once.
+pub fn quit_game(app: &AppHandle, game_id: &str, is_from_combo: bool) -> CommandResult<()> {
+    let state = app.state::<AppState>();
+    let (started_at, quits_on_combo) = state
+        .running
+        .lock()
+        .expect("running lock is never poisoned")
+        .get(game_id)
+        .map(|running| (running.started_at, running.quits_on_combo))
+        .ok_or_else(|| CommandError::not_found("running game"))?;
+    let is_asked = state
+        .combos
+        .send(game_id, patina_core::controller::ComboAction::Quit)
+        || (is_from_combo && quits_on_combo);
+    if !is_asked {
+        return stop_game(&state, game_id);
+    }
+    let app = app.clone();
+    let game_id = game_id.to_owned();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(QUIT_GRACE).await;
+        let state = app.state::<AppState>();
+        let is_same_run = state
+            .running
+            .lock()
+            .expect("running lock is never poisoned")
+            .get(&game_id)
+            .is_some_and(|running| running.started_at == started_at);
+        if is_same_run {
+            tracing::info!("the emulator did not quit when asked, ending it");
+            if let Err(error) = stop_game(&state, &game_id) {
+                tracing::warn!(?error, "could not end the game");
+            }
+        }
+    });
+    Ok(())
 }
 
 /// Ends a game Patina started directly. Store-launched games are closed in the game.

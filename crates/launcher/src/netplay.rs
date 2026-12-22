@@ -137,7 +137,7 @@ pub async fn host(
         nickname: my_nickname(&state).await?,
     };
     let game = game_key(&state, game_id).await?;
-    crate::launch::launch_with(app, game_id, Some(session)).await?;
+    crate::launch::launch_with(app, game_id, Some(session), false).await?;
     if friend_ids.is_empty() {
         return Ok(());
     }
@@ -189,7 +189,7 @@ pub async fn accept(app: &AppHandle, invite_id: i64) -> CommandResult<()> {
         }),
         None => None,
     };
-    crate::launch::launch_with(app, &game_id, session).await?;
+    crate::launch::launch_with(app, &game_id, session, false).await?;
     client.close_invite(invite_id).await
 }
 
