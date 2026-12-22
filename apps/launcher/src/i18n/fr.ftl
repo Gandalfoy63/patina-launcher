@@ -2106,3 +2106,19 @@ storage-restore = Restaurer
 storage-restoring = Restauration et vérification des fichiers du jeu.
 storage-delete-archive = Supprimer l'archive
 storage-delete-archive-confirm = Sans son archive, le jeu devra être de nouveau téléchargé ou installé.
+storage-copy-hint = Copiez le jeu sur une clé USB ou un partage réseau avec une somme de contrôle par fichier, pour l'installer sur un autre PC.
+storage-copy-to-drive = Copier sur un disque
+storage-copying = Copie et vérification de chaque fichier.
+storage-copied = Copié dans { $path }.
+drive-heading = Installer depuis un disque
+drive-description = Choisissez un dossier de jeu que Patina a copié sur une clé USB ou un partage réseau. Chaque fichier est vérifié avant que le jeu rejoigne votre bibliothèque.
+drive-choose = Choisir un dossier de jeu
+drive-files = { $count ->
+    [one] un fichier, { $size }
+   *[other] { $count } fichiers, { $size }
+}
+drive-already-installed = Déjà installé
+drive-install-in = Installer dans
+drive-no-library-folder = Ajoutez d'abord un dossier de bibliothèque.
+drive-installing = Copie et vérification de chaque fichier.
+drive-installed = Installé. Le jeu est dans votre bibliothèque.

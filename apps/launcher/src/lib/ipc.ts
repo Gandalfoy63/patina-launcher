@@ -31,6 +31,7 @@ import type { DiscoverFilters } from "@patina/bindings/DiscoverFilters";
 import type { DiscoverItem } from "@patina/bindings/DiscoverItem";
 import type { DownloadItem } from "@patina/bindings/DownloadItem";
 import type { DriveForecast } from "@patina/bindings/DriveForecast";
+import type { DriveGame } from "@patina/bindings/DriveGame";
 import type { EditedField } from "@patina/bindings/EditedField";
 import type { EmulatorCompatibility } from "@patina/bindings/EmulatorCompatibility";
 import type { EmulatorConfig } from "@patina/bindings/EmulatorConfig";
@@ -350,6 +351,11 @@ export const api = {
   resumeGame: (gameId: string) => call<void>("resume_game", { gameId }),
   getQuickResume: (gameId: string) => call<QuickResumeStatus>("get_quick_resume", { gameId }),
   deleteQuickResume: (gameId: string) => call<void>("delete_quick_resume", { gameId }),
+  exportGameToDrive: (gameId: string, destination: string) =>
+    call<string>("export_game_to_drive", { gameId, destination }),
+  inspectDriveGame: (folder: string) => call<DriveGame>("inspect_drive_game", { folder }),
+  installFromDrive: (folder: string, libraryFolderId: number) =>
+    call<void>("install_from_drive", { folder, libraryFolderId }),
   getGameArchive: (gameId: string) => call<GameArchive | null>("get_game_archive", { gameId }),
   archiveGame: (gameId: string, libraryFolderId: number) =>
     call<GameArchive>("archive_game", { gameId, libraryFolderId }),

@@ -88,6 +88,7 @@ pub mod storage;
 pub mod sunshine;
 pub mod system;
 pub mod themes;
+pub mod transfer;
 pub mod tray;
 pub mod updates;
 
@@ -421,6 +422,9 @@ pub fn run() -> anyhow::Result<()> {
             commands::get_movable_game,
             commands::move_game,
             commands::get_game_archive,
+            commands::export_game_to_drive,
+            commands::inspect_drive_game,
+            commands::install_from_drive,
             commands::archive_game,
             commands::restore_game,
             commands::delete_game_archive,

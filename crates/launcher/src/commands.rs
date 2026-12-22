@@ -3241,3 +3241,33 @@ pub async fn delete_game_archive(
     profiles::ensure_not_child(&state).await?;
     crate::archives::delete_archive(&app, &game_id).await
 }
+
+/// Copies a game to a folder on a USB drive or network share.
+#[tauri::command]
+pub async fn export_game_to_drive(
+    state: State<'_, AppState>,
+    game_id: String,
+    destination: String,
+) -> CommandResult<String> {
+    profiles::ensure_not_child(&state).await?;
+    crate::transfer::export_game(&state, &game_id, PathBuf::from(destination)).await
+}
+
+#[tauri::command]
+pub async fn inspect_drive_game(
+    state: State<'_, AppState>,
+    folder: String,
+) -> CommandResult<crate::transfer::DriveGame> {
+    crate::transfer::inspect(&state, PathBuf::from(folder)).await
+}
+
+#[tauri::command]
+pub async fn install_from_drive(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    folder: String,
+    library_folder_id: i64,
+) -> CommandResult<()> {
+    profiles::ensure_not_child(&state).await?;
+    crate::transfer::import_game(&app, PathBuf::from(folder), library_folder_id).await
+}

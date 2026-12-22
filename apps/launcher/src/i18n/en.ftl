@@ -2109,3 +2109,19 @@ storage-restore = Restore
 storage-restoring = Restoring and checking the game's files.
 storage-delete-archive = Delete archive
 storage-delete-archive-confirm = The game will need a new download or install once its archive is gone.
+storage-copy-hint = Copy the game to a USB drive or network share with a checksum for every file, to install it on another PC.
+storage-copy-to-drive = Copy to a drive
+storage-copying = Copying and checking every file.
+storage-copied = Copied to { $path }.
+drive-heading = Install from a drive
+drive-description = Choose a game folder that Patina copied to a USB drive or network share. Every file is checked before the game joins your library.
+drive-choose = Choose a game folder
+drive-files = { $count ->
+    [one] one file, { $size }
+   *[other] { $count } files, { $size }
+}
+drive-already-installed = Already installed
+drive-install-in = Install in
+drive-no-library-folder = Add a library folder first.
+drive-installing = Copying and checking every file.
+drive-installed = Installed. The game is in your library.

@@ -43,6 +43,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { BrandMark, RUNNER_MARKS } from "../components/BrandIcon";
 import { describeError, QueryError } from "../components/ErrorMessage";
+import { InstallFromDrive } from "../components/InstallFromDrive";
 import { MoveSuggestions } from "../components/MoveSuggestions";
 import { PlatformFoldersDialog } from "../components/PlatformFolders";
 import { ReorganizeRoms } from "../components/ReorganizeRoms";
@@ -194,6 +195,7 @@ export function Settings() {
             <div className="flex flex-col gap-10">
               <LibraryFolders />
               <MoveSuggestions />
+              <InstallFromDrive />
               <ReorganizeRoms />
               <DatFiles />
             </div>

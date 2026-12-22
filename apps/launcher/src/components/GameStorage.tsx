@@ -1,6 +1,7 @@
 import { Button, Field, Select, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, FolderInput, HardDrive, Trash2 } from "lucide-react";
+import { open } from "@tauri-apps/plugin-dialog";
+import { Archive, ArchiveRestore, FolderInput, HardDrive, Trash2, Usb } from "lucide-react";
 import { useState } from "react";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes, formatDate } from "../lib/format";
@@ -129,6 +130,17 @@ export function GameStorage({ gameId }: { gameId: string }) {
       invalidateStorage(client, gameId);
     },
   });
+  const exportGame = useMutation({
+    mutationFn: async () => {
+      const destination = await open({
+        directory: true,
+        multiple: false,
+        title: t("storage-copy-to-drive"),
+      });
+      if (typeof destination !== "string") return null;
+      return api.exportGameToDrive(gameId, destination);
+    },
+  });
   const archiveGame = useMutation({
     mutationFn: (folderId: number) => api.archiveGame(gameId, folderId),
     onSuccess: () => invalidateStorage(client, gameId),
@@ -255,6 +267,34 @@ export function GameStorage({ gameId }: { gameId: string }) {
           {describeError(t, archiveGame.error)}
         </p>
       )}
+      <div className="flex flex-col gap-2">
+        <p className="text-fg-muted text-sm">{t("storage-copy-hint")}</p>
+        <Button
+          variant="secondary"
+          icon={Usb}
+          className="self-start"
+          isLoading={exportGame.isPending}
+          disabled={move.isPending || archiveGame.isPending}
+          onClick={() => exportGame.mutate()}
+        >
+          {t("storage-copy-to-drive")}
+        </Button>
+        {exportGame.isPending && (
+          <p role="status" className="text-fg-muted text-sm">
+            {t("storage-copying")}
+          </p>
+        )}
+        {exportGame.data && (
+          <p role="status" className="break-all text-fg-muted text-sm">
+            {t("storage-copied", { path: exportGame.data })}
+          </p>
+        )}
+        {exportGame.isError && (
+          <p role="alert" className="text-danger">
+            {describeError(t, exportGame.error)}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
