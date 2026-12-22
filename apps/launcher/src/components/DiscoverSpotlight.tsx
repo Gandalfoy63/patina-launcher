@@ -262,14 +262,14 @@ export function Spotlight({ items }: { items: DiscoverItem[] }) {
           >
             <FeaturedMedia item={selected} shown={shown} />
           </ItemLink>
-          <div className="flex flex-wrap items-start gap-x-6 gap-y-3 p-4">
-            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <ItemLink
-                item={selected}
-                className="truncate font-semibold text-fg text-xl outline-none hover:underline focus-visible:underline"
-              >
-                {selected.title}
-              </ItemLink>
+          <ItemLink
+            item={selected}
+            className="truncate px-4 pt-4 font-semibold text-fg text-xl outline-none hover:underline focus-visible:underline"
+          >
+            {selected.title}
+          </ItemLink>
+          <div className="flex flex-wrap items-start gap-x-6 gap-y-3 px-4 pt-2 pb-4">
+            <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1.5">
               {reason && <p className="text-fg-muted text-sm">{reason}</p>}
               <ReviewLine item={selected} className="text-sm" />
               <div className="flex flex-wrap items-center gap-2 pt-1">
