@@ -118,12 +118,9 @@ function GameView({ game }: { game: GameDetail }) {
   const installedSource = game.sources.find((source) => source.is_installed && source.install_path);
   // Store launches (steam://) ignore Patina's arguments and runner, so the form only shows when Patina starts the game.
   const isEmulated = game.sources.some((source) => source.launch_kind === "rom");
-  // Store apps move their own games; Patina moves what it laid out.
+  // Store apps move their own games; Patina moves and archives what it laid out.
   const isLaidOutByPatina = game.sources.some(
-    (source) =>
-      source.is_installed &&
-      source.install_path &&
-      (source.store === "manual" || source.store === "depot"),
+    (source) => source.install_path && (source.store === "manual" || source.store === "depot"),
   );
   const isLaunchedByPatina =
     isEmulated || game.sources.some((source) => source.launch_kind === "executable");

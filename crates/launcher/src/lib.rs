@@ -2,6 +2,7 @@
 
 pub mod achievements;
 pub mod anticheat;
+pub mod archives;
 pub mod backup;
 pub mod big_picture;
 pub mod catalog;
@@ -419,6 +420,10 @@ pub fn run() -> anyhow::Result<()> {
             commands::get_move_suggestions,
             commands::get_movable_game,
             commands::move_game,
+            commands::get_game_archive,
+            commands::archive_game,
+            commands::restore_game,
+            commands::delete_game_archive,
             commands::get_obs_scenes,
             commands::get_now_playing_path,
             commands::list_my_devices,

@@ -43,6 +43,7 @@ import type { Feedback } from "@patina/bindings/Feedback";
 import type { FeedCursor } from "@patina/bindings/FeedCursor";
 import type { FeedPage } from "@patina/bindings/FeedPage";
 import type { Friendship } from "@patina/bindings/Friendship";
+import type { GameArchive } from "@patina/bindings/GameArchive";
 import type { GameCombos } from "@patina/bindings/GameCombos";
 import type { GameCommunity } from "@patina/bindings/GameCommunity";
 import type { GameDetail } from "@patina/bindings/GameDetail";
@@ -349,6 +350,11 @@ export const api = {
   resumeGame: (gameId: string) => call<void>("resume_game", { gameId }),
   getQuickResume: (gameId: string) => call<QuickResumeStatus>("get_quick_resume", { gameId }),
   deleteQuickResume: (gameId: string) => call<void>("delete_quick_resume", { gameId }),
+  getGameArchive: (gameId: string) => call<GameArchive | null>("get_game_archive", { gameId }),
+  archiveGame: (gameId: string, libraryFolderId: number) =>
+    call<GameArchive>("archive_game", { gameId, libraryFolderId }),
+  restoreGame: (gameId: string) => call<void>("restore_game", { gameId }),
+  deleteGameArchive: (gameId: string) => call<void>("delete_game_archive", { gameId }),
   getMoveSuggestions: () => call<MoveSuggestion[]>("get_move_suggestions"),
   getMovableGame: (gameId: string) => call<string | null>("get_movable_game", { gameId }),
   moveGame: (gameId: string, libraryFolderId: number) =>

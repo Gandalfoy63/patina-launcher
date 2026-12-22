@@ -3201,3 +3201,43 @@ pub async fn move_game(
     profiles::ensure_not_child(&state).await?;
     crate::relocate::move_game(&app, &game_id, library_folder_id).await
 }
+
+#[tauri::command]
+pub async fn get_game_archive(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<Option<crate::archives::GameArchive>> {
+    crate::archives::archive_of(&state, &game_id).await
+}
+
+/// Uninstalls a game into a compressed archive in a library folder.
+#[tauri::command]
+pub async fn archive_game(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    game_id: String,
+    library_folder_id: i64,
+) -> CommandResult<crate::archives::GameArchive> {
+    profiles::ensure_not_child(&state).await?;
+    crate::archives::archive_game(&app, &game_id, library_folder_id).await
+}
+
+#[tauri::command]
+pub async fn restore_game(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<()> {
+    profiles::ensure_not_child(&state).await?;
+    crate::archives::restore_game(&app, &game_id).await
+}
+
+#[tauri::command]
+pub async fn delete_game_archive(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<()> {
+    profiles::ensure_not_child(&state).await?;
+    crate::archives::delete_archive(&app, &game_id).await
+}

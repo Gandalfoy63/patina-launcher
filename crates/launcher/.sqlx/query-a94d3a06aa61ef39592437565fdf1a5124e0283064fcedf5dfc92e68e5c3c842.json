@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO game_archives (game_id, archive_path, original_path, links, size_bytes, archived_bytes, created_at)\n         VALUES (?, ?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "a94d3a06aa61ef39592437565fdf1a5124e0283064fcedf5dfc92e68e5c3c842"
+}

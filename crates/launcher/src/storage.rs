@@ -193,7 +193,7 @@ pub fn copy_verified(from: &Path, to: &Path) -> CommandResult<()> {
                 return Err(copy_mismatch());
             }
         } else if kind.is_symlink() {
-            copy_link(from, entry.path(), &target)?;
+            copy_link(from, entry.path(), to)?;
         }
     }
     verify_checksums(to)
@@ -206,32 +206,66 @@ fn copy_mismatch() -> CommandError {
     )
 }
 
-#[cfg(unix)]
-fn copy_link(root: &Path, link: &Path, target: &Path) -> CommandResult<()> {
+/// A link's path and target, both relative to `root`, when it is relative
+/// and stays inside `root`.
+pub fn inside_link(root: &Path, link: &Path) -> CommandResult<Option<(String, String)>> {
     let pointed = std::fs::read_link(link)?;
-    let relative_link = link
+    let Ok(relative) = link.strip_prefix(root) else {
+        return Ok(None);
+    };
+    let resolved = relative
         .parent()
-        .and_then(|parent| parent.strip_prefix(root).ok())
         .unwrap_or_else(|| Path::new(""))
         .join(&pointed);
     let is_inside = pointed.is_relative()
-        && patina_core::manifest::is_contained_relative_path(&relative_link.to_string_lossy());
+        && patina_core::manifest::is_contained_relative_path(&resolved.to_string_lossy());
+    Ok(is_inside.then(|| {
+        (
+            relative.to_string_lossy().replace('\\', "/"),
+            pointed.to_string_lossy().replace('\\', "/"),
+        )
+    }))
+}
+
+fn outside_link() -> CommandError {
+    CommandError::new(
+        ErrorCode::InvalidInput,
+        "the game has a link that points outside its folder",
+    )
+}
+
+/// Recreates a link `inside_link` accepted, below `root`.
+#[cfg(unix)]
+pub fn make_link(root: &Path, link: &str, target: &str) -> CommandResult<()> {
+    let resolved = Path::new(link)
+        .parent()
+        .unwrap_or_else(|| Path::new(""))
+        .join(target);
+    let is_inside = patina_core::manifest::is_contained_relative_path(link)
+        && !Path::new(target).is_absolute()
+        && patina_core::manifest::is_contained_relative_path(&resolved.to_string_lossy());
     if !is_inside {
-        return Err(CommandError::new(
-            ErrorCode::InvalidInput,
-            "the game has a link that points outside its folder",
-        ));
+        return Err(outside_link());
     }
-    std::os::unix::fs::symlink(pointed, target)?;
+    let path = root.join(link);
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::os::unix::fs::symlink(target, path)?;
     Ok(())
 }
 
 #[cfg(not(unix))]
-fn copy_link(_root: &Path, _link: &Path, _target: &Path) -> CommandResult<()> {
+pub fn make_link(_root: &Path, _link: &str, _target: &str) -> CommandResult<()> {
     Err(CommandError::new(
         ErrorCode::InvalidInput,
         "the game has a link Patina cannot copy",
     ))
+}
+
+fn copy_link(root: &Path, link: &Path, target_root: &Path) -> CommandResult<()> {
+    let (relative, pointed) = inside_link(root, link)?.ok_or_else(outside_link)?;
+    make_link(target_root, &relative, &pointed)
 }
 
 /// Every file the manifest in `game_dir` lists a BLAKE3 checksum for still

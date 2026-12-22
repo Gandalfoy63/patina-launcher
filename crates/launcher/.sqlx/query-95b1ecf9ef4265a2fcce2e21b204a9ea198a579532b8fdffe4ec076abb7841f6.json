@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT archive_path, original_path, size_bytes, archived_bytes, created_at\n         FROM game_archives WHERE game_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "archive_path",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_archives",
+            "name": "archive_path"
+          }
+        }
+      },
+      {
+        "name": "original_path",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_archives",
+            "name": "original_path"
+          }
+        }
+      },
+      {
+        "name": "size_bytes",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "game_archives",
+            "name": "size_bytes"
+          }
+        }
+      },
+      {
+        "name": "archived_bytes",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "game_archives",
+            "name": "archived_bytes"
+          }
+        }
+      },
+      {
+        "name": "created_at",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "game_archives",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "95b1ecf9ef4265a2fcce2e21b204a9ea198a579532b8fdffe4ec076abb7841f6"
+}
