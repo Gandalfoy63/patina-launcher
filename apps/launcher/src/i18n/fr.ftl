@@ -2048,3 +2048,10 @@ sunshine-registered = { $count ->
 sunshine-register = Enregistrer les jeux installés
 sunshine-unregister = Retirer les jeux de Patina
 sunshine-restart-hint = Enregistrez à nouveau après avoir installé des jeux. Si Moonlight n'affiche pas le changement, redémarrez Sunshine.
+
+wake-heading = Allumer vos PC
+wake-description = Allumez un autre de vos PC avant d'y streamer ou d'y installer un jeu. Le Depot envoie le signal de réveil : il doit être sur le réseau de ce PC, avec le Wake-on-LAN activé dans le Depot et dans le firmware du PC.
+wake-empty = Aucun autre de vos PC ne s'est signalé au Depot
+wake-action = Allumer
+wake-unavailable = Le Wake-on-LAN est désactivé sur le Depot ou ce PC n'a pas signalé ses cartes réseau
+wake-sent = Signal de réveil envoyé. Le PC peut mettre une minute à démarrer.

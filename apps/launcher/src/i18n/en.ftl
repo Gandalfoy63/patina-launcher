@@ -2051,3 +2051,10 @@ sunshine-registered = { $count ->
 sunshine-register = Register installed games
 sunshine-unregister = Remove Patina's games
 sunshine-restart-hint = Register again after installing games. If Moonlight does not show the change, restart Sunshine.
+
+wake-heading = Wake your PCs
+wake-description = Turn on another of your PCs before streaming from it or installing on it. The Depot sends the wake signal, so it must be on that PC's network, with Wake-on-LAN turned on in the Depot and in the PC's firmware.
+wake-empty = No other PC of yours has reported to the Depot
+wake-action = Wake
+wake-unavailable = Wake-on-LAN is off on the Depot or this PC has not reported its adapters
+wake-sent = Wake signal sent. The PC may take a minute to start.

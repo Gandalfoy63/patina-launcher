@@ -25,6 +25,7 @@ import type { DepotRecap } from "@patina/bindings/DepotRecap";
 import type { DepotRequest } from "@patina/bindings/DepotRequest";
 import type { DepotStatus } from "@patina/bindings/DepotStatus";
 import type { DepotSystemFiles } from "@patina/bindings/DepotSystemFiles";
+import type { Device } from "@patina/bindings/Device";
 import type { DiscoverFeed } from "@patina/bindings/DiscoverFeed";
 import type { DiscoverFilters } from "@patina/bindings/DiscoverFilters";
 import type { DiscoverItem } from "@patina/bindings/DiscoverItem";
@@ -346,6 +347,8 @@ export const api = {
   resumeGame: (gameId: string) => call<void>("resume_game", { gameId }),
   getQuickResume: (gameId: string) => call<QuickResumeStatus>("get_quick_resume", { gameId }),
   deleteQuickResume: (gameId: string) => call<void>("delete_quick_resume", { gameId }),
+  listMyDevices: () => call<Device[]>("list_my_devices"),
+  wakeDevice: (keyId: number) => call<void>("wake_device", { keyId }),
   getSunshineStatus: () => call<SunshineStatus>("get_sunshine_status"),
   registerSunshineGames: () => call<SunshineStatus>("register_sunshine_games"),
   unregisterSunshineGames: () => call<SunshineStatus>("unregister_sunshine_games"),

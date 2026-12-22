@@ -328,6 +328,17 @@ impl DepotClient {
         self.get_json("/devices").await
     }
 
+    /// Asks the Depot to send Wake-on-LAN to one of this person's PCs.
+    pub async fn wake_device(&self, key_id: i64) -> CommandResult<()> {
+        self.send::<()>(
+            reqwest::Method::POST,
+            &format!("/devices/{key_id}/wake"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
     pub async fn remote_installs(&self) -> CommandResult<Vec<RemoteInstall>> {
         self.get_json("/remote-installs").await
     }

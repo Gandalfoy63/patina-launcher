@@ -411,6 +411,8 @@ pub fn run() -> anyhow::Result<()> {
             commands::list_depot_builds,
             commands::install_depot_version,
             commands::pick_games,
+            commands::list_my_devices,
+            commands::wake_device,
             commands::get_sunshine_status,
             commands::register_sunshine_games,
             commands::unregister_sunshine_games,

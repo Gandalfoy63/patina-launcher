@@ -3127,3 +3127,20 @@ pub async fn unregister_sunshine_games(
     crate::profiles::ensure_not_child(&state).await?;
     crate::sunshine::unregister_all().await
 }
+
+/// This person's PCs that reported themselves to the Depot.
+#[tauri::command]
+pub async fn list_my_devices(
+    state: State<'_, AppState>,
+) -> CommandResult<Vec<patina_core::remote::Device>> {
+    crate::depot::client(&state).await?.devices().await
+}
+
+/// Wakes one of this person's PCs through the Depot.
+#[tauri::command]
+pub async fn wake_device(state: State<'_, AppState>, key_id: i64) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .wake_device(key_id)
+        .await
+}

@@ -71,6 +71,62 @@ fn free_bytes(path: &Path) -> i64 {
         })
 }
 
+/// Interfaces that are never a PC's own adapter.
+const VIRTUAL_INTERFACE_PREFIXES: [&str; 12] = [
+    "lo",
+    "docker",
+    "veth",
+    "br-",
+    "virbr",
+    "vmnet",
+    "vbox",
+    "tailscale",
+    "wg",
+    "tun",
+    "tap",
+    "zt",
+];
+
+/// The PC's physical adapters, for Wake-on-LAN. Blocking.
+fn mac_addresses() -> Vec<String> {
+    let Ok(networks) = sysinfo::Networks::new_with_refreshed_list() else {
+        return Vec::new();
+    };
+    let mut found: Vec<String> = Vec::new();
+    for (name, data) in &networks {
+        let name = name.to_string_lossy().to_ascii_lowercase();
+        let is_virtual = VIRTUAL_INTERFACE_PREFIXES
+            .iter()
+            .any(|prefix| name.starts_with(prefix))
+            || name.contains("virtual")
+            || name.contains("loopback");
+        if is_virtual || !is_physical(&name) {
+            continue;
+        }
+        let mac = data.mac_address().to_string();
+        if patina_core::remote::parse_mac(&mac).is_some() && !found.contains(&mac) {
+            found.push(mac);
+        }
+    }
+    found.sort();
+    found.truncate(patina_core::remote::MAX_MAC_ADDRESSES);
+    found
+}
+
+/// Linux lists a device folder only for hardware adapters.
+#[cfg(target_os = "linux")]
+fn is_physical(name: &str) -> bool {
+    Path::new("/sys/class/net")
+        .join(name)
+        .join("device")
+        .exists()
+}
+
+#[cfg(not(target_os = "linux"))]
+fn is_physical(_name: &str) -> bool {
+    true
+}
+
 async fn device_report(state: &AppState) -> CommandResult<DeviceReport> {
     let folders = sqlx::query!(r#"SELECT id AS "id!", path FROM library_folders ORDER BY id"#)
         .fetch_all(&state.pool)
@@ -90,10 +146,12 @@ async fn device_report(state: &AppState) -> CommandResult<DeviceReport> {
             .collect()
     })
     .await?;
+    let mac_addresses = tokio::task::spawn_blocking(mac_addresses).await?;
     Ok(DeviceReport {
         name: crate::saves::device_name(),
         platform: platform(),
         drives,
+        mac_addresses,
     })
 }
 

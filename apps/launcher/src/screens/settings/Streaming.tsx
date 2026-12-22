@@ -1,6 +1,6 @@
-import { Badge, Button, Skeleton } from "@patina/ui";
+import { Badge, Button, EmptyState, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, CircleSlash, MonitorPlay, Trash2 } from "lucide-react";
+import { CircleCheck, CircleSlash, Monitor, MonitorPlay, Power, Trash2 } from "lucide-react";
 import { describeError, QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
 import { api } from "../../lib/ipc";
@@ -66,10 +66,66 @@ function SunshineSettings() {
   );
 }
 
+/** Wake another of the person's PCs before streaming from it. */
+function WakeSettings() {
+  const { t } = useI18n();
+  const devices = useQuery({ queryKey: keys.myDevices, queryFn: api.listMyDevices, retry: false });
+  const wake = useMutation({ mutationFn: (keyId: number) => api.wakeDevice(keyId) });
+  const others = devices.data?.filter((device) => !device.is_this_device) ?? [];
+
+  return (
+    <section aria-labelledby="wake-heading" className="flex max-w-xl flex-col gap-3">
+      <h3 id="wake-heading" className="font-semibold text-fg">
+        {t("wake-heading")}
+      </h3>
+      <p className="text-fg-muted text-sm">{t("wake-description")}</p>
+      {devices.isPending && <Skeleton className="h-16" />}
+      {devices.isError && (
+        <QueryError error={devices.error} onRetry={() => void devices.refetch()} />
+      )}
+      {devices.data && others.length === 0 && <EmptyState icon={Monitor} title={t("wake-empty")} />}
+      {others.length > 0 && (
+        <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+          {others.map((device) => (
+            <li key={device.key_id} className="flex items-center gap-3 p-3">
+              <Monitor aria-hidden size={16} className="shrink-0 text-fg-muted" />
+              <span className="min-w-0 flex-1 truncate text-fg">{device.name}</span>
+              {device.can_wake ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={Power}
+                  isLoading={wake.isPending && wake.variables === device.key_id}
+                  onClick={() => wake.mutate(device.key_id)}
+                >
+                  {t("wake-action")}
+                </Button>
+              ) : (
+                <span className="text-fg-subtle text-sm">{t("wake-unavailable")}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {wake.isSuccess && (
+        <p role="status" className="text-fg-muted text-sm">
+          {t("wake-sent")}
+        </p>
+      )}
+      {wake.isError && (
+        <p role="alert" className="text-danger">
+          {describeError(t, wake.error)}
+        </p>
+      )}
+    </section>
+  );
+}
+
 export function StreamingSettings() {
   return (
     <div className="flex flex-col gap-10">
       <SunshineSettings />
+      <WakeSettings />
     </div>
   );
 }
