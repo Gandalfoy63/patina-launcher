@@ -5,6 +5,8 @@
 
 use std::path::Path;
 
+use patina_core::controller::{ComboAction, HotkeyCombos, PadButton};
+
 use crate::ini::Ini;
 use crate::{Result, io_error};
 
@@ -49,6 +51,65 @@ const HOTKEYS: &[(&str, &str)] = &[
     ("LoadStateFromSlot", "SDL-0/Back & SDL-0/LeftShoulder"),
     ("Screenshot", "SDL-0/Back & SDL-0/FaceNorth"),
 ];
+
+/// PCSX2's name for a button on the first SDL controller.
+fn sdl_binding(button: PadButton) -> &'static str {
+    match button {
+        PadButton::South => "SDL-0/FaceSouth",
+        PadButton::East => "SDL-0/FaceEast",
+        PadButton::West => "SDL-0/FaceWest",
+        PadButton::North => "SDL-0/FaceNorth",
+        PadButton::Back => "SDL-0/Back",
+        PadButton::Guide => "SDL-0/Guide",
+        PadButton::Start => "SDL-0/Start",
+        PadButton::LeftStick => "SDL-0/LeftStick",
+        PadButton::RightStick => "SDL-0/RightStick",
+        PadButton::LeftShoulder => "SDL-0/LeftShoulder",
+        PadButton::RightShoulder => "SDL-0/RightShoulder",
+        PadButton::LeftTrigger => "SDL-0/+LeftTrigger",
+        PadButton::RightTrigger => "SDL-0/+RightTrigger",
+        PadButton::DpadUp => "SDL-0/DPadUp",
+        PadButton::DpadDown => "SDL-0/DPadDown",
+        PadButton::DpadLeft => "SDL-0/DPadLeft",
+        PadButton::DpadRight => "SDL-0/DPadRight",
+    }
+}
+
+fn hotkey_name(action: ComboAction) -> &'static str {
+    match action {
+        ComboAction::Quit => "ShutdownVM",
+        ComboAction::SaveState => "SaveStateToSlot",
+        ComboAction::LoadState => "LoadStateFromSlot",
+        ComboAction::Screenshot => "Screenshot",
+    }
+}
+
+/// Writes Patina's combos as PCSX2 chords before a launch. A hotkey the
+/// person bound to something other than a controller in PCSX2 stays.
+pub fn write_hotkeys(data_dir: &Path, combos: &HotkeyCombos) -> Result<()> {
+    let path = data_dir.join("inis").join("PCSX2.ini");
+    let existing = std::fs::read_to_string(&path).unwrap_or_default();
+    let mut ini = Ini::parse(&existing);
+    for (action, buttons) in combos.entries() {
+        let key = hotkey_name(action);
+        let is_ours = ini
+            .get("Hotkeys", key)
+            .is_none_or(|value| value.starts_with("SDL-"));
+        if !is_ours {
+            continue;
+        }
+        if buttons.is_empty() {
+            ini.remove("Hotkeys", key);
+            continue;
+        }
+        let chord: Vec<&str> = buttons.iter().map(|button| sdl_binding(*button)).collect();
+        ini.set("Hotkeys", key, &chord.join(" & "));
+    }
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(io_error(parent))?;
+    }
+    std::fs::write(&path, ini.render()).map_err(io_error(&path))
+}
 
 /// Writes the managed settings into `<data>/inis/PCSX2.ini`.
 pub fn configure(data_dir: &Path, bios_file: Option<&str>) -> Result<()> {
@@ -154,5 +215,30 @@ mod tests {
             ini.get("Hotkeys", "SaveStateToSlot"),
             Some("SDL-0/Back & SDL-0/RightShoulder")
         );
+    }
+
+    #[test]
+    fn combos_become_chords_and_keyboard_keys_stay() {
+        let dir = tempfile::tempdir().unwrap();
+        let inis = dir.path().join("inis");
+        std::fs::create_dir_all(&inis).unwrap();
+        std::fs::write(
+            inis.join("PCSX2.ini"),
+            "[Hotkeys]\nShutdownVM = Keyboard/Escape\nScreenshot = SDL-0/Back & SDL-0/FaceNorth\n",
+        )
+        .unwrap();
+        let combos = HotkeyCombos {
+            save_state: vec![PadButton::Back, PadButton::RightTrigger],
+            screenshot: Vec::new(),
+            ..HotkeyCombos::default()
+        };
+        write_hotkeys(dir.path(), &combos).unwrap();
+        let ini = read(dir.path());
+        assert_eq!(ini.get("Hotkeys", "ShutdownVM"), Some("Keyboard/Escape"));
+        assert_eq!(
+            ini.get("Hotkeys", "SaveStateToSlot"),
+            Some("SDL-0/Back & SDL-0/+RightTrigger")
+        );
+        assert_eq!(ini.get("Hotkeys", "Screenshot"), None);
     }
 }

@@ -108,6 +108,7 @@ pub async fn launch_with(
 
     let mut performance = None;
     let mut has_cheats = false;
+    let mut combos = patina_core::controller::HotkeyCombos::default();
     let tracking = match kind {
         "uri" => {
             app.opener()
@@ -173,21 +174,28 @@ pub async fn launch_with(
             }
         }
         "rom" => {
-            let (command, placed_cheats) = build_emulator_command(
+            combos = crate::combos::for_game(&state.pool, game_id).await?;
+            let emulator = build_emulator_command(
                 &state,
                 game_id,
                 Path::new(&target),
                 &options,
                 netplay.as_ref(),
+                &combos,
             )
             .await?;
-            has_cheats = placed_cheats;
-            let mut command = tokio::process::Command::from(command);
+            has_cheats = emulator.has_cheats;
+            let mut command = tokio::process::Command::from(emulator.command);
             command.envs(&options.environment);
             performance = crate::performance::attach(&state, game_id, &mut command, true).await;
-            let child = command
+            let mut child = command
                 .spawn()
                 .map_err(|error| CommandError::new(ErrorCode::LaunchFailed, error.to_string()))?;
+            if emulator.takes_commands
+                && let Some(stdin) = child.stdin.take()
+            {
+                state.combos.attach(game_id, stdin);
+            }
             Tracking::Child(child)
         }
         _ => {
@@ -216,6 +224,7 @@ pub async fn launch_with(
                 is_emulated: kind == "rom",
                 is_tracked,
                 has_cheats,
+                combos,
             },
         );
     state.social.wake.notify_one();
@@ -315,13 +324,23 @@ pub(crate) async fn game_emulator(
     Ok((emulator, installation))
 }
 
+/// An emulator ready to start a game.
+struct EmulatorCommand {
+    command: std::process::Command,
+    /// Patina placed cheats, so the session earns no XP.
+    has_cheats: bool,
+    /// RetroArch reads the combos' commands on standard input.
+    takes_commands: bool,
+}
+
 async fn build_emulator_command(
     state: &AppState,
     game_id: &str,
     rom: &Path,
     options: &LaunchOptions,
     netplay: Option<&NetplaySession>,
-) -> CommandResult<(std::process::Command, bool)> {
+    combos: &patina_core::controller::HotkeyCombos,
+) -> CommandResult<EmulatorCommand> {
     let settings = crate::db::load_settings(&state.pool).await?;
     let (emulator, installation) = game_emulator(state, game_id, options).await?;
     if netplay.is_some_and(|session| !is_valid_session(session)) {
@@ -360,6 +379,19 @@ async fn build_emulator_command(
     )
     .await?;
     crate::emulator_data::before_launch(state, game_id, emulator, &installation).await?;
+    // Only copies Patina installed: a system copy keeps its own settings.
+    let mut takes_commands = false;
+    if let patina_emulators::launch::Installation::Managed { data_dir, .. } = &installation {
+        if emulator.id == "pcsx2" {
+            let (data_dir, combos) = (data_dir.clone(), combos.clone());
+            tokio::task::spawn_blocking(move || {
+                patina_emulators::pcsx2::write_hotkeys(&data_dir, &combos)
+            })
+            .await??;
+        }
+        takes_commands =
+            emulator.data_layout == patina_emulators::registry::DataLayout::RetroArchConfig;
+    }
     let built = patina_emulators::launch::game_command(
         emulator,
         &installation,
@@ -376,7 +408,14 @@ async fn build_emulator_command(
     if let Some(directory) = &built.working_directory {
         command.current_dir(directory);
     }
-    Ok((command, has_cheats))
+    if takes_commands {
+        command.stdin(std::process::Stdio::piped());
+    }
+    Ok(EmulatorCommand {
+        command,
+        has_cheats,
+        takes_commands,
+    })
 }
 
 pub(crate) fn build_executable_command(
@@ -487,6 +526,7 @@ async fn finish_session(app: &AppHandle, game_id: &str, played_from: Option<i64>
         .remove(game_id);
     let is_tracked = running.as_ref().is_none_or(|running| running.is_tracked);
     let has_cheats = running.is_some_and(|running| running.has_cheats);
+    state.combos.detach(game_id);
     state.social.wake.notify_one();
     let ended_at = now_seconds();
     let duration = played_from.map(|started| ended_at - started).unwrap_or(0);

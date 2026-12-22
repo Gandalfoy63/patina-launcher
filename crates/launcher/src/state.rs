@@ -64,6 +64,8 @@ pub struct RunningGame {
     pub is_tracked: bool,
     /// Patina placed cheats for this run, so it earns no XP.
     pub has_cheats: bool,
+    /// The controller combos for this run.
+    pub combos: patina_core::controller::HotkeyCombos,
 }
 
 pub struct AppState {
@@ -100,6 +102,7 @@ pub struct AppState {
     pub social: crate::social::SocialControl,
     pub clips: crate::clips::ClipControl,
     pub discord: crate::discord::DiscordControl,
+    pub combos: crate::combos::ComboControl,
 }
 
 impl AppState {

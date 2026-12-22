@@ -95,8 +95,10 @@ pub async fn update_settings(
             ));
         }
     }
+    crate::combos::check(&settings.controller_combos)?;
     let previous = db::load_settings(&state.pool).await?;
     db::save_settings(&state.pool, &settings).await?;
+    state.combos.set_global(&settings.controller_combos);
     // The schedule or speed limit may have changed.
     state.downloads.wake.notify_one();
     if previous.lan_sharing != settings.lan_sharing || previous.lan_scope != settings.lan_scope {
@@ -2783,4 +2785,21 @@ pub async fn save_launch_scripts(
     scripts: crate::launch_scripts::LaunchScripts,
 ) -> CommandResult<()> {
     crate::launch_scripts::save(&state.pool, &game_id, &scripts).await
+}
+
+#[tauri::command]
+pub async fn get_controller_combos(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<crate::combos::GameCombos> {
+    crate::combos::game_combos(&state.pool, &game_id).await
+}
+
+#[tauri::command]
+pub async fn save_game_controller_combos(
+    state: State<'_, AppState>,
+    game_id: String,
+    combos: Option<patina_core::controller::HotkeyCombos>,
+) -> CommandResult<()> {
+    crate::combos::save_game_combos(&state.pool, &game_id, combos.as_ref()).await
 }

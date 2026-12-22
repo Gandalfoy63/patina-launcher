@@ -24,6 +24,7 @@ import {
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { PlatformIcon } from "../../components/BrandIcon";
+import { ComboEditor, isComplete } from "../../components/ControllerCombos";
 import { describeError, QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
 import { formatBytes } from "../../lib/format";
@@ -72,7 +73,36 @@ export function Emulators({ settings }: { settings: Settings }) {
           depot={depot.data}
         />
       ))}
+      <GlobalCombos settings={settings} />
     </div>
+  );
+}
+
+function GlobalCombos({ settings }: { settings: Settings }) {
+  const { t } = useI18n();
+  const update = useUpdateSettings();
+  const [draft, setDraft] = useState(settings.controller_combos);
+  return (
+    <section aria-labelledby="combos-heading" className="flex max-w-xl flex-col gap-4">
+      <div>
+        <h3 id="combos-heading" className="font-semibold text-fg">
+          {t("combo-title")}
+        </h3>
+        <p className="text-fg-muted text-sm">{t("combo-description")}</p>
+      </div>
+      <ComboEditor
+        combos={draft}
+        onChange={(next) => {
+          setDraft(next);
+          if (isComplete(next)) update.mutate({ ...settings, controller_combos: next });
+        }}
+      />
+      {update.isError && (
+        <p role="alert" className="text-danger">
+          {describeError(t, update.error)}
+        </p>
+      )}
+    </section>
   );
 }
 

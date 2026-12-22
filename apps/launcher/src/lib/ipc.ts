@@ -40,6 +40,7 @@ import type { Feedback } from "@patina/bindings/Feedback";
 import type { FeedCursor } from "@patina/bindings/FeedCursor";
 import type { FeedPage } from "@patina/bindings/FeedPage";
 import type { Friendship } from "@patina/bindings/Friendship";
+import type { GameCombos } from "@patina/bindings/GameCombos";
 import type { GameCommunity } from "@patina/bindings/GameCommunity";
 import type { GameDetail } from "@patina/bindings/GameDetail";
 import type { GameInvite } from "@patina/bindings/GameInvite";
@@ -55,6 +56,7 @@ import type { GroupRole } from "@patina/bindings/GroupRole";
 import type { GroupSummary } from "@patina/bindings/GroupSummary";
 import type { GroupUpdate } from "@patina/bindings/GroupUpdate";
 import type { HardwareInfo } from "@patina/bindings/HardwareInfo";
+import type { HotkeyCombos } from "@patina/bindings/HotkeyCombos";
 import type { ImportReport } from "@patina/bindings/ImportReport";
 import type { ImportSummary } from "@patina/bindings/ImportSummary";
 import type { LaunchOptions } from "@patina/bindings/LaunchOptions";
@@ -312,6 +314,9 @@ export const api = {
   nexusSignOut: () => call<void>("nexus_sign_out"),
   linkNexusGame: (gameId: string, domain: string) =>
     call<void>("link_nexus_game", { gameId, domain }),
+  getControllerCombos: (gameId: string) => call<GameCombos>("get_controller_combos", { gameId }),
+  saveGameControllerCombos: (gameId: string, combos: HotkeyCombos | null) =>
+    call<void>("save_game_controller_combos", { gameId, combos }),
   getLaunchScripts: (gameId: string) => call<LaunchScripts>("get_launch_scripts", { gameId }),
   saveLaunchScripts: (gameId: string, scripts: LaunchScripts) =>
     call<void>("save_launch_scripts", { gameId, scripts }),

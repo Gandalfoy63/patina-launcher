@@ -132,10 +132,15 @@ fn config_value(path: &Path) -> Result<String> {
 /// Points RetroArch at Patina's folders. Rewritten before each launch, and
 /// loaded last, so these win over anything saved in `retroarch.cfg`.
 pub fn write_patina_config(data_dir: &Path) -> Result<()> {
-    let mut lines = vec![format!(
-        "libretro_directory = \"{}\"",
-        config_value(&data_dir.join(CORES_DIR))?
-    )];
+    let mut lines = vec![
+        format!(
+            "libretro_directory = \"{}\"",
+            config_value(&data_dir.join(CORES_DIR))?
+        ),
+        // Patina sends the controller combos as commands on standard input,
+        // which stays on this computer, unlike the network commands.
+        "stdin_cmd_enable = \"true\"".to_owned(),
+    ];
     for (key, folder) in FOLDERS {
         let path = data_dir.join(folder);
         std::fs::create_dir_all(&path).map_err(io_error(&path))?;
@@ -145,6 +150,18 @@ pub fn write_patina_config(data_dir: &Path) -> Result<()> {
     std::fs::create_dir_all(&cores).map_err(io_error(&cores))?;
     let path = data_dir.join(PATINA_CONFIG_FILE);
     std::fs::write(&path, lines.join("\n") + "\n").map_err(io_error(&path))
+}
+
+/// The line RetroArch reads on standard input for a combo; quitting is
+/// Patina's own.
+pub fn stdin_command(action: patina_core::controller::ComboAction) -> Option<&'static str> {
+    use patina_core::controller::ComboAction;
+    match action {
+        ComboAction::Quit => None,
+        ComboAction::SaveState => Some("SAVE_STATE\n"),
+        ComboAction::LoadState => Some("LOAD_STATE\n"),
+        ComboAction::Screenshot => Some("SCREENSHOT\n"),
+    }
 }
 
 /// `--host` or `--connect <address>`, with the port and nickname.

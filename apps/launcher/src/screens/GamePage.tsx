@@ -25,6 +25,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { BrandMark, PlatformIcon, RUNNER_MARKS, StoreIcon } from "../components/BrandIcon";
 import { MonthlyChart } from "../components/Charts";
+import { GameControllerCombos } from "../components/ControllerCombos";
 import { FeedbackButtons } from "../components/DiscoverCard";
 import { EditGameDialog } from "../components/EditGameDialog";
 import { EmulatorData } from "../components/EmulatorData";
@@ -286,6 +287,14 @@ function GameView({ game }: { game: GameDetail }) {
               <div className="mt-6">
                 <LaunchScripts gameId={summary.id} />
               </div>
+              {isEmulated && (
+                <section aria-labelledby="game-combos-heading" className="mt-6 flex flex-col gap-3">
+                  <h3 id="game-combos-heading" className="font-semibold text-fg">
+                    {t("combo-title")}
+                  </h3>
+                  <GameControllerCombos gameId={summary.id} />
+                </section>
+              )}
               {summary.platform === "pc" && (
                 <div className="mt-6">
                   <OverlayInjection gameId={summary.id} />

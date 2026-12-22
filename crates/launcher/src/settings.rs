@@ -158,6 +158,8 @@ pub struct Settings {
     pub clip_on_achievement: bool,
     /// Global shortcut that saves a clip, such as `Alt+F10`; empty for none.
     pub clip_hotkey: String,
+    /// Controller combos for emulated games, unless a game has its own.
+    pub controller_combos: patina_core::controller::HotkeyCombos,
     /// Record the game's sound with the clip, where the recorder can.
     pub clip_audio: bool,
     /// The in-game overlay opens on its shortcut or the Home button.
@@ -221,6 +223,7 @@ impl Default for Settings {
             clip_seconds: DEFAULT_CLIP_SECONDS,
             clip_on_achievement: true,
             clip_hotkey: DEFAULT_CLIP_HOTKEY.to_owned(),
+            controller_combos: patina_core::controller::HotkeyCombos::default(),
             clip_audio: true,
             overlay_enabled: true,
             overlay_hotkey: DEFAULT_OVERLAY_HOTKEY.to_owned(),

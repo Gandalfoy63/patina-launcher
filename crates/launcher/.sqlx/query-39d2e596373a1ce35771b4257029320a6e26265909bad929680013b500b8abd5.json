@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT combos FROM game_controller_combos WHERE game_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "combos",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_controller_combos",
+            "name": "combos"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "39d2e596373a1ce35771b4257029320a6e26265909bad929680013b500b8abd5"
+}

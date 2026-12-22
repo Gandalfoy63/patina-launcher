@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO game_controller_combos (game_id, combos) VALUES (?, ?)\n         ON CONFLICT (game_id) DO UPDATE SET combos = excluded.combos",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "9843416b56d37983a00a05e9c883c0ddc8381cdc647c35dd220a39b331dc9e4e"
+}

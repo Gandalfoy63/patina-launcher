@@ -7,6 +7,7 @@ pub mod big_picture;
 pub mod catalog;
 pub mod clips;
 pub mod collections;
+pub mod combos;
 pub mod commands;
 pub mod community;
 pub mod content;
@@ -388,6 +389,8 @@ pub fn run() -> anyhow::Result<()> {
             commands::delete_goal,
             commands::get_launch_scripts,
             commands::save_launch_scripts,
+            commands::get_controller_combos,
+            commands::save_game_controller_combos,
             commands::get_modpack_comments,
             commands::add_modpack_comment,
             commands::delete_modpack_comment,
@@ -467,7 +470,11 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
         social: social::SocialControl::default(),
         discord: discord::DiscordControl::start(),
         clips: clips::ClipControl::default(),
+        combos: combos::ComboControl::default(),
     });
+    app.state::<AppState>()
+        .combos
+        .set_global(&settings.controller_combos);
     hotkeys::apply(app, &settings);
     app.state::<AppState>().big_picture.set_triggers(&settings);
     let is_autostart = std::env::args().any(|argument| argument == MINIMIZED_FLAG);
