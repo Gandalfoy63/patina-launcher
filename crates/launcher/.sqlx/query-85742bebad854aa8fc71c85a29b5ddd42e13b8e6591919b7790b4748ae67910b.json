@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM game_emulator_settings WHERE game_id = ? AND emulator_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "85742bebad854aa8fc71c85a29b5ddd42e13b8e6591919b7790b4748ae67910b"
+}

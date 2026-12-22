@@ -2504,7 +2504,7 @@ pub async fn rate_modpack(
     modpack_id: i64,
     is_positive: Option<bool>,
 ) -> CommandResult<patina_core::modpacks::ModpackSummary> {
-    let rating = patina_core::modpacks::ModpackRating { is_positive };
+    let rating = patina_core::api::Rating { is_positive };
     crate::depot::client(&state)
         .await?
         .rate_modpack(modpack_id, &rating)
@@ -2554,4 +2554,124 @@ pub async fn install_modpack(
 ) -> CommandResult<crate::modpacks::ModpackInstall> {
     crate::profiles::ensure_not_child(&state).await?;
     crate::modpacks::install(&state, &game_id, modpack_id).await
+}
+
+#[tauri::command]
+pub async fn get_hardware_info() -> CommandResult<crate::hardware::HardwareInfo> {
+    Ok(tokio::task::spawn_blocking(crate::hardware::cached)
+        .await?
+        .clone())
+}
+
+#[tauri::command]
+pub async fn get_emulator_data(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<crate::emulator_data::EmulatorDataStatus> {
+    crate::emulator_data::status(&state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn list_shader_caches(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<Vec<patina_core::emulator_data::ShaderCache>> {
+    crate::emulator_data::shader_caches(&state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn share_shader_cache(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<patina_core::emulator_data::ShaderCache> {
+    crate::emulator_data::share_shader_cache(&state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn install_shader_cache(
+    state: State<'_, AppState>,
+    game_id: String,
+    cache_id: i64,
+) -> CommandResult<()> {
+    crate::emulator_data::install_shader_cache(&state, &game_id, cache_id).await
+}
+
+#[tauri::command]
+pub async fn restore_shader_cache(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<bool> {
+    crate::emulator_data::restore_shader_cache(&state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn delete_shader_cache(state: State<'_, AppState>, cache_id: i64) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .delete_shader_cache(cache_id)
+        .await
+}
+
+#[tauri::command]
+pub async fn list_emulator_configs(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<Vec<patina_core::emulator_data::EmulatorConfig>> {
+    crate::emulator_data::emulator_configs(&state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn apply_emulator_config(
+    state: State<'_, AppState>,
+    game_id: String,
+    config_id: i64,
+) -> CommandResult<crate::emulator_data::AppliedSettings> {
+    crate::emulator_data::apply_config(&state, &game_id, config_id).await
+}
+
+#[tauri::command]
+pub async fn clear_emulator_config(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<()> {
+    crate::emulator_data::clear_config(&state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn share_emulator_config(
+    state: State<'_, AppState>,
+    game_id: String,
+    draft: crate::emulator_data::EmulatorConfigDraft,
+) -> CommandResult<patina_core::emulator_data::EmulatorConfig> {
+    crate::emulator_data::share_config(&state, &game_id, draft).await
+}
+
+#[tauri::command]
+pub async fn update_emulator_config(
+    state: State<'_, AppState>,
+    game_id: String,
+    config_id: i64,
+    draft: crate::emulator_data::EmulatorConfigDraft,
+) -> CommandResult<patina_core::emulator_data::EmulatorConfig> {
+    crate::emulator_data::update_config(&state, &game_id, config_id, draft).await
+}
+
+#[tauri::command]
+pub async fn delete_emulator_config(
+    state: State<'_, AppState>,
+    config_id: i64,
+) -> CommandResult<()> {
+    crate::depot::client(&state)
+        .await?
+        .delete_emulator_config(config_id)
+        .await
+}
+
+#[tauri::command]
+pub async fn rate_emulator_config(
+    state: State<'_, AppState>,
+    config_id: i64,
+    is_positive: Option<bool>,
+) -> CommandResult<patina_core::emulator_data::EmulatorConfig> {
+    crate::emulator_data::rate_config(&state, config_id, is_positive).await
 }

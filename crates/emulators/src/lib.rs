@@ -6,12 +6,15 @@
 
 pub mod archive;
 pub mod compat_list;
+pub mod game_settings;
+mod ini;
 pub mod install;
 pub mod launch;
 pub mod pcsx2;
 pub mod registry;
 pub mod release;
 pub mod retroarch;
+pub mod shader_cache;
 pub mod system_files;
 
 pub use registry::{EMULATORS, EmulatorInfo};

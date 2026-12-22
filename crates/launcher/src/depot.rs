@@ -4,6 +4,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use patina_core::api::Rating;
 use patina_core::api::{
     ApiErrorBody, ApiErrorCode, DepotGame, DepotGameDetail, DepotSystemFile, DepotSystemFileDetail,
     MeResponse, SetupReportRequest,
@@ -22,7 +23,7 @@ use patina_core::groups::{
 };
 use patina_core::lan::{LanPeer, LanRegistration, LanTicketCheck, LanTicketGrant};
 use patina_core::manifest::SetupManifest;
-use patina_core::modpacks::{Modpack, ModpackRating, ModpackSummary, NewModpack};
+use patina_core::modpacks::{Modpack, ModpackSummary, NewModpack};
 use patina_core::netplay::{GameInvite, NewInvite};
 use patina_core::remote::{
     Device, DeviceReport, NewRemoteInstall, RemoteInstall, RemoteInstallUpdate,
@@ -118,6 +119,8 @@ fn depot_error(status: reqwest::StatusCode, body: Option<ApiErrorBody>) -> Comma
         Some(ApiErrorCode::Forbidden | ApiErrorCode::RateLimited) => ErrorCode::DepotRefused,
         Some(ApiErrorCode::InvalidInput | ApiErrorCode::Conflict) => ErrorCode::InvalidInput,
         Some(ApiErrorCode::QuotaReached) => ErrorCode::QuotaReached,
+        Some(ApiErrorCode::SharingAllowanceReached) => ErrorCode::SharingAllowanceReached,
+        Some(ApiErrorCode::StorageFull) => ErrorCode::DepotStorageFull,
         Some(ApiErrorCode::Internal) | None => ErrorCode::Network,
     };
     let detail = body.map_or_else(
@@ -413,7 +416,7 @@ impl DepotClient {
     pub async fn rate_modpack(
         &self,
         modpack_id: i64,
-        rating: &ModpackRating,
+        rating: &Rating,
     ) -> CommandResult<ModpackSummary> {
         let response = self
             .send(
@@ -1143,6 +1146,158 @@ impl DepotClient {
             .send()
             .await?;
         Ok(Self::check(response).await?.json().await?)
+    }
+
+    /// Shader caches that fit this computer (`docs/provider-api.md`).
+    pub async fn shader_caches(
+        &self,
+        query: &patina_core::emulator_data::ShaderCacheQuery,
+    ) -> CommandResult<Vec<patina_core::emulator_data::ShaderCache>> {
+        let response = self
+            .api
+            .get(format!("{}/shader-caches", self.base))
+            .query(query)
+            .bearer_auth(&self.key)
+            .send()
+            .await?;
+        Ok(Self::check(response).await?.json().await?)
+    }
+
+    /// Streams a cache archive from disk to the Depot.
+    pub async fn upload_shader_cache(
+        &self,
+        archive: &std::path::Path,
+        details: &patina_core::emulator_data::ShaderCacheUpload,
+        checksum: &str,
+    ) -> CommandResult<patina_core::emulator_data::ShaderCache> {
+        let file = tokio::fs::File::open(archive).await?;
+        let size = file.metadata().await?.len();
+        let response = self
+            .downloads
+            .post(format!("{}/shader-caches", self.base))
+            .query(details)
+            .bearer_auth(&self.key)
+            .header(
+                patina_core::emulator_data::SHADER_CACHE_CHECKSUM_HEADER,
+                checksum,
+            )
+            .header(reqwest::header::CONTENT_LENGTH, size)
+            .body(reqwest::Body::from(file))
+            .send()
+            .await?;
+        Ok(Self::check(response).await?.json().await?)
+    }
+
+    /// Streams a cache archive to `destination`, at most `max_bytes`.
+    pub async fn download_shader_cache(
+        &self,
+        cache_id: i64,
+        destination: &std::path::Path,
+        max_bytes: u64,
+    ) -> CommandResult<()> {
+        use futures_util::StreamExt;
+        use tokio::io::AsyncWriteExt;
+
+        let response = self
+            .downloads
+            .get(format!("{}/shader-caches/{cache_id}/file", self.base))
+            .bearer_auth(&self.key)
+            .send()
+            .await?;
+        let response = Self::check(response).await?;
+        let too_large = || CommandError::new(ErrorCode::InvalidInput, "the cache is too large");
+        if response
+            .content_length()
+            .is_some_and(|length| length > max_bytes)
+        {
+            return Err(too_large());
+        }
+        let mut file = tokio::fs::File::create(destination).await?;
+        let mut received: u64 = 0;
+        let mut stream = response.bytes_stream();
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk?;
+            received += chunk.len() as u64;
+            if received > max_bytes {
+                return Err(too_large());
+            }
+            file.write_all(&chunk).await?;
+        }
+        file.flush().await?;
+        Ok(())
+    }
+
+    pub async fn delete_shader_cache(&self, cache_id: i64) -> CommandResult<()> {
+        self.send::<()>(
+            reqwest::Method::DELETE,
+            &format!("/shader-caches/{cache_id}"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn emulator_configs(
+        &self,
+        emulator_id: &str,
+        serial: &str,
+    ) -> CommandResult<Vec<patina_core::emulator_data::EmulatorConfig>> {
+        self.get_json(&format!(
+            "/emulator-configs?emulator_id={}&serial={}",
+            percent_encode(emulator_id),
+            percent_encode(serial)
+        ))
+        .await
+    }
+
+    pub async fn share_emulator_config(
+        &self,
+        config: &patina_core::emulator_data::NewEmulatorConfig,
+    ) -> CommandResult<patina_core::emulator_data::EmulatorConfig> {
+        let response = self
+            .send(reqwest::Method::POST, "/emulator-configs", Some(config))
+            .await?;
+        Ok(response.json().await?)
+    }
+
+    pub async fn update_emulator_config(
+        &self,
+        config_id: i64,
+        config: &patina_core::emulator_data::NewEmulatorConfig,
+    ) -> CommandResult<patina_core::emulator_data::EmulatorConfig> {
+        let response = self
+            .send(
+                reqwest::Method::PUT,
+                &format!("/emulator-configs/{config_id}"),
+                Some(config),
+            )
+            .await?;
+        Ok(response.json().await?)
+    }
+
+    pub async fn delete_emulator_config(&self, config_id: i64) -> CommandResult<()> {
+        self.send::<()>(
+            reqwest::Method::DELETE,
+            &format!("/emulator-configs/{config_id}"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn rate_emulator_config(
+        &self,
+        config_id: i64,
+        rating: &Rating,
+    ) -> CommandResult<patina_core::emulator_data::EmulatorConfig> {
+        let response = self
+            .send(
+                reqwest::Method::PUT,
+                &format!("/emulator-configs/{config_id}/rating"),
+                Some(rating),
+            )
+            .await?;
+        Ok(response.json().await?)
     }
 
     /// This person's screenshots of a game on the Depot, newest first.

@@ -28,11 +28,12 @@ pub fn safe_relative_path(name: &str) -> Result<PathBuf> {
 
 /// Unpacks a zip archive into `target`, which must exist.
 pub fn unpack_zip(archive_path: &Path, target: &Path) -> Result<()> {
-    Ok(shared::unpack_zip(
-        archive_path,
-        target,
-        MAX_UNPACKED_BYTES,
-    )?)
+    unpack_zip_capped(archive_path, target, MAX_UNPACKED_BYTES)
+}
+
+/// Unpacks a zip archive into `target` with its own unpacked size limit.
+pub fn unpack_zip_capped(archive_path: &Path, target: &Path, max_bytes: u64) -> Result<()> {
+    Ok(shared::unpack_zip(archive_path, target, max_bytes)?)
 }
 
 /// Unpacks a 7z archive into `target`, which must exist.

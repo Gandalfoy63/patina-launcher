@@ -29,6 +29,21 @@ impl Installation {
     }
 }
 
+/// Patina's folders, then the game's own settings: RetroArch loads the
+/// files given to `--appendconfig` in order, separated by `|`.
+fn append_configs(data_dir: &Path) -> OsString {
+    let patina = data_dir.join(retroarch::PATINA_CONFIG_FILE);
+    let game = data_dir.join(crate::game_settings::RETROARCH_GAME_CONFIG_FILE);
+    if data_dir.to_string_lossy().contains('|') {
+        // A `|` in the folder would split the list: Patina's file only.
+        return patina.into_os_string();
+    }
+    let mut list = patina.into_os_string();
+    list.push("|");
+    list.push(game);
+    list
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EmulatorCommand {
     pub program: PathBuf,
@@ -80,7 +95,7 @@ pub fn game_command(
                 arguments.push("--config".into());
                 arguments.push(data_dir.join(retroarch::CONFIG_FILE).into());
                 arguments.push("--appendconfig".into());
-                arguments.push(data_dir.join(retroarch::PATINA_CONFIG_FILE).into());
+                arguments.push(append_configs(data_dir));
             }
         }
     }
@@ -191,14 +206,20 @@ mod tests {
             },
         );
         let config = Path::new("/e/retroarch/data").join("retroarch.cfg");
-        let patina = Path::new("/e/retroarch/data").join("patina.cfg");
+        let patina = format!(
+            "{}|{}",
+            Path::new("/e/retroarch/data").join("patina.cfg").display(),
+            Path::new("/e/retroarch/data")
+                .join("patina-game.cfg")
+                .display()
+        );
         assert_eq!(
             strings(&command),
             [
                 "--config",
                 config.to_str().unwrap(),
                 "--appendconfig",
-                patina.to_str().unwrap(),
+                patina.as_str(),
                 "-L",
                 "/e/retroarch/data/cores/snes9x_libretro.so",
                 "-f",

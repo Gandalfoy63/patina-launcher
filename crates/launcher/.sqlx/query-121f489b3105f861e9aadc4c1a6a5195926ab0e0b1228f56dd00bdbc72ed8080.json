@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO game_emulator_settings (game_id, emulator_id, config_id, title, variant, applied_at)\n         VALUES (?, ?, ?, ?, ?, ?)\n         ON CONFLICT (game_id, emulator_id) DO UPDATE SET\n             config_id = excluded.config_id, title = excluded.title,\n             variant = excluded.variant, applied_at = excluded.applied_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "121f489b3105f861e9aadc4c1a6a5195926ab0e0b1228f56dd00bdbc72ed8080"
+}

@@ -5,6 +5,7 @@
 
 use std::path::Path;
 
+use crate::ini::Ini;
 use crate::{Result, io_error};
 
 /// Bindings for PCSX2's DualShock 2 pad on the first SDL controller, using the
@@ -95,87 +96,6 @@ pub fn enable_texture_replacements(data_dir: &Path) -> Result<()> {
         std::fs::create_dir_all(parent).map_err(io_error(parent))?;
     }
     std::fs::write(&path, ini.render()).map_err(io_error(&path))
-}
-
-/// A small INI document that keeps section and key order.
-#[derive(Debug, Default)]
-struct Ini {
-    sections: Vec<(String, Vec<(String, String)>)>,
-}
-
-impl Ini {
-    fn parse(text: &str) -> Self {
-        let mut ini = Self::default();
-        for line in text.lines() {
-            let line = line.trim();
-            if line.is_empty() || line.starts_with(';') || line.starts_with('#') {
-                continue;
-            }
-            if let Some(name) = line
-                .strip_prefix('[')
-                .and_then(|rest| rest.strip_suffix(']'))
-            {
-                ini.sections.push((name.to_owned(), Vec::new()));
-                continue;
-            }
-            let Some((key, value)) = line.split_once('=') else {
-                continue;
-            };
-            if ini.sections.is_empty() {
-                ini.sections.push((String::new(), Vec::new()));
-            }
-            let section = ini.sections.last_mut().expect("a section was just ensured");
-            section
-                .1
-                .push((key.trim().to_owned(), value.trim().to_owned()));
-        }
-        ini
-    }
-
-    fn get(&self, section: &str, key: &str) -> Option<&str> {
-        self.sections
-            .iter()
-            .find(|(name, _)| name == section)?
-            .1
-            .iter()
-            .find(|(name, _)| name == key)
-            .map(|(_, value)| value.as_str())
-    }
-
-    fn set(&mut self, section: &str, key: &str, value: &str) {
-        let index = match self.sections.iter().position(|(name, _)| name == section) {
-            Some(index) => index,
-            None => {
-                self.sections.push((section.to_owned(), Vec::new()));
-                self.sections.len() - 1
-            }
-        };
-        let entries = &mut self.sections[index].1;
-        match entries.iter_mut().find(|(name, _)| name == key) {
-            Some(entry) => entry.1 = value.to_owned(),
-            None => entries.push((key.to_owned(), value.to_owned())),
-        }
-    }
-
-    fn set_if_missing(&mut self, section: &str, key: &str, value: &str) {
-        if self.get(section, key).is_none() {
-            self.set(section, key, value);
-        }
-    }
-
-    fn render(&self) -> String {
-        let mut out = String::new();
-        for (name, entries) in &self.sections {
-            if !name.is_empty() {
-                out.push_str(&format!("[{name}]\n"));
-            }
-            for (key, value) in entries {
-                out.push_str(&format!("{key} = {value}\n"));
-            }
-            out.push('\n');
-        }
-        out
-    }
 }
 
 #[cfg(test)]

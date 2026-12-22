@@ -75,6 +75,10 @@ url.workspace = true
 walkdir.workspace = true
 zip.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+# Reads the display adapter for shader caches and settings presets.
+windows-registry.workspace = true
+
 [target.'cfg(unix)'.dependencies]
 # Signals the clip recorder (gpu-screen-recorder saves on SIGUSR1).
 rustix.workspace = true

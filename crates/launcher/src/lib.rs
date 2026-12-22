@@ -20,9 +20,11 @@ pub mod discord;
 pub mod discord_login;
 pub mod discover;
 pub mod downloads;
+pub mod emulator_data;
 pub mod emulators;
 pub mod error;
 pub mod groups;
+pub mod hardware;
 pub mod hotkeys;
 pub mod http;
 pub mod i18n;
@@ -354,6 +356,20 @@ pub fn run() -> anyhow::Result<()> {
             commands::publish_modpack,
             commands::delete_modpack,
             commands::rate_modpack,
+            commands::get_hardware_info,
+            commands::get_emulator_data,
+            commands::list_shader_caches,
+            commands::share_shader_cache,
+            commands::install_shader_cache,
+            commands::restore_shader_cache,
+            commands::delete_shader_cache,
+            commands::list_emulator_configs,
+            commands::apply_emulator_config,
+            commands::clear_emulator_config,
+            commands::share_emulator_config,
+            commands::update_emulator_config,
+            commands::delete_emulator_config,
+            commands::rate_emulator_config,
             commands::get_modpack_comments,
             commands::add_modpack_comment,
             commands::delete_modpack_comment,

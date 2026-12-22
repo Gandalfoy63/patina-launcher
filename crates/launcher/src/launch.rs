@@ -335,6 +335,7 @@ async fn build_emulator_command(
     }
     crate::mods::deploy_for_emulator(state, game_id, emulator, &installation, netplay.is_some())
         .await?;
+    crate::emulator_data::before_launch(state, game_id, emulator, &installation).await?;
     let built = patina_emulators::launch::game_command(
         emulator,
         &installation,
@@ -474,6 +475,7 @@ async fn finish_session(app: &AppHandle, game_id: &str, played_from: Option<i64>
     {
         tracing::error!(?error, "could not record a play session");
     }
+    crate::emulator_data::after_session(&state).await;
     let backup_app = app.clone();
     let backup_game = game_id.to_owned();
     tauri::async_runtime::spawn(async move {

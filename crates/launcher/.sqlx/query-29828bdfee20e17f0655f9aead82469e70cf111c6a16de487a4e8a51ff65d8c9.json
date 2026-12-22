@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT config_id, title, variant, applied_at FROM game_emulator_settings\n         WHERE game_id = ? AND emulator_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "config_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "game_emulator_settings",
+            "name": "config_id"
+          }
+        }
+      },
+      {
+        "name": "title",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_emulator_settings",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "variant",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_emulator_settings",
+            "name": "variant"
+          }
+        }
+      },
+      {
+        "name": "applied_at",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "game_emulator_settings",
+            "name": "applied_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "29828bdfee20e17f0655f9aead82469e70cf111c6a16de487a4e8a51ff65d8c9"
+}

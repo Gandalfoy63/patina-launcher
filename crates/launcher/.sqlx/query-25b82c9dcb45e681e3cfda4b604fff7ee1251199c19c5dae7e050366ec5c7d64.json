@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT serial AS \"serial!\" FROM game_sources\n           WHERE game_id = ? AND launch_kind = 'rom' AND serial IS NOT NULL\n           ORDER BY store LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "serial!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "serial"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "25b82c9dcb45e681e3cfda4b604fff7ee1251199c19c5dae7e050366ec5c7d64"
+}

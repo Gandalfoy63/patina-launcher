@@ -1,5 +1,6 @@
 import type { AchievementsOverview } from "@patina/bindings/AchievementsOverview";
 import type { Activity } from "@patina/bindings/Activity";
+import type { AppliedSettings } from "@patina/bindings/AppliedSettings";
 import type { AppUpdate } from "@patina/bindings/AppUpdate";
 import type { BigPictureState } from "@patina/bindings/BigPictureState";
 import type { Bootstrap } from "@patina/bindings/Bootstrap";
@@ -29,6 +30,9 @@ import type { DiscoverItem } from "@patina/bindings/DiscoverItem";
 import type { DownloadItem } from "@patina/bindings/DownloadItem";
 import type { EditedField } from "@patina/bindings/EditedField";
 import type { EmulatorCompatibility } from "@patina/bindings/EmulatorCompatibility";
+import type { EmulatorConfig } from "@patina/bindings/EmulatorConfig";
+import type { EmulatorConfigDraft } from "@patina/bindings/EmulatorConfigDraft";
+import type { EmulatorDataStatus } from "@patina/bindings/EmulatorDataStatus";
 import type { EmulatorStatus } from "@patina/bindings/EmulatorStatus";
 import type { FavouriteChange } from "@patina/bindings/FavouriteChange";
 import type { Feature } from "@patina/bindings/Feature";
@@ -49,6 +53,7 @@ import type { GroupMessagePage } from "@patina/bindings/GroupMessagePage";
 import type { GroupRole } from "@patina/bindings/GroupRole";
 import type { GroupSummary } from "@patina/bindings/GroupSummary";
 import type { GroupUpdate } from "@patina/bindings/GroupUpdate";
+import type { HardwareInfo } from "@patina/bindings/HardwareInfo";
 import type { ImportReport } from "@patina/bindings/ImportReport";
 import type { ImportSummary } from "@patina/bindings/ImportSummary";
 import type { LaunchOptions } from "@patina/bindings/LaunchOptions";
@@ -110,6 +115,7 @@ import type { SecretStatus } from "@patina/bindings/SecretStatus";
 import type { SessionStatus } from "@patina/bindings/SessionStatus";
 import type { Settings } from "@patina/bindings/Settings";
 import type { SetupPlan } from "@patina/bindings/SetupPlan";
+import type { ShaderCache } from "@patina/bindings/ShaderCache";
 import type { SmartFilter } from "@patina/bindings/SmartFilter";
 import type { SystemFileKind } from "@patina/bindings/SystemFileKind";
 import type { SystemInfo } from "@patina/bindings/SystemInfo";
@@ -299,6 +305,26 @@ export const api = {
   nexusSignOut: () => call<void>("nexus_sign_out"),
   linkNexusGame: (gameId: string, domain: string) =>
     call<void>("link_nexus_game", { gameId, domain }),
+  getHardwareInfo: () => call<HardwareInfo>("get_hardware_info"),
+  getEmulatorData: (gameId: string) => call<EmulatorDataStatus>("get_emulator_data", { gameId }),
+  listShaderCaches: (gameId: string) => call<ShaderCache[]>("list_shader_caches", { gameId }),
+  shareShaderCache: (gameId: string) => call<ShaderCache>("share_shader_cache", { gameId }),
+  installShaderCache: (gameId: string, cacheId: number) =>
+    call<void>("install_shader_cache", { gameId, cacheId }),
+  restoreShaderCache: (gameId: string) => call<boolean>("restore_shader_cache", { gameId }),
+  deleteShaderCache: (cacheId: number) => call<void>("delete_shader_cache", { cacheId }),
+  listEmulatorConfigs: (gameId: string) =>
+    call<EmulatorConfig[]>("list_emulator_configs", { gameId }),
+  applyEmulatorConfig: (gameId: string, configId: number) =>
+    call<AppliedSettings>("apply_emulator_config", { gameId, configId }),
+  clearEmulatorConfig: (gameId: string) => call<void>("clear_emulator_config", { gameId }),
+  shareEmulatorConfig: (gameId: string, draft: EmulatorConfigDraft) =>
+    call<EmulatorConfig>("share_emulator_config", { gameId, draft }),
+  updateEmulatorConfig: (gameId: string, configId: number, draft: EmulatorConfigDraft) =>
+    call<EmulatorConfig>("update_emulator_config", { gameId, configId, draft }),
+  deleteEmulatorConfig: (configId: number) => call<void>("delete_emulator_config", { configId }),
+  rateEmulatorConfig: (configId: number, isPositive: boolean | null) =>
+    call<EmulatorConfig>("rate_emulator_config", { configId, isPositive }),
   listModpacks: (gameKey: string) => call<ModpackSummary[]>("list_modpacks", { gameKey }),
   getModpack: (modpackId: number) => call<Modpack>("get_modpack", { modpackId }),
   getModpackDraft: (gameId: string) => call<ModpackDraft>("get_modpack_draft", { gameId }),

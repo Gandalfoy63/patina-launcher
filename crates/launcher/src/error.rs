@@ -39,6 +39,10 @@ pub enum ErrorCode {
     DepotRefused,
     /// This device used its Depot download allowance for now.
     QuotaReached,
+    /// The person used their space for shared emulator data on the Depot.
+    SharingAllowanceReached,
+    /// The Depot's disk is almost full.
+    DepotStorageFull,
     /// Not enough free space in the library folder.
     DiskFull,
     ChecksumMismatch,

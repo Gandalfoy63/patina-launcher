@@ -27,6 +27,7 @@ import { BrandMark, PlatformIcon, RUNNER_MARKS, StoreIcon } from "../components/
 import { MonthlyChart } from "../components/Charts";
 import { FeedbackButtons } from "../components/DiscoverCard";
 import { EditGameDialog } from "../components/EditGameDialog";
+import { EmulatorData } from "../components/EmulatorData";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { GameClips } from "../components/GameClips";
 import { GameCollectionsDialog } from "../components/GameCollectionsDialog";
@@ -294,6 +295,15 @@ function GameView({ game }: { game: GameDetail }) {
                 {t("section-mods")}
               </h2>
               <GameMods gameId={summary.id} gameKey={summary.game_key} />
+            </section>
+          )}
+
+          {isEmulated && installedSource && (
+            <section aria-labelledby="emulator-data-heading">
+              <h2 id="emulator-data-heading" className="mb-4 font-semibold text-fg text-lg">
+                {t("section-emulator-data")}
+              </h2>
+              <EmulatorData gameId={summary.id} />
             </section>
           )}
 
