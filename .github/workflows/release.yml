@@ -102,6 +102,21 @@ jobs:
         run: |
           version=$(awk '/^\[workspace.package\]/ { inside = 1; next } /^\[/ { inside = 0 } inside && /^version = / { gsub(/"/, "", $3); print $3; exit }' Cargo.toml)
           [[ "v$version" == "$GITHUB_REF_NAME" ]] || { echo "Tag $GITHUB_REF_NAME does not match version $version"; exit 1; }
+      # Ubuntu's 240 media plugins held the window still for over two seconds
+      # at the first sound or video of each launch. These play what Patina
+      # plays: trailers, clips, soundtracks and its own sounds.
+      - name: Pick the media plugins the AppImage carries
+        if: runner.os == 'Linux'
+        run: |
+          picked="$RUNNER_TEMP/gstreamer-plugins"
+          mkdir -p "$picked"
+          for plugin in apetag app audioconvert audiofx audiomixer audioparsers audiorate audioresample autodetect \
+            coreelements deinterlace dtls flac gio icydemux id3demux interleave isomp4 libav matroska mpg123 ogg opengl \
+            opus opusparse pbtypes playback pulseaudio rawparse typefindfunctions videoconvert videofilter \
+            videoparsersbad videorate videoscale volume vorbis vpx wavparse; do
+            cp "/usr/lib/x86_64-linux-gnu/gstreamer-1.0/libgst$plugin.so" "$picked/"
+          done
+          echo "GSTREAMER_PLUGINS_DIR=$picked" >> "$GITHUB_ENV"
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -136,9 +151,11 @@ jobs:
           ls squashfs-root/usr/lib/libayatana-appindicator3.so.1 squashfs-root/usr/lib/libdbusmenu-gtk3.so.4
           # Without these the web view aborts at the first sound or video.
           "$appimage" --appimage-extract 'usr/lib/gstreamer-1.0/*' > /dev/null
-          for plugin in app audioconvert audioresample autodetect coreelements isomp4 libav playback pulseaudio; do
+          for plugin in app audioconvert audioresample autodetect coreelements isomp4 libav playback pulseaudio vpx; do
             ls "squashfs-root/usr/lib/gstreamer-1.0/libgst$plugin.so"
           done
+          plugins=$(ls squashfs-root/usr/lib/gstreamer-1.0 | wc -l)
+          [[ "$plugins" -lt 60 ]] || { echo "$plugins media plugins: each launch would stand still to read them"; exit 1; }
           depends=$(dpkg-deb --field "$deb" Depends)
           grep libayatana-appindicator3-1 <<< "$depends"
           grep gstreamer1.0-plugins-good <<< "$depends"
