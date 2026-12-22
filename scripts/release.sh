@@ -51,7 +51,7 @@ run_checks() {
 build_installers() {
   local version=$1 out="release/v$1" bundles
   case "$(uname -s)" in
-    Linux) bundles=appimage ;;
+    Linux) bundles=appimage,deb ;;
     MINGW* | MSYS* | CYGWIN*) bundles=nsis ;;
     *) fail "Patina ships for Linux and Windows only" ;;
   esac
@@ -60,7 +60,7 @@ build_installers() {
 
   rm -rf "$out"
   mkdir -p "$out"
-  find target/release/bundle -type f \( -name "*_${version}_*.AppImage" -o -name "*_${version}_*-setup.exe" \) \
+  find target/release/bundle -type f \( -name "*_${version}_*.AppImage" -o -name "*_${version}_*.deb" -o -name "*_${version}_*-setup.exe" \) \
     -exec cp {} "$out/" \;
   [[ -n "$(ls -A "$out")" ]] || fail "no installer for v$version in target/release/bundle"
   (cd "$out" && sha256sum -- * >SHA256SUMS)

@@ -1,0 +1,23 @@
+# Maintainer: @MAINTAINER@
+# Rendered by scripts/aur-package.sh from packaging/aur/PKGBUILD.in. Edit the template, not this file.
+pkgname=patina-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc="Game launcher that brings PC store games and emulated console games into one library"
+arch=('x86_64')
+url="@URL@"
+license=('GPL-3.0-only')
+depends=('gtk3' 'hicolor-icon-theme' 'libayatana-appindicator' 'librsvg' 'libsoup3' 'webkit2gtk-4.1')
+optdepends=('gamescope: the Patina session for Big Picture'
+            'gpu-screen-recorder: replay clips'
+            'wine: Windows games outside Steam')
+provides=('patina')
+conflicts=('patina')
+source=("Patina_${pkgver}_amd64.deb::@URL@/releases/download/v${pkgver}/Patina_${pkgver}_amd64.deb")
+sha256sums=('@SHA256@')
+noextract=("Patina_${pkgver}_amd64.deb")
+
+package() {
+  # A deb is an ar archive around data.tar; only the data goes in the package.
+  bsdtar -xOf "Patina_${pkgver}_amd64.deb" 'data.tar.*' | bsdtar -xf - -C "$pkgdir"
+}

@@ -23,7 +23,13 @@ const CHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 const FIRST_CHECK_DELAY: Duration = Duration::from_secs(60);
 
 pub fn is_available() -> bool {
-    UPDATE_BASE.is_some_and(|base| base.starts_with("https://"))
+    UPDATE_BASE.is_some_and(|base| base.starts_with("https://")) && can_replace_itself()
+}
+
+/// On Linux only an AppImage replaces itself. A copy a package manager
+/// installed, such as the AUR package, is updated by that package manager.
+fn can_replace_itself() -> bool {
+    !cfg!(target_os = "linux") || std::env::var_os("APPIMAGE").is_some()
 }
 
 /// The plugin, only in builds that can update.

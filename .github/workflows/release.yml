@@ -21,9 +21,10 @@ jobs:
         include:
           # The oldest supported Ubuntu runner: an AppImage built on an older
           # glibc runs on newer systems, including SteamOS and Arch.
+          # The deb is what the AUR package (patina-bin) repackages.
           - name: Linux
             platform: ubuntu-22.04
-            bundles: appimage
+            bundles: appimage,deb
           - name: Windows
             platform: windows-latest
             bundles: nsis
