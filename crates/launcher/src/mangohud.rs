@@ -14,6 +14,7 @@ use sha2::{Digest, Sha256};
 use ts_rs::TS;
 
 use crate::error::{CommandError, CommandResult, ErrorCode};
+use crate::system_profile::HudPreset;
 
 pub const VERSION: &str = "0.8.4";
 const ARCHIVE_URL: &str = "https://github.com/flightlessmango/MangoHud/releases/download/v0.8.4/MangoHud-0.8.4.r0.g992103e.tar.gz";
@@ -166,10 +167,25 @@ pub fn environment(copy: &Copy, data_dir: &Path, config: &Path) -> Vec<(String, 
     variables
 }
 
+/// What the quick menu changes during play. MangoHud watches its config
+/// file and reloads it when it changes (src/notify.cpp, v0.8.4); its frame
+/// limiter reads `fps_limit` from the reloaded settings every frame.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Look {
+    /// `None` follows the overlay setting.
+    pub hud: Option<HudPreset>,
+    pub fps_limit: Option<u32>,
+}
+
 /// MangoHud's settings for one session.
-pub fn config_text(log_folder: Option<&Path>, is_overlay_shown: bool) -> String {
+pub fn config_text(log_folder: Option<&Path>, is_overlay_shown: bool, look: Look) -> String {
     let mut lines = vec!["# Written by Patina for one session.".to_owned()];
-    if is_overlay_shown {
+    if let Some(hud) = look.hud {
+        match hud.mangohud_preset() {
+            Some(preset) => lines.push(format!("preset={preset}")),
+            None => lines.push("no_display".to_owned()),
+        }
+    } else if is_overlay_shown {
         for option in [
             "fps",
             "frametime",
@@ -185,6 +201,9 @@ pub fn config_text(log_folder: Option<&Path>, is_overlay_shown: bool) -> String 
         }
     } else {
         lines.push("no_display".to_owned());
+    }
+    if let Some(fps) = look.fps_limit {
+        lines.push(format!("fps_limit={fps}"));
     }
     if let Some(folder) = log_folder {
         lines.push(format!("output_folder={}", folder.display()));
@@ -476,11 +495,29 @@ mod tests {
     #[test]
     fn the_config_logs_without_showing_when_asked() {
         let folder = Path::new("/data/performance/session");
-        let hidden = config_text(Some(folder), false);
+        let hidden = config_text(Some(folder), false, Look::default());
         assert!(hidden.contains("no_display\n"));
         assert!(hidden.contains("output_folder=/data/performance/session\n"));
         assert!(hidden.contains("log_interval=0\n"));
-        let shown = config_text(None, true);
+        let shown = config_text(None, true, Look::default());
         assert!(shown.contains("fps\n") && !shown.contains("output_folder"));
+        assert!(!shown.contains("fps_limit") && !shown.contains("preset"));
+    }
+
+    #[test]
+    fn the_quick_menu_look_overrides_the_overlay_setting() {
+        let capped = Look {
+            hud: Some(HudPreset::FpsOnly),
+            fps_limit: Some(40),
+        };
+        let text = config_text(None, false, capped);
+        assert!(text.contains("preset=1\n") && text.contains("fps_limit=40\n"));
+        assert!(!text.contains("no_display"));
+        let hidden = Look {
+            hud: Some(HudPreset::Hidden),
+            fps_limit: None,
+        };
+        let text = config_text(None, true, hidden);
+        assert!(text.contains("no_display\n") && !text.contains("cpu_stats"));
     }
 }

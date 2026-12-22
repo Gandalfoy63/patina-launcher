@@ -1,13 +1,16 @@
 //! KDE's `kscreen-doctor` for modes and HDR, power-profiles-daemon's
-//! `powerprofilesctl` for the power profile.
+//! `powerprofilesctl` for the power profile, and amdgpu's hwmon
+//! `power1_cap` for the power limit.
 
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
 use crate::{
-    Capabilities, DisplayMode, DisplayRestore, HdrRestore, PowerRestore, Result, SystemError,
+    Capabilities, DisplayMode, DisplayRestore, HdrRestore, PowerLimit, PowerLimitRestore,
+    PowerRestore, Result, SystemError,
 };
 
 const KSCREEN: &str = "kscreen-doctor";
@@ -17,6 +20,12 @@ const TOOL_TIMEOUT: Duration = Duration::from_secs(10);
 const POLL: Duration = Duration::from_millis(50);
 /// Above this, tool output is not what Patina expects.
 const MAX_OUTPUT_BYTES: usize = 4 * 1024 * 1024;
+const HWMON_ROOT: &str = "/sys/class/hwmon";
+const AMDGPU_HWMON: &str = "amdgpu";
+const POWER_CAP: &str = "power1_cap";
+const MICROWATTS_PER_WATT: u64 = 1_000_000;
+/// A hwmon number file holds a few digits; more is not one.
+const MAX_HWMON_FILE_BYTES: u64 = 64;
 
 /// Runs a tool with a timeout and returns its standard output.
 fn run(tool: &'static str, arguments: &[&str]) -> Result<String> {
@@ -198,7 +207,114 @@ pub fn capabilities() -> Capabilities {
         current_mode,
         can_set_hdr: output.is_some_and(|output| output.is_hdr_enabled.is_some()),
         can_set_power: run(POWER, &["get"]).is_ok(),
+        power_limit: power_cap_in(Path::new(HWMON_ROOT)).and_then(|cap| read_limit(&cap)),
     }
+}
+
+/// The first amdgpu power cap under `root` this user may write. Root owns
+/// it unless a udev rule or the distribution gave it away; Patina never
+/// asks for more rights. Gamescope sessions leave it to the session, as
+/// Steam's quick access menu sets it there.
+fn power_cap_in(root: &Path) -> Option<PathBuf> {
+    if std::env::var_os("GAMESCOPE_WAYLAND_DISPLAY").is_some() && root == Path::new(HWMON_ROOT) {
+        return None;
+    }
+    let mut folders: Vec<PathBuf> = std::fs::read_dir(root)
+        .ok()?
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .collect();
+    folders.sort();
+    folders.into_iter().find_map(|folder| {
+        let name = read_small(&folder.join("name"))?;
+        let cap = folder.join(POWER_CAP);
+        let is_writable = std::fs::OpenOptions::new().write(true).open(&cap).is_ok();
+        (name.trim() == AMDGPU_HWMON && is_writable).then_some(cap)
+    })
+}
+
+fn read_small(path: &Path) -> Option<String> {
+    use std::io::Read;
+    let mut text = String::new();
+    std::fs::File::open(path)
+        .ok()?
+        .take(MAX_HWMON_FILE_BYTES + 1)
+        .read_to_string(&mut text)
+        .ok()?;
+    (text.len() as u64 <= MAX_HWMON_FILE_BYTES).then_some(text)
+}
+
+fn read_microwatts(path: &Path) -> Option<u64> {
+    read_small(path)?.trim().parse().ok()
+}
+
+fn watts(microwatts: u64) -> u32 {
+    u32::try_from(microwatts / MICROWATTS_PER_WATT).unwrap_or(u32::MAX)
+}
+
+fn read_limit(cap: &Path) -> Option<PowerLimit> {
+    let sibling = |suffix: &str| cap.with_file_name(format!("{POWER_CAP}{suffix}"));
+    let current = read_microwatts(cap)?;
+    let min = read_microwatts(&sibling("_min")).unwrap_or(0);
+    let max = read_microwatts(&sibling("_max"))?;
+    (max > 0 && min <= max).then(|| PowerLimit {
+        min_watts: watts(min),
+        max_watts: watts(max),
+        current_watts: watts(current),
+    })
+}
+
+fn write_cap(cap: &Path, microwatts: u64) -> Result<()> {
+    std::fs::write(cap, microwatts.to_string()).map_err(|error| SystemError::Tool {
+        tool: "power limit",
+        detail: error.kind().to_string(),
+    })
+}
+
+fn set_power_limit_in(root: &Path, watts: u32) -> Result<Option<PowerLimitRestore>> {
+    let cap = power_cap_in(root).ok_or(SystemError::Unavailable("a power limit"))?;
+    let limit = read_limit(&cap).ok_or(SystemError::Unavailable("a power limit"))?;
+    if !(limit.min_watts..=limit.max_watts).contains(&watts) {
+        return Err(SystemError::Tool {
+            tool: "power limit",
+            detail: format!(
+                "{watts} W is outside {} to {} W",
+                limit.min_watts, limit.max_watts
+            ),
+        });
+    }
+    let previous = read_microwatts(&cap).ok_or(SystemError::Unavailable("a power limit"))?;
+    let wanted = u64::from(watts) * MICROWATTS_PER_WATT;
+    if previous == wanted {
+        return Ok(None);
+    }
+    write_cap(&cap, wanted)?;
+    Ok(Some(PowerLimitRestore::Hwmon {
+        path: cap,
+        microwatts: previous,
+    }))
+}
+
+pub fn set_power_limit(watts: u32) -> Result<Option<PowerLimitRestore>> {
+    set_power_limit_in(Path::new(HWMON_ROOT), watts)
+}
+
+/// Only a `power1_cap` file under the hwmon class: the record is on disk and
+/// must not point a write anywhere else.
+fn restore_power_limit_in(root: &Path, restore: &PowerLimitRestore) -> Result<()> {
+    let PowerLimitRestore::Hwmon { path, microwatts } = restore;
+    let is_hwmon_cap = path.file_name().is_some_and(|name| name == POWER_CAP)
+        && path.parent().and_then(Path::parent) == Some(root);
+    if !is_hwmon_cap {
+        return Err(SystemError::Tool {
+            tool: "power limit",
+            detail: "unexpected restore record".to_owned(),
+        });
+    }
+    write_cap(path, *microwatts)
+}
+
+pub fn restore_power_limit(restore: &PowerLimitRestore) -> Result<()> {
+    restore_power_limit_in(Path::new(HWMON_ROOT), restore)
 }
 
 pub fn set_mode(mode: crate::DisplayMode) -> Result<Option<DisplayRestore>> {
@@ -345,5 +461,64 @@ mod tests {
         assert!(is_safe_output_name("HDMI-A-1"));
         assert!(!is_safe_output_name("DP-1.mode.3"));
         assert!(!is_safe_output_name(""));
+    }
+
+    /// A hwmon class folder with a CPU sensor and an amdgpu power cap.
+    fn hwmon() -> tempfile::TempDir {
+        let root = tempfile::tempdir().unwrap();
+        let cpu = root.path().join("hwmon0");
+        std::fs::create_dir(&cpu).unwrap();
+        std::fs::write(cpu.join("name"), "k10temp\n").unwrap();
+        let gpu = root.path().join("hwmon1");
+        std::fs::create_dir(&gpu).unwrap();
+        std::fs::write(gpu.join("name"), "amdgpu\n").unwrap();
+        std::fs::write(gpu.join("power1_cap"), "15000000\n").unwrap();
+        std::fs::write(gpu.join("power1_cap_min"), "4000000\n").unwrap();
+        std::fs::write(gpu.join("power1_cap_max"), "30000000\n").unwrap();
+        root
+    }
+
+    #[test]
+    fn the_amdgpu_power_cap_is_found_and_read_in_watts() {
+        let root = hwmon();
+        let cap = power_cap_in(root.path()).unwrap();
+        assert_eq!(cap, root.path().join("hwmon1").join("power1_cap"));
+        assert_eq!(
+            read_limit(&cap),
+            Some(PowerLimit {
+                min_watts: 4,
+                max_watts: 30,
+                current_watts: 15,
+            })
+        );
+    }
+
+    #[test]
+    fn a_power_limit_is_set_in_range_and_put_back() {
+        let root = hwmon();
+        let cap = root.path().join("hwmon1").join("power1_cap");
+        assert!(set_power_limit_in(root.path(), 31).is_err());
+        assert!(set_power_limit_in(root.path(), 15).unwrap().is_none());
+        let restore = set_power_limit_in(root.path(), 8).unwrap().unwrap();
+        assert_eq!(std::fs::read_to_string(&cap).unwrap(), "8000000");
+        restore_power_limit_in(root.path(), &restore).unwrap();
+        assert_eq!(std::fs::read_to_string(&cap).unwrap(), "15000000");
+    }
+
+    #[test]
+    fn a_restore_record_cannot_write_outside_the_hwmon_class() {
+        let root = hwmon();
+        let outside = tempfile::tempdir().unwrap();
+        let target = outside.path().join("hwmon9").join("power1_cap");
+        std::fs::create_dir(target.parent().unwrap()).unwrap();
+        std::fs::write(&target, "1").unwrap();
+        for path in [target.clone(), root.path().join("hwmon1").join("name")] {
+            let restore = PowerLimitRestore::Hwmon {
+                path,
+                microwatts: 5,
+            };
+            assert!(restore_power_limit_in(root.path(), &restore).is_err());
+        }
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "1");
     }
 }

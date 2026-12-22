@@ -4,7 +4,9 @@
 //! and 1 % low frame rate, stutters, temperatures, a chart) and the log is
 //! deleted. A person may share a report's summary with the Depot.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
 
 use patina_core::emulator_data::HardwarePreset;
 use patina_core::performance::{GamePerformance, NewPerformanceReport};
@@ -30,6 +32,66 @@ pub const REPORT_EVENT: &str = "performance-report";
 #[ts(export)]
 pub struct ReportEvent {
     pub game_id: String,
+}
+
+/// A running session's MangoHud config, rewritten when the quick menu
+/// changes its look.
+#[derive(Debug, Clone)]
+struct LiveConfig {
+    path: PathBuf,
+    log_folder: Option<PathBuf>,
+    is_overlay_shown: bool,
+    look: mangohud::Look,
+}
+
+static LIVE: LazyLock<Mutex<HashMap<String, LiveConfig>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn live() -> std::sync::MutexGuard<'static, HashMap<String, LiveConfig>> {
+    LIVE.lock().expect("performance lock is never poisoned")
+}
+
+/// MangoHud runs in the game, so the quick menu can change its look.
+pub fn has_mangohud(game_id: &str) -> bool {
+    live().contains_key(game_id)
+}
+
+/// The look of the game's running session.
+pub fn live_look(game_id: &str) -> Option<mangohud::Look> {
+    live().get(game_id).map(|config| config.look)
+}
+
+/// Changes the running game's frame rate cap or MangoHud look now, and
+/// keeps it for the game's next launch.
+pub async fn change_look(
+    state: &AppState,
+    game_id: &str,
+    change: impl FnOnce(&mut mangohud::Look),
+) -> CommandResult<()> {
+    let mut settings = crate::system_profile::for_game(state, game_id).await?;
+    let mut look = mangohud::Look {
+        hud: settings.hud_preset,
+        fps_limit: settings.fps_limit,
+    };
+    change(&mut look);
+    settings.hud_preset = look.hud;
+    settings.fps_limit = look.fps_limit;
+    crate::system_profile::set_for_game(state, game_id, &settings).await?;
+    let config = live().get_mut(game_id).map(|config| {
+        config.look = look;
+        config.clone()
+    });
+    let Some(config) = config else {
+        return Ok(());
+    };
+    let text = mangohud::config_text(
+        config.log_folder.as_deref(),
+        config.is_overlay_shown,
+        config.look,
+    );
+    // Written in place: MangoHud watches this file, not its folder.
+    tokio::fs::write(&config.path, text).await?;
+    Ok(())
 }
 
 /// What Patina set up for one session.
@@ -117,7 +179,14 @@ async fn prepare(
     is_emulated: bool,
 ) -> CommandResult<Option<PerformanceSession>> {
     let settings = crate::db::load_settings(&state.pool).await?;
-    if !settings.performance_overlay && !settings.performance_reports {
+    let game = crate::system_profile::for_game(state, game_id).await?;
+    let look = mangohud::Look {
+        hud: game.hud_preset,
+        fps_limit: game.fps_limit,
+    };
+    // A game with its own cap or look loads MangoHud for it.
+    let wants_look = look != mangohud::Look::default();
+    if !settings.performance_overlay && !settings.performance_reports && !wants_look {
         return Ok(None);
     }
     let data_dir = state.paths.data_dir.clone();
@@ -137,10 +206,19 @@ async fn prepare(
     let log_folder = settings.performance_reports.then_some(dir.as_path());
     tokio::fs::write(
         &config,
-        mangohud::config_text(log_folder, settings.performance_overlay),
+        mangohud::config_text(log_folder, settings.performance_overlay, look),
     )
     .await?;
     command.envs(mangohud::environment(&copy, &data_dir, &config));
+    live().insert(
+        game_id.to_owned(),
+        LiveConfig {
+            path: config.clone(),
+            log_folder: log_folder.map(Path::to_path_buf),
+            is_overlay_shown: settings.performance_overlay,
+            look,
+        },
+    );
     let (emulator_id, settings_preset) = if is_emulated {
         crate::emulator_data::session_settings(state, game_id).await
     } else {
@@ -193,6 +271,7 @@ pub async fn after_session(
     session: PerformanceSession,
     started_at: i64,
 ) {
+    live().remove(game_id);
     if session.is_logging
         && let Err(error) = save_report(state, game_id, &session, started_at).await
     {

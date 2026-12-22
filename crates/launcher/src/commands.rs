@@ -3338,6 +3338,57 @@ pub async fn set_quick_power(
     crate::system_profile::set_power_boost(&state, &game_id, is_on).await
 }
 
+/// The quick menu's frame rate cap for the running game, through MangoHud.
+#[tauri::command]
+pub async fn set_quick_fps_limit(
+    state: State<'_, AppState>,
+    game_id: String,
+    fps: Option<u32>,
+) -> CommandResult<()> {
+    if !state.is_running(&game_id) {
+        return Err(CommandError::not_found("running game"));
+    }
+    crate::performance::change_look(&state, &game_id, |look| look.fps_limit = fps).await
+}
+
+/// The quick menu's MangoHud look for the running game.
+#[tauri::command]
+pub async fn set_quick_hud(
+    state: State<'_, AppState>,
+    game_id: String,
+    preset: Option<crate::system_profile::HudPreset>,
+) -> CommandResult<()> {
+    if !state.is_running(&game_id) {
+        return Err(CommandError::not_found("running game"));
+    }
+    crate::performance::change_look(&state, &game_id, |look| look.hud = preset).await
+}
+
+/// The quick menu's power limit (TDP) for the running game.
+#[tauri::command]
+pub async fn set_quick_power_limit(
+    state: State<'_, AppState>,
+    game_id: String,
+    watts: Option<u32>,
+) -> CommandResult<()> {
+    if !state.is_running(&game_id) {
+        return Err(CommandError::not_found("running game"));
+    }
+    crate::system_profile::set_power_limit(&state, &game_id, watts).await
+}
+
+/// The quick menu's emulator resolution scale, used from the next start.
+#[tauri::command]
+pub async fn set_quick_resolution_scale(
+    state: State<'_, AppState>,
+    game_id: String,
+    scale: Option<u32>,
+) -> CommandResult<()> {
+    let mut settings = crate::system_profile::for_game(&state, &game_id).await?;
+    settings.resolution_scale = scale;
+    crate::system_profile::set_for_game(&state, &game_id, &settings).await
+}
+
 /// The game's soundtrack files on this PC, playable in the launcher.
 #[tauri::command]
 pub async fn get_soundtrack(

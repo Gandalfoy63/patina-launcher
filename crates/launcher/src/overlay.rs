@@ -88,6 +88,17 @@ pub struct QuickMenu {
     pub can_set_power: bool,
     /// Patina switched to the performance profile for this session.
     pub is_power_boosted: bool,
+    /// MangoHud runs in the game, so its frame rate cap and look change now.
+    pub has_mangohud: bool,
+    pub fps_limit: Option<u32>,
+    pub hud_preset: Option<crate::system_profile::HudPreset>,
+    /// The power cap this user may set. Off in Steam's Game Mode, which
+    /// has its own.
+    pub power_limit: Option<crate::system_profile::PowerLimitRange>,
+    pub power_limit_watts: Option<u32>,
+    /// The emulator takes a resolution scale from Patina, at its next start.
+    pub can_scale_resolution: bool,
+    pub resolution_scale: Option<u32>,
 }
 
 /// What a game's page says about the overlay drawn inside it.
@@ -170,12 +181,36 @@ pub async fn current(state: &AppState) -> CommandResult<Option<OverlayState>> {
     );
     let is_steam_game_mode =
         std::env::var_os(GAMESCOPE_ENV).is_some() && crate::session::is_steam_deck();
-    let can_set_power = !is_steam_game_mode
-        && tokio::task::spawn_blocking(|| patina_system::capabilities().can_set_power).await?;
+    let capabilities = crate::system_profile::capabilities().await?;
+    let saved = crate::system_profile::for_game(state, &game_id).await?;
+    let is_emulated = state
+        .running
+        .lock()
+        .expect("running lock is never poisoned")
+        .get(&game_id)
+        .is_some_and(|running| running.is_emulated);
+    let emulator_id = if is_emulated {
+        crate::emulator_data::session_settings(state, &game_id)
+            .await
+            .0
+    } else {
+        None
+    };
+    let can_scale_resolution = emulator_id.is_some_and(|emulator_id| {
+        patina_emulators::game_settings::resolution_scale_setting(&emulator_id, 1).is_some()
+    });
+    let look = crate::performance::live_look(&game_id);
     let quick_menu = QuickMenu {
         can_use_states: state.combos.takes_commands(&game_id),
-        can_set_power,
+        can_set_power: !is_steam_game_mode && capabilities.can_set_power,
         is_power_boosted: crate::system_profile::is_power_boosted(state, &game_id).await?,
+        has_mangohud: look.is_some(),
+        fps_limit: look.and_then(|look| look.fps_limit),
+        hud_preset: look.and_then(|look| look.hud),
+        power_limit: capabilities.power_limit.filter(|_| !is_steam_game_mode),
+        power_limit_watts: saved.power_limit_watts,
+        can_scale_resolution,
+        resolution_scale: saved.resolution_scale,
     };
     Ok(Some(OverlayState {
         game_id,

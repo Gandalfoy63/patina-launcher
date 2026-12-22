@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO game_system_settings (game_id, width, height, refresh_hz, hdr, performance_power,\n             power_limit_watts, fps_limit, hud_preset, resolution_scale)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)\n         ON CONFLICT (game_id) DO UPDATE SET width = excluded.width, height = excluded.height,\n             refresh_hz = excluded.refresh_hz, hdr = excluded.hdr,\n             performance_power = excluded.performance_power,\n             power_limit_watts = excluded.power_limit_watts, fps_limit = excluded.fps_limit,\n             hud_preset = excluded.hud_preset, resolution_scale = excluded.resolution_scale",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 10
+    },
+    "nullable": []
+  },
+  "hash": "183170299952df9cc16c533f22b6a86f2cb6bf5e561ccf556ead64a6dbc5c8e7"
+}

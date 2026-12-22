@@ -5,7 +5,9 @@
 //!
 //! Linux uses KDE's `kscreen-doctor` and `powerprofilesctl`
 //! (power-profiles-daemon); other desktops, and gamescope sessions, get
-//! power profiles only. Windows uses the Win32 display, advanced colour and
+//! power profiles only. The power limit (TDP on handhelds) is amdgpu's
+//! `power1_cap`, only when the person made it writable: Patina never asks
+//! for more rights. Windows uses the Win32 display, advanced colour and
 //! power scheme APIs on the main display.
 //!
 //! Every function blocks: call them from a blocking thread.
@@ -60,6 +62,15 @@ pub struct Capabilities {
     pub current_mode: Option<DisplayMode>,
     pub can_set_hdr: bool,
     pub can_set_power: bool,
+    pub power_limit: Option<PowerLimit>,
+}
+
+/// The power limit the hardware takes, in whole watts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct PowerLimit {
+    pub min_watts: u32,
+    pub max_watts: u32,
+    pub current_watts: u32,
 }
 
 /// What a game asks for. `None` leaves that part alone.
@@ -68,11 +79,15 @@ pub struct Request {
     pub mode: Option<DisplayMode>,
     pub hdr: Option<bool>,
     pub performance_power: bool,
+    pub power_limit_watts: Option<u32>,
 }
 
 impl Request {
     pub fn is_empty(&self) -> bool {
-        self.mode.is_none() && self.hdr.is_none() && !self.performance_power
+        self.mode.is_none()
+            && self.hdr.is_none()
+            && !self.performance_power
+            && self.power_limit_watts.is_none()
     }
 }
 
@@ -83,12 +98,28 @@ pub struct Restore {
     pub display: Option<DisplayRestore>,
     pub hdr: Option<HdrRestore>,
     pub power: Option<PowerRestore>,
+    /// Missing from records written before power limits.
+    #[serde(default)]
+    pub power_limit: Option<PowerLimitRestore>,
 }
 
 impl Restore {
     pub fn is_empty(&self) -> bool {
-        self.display.is_none() && self.hdr.is_none() && self.power.is_none()
+        self.display.is_none()
+            && self.hdr.is_none()
+            && self.power.is_none()
+            && self.power_limit.is_none()
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PowerLimitRestore {
+    /// amdgpu's `power1_cap` file back to this many microwatts.
+    Hwmon {
+        path: std::path::PathBuf,
+        microwatts: u64,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -155,6 +186,12 @@ pub fn apply(request: &Request) -> (Restore, Vec<SystemError>) {
             Err(error) => failures.push(error),
         }
     }
+    if let Some(watts) = request.power_limit_watts {
+        match platform::set_power_limit(watts) {
+            Ok(previous) => restore.power_limit = previous,
+            Err(error) => failures.push(error),
+        }
+    }
     (restore, failures)
 }
 
@@ -173,6 +210,11 @@ pub fn restore(restore: &Restore) -> Vec<SystemError> {
     }
     if let Some(power) = &restore.power
         && let Err(error) = platform::restore_power(power)
+    {
+        failures.push(error);
+    }
+    if let Some(power_limit) = &restore.power_limit
+        && let Err(error) = platform::restore_power_limit(power_limit)
     {
         failures.push(error);
     }
@@ -204,6 +246,12 @@ mod platform {
     pub fn restore_power(_: &PowerRestore) -> Result<()> {
         Ok(())
     }
+    pub fn set_power_limit(_: u32) -> Result<Option<PowerLimitRestore>> {
+        Err(SystemError::Unavailable("power limits"))
+    }
+    pub fn restore_power_limit(_: &PowerLimitRestore) -> Result<()> {
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -221,9 +269,22 @@ mod tests {
             power: Some(PowerRestore::Windows {
                 scheme: "381b4222f69441f09685ff5bb260df2e".to_owned(),
             }),
+            power_limit: Some(PowerLimitRestore::Hwmon {
+                path: "/sys/class/hwmon/hwmon3/power1_cap".into(),
+                microwatts: 15_000_000,
+            }),
         };
         let text = serde_json::to_string(&restore).unwrap();
         assert_eq!(serde_json::from_str::<Restore>(&text).unwrap(), restore);
         assert!(Request::default().is_empty());
+    }
+
+    #[test]
+    fn a_record_from_before_power_limits_still_reads() {
+        let old =
+            r#"{"display":null,"hdr":null,"power":{"kind":"power_profiles","profile":"balanced"}}"#;
+        let restore: Restore = serde_json::from_str(old).unwrap();
+        assert!(restore.power_limit.is_none());
+        assert!(!restore.is_empty());
     }
 }

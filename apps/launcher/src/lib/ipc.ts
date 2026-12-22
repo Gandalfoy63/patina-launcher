@@ -68,6 +68,7 @@ import type { GroupSummary } from "@patina/bindings/GroupSummary";
 import type { GroupUpdate } from "@patina/bindings/GroupUpdate";
 import type { HardwareInfo } from "@patina/bindings/HardwareInfo";
 import type { HotkeyCombos } from "@patina/bindings/HotkeyCombos";
+import type { HudPreset } from "@patina/bindings/HudPreset";
 import type { ImportReport } from "@patina/bindings/ImportReport";
 import type { ImportSummary } from "@patina/bindings/ImportSummary";
 import type { LaunchOptions } from "@patina/bindings/LaunchOptions";
@@ -392,6 +393,14 @@ export const api = {
   sendQuickState: (gameId: string, isSave: boolean) =>
     call<void>("send_quick_state", { gameId, isSave }),
   setQuickPower: (gameId: string, isOn: boolean) => call<void>("set_quick_power", { gameId, isOn }),
+  setQuickFpsLimit: (gameId: string, fps: number | null) =>
+    call<void>("set_quick_fps_limit", { gameId, fps }),
+  setQuickHud: (gameId: string, preset: HudPreset | null) =>
+    call<void>("set_quick_hud", { gameId, preset }),
+  setQuickPowerLimit: (gameId: string, watts: number | null) =>
+    call<void>("set_quick_power_limit", { gameId, watts }),
+  setQuickResolutionScale: (gameId: string, scale: number | null) =>
+    call<void>("set_quick_resolution_scale", { gameId, scale }),
   getSystemCapabilities: () => call<SystemCapabilities>("get_system_capabilities"),
   getGameSystemSettings: (gameId: string) =>
     call<GameSystemSettings>("get_game_system_settings", { gameId }),

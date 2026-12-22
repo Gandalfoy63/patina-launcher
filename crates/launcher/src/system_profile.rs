@@ -1,6 +1,9 @@
-//! Display and system per game (section 8.16): the display mode, HDR and
-//! performance power profile a game asks for, applied before it starts and
-//! put back when it ends. The restore record is kept on disk, so a crash
+//! Display and system per game (section 8.16): the display mode, HDR,
+//! performance power profile and power limit a game asks for, applied
+//! before it starts and put back when it ends. The quick menu's frame rate
+//! cap, MangoHud look and emulator resolution scale are kept here too, for
+//! the game's next launch (`performance.rs` and `emulator_data.rs` apply
+//! them). The restore record is kept on disk, so a crash
 //! or a forced quit is undone at the next start.
 //!
 //! One game at a time: while a record exists, other games launch with the
@@ -18,6 +21,58 @@ use crate::state::AppState;
 const RESTORE_FILE: &str = "system-restore.json";
 const MAX_DIMENSION: u32 = 16_384;
 const MAX_REFRESH_HZ: u32 = 1_000;
+const MAX_POWER_LIMIT_WATTS: u32 = 1_000;
+pub const MIN_FPS_LIMIT: u32 = 10;
+pub const MAX_FPS_LIMIT: u32 = 1_000;
+pub const MAX_RESOLUTION_SCALE: u32 = 8;
+
+/// MangoHud's look during play: its own presets, or hidden.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum HudPreset {
+    Hidden,
+    FpsOnly,
+    Compact,
+    Detailed,
+    Full,
+}
+
+impl HudPreset {
+    const ALL: [Self; 5] = [
+        Self::Hidden,
+        Self::FpsOnly,
+        Self::Compact,
+        Self::Detailed,
+        Self::Full,
+    ];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Hidden => "hidden",
+            Self::FpsOnly => "fps_only",
+            Self::Compact => "compact",
+            Self::Detailed => "detailed",
+            Self::Full => "full",
+        }
+    }
+
+    fn parse(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|preset| preset.as_str() == text)
+    }
+
+    /// MangoHud's `preset=` number (src/overlay_params.cpp, v0.8.4), or
+    /// `None` for hidden, which is `no_display` instead.
+    pub const fn mangohud_preset(self) -> Option<u8> {
+        match self {
+            Self::Hidden => None,
+            Self::FpsOnly => Some(1),
+            Self::Compact => Some(2),
+            Self::Detailed => Some(3),
+            Self::Full => Some(4),
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -53,6 +108,18 @@ pub struct GameSystemSettings {
     pub mode: Option<GameDisplayMode>,
     pub hdr: Option<bool>,
     pub performance_power: bool,
+    pub power_limit_watts: Option<u32>,
+    pub fps_limit: Option<u32>,
+    pub hud_preset: Option<HudPreset>,
+    pub resolution_scale: Option<u32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct PowerLimitRange {
+    pub min_watts: u32,
+    pub max_watts: u32,
+    pub current_watts: u32,
 }
 
 #[derive(Debug, Clone, Default, Serialize, TS)]
@@ -62,6 +129,8 @@ pub struct SystemCapabilities {
     pub current_mode: Option<GameDisplayMode>,
     pub can_set_hdr: bool,
     pub can_set_power: bool,
+    /// amdgpu's power cap, when this user may set it.
+    pub power_limit: Option<PowerLimitRange>,
 }
 
 /// What was changed for which game, on disk until it is put back.
@@ -82,13 +151,20 @@ pub async fn capabilities() -> CommandResult<SystemCapabilities> {
         current_mode: found.current_mode.map(GameDisplayMode::from),
         can_set_hdr: found.can_set_hdr,
         can_set_power: found.can_set_power,
+        power_limit: found.power_limit.map(|limit| PowerLimitRange {
+            min_watts: limit.min_watts,
+            max_watts: limit.max_watts,
+            current_watts: limit.current_watts,
+        }),
     })
 }
 
 pub async fn for_game(state: &AppState, game_id: &str) -> CommandResult<GameSystemSettings> {
     let row = sqlx::query!(
         r#"SELECT width AS "width: u32", height AS "height: u32", refresh_hz AS "refresh_hz: u32",
-                  hdr AS "hdr: bool", performance_power AS "performance_power: bool"
+                  hdr AS "hdr: bool", performance_power AS "performance_power: bool",
+                  power_limit_watts AS "power_limit_watts: u32", fps_limit AS "fps_limit: u32",
+                  hud_preset, resolution_scale AS "resolution_scale: u32"
            FROM game_system_settings WHERE game_id = ?"#,
         game_id
     )
@@ -106,6 +182,10 @@ pub async fn for_game(state: &AppState, game_id: &str) -> CommandResult<GameSyst
             },
             hdr: row.hdr,
             performance_power: row.performance_power,
+            power_limit_watts: row.power_limit_watts,
+            fps_limit: row.fps_limit,
+            hud_preset: row.hud_preset.as_deref().and_then(HudPreset::parse),
+            resolution_scale: row.resolution_scale,
         })
         .unwrap_or_default())
 }
@@ -126,22 +206,45 @@ pub async fn set_for_game(
             ));
         }
     }
+    let is_valid = settings
+        .power_limit_watts
+        .is_none_or(|watts| (1..=MAX_POWER_LIMIT_WATTS).contains(&watts))
+        && settings
+            .fps_limit
+            .is_none_or(|fps| (MIN_FPS_LIMIT..=MAX_FPS_LIMIT).contains(&fps))
+        && settings
+            .resolution_scale
+            .is_none_or(|scale| (1..=MAX_RESOLUTION_SCALE).contains(&scale));
+    if !is_valid {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "a power limit, frame rate cap or resolution scale is out of range",
+        ));
+    }
+    let hud_preset = settings.hud_preset.map(HudPreset::as_str);
     let (width, height, refresh_hz) = match settings.mode {
         Some(mode) => (Some(mode.width), Some(mode.height), Some(mode.refresh_hz)),
         None => (None, None, None),
     };
     sqlx::query!(
-        "INSERT INTO game_system_settings (game_id, width, height, refresh_hz, hdr, performance_power)
-         VALUES (?, ?, ?, ?, ?, ?)
+        "INSERT INTO game_system_settings (game_id, width, height, refresh_hz, hdr, performance_power,
+             power_limit_watts, fps_limit, hud_preset, resolution_scale)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (game_id) DO UPDATE SET width = excluded.width, height = excluded.height,
              refresh_hz = excluded.refresh_hz, hdr = excluded.hdr,
-             performance_power = excluded.performance_power",
+             performance_power = excluded.performance_power,
+             power_limit_watts = excluded.power_limit_watts, fps_limit = excluded.fps_limit,
+             hud_preset = excluded.hud_preset, resolution_scale = excluded.resolution_scale",
         game_id,
         width,
         height,
         refresh_hz,
         settings.hdr,
-        settings.performance_power
+        settings.performance_power,
+        settings.power_limit_watts,
+        settings.fps_limit,
+        hud_preset,
+        settings.resolution_scale
     )
     .execute(&state.pool)
     .await?;
@@ -164,6 +267,7 @@ async fn try_before_launch(state: &AppState, game_id: &str) -> CommandResult<()>
         mode: settings.mode.map(DisplayMode::from),
         hdr: settings.hdr,
         performance_power: settings.performance_power,
+        power_limit_watts: settings.power_limit_watts,
     };
     let path = restore_path(state);
     if request.is_empty() || tokio::fs::try_exists(&path).await? {
@@ -254,6 +358,60 @@ pub async fn set_power_boost(state: &AppState, game_id: &str, is_on: bool) -> Co
             tokio::task::spawn_blocking(move || patina_system::restore(&only_power)).await?;
         if let Some(failure) = failures.pop() {
             return Err(CommandError::new(ErrorCode::Internal, failure.to_string()));
+        }
+    }
+    write_record(state, &record).await
+}
+
+/// The quick menu's power limit: this many watts for the rest of the
+/// session, or back to the limit from before. Kept for the next launch.
+pub async fn set_power_limit(
+    state: &AppState,
+    game_id: &str,
+    watts: Option<u32>,
+) -> CommandResult<()> {
+    let mut record = match read_record(state).await? {
+        Some(record) if record.game_id != game_id => {
+            return Err(CommandError::new(
+                ErrorCode::InvalidInput,
+                "another game holds the display and power settings",
+            ));
+        }
+        Some(record) => record,
+        None => RestoreRecord {
+            game_id: game_id.to_owned(),
+            restore: Restore::default(),
+        },
+    };
+    let mut settings = for_game(state, game_id).await?;
+    settings.power_limit_watts = watts;
+    set_for_game(state, game_id, &settings).await?;
+    match watts {
+        Some(watts) => {
+            let request = Request {
+                power_limit_watts: Some(watts),
+                ..Request::default()
+            };
+            let (applied, mut failures) =
+                tokio::task::spawn_blocking(move || patina_system::apply(&request)).await?;
+            if let Some(failure) = failures.pop() {
+                return Err(CommandError::new(ErrorCode::Internal, failure.to_string()));
+            }
+            // The first change of the session holds the limit to go back to.
+            if record.restore.power_limit.is_none() {
+                record.restore.power_limit = applied.power_limit;
+            }
+        }
+        None => {
+            let only_limit = Restore {
+                power_limit: record.restore.power_limit.take(),
+                ..Restore::default()
+            };
+            let mut failures =
+                tokio::task::spawn_blocking(move || patina_system::restore(&only_limit)).await?;
+            if let Some(failure) = failures.pop() {
+                return Err(CommandError::new(ErrorCode::Internal, failure.to_string()));
+            }
         }
     }
     write_record(state, &record).await

@@ -78,7 +78,18 @@ pub fn capabilities() -> Capabilities {
             .and_then(|(adapter, target)| advanced_color(adapter, target))
             .is_ok_and(|value| value & ADVANCED_COLOR_SUPPORTED != 0),
         can_set_power: active_scheme().is_ok(),
+        // No documented Windows interface sets a processor or graphics
+        // power limit without a vendor driver.
+        power_limit: None,
     }
+}
+
+pub fn set_power_limit(_: u32) -> Result<Option<crate::PowerLimitRestore>> {
+    Err(SystemError::Unavailable("power limits"))
+}
+
+pub fn restore_power_limit(_: &crate::PowerLimitRestore) -> Result<()> {
+    Ok(())
 }
 
 pub fn set_mode(mode: DisplayMode) -> Result<Option<DisplayRestore>> {

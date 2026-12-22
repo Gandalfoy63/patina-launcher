@@ -48,6 +48,29 @@ pub fn settings_file(emulator: &EmulatorInfo, data_dir: &Path) -> Option<Setting
     }
 }
 
+/// The setting that sets `emulator`'s internal resolution to `scale` times
+/// native, when Patina knows one. PCSX2: `[EmuCore/GS] upscale_multiplier`
+/// (pcsx2/Pcsx2Config.cpp, `GSOptions::LoadSave`). Eden and Citron store
+/// `resolution_setup` as an enum index that moved between versions, and
+/// RetroArch's lives in each core's options, so they get none.
+pub fn resolution_scale_setting(emulator_id: &str, scale: u32) -> Option<ConfigSetting> {
+    (emulator_id == "pcsx2" && scale >= 1).then(|| ConfigSetting {
+        section: "EmuCore/GS".to_owned(),
+        key: "upscale_multiplier".to_owned(),
+        value: scale.to_string(),
+    })
+}
+
+/// Adds `setting` to `settings`, replacing the same key.
+pub fn with_setting(
+    mut settings: Vec<ConfigSetting>,
+    setting: ConfigSetting,
+) -> Vec<ConfigSetting> {
+    settings.retain(|existing| existing.section != setting.section || existing.key != setting.key);
+    settings.push(setting);
+    settings
+}
+
 /// What a setting was before Patina changed it: `None` when it was absent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Previous {
@@ -330,5 +353,20 @@ mod tests {
         restore(&file).unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "");
         assert!(apply(&file, &[setting("", "video_driver", "gl\"\nx = \"y")]).is_err());
+    }
+
+    #[test]
+    fn a_resolution_scale_replaces_the_shared_config_value() {
+        let shared = vec![
+            setting("EmuCore/GS", "upscale_multiplier", "2"),
+            setting("EmuCore/GS", "Renderer", "14"),
+        ];
+        let scale = resolution_scale_setting("pcsx2", 3).unwrap();
+        let settings = with_setting(shared, scale);
+        assert_eq!(settings.len(), 2);
+        assert!(settings.contains(&setting("EmuCore/GS", "upscale_multiplier", "3")));
+        assert!(settings.iter().all(is_valid_setting));
+        assert!(resolution_scale_setting("eden", 3).is_none());
+        assert!(resolution_scale_setting("pcsx2", 0).is_none());
     }
 }

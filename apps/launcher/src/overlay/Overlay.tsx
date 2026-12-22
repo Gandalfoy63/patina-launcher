@@ -13,6 +13,7 @@ import { api } from "../lib/ipc";
 import { keys, useDepotStatus, useThemes } from "../lib/queries";
 import { installKeyboardNavigation } from "../lib/spatialNavigation";
 import { useAppearance } from "../lib/useAppearance";
+import { QuickTuning } from "./QuickTuning";
 
 const OVERLAY_KEY = ["overlay"] as const;
 const CLOCK_INTERVAL_MS = 30_000;
@@ -155,6 +156,7 @@ function Session({ overlay, canClip }: { overlay: OverlayState; canClip: boolean
           onChange={(checked) => power.mutate(checked)}
         />
       )}
+      <QuickTuning gameId={overlay.game_id} menu={menu} queryKey={OVERLAY_KEY} />
       {isQuitting ? (
         <div className="flex flex-wrap items-center gap-2">
           <Button

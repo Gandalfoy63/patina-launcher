@@ -1,0 +1,122 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT width AS \"width: u32\", height AS \"height: u32\", refresh_hz AS \"refresh_hz: u32\",\n                  hdr AS \"hdr: bool\", performance_power AS \"performance_power: bool\",\n                  power_limit_watts AS \"power_limit_watts: u32\", fps_limit AS \"fps_limit: u32\",\n                  hud_preset, resolution_scale AS \"resolution_scale: u32\"\n           FROM game_system_settings WHERE game_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "width: u32",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "game_system_settings",
+            "name": "width"
+          }
+        }
+      },
+      {
+        "name": "height: u32",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "game_system_settings",
+            "name": "height"
+          }
+        }
+      },
+      {
+        "name": "refresh_hz: u32",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "game_system_settings",
+            "name": "refresh_hz"
+          }
+        }
+      },
+      {
+        "name": "hdr: bool",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "game_system_settings",
+            "name": "hdr"
+          }
+        }
+      },
+      {
+        "name": "performance_power: bool",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "game_system_settings",
+            "name": "performance_power"
+          }
+        }
+      },
+      {
+        "name": "power_limit_watts: u32",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "game_system_settings",
+            "name": "power_limit_watts"
+          }
+        }
+      },
+      {
+        "name": "fps_limit: u32",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "game_system_settings",
+            "name": "fps_limit"
+          }
+        }
+      },
+      {
+        "name": "hud_preset",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_system_settings",
+            "name": "hud_preset"
+          }
+        }
+      },
+      {
+        "name": "resolution_scale: u32",
+        "ordinal": 8,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "game_system_settings",
+            "name": "resolution_scale"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "3b406de187694e9bb32a5d214e19ea875be1678030e723f33c0da04a4202b35d"
+}

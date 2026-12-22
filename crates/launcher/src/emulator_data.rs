@@ -552,10 +552,18 @@ pub async fn before_launch(
     let Some(file) = game_settings::settings_file(emulator, data_dir) else {
         return Ok(());
     };
-    let settings = applied(state, game_id, emulator.id)
+    let mut settings = applied(state, game_id, emulator.id)
         .await?
         .map(|applied| applied.variant.settings)
         .unwrap_or_default();
+    // The quick menu's resolution scale wins over a shared config's.
+    let scale = crate::system_profile::for_game(state, game_id)
+        .await?
+        .resolution_scale
+        .and_then(|scale| game_settings::resolution_scale_setting(emulator.id, scale));
+    if let Some(scale) = scale {
+        settings = game_settings::with_setting(settings, scale);
+    }
     tokio::task::spawn_blocking(move || game_settings::apply(&file, &settings))
         .await?
         .map_err(|error| CommandError::new(ErrorCode::LaunchFailed, error.to_string()))

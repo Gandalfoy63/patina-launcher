@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useI18n } from "../i18n/I18nProvider";
 import { api } from "../lib/ipc";
 import { keys } from "../lib/queries";
+import { FPS_CAPS, powerChoices } from "../lib/tuning";
 import { describeError, QueryError } from "./ErrorMessage";
 
 const KEEP = "keep";
@@ -16,6 +17,10 @@ export function GameSystemSettings({ gameId }: { gameId: string }) {
     queryKey: keys.systemCapabilities,
     queryFn: api.getSystemCapabilities,
     staleTime: Number.POSITIVE_INFINITY,
+  });
+  const tools = useQuery({
+    queryKey: keys.performanceTools,
+    queryFn: api.getPerformanceTools,
   });
   const settings = useQuery({
     queryKey: keys.gameSystemSettings(gameId),
@@ -33,12 +38,15 @@ export function GameSystemSettings({ gameId }: { gameId: string }) {
   if (settings.isError) {
     return <QueryError error={settings.error} onRetry={() => void settings.refetch()} />;
   }
-  const { modes, can_set_hdr, can_set_power } = capabilities.data;
+  const { modes, can_set_hdr, can_set_power, power_limit } = capabilities.data;
+  // MangoHud caps the frame rate; it loads for a game with a cap.
+  const canCapFps = tools.data?.is_supported === true && tools.data.mangohud.kind !== "missing";
   const current = settings.data;
   const change = (patch: Partial<Settings>) => save.mutate({ ...current, ...patch });
   const modeKey = (mode: Settings["mode"]) =>
     mode ? `${mode.width}x${mode.height}@${mode.refresh_hz}` : KEEP;
-  const hasNothing = modes.length === 0 && !can_set_hdr && !can_set_power;
+  const hasNothing =
+    modes.length === 0 && !can_set_hdr && !can_set_power && !power_limit && !canCapFps;
 
   if (hasNothing) return <p className="text-fg-muted">{t("system-unavailable")}</p>;
 
@@ -92,6 +100,44 @@ export function GameSystemSettings({ gameId }: { gameId: string }) {
           checked={current.performance_power}
           onChange={(checked) => change({ performance_power: checked })}
         />
+      )}
+      {power_limit && (
+        <Field label={t("system-power-limit")} description={t("system-power-limit-hint")}>
+          {(id) => (
+            <Select
+              id={id}
+              value={current.power_limit_watts === null ? KEEP : String(current.power_limit_watts)}
+              onChange={(value) =>
+                change({ power_limit_watts: value === KEEP ? null : Number(value) })
+              }
+              options={[
+                { value: KEEP, label: t("system-power-limit-keep") },
+                ...powerChoices(power_limit.min_watts, power_limit.max_watts).map((watts) => ({
+                  value: String(watts),
+                  label: t("overlay-power-limit-value", { watts }),
+                })),
+              ]}
+            />
+          )}
+        </Field>
+      )}
+      {canCapFps && (
+        <Field label={t("overlay-fps-limit")} description={t("system-fps-limit-hint")}>
+          {(id) => (
+            <Select
+              id={id}
+              value={current.fps_limit === null ? KEEP : String(current.fps_limit)}
+              onChange={(value) => change({ fps_limit: value === KEEP ? null : Number(value) })}
+              options={[
+                { value: KEEP, label: t("overlay-fps-limit-off") },
+                ...FPS_CAPS.map((cap) => ({
+                  value: String(cap),
+                  label: t("overlay-fps-limit-value", { fps: cap }),
+                })),
+              ]}
+            />
+          )}
+        </Field>
       )}
       {save.isError && (
         <p role="alert" className="text-danger">
