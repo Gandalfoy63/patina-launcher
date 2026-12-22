@@ -1,0 +1,31 @@
+[package]
+name = "patina-autosplit"
+description = "Runs LiveSplit auto-splitters with no file, network or environment access and only the processes the host allows"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# A fork of livesplit-auto-splitting (livesplit-core commit 77f3a1d), which
+# is MIT OR Apache-2.0; the fork keeps that licence. See README.md.
+license = "MIT OR Apache-2.0"
+publish.workspace = true
+
+[dependencies]
+arc-swap = "1.9.5"
+async-trait = "0.1.92"
+bytemuck = { version = "1.25.2", features = ["min_const_generics"] }
+bytes = "1.12.2"
+indexmap = "2.15.0"
+proc-maps = { version = "=0.5.0", default-features = false }
+read-process-memory = { version = "=0.3.0", default-features = false }
+slotmap = { version = "1.1.1", default-features = false }
+sysinfo = { workspace = true }
+time = { version = "0.3.55", default-features = false }
+tokio = { workspace = true }
+wasmtime = { workspace = true, features = ["gc", "gc-drc"] }
+wasmtime-wasi = { workspace = true, features = ["p1"] }
+
+[dev-dependencies]
+wat = "1.264.0"
+
+[lints]
+workspace = true

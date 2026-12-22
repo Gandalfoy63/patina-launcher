@@ -58,6 +58,8 @@ impl AppPaths {
 pub struct RunningGame {
     pub started_at: i64,
     pub process_id: Option<u32>,
+    /// The folder Patina watches when the game was not its child process.
+    pub folder: Option<std::path::PathBuf>,
     /// Started in an emulator, so the controller quit combo applies.
     pub is_emulated: bool,
     /// False while tracking is paused: no playtime, presence or activity.

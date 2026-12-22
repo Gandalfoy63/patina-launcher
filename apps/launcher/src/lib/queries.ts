@@ -83,6 +83,7 @@ export const keys = {
   systemCapabilities: ["system", "capabilities"] as const,
   soundtrack: (gameId: string) => ["soundtrack", gameId] as const,
   speedrun: (gameId: string) => ["speedrun", gameId] as const,
+  autoSplitter: (gameId: string) => ["auto-splitter", gameId] as const,
   gameSystemSettings: (gameId: string) => ["system", "game", gameId] as const,
   nowPlayingPath: ["streaming", "now-playing-path"] as const,
   scanFile: (mediaId: number) => ["scans", "file", mediaId] as const,

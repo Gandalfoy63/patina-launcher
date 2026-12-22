@@ -10,9 +10,11 @@ import { useI18n } from "../i18n/I18nProvider";
 import { api } from "../lib/ipc";
 import { keys } from "../lib/queries";
 import { describeError, QueryError } from "./ErrorMessage";
+import { GameAutoSplitter } from "./GameAutoSplitter";
 
 const TIMER_EVENT = "speedrun-timer";
 const TICK_MS = 50;
+const GAME_TIME_REFRESH_MS = 1000;
 const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
 const MINUTES_PER_HOUR = 60;
@@ -144,6 +146,12 @@ export function GameSpeedrun({ gameId }: { gameId: string }) {
       setFetchedAt(Date.now());
       return view;
     },
+    // Game time comes from the auto-splitter, which pauses it for loads:
+    // only the backend knows it, so ask again while it runs.
+    refetchInterval: (query) =>
+      query.state.data?.phase === "running" && query.state.data.game_time_ms !== null
+        ? GAME_TIME_REFRESH_MS
+        : false,
   });
   // The split hotkey works from inside the game: follow it here.
   useEffect(() => {
@@ -194,6 +202,11 @@ export function GameSpeedrun({ gameId }: { gameId: string }) {
         >
           {formatTime(time)}
         </p>
+        {view.game_time_ms !== null && (
+          <p className="text-fg tabular-nums">
+            {t("speedrun-game-time", { time: formatTime(view.game_time_ms) })}
+          </p>
+        )}
         <p className="text-fg-muted">
           {t("speedrun-attempts", { category: view.category, count: view.attempts })}
         </p>
@@ -288,6 +301,7 @@ export function GameSpeedrun({ gameId }: { gameId: string }) {
           {t("speedrun-replace")}
         </Button>
       )}
+      <GameAutoSplitter gameId={gameId} />
     </div>
   );
 }

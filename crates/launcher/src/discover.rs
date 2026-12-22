@@ -514,7 +514,10 @@ impl DiscoverFilters {
             return false;
         }
         if let Some(mode) = self.players
-            && !game.multiplayer.as_ref().is_some_and(|modes| mode.matches(modes))
+            && !game
+                .multiplayer
+                .as_ref()
+                .is_some_and(|modes| mode.matches(modes))
         {
             return false;
         }

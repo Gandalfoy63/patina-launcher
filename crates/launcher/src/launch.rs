@@ -263,9 +263,9 @@ async fn start(
     let started_at = now_seconds();
     let is_tracked =
         !db::load_settings(&state.pool).await?.pause_tracking && !state.big_picture.is_game_night();
-    let process_id = match &tracking {
-        Tracking::Child(child) => child.id(),
-        Tracking::Folder(_) => None,
+    let (process_id, folder) = match &tracking {
+        Tracking::Child(child) => (child.id(), None),
+        Tracking::Folder(folder) => (None, Some(folder.clone())),
     };
     state
         .running
@@ -276,6 +276,7 @@ async fn start(
             RunningGame {
                 started_at,
                 process_id,
+                folder,
                 is_emulated: kind == "rom",
                 is_tracked,
                 has_cheats,
@@ -291,6 +292,7 @@ async fn start(
         },
     );
     crate::obs::game_started(app, game_id);
+    crate::autosplit::game_started(app, game_id);
 
     let app = app.clone();
     let game_id = game_id.to_owned();
@@ -614,6 +616,7 @@ async fn finish_session(app: &AppHandle, game_id: &str, played_from: Option<i64>
     let is_tracked = running.as_ref().is_none_or(|running| running.is_tracked);
     let has_cheats = running.is_some_and(|running| running.has_cheats);
     state.combos.detach(game_id);
+    crate::autosplit::game_stopped(app, game_id);
     crate::remap::after_session(&state, game_id);
     state.social.wake.notify_one();
     let ended_at = now_seconds();

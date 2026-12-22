@@ -2,9 +2,7 @@
 //! game, kept as LiveSplit `.lss` files, with LiveSplit and other splits
 //! files importable. livesplit-core does the timing and the files.
 //!
-//! Auto-splitting is not here: livesplit-core's runtime opens the whole
-//! filesystem to auto-splitters, which is not the sandbox the owner chose
-//! (docs/decisions.md).
+//! Auto-splitters drive the same timer through `autosplit.rs`.
 
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
@@ -77,6 +75,8 @@ pub struct SpeedrunView {
     /// The timer's time when this view was made.
     pub current_ms: f64,
     pub current_index: Option<u32>,
+    /// Game time, once an auto-splitter set it: real time minus loads.
+    pub game_time_ms: Option<f64>,
     pub splits: Vec<SplitView>,
 }
 
@@ -94,6 +94,7 @@ fn view_of(run: &Run, phase: RunPhase, current: Option<(TimeSpan, Option<usize>)
         current_index: current
             .and_then(|(_, index)| index)
             .and_then(|index| u32::try_from(index).ok()),
+        game_time_ms: None,
         splits: run
             .segments()
             .iter()
@@ -116,16 +117,19 @@ fn timer_view(timer: &Timer) -> SpeedrunView {
         TimerPhase::Paused => RunPhase::Paused,
         TimerPhase::Ended => RunPhase::Ended,
     };
-    let time = timer
-        .snapshot()
-        .current_time()
-        .real_time
-        .unwrap_or_default();
-    view_of(
+    let snapshot = timer.snapshot();
+    let current = snapshot.current_time();
+    let time = current.real_time.unwrap_or_default();
+    let mut view = view_of(
         timer.run(),
         phase,
         Some((time, timer.current_split_index())),
-    )
+    );
+    view.game_time_ms = current
+        .game_time
+        .filter(|_| timer.is_game_time_initialized() && phase != RunPhase::NotRunning)
+        .map(|span| span.total_milliseconds());
+    view
 }
 
 fn empty_view() -> SpeedrunView {
@@ -136,12 +140,22 @@ fn empty_view() -> SpeedrunView {
         phase: RunPhase::NotRunning,
         current_ms: 0.0,
         current_index: None,
+        game_time_ms: None,
         splits: Vec::new(),
     }
 }
 
-/// Game ids name files here: only the characters ids are made of.
 fn splits_path(state: &AppState, game_id: &str) -> CommandResult<PathBuf> {
+    game_file(state, game_id, "lss")
+}
+
+/// A file of the game's in the splits folder. Game ids name files here:
+/// only the characters ids are made of.
+pub(crate) fn game_file(
+    state: &AppState,
+    game_id: &str,
+    extension: &str,
+) -> CommandResult<PathBuf> {
     let is_safe = !game_id.is_empty()
         && game_id
             .chars()
@@ -153,7 +167,7 @@ fn splits_path(state: &AppState, game_id: &str) -> CommandResult<PathBuf> {
         .paths
         .data_dir
         .join(SPLITS_FOLDER)
-        .join(format!("{game_id}.lss")))
+        .join(format!("{game_id}.{extension}")))
 }
 
 /// Reads and parses a splits file, refusing big ones. Images and other
@@ -343,6 +357,104 @@ pub async fn act(
     }
     let _ = app.emit(TIMER_EVENT, game_id);
     Ok(view)
+}
+
+/// What an auto-splitter does to the timer.
+pub(crate) enum AutoAction {
+    Start,
+    Split,
+    SkipSplit,
+    UndoSplit,
+    Reset,
+    SetGameTime(TimeSpan),
+    PauseGameTime,
+    ResumeGameTime,
+    SetVariable(String, String),
+}
+
+/// Loads the game's splits for an auto-splitter, unless another game is
+/// timing. False when there is no timer it may drive. Blocking.
+pub(crate) fn load_for_auto_splitter(state: &AppState, game_id: &str) -> CommandResult<bool> {
+    if lock()
+        .as_ref()
+        .is_some_and(|active| active.game_id == game_id)
+    {
+        return Ok(true);
+    }
+    if ensure_idle_for(game_id).is_err() {
+        return Ok(false);
+    }
+    let path = splits_path(state, game_id)?;
+    if !path.is_file() {
+        return Ok(false);
+    }
+    let Ok(timer) = Timer::new(read_run(&path)?) else {
+        return Ok(false);
+    };
+    let mut active = lock();
+    if active
+        .as_ref()
+        .is_some_and(|active| active.game_id != game_id)
+    {
+        return Ok(false);
+    }
+    *active = Some(Active {
+        game_id: game_id.to_owned(),
+        timer,
+    });
+    Ok(true)
+}
+
+/// Reads the game's timer, when it is the one loaded.
+pub(crate) fn query<R>(game_id: &str, read: impl FnOnce(&Timer) -> R) -> Option<R> {
+    lock()
+        .as_ref()
+        .filter(|active| active.game_id == game_id)
+        .map(|active| read(&active.timer))
+}
+
+/// Runs an auto-splitter's action on the game's timer, saving the attempt
+/// on a reset. Blocking: it runs on the auto-splitter's own thread.
+pub(crate) fn auto_act(app: &AppHandle, game_id: &str, action: AutoAction) {
+    let is_visible = !matches!(
+        action,
+        AutoAction::SetGameTime(_) | AutoAction::SetVariable(..)
+    );
+    let is_reset = matches!(action, AutoAction::Reset);
+    let to_save = {
+        let mut guard = lock();
+        let Some(active) = guard.as_mut().filter(|active| active.game_id == game_id) else {
+            return;
+        };
+        let timer = &mut active.timer;
+        // As in LiveSplit, an action the timer refuses (splitting before
+        // the start, say) changes nothing and is not an error.
+        let _ = match action {
+            AutoAction::Start => timer.start().and_then(|_| timer.initialize_game_time()),
+            AutoAction::Split => timer.split(),
+            AutoAction::SkipSplit => timer.skip_split(),
+            AutoAction::UndoSplit => timer.undo_split(),
+            AutoAction::Reset => timer.reset(true),
+            AutoAction::SetGameTime(time) => timer.set_game_time(time),
+            AutoAction::PauseGameTime => timer.pause_game_time(),
+            AutoAction::ResumeGameTime => timer.resume_game_time(),
+            AutoAction::SetVariable(name, value) => {
+                timer.set_custom_variable(name.as_str(), value.as_str());
+                Ok(livesplit_core::event::Event::CustomVariableSet)
+            }
+        };
+        is_reset.then(|| timer.run().clone())
+    };
+    if let Some(run) = to_save {
+        let state = app.state::<AppState>();
+        let saved = splits_path(&state, game_id).and_then(|path| write_run(&path, &run));
+        if let Err(error) = saved {
+            tracing::error!(?error, "could not save the auto-split attempt");
+        }
+    }
+    if is_visible {
+        let _ = app.emit(TIMER_EVENT, game_id);
+    }
 }
 
 /// The split hotkey: the timing game, else the running game.

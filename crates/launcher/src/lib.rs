@@ -3,6 +3,7 @@
 pub mod achievements;
 pub mod anticheat;
 pub mod archives;
+pub mod autosplit;
 pub mod backup;
 pub mod big_picture;
 pub mod catalog;
@@ -437,6 +438,11 @@ pub fn run() -> anyhow::Result<()> {
             commands::create_splits,
             commands::import_splits,
             commands::speedrun_action,
+            commands::get_auto_splitter,
+            commands::set_auto_splitter,
+            commands::remove_auto_splitter,
+            commands::set_auto_splitter_setting,
+            commands::allow_auto_splitter_process,
             commands::send_quick_state,
             commands::set_quick_power,
             commands::get_game_system_settings,

@@ -3384,6 +3384,53 @@ pub async fn speedrun_action(
     crate::speedrun::act(&app, &game_id, action).await
 }
 
+#[tauri::command]
+pub async fn get_auto_splitter(
+    app: AppHandle,
+    game_id: String,
+) -> CommandResult<crate::autosplit::AutoSplitterView> {
+    crate::autosplit::view(&app, &game_id).await
+}
+
+/// Picks the game's auto-splitter from a LiveSplit `.wasm` file.
+#[tauri::command]
+pub async fn set_auto_splitter(
+    app: AppHandle,
+    game_id: String,
+    path: String,
+) -> CommandResult<crate::autosplit::AutoSplitterView> {
+    crate::autosplit::set(&app, &game_id, PathBuf::from(path)).await
+}
+
+#[tauri::command]
+pub async fn remove_auto_splitter(
+    app: AppHandle,
+    game_id: String,
+) -> CommandResult<crate::autosplit::AutoSplitterView> {
+    crate::autosplit::remove(&app, &game_id).await
+}
+
+#[tauri::command]
+pub async fn set_auto_splitter_setting(
+    app: AppHandle,
+    game_id: String,
+    key: String,
+    value: crate::autosplit::SettingInput,
+) -> CommandResult<crate::autosplit::AutoSplitterView> {
+    crate::autosplit::set_setting(&app, &game_id, &key, value).await
+}
+
+/// Lets the game's auto-splitter read processes with this name, or stops it.
+#[tauri::command]
+pub async fn allow_auto_splitter_process(
+    app: AppHandle,
+    game_id: String,
+    name: String,
+    is_allowed: bool,
+) -> CommandResult<crate::autosplit::AutoSplitterView> {
+    crate::autosplit::allow_process(&app, &game_id, &name, is_allowed).await
+}
+
 /// A gallery picture's bytes, for the screenshot editor.
 #[tauri::command]
 pub async fn read_screenshot(

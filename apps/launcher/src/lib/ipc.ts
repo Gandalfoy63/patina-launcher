@@ -2,6 +2,7 @@ import type { AchievementsOverview } from "@patina/bindings/AchievementsOverview
 import type { Activity } from "@patina/bindings/Activity";
 import type { AppliedSettings } from "@patina/bindings/AppliedSettings";
 import type { AppUpdate } from "@patina/bindings/AppUpdate";
+import type { AutoSplitterView } from "@patina/bindings/AutoSplitterView";
 import type { BigPictureState } from "@patina/bindings/BigPictureState";
 import type { Bootstrap } from "@patina/bindings/Bootstrap";
 import type { CalendarEntry } from "@patina/bindings/CalendarEntry";
@@ -141,6 +142,7 @@ import type { ScreenshotGallery } from "@patina/bindings/ScreenshotGallery";
 import type { Secret } from "@patina/bindings/Secret";
 import type { SecretStatus } from "@patina/bindings/SecretStatus";
 import type { SessionStatus } from "@patina/bindings/SessionStatus";
+import type { SettingInput } from "@patina/bindings/SettingInput";
 import type { Settings } from "@patina/bindings/Settings";
 import type { SetupPlan } from "@patina/bindings/SetupPlan";
 import type { ShaderCache } from "@patina/bindings/ShaderCache";
@@ -373,6 +375,15 @@ export const api = {
     call<SpeedrunView>("import_splits", { gameId, path }),
   speedrunAction: (gameId: string, action: TimerAction) =>
     call<SpeedrunView>("speedrun_action", { gameId, action }),
+  getAutoSplitter: (gameId: string) => call<AutoSplitterView>("get_auto_splitter", { gameId }),
+  setAutoSplitter: (gameId: string, path: string) =>
+    call<AutoSplitterView>("set_auto_splitter", { gameId, path }),
+  removeAutoSplitter: (gameId: string) =>
+    call<AutoSplitterView>("remove_auto_splitter", { gameId }),
+  setAutoSplitterSetting: (gameId: string, key: string, value: SettingInput) =>
+    call<AutoSplitterView>("set_auto_splitter_setting", { gameId, key, value }),
+  allowAutoSplitterProcess: (gameId: string, name: string, isAllowed: boolean) =>
+    call<AutoSplitterView>("allow_auto_splitter_process", { gameId, name, isAllowed }),
   readScreenshot: (gameId: string, path: string) =>
     call<ArrayBuffer>("read_screenshot", { gameId, path }),
   saveEditedScreenshot: (gameId: string, bytes: Uint8Array) =>
