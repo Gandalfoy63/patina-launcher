@@ -26,6 +26,22 @@ const VARIABLES: [&str; 3] = [
 /// the window stands still meanwhile.
 const REUSE_PLUGIN_SCANNER: &str = "GST_REGISTRY_REUSE_PLUGIN_SCANNER";
 
+/// NVIDIA's own switch. With explicit sync, its driver and the window toolkit
+/// both draw to the window, and the compositor closes the app at the first
+/// frame ("Missing acquire timeline", seen on Hyprland).
+const NO_EXPLICIT_SYNC: &str = "__NV_DISABLE_EXPLICIT_SYNC";
+
+/// Values the player set, which a restart keeps. The ones [`prepare`] sets
+/// are "1", and the next version makes its own choice.
+pub fn chosen_by_the_player() -> Vec<(&'static str, std::ffi::OsString)> {
+    VARIABLES
+        .into_iter()
+        .chain([NO_EXPLICIT_SYNC])
+        .filter_map(|name| Some((name, std::env::var_os(name)?)))
+        .filter(|(_, value)| value != "1")
+        .collect()
+}
+
 /// Call first in `main`, while the process has one thread. The graphics card
 /// is left alone when one of its variables is already set, so a player can
 /// turn this off with `WEBKIT_FORCE_DMABUF_RENDERER=0`.
@@ -35,16 +51,22 @@ pub fn prepare() {
     }
     // SAFETY: called before any other thread exists, as documented.
     unsafe { std::env::set_var(REUSE_PLUGIN_SCANNER, "yes") };
-    if VARIABLES
-        .iter()
-        .any(|name| std::env::var_os(name).is_some())
-    {
-        return;
-    }
     let Ok(version) = std::fs::read_to_string(Path::new(DRIVER_VERSION_FILE)) else {
         return;
     };
     if !is_good_driver(&version) {
+        return;
+    }
+    // On its own: an app restarted by an update inherits the variables below
+    // from the version before, which may not have set this one.
+    if std::env::var_os(NO_EXPLICIT_SYNC).is_none() {
+        // SAFETY: called before any other thread exists, as documented.
+        unsafe { std::env::set_var(NO_EXPLICIT_SYNC, "1") };
+    }
+    if VARIABLES
+        .iter()
+        .any(|name| std::env::var_os(name).is_some())
+    {
         return;
     }
     for name in VARIABLES {

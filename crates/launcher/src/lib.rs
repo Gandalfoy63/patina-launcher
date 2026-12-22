@@ -46,6 +46,8 @@ pub mod launch_scripts;
 pub mod library;
 pub mod live;
 pub mod mangohud;
+#[cfg(target_os = "linux")]
+mod menu_entry;
 pub mod metadata;
 pub mod model;
 pub mod modio;
@@ -68,6 +70,8 @@ pub mod progression;
 pub mod protondb;
 pub mod quick_resume;
 pub mod recap;
+#[cfg(target_os = "linux")]
+mod relaunch;
 pub mod relocate;
 pub mod remap;
 pub mod remote;
@@ -625,6 +629,8 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
         commands::apply_autostart(app, settings.start_with_os);
     }
     register_deep_links(app);
+    #[cfg(target_os = "linux")]
+    menu_entry::start(app);
     controller::start_quit_combo_watcher(app.clone());
     tauri::async_runtime::spawn(downloads::run_worker(app.clone()));
     let recover_app = app.clone();

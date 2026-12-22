@@ -10,13 +10,18 @@ use std::process::Command;
 
 /// Set by the AppImage's start scripts, or by Patina for the AppImage's web
 /// engine, without naming its folder.
-const OWN_VARIABLES: [&str; 10] = [
+const OWN_VARIABLES: [&str; 13] = [
     "APPDIR",
     "APPIMAGE",
+    // Read by the AppImage's start program: which file to open instead.
+    "REDIRECT_APPIMAGE",
+    "TARGET_APPIMAGE",
     "ARGV0",
     "OWD",
     "GTK_THEME",
     "GST_REGISTRY_REUSE_PLUGIN_SCANNER",
+    // Games keep explicit sync.
+    "__NV_DISABLE_EXPLICIT_SYNC",
     "WEBKIT_FORCE_DMABUF_RENDERER",
     "WEBKIT_GST_DISABLE_GL_SINK",
     "WEBKIT_SKIA_ENABLE_CPU_RENDERING",

@@ -98,6 +98,11 @@ pub async fn install(app: &AppHandle) -> CommandResult<()> {
         .download_and_install(|_, _| {}, || {})
         .await
         .map_err(updater_error)?;
+    #[cfg(target_os = "linux")]
+    {
+        let error = crate::relaunch::into_new_version(app);
+        tracing::error!(%error, "could not start the new version, trying Tauri's restart");
+    }
     app.restart()
 }
 
