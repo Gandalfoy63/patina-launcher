@@ -116,3 +116,83 @@ jobs:
           # vX.Y.Z-beta.N is a beta: only the beta channel gets it.
           prerelease: ${{ contains(github.ref_name, '-') }}
           args: --bundles ${{ matrix.bundles }} ${{ steps.updater.outputs.args }} ${{ steps.overlay.outputs.args }}
+
+  # SignPath Foundation signs the Windows installer once the owner's project
+  # is approved. Set the repository variables SIGNPATH_ORGANIZATION_ID,
+  # SIGNPATH_PROJECT_SLUG and SIGNPATH_SIGNING_POLICY_SLUG and the secret
+  # SIGNPATH_API_TOKEN; the project's artifact configuration is
+  # packaging/signpath/artifact-configuration.xml. Until then this job is
+  # skipped and installers stay unsigned. It runs after every build so the
+  # updater signature is made again over the signed installer, which keeps
+  # updates installable.
+  sign-windows:
+    name: Sign the Windows installer
+    needs: launcher
+    if: vars.SIGNPATH_ORGANIZATION_ID != ''
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Download the unsigned installer
+        id: unsigned
+        shell: bash
+        run: |
+          folder="$RUNNER_TEMP/unsigned"
+          mkdir -p "$folder"
+          gh release download "$TAG" --pattern "*-setup.exe" --dir "$folder"
+          setup=$(cd "$folder" && ls -- *-setup.exe)
+          [[ $(wc -l <<<"$setup") -eq 1 ]] || { echo "Expected one installer, found: $setup"; exit 1; }
+          echo "file=$setup" >> "$GITHUB_OUTPUT"
+          echo "path=$folder/$setup" >> "$GITHUB_OUTPUT"
+      - name: Upload it for SignPath
+        id: upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-installer
+          path: ${{ steps.unsigned.outputs.path }}
+          retention-days: 1
+      - name: Sign it with SignPath
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload.outputs.artifact-id }}
+          wait-for-completion: true
+          # Release signing may wait for a manual approval on SignPath.
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: ${{ runner.temp }}/signed
+      - name: Replace the installer and its updater signature
+        shell: bash
+        env:
+          SETUP: ${{ steps.unsigned.outputs.file }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          signed="$RUNNER_TEMP/signed/$SETUP"
+          [[ -f "$signed" ]] || { echo "SignPath returned no $SETUP"; exit 1; }
+          manifest_dir="$RUNNER_TEMP/manifest"
+          mkdir -p "$manifest_dir"
+          if gh release download "$TAG" --pattern latest.json --dir "$manifest_dir"; then
+            [[ -n "$TAURI_SIGNING_PRIVATE_KEY" ]] || { echo "latest.json exists but the updater key is missing"; exit 1; }
+            pnpm exec tauri signer sign "$signed"
+            node scripts/updater-signature.mjs "$manifest_dir/latest.json" "$SETUP" "$signed.sig"
+            gh release upload "$TAG" "$signed" "$signed.sig" "$manifest_dir/latest.json" --clobber
+          else
+            echo "No latest.json: this release has no updater"
+            gh release upload "$TAG" "$signed" --clobber
+          fi
