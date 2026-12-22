@@ -41,7 +41,12 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libsoup-3.0-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev patchelf
       - name: Install the toolchain from rust-toolchain.toml
         run: rustup show active-toolchain || rustup toolchain install
+      # A cache saved by a tag is out of reach for the next tag, so
+      # release-cache.yml fills this one on main.
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release
+          save-if: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -123,8 +128,8 @@ jobs:
       - name: Check the Linux packages carry the tray library
         if: runner.os == 'Linux'
         run: |
-          appimage=$(find "$PWD/target/release/bundle/appimage" -name '*.AppImage')
-          deb=$(find "$PWD/target/release/bundle/deb" -name '*.deb')
+          appimage=$(find "$PWD/target/release/bundle/appimage" -maxdepth 1 -name 'Patina_*.AppImage')
+          deb=$(find "$PWD/target/release/bundle/deb" -maxdepth 1 -name '*.deb')
           cd "$RUNNER_TEMP"
           "$appimage" --appimage-extract 'usr/lib/lib*' > /dev/null
           ls squashfs-root/usr/lib/libayatana-appindicator3.so.1 squashfs-root/usr/lib/libdbusmenu-gtk3.so.4
