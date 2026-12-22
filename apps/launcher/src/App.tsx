@@ -20,6 +20,7 @@ import { Library } from "./screens/Library";
 import { Onboarding } from "./screens/Onboarding";
 import { PersonPage } from "./screens/PersonPage";
 import { Requests } from "./screens/Requests";
+import { SeriesPage } from "./screens/SeriesPage";
 import { Settings } from "./screens/Settings";
 import { Stats } from "./screens/Stats";
 import { StoreGame } from "./screens/StoreGame";
@@ -55,6 +56,7 @@ const router = createHashRouter([
         children: [
           { path: "library", element: <Library /> },
           { path: "game/:gameId", element: <GamePage /> },
+          { path: "series/:name", element: <SeriesPage /> },
         ],
       },
       { path: "downloads", element: <Downloads /> },

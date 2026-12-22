@@ -62,7 +62,7 @@ export function GamePlayTogether({ game }: { game: GameDetail }) {
             {series.map((name) => (
               <li key={name}>
                 <Link
-                  to={`/library?series=${encodeURIComponent(name)}`}
+                  to={`/series/${encodeURIComponent(name)}`}
                   className="text-accent hover:underline"
                 >
                   {name}

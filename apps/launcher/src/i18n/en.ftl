@@ -2252,3 +2252,12 @@ setting-price-country = Price country
 setting-price-country-help = The two-letter country code for price history, such as US or FR. Your Depot fetches prices with its own IsThereAnyDeal key.
 play-mode-local_four = Four or more on one PC
 play-mode-crossplay = Crossplay
+series-installed = Installed
+series-on-depot = On your Depot
+series-owned = In your library
+series-count = { $count ->
+    [one] { $count } game in your library
+   *[other] { $count } games in your library
+}
+series-empty-title = No games of this series
+series-empty-description = None of your games belongs to this series now. Its details may have changed after a metadata refresh.

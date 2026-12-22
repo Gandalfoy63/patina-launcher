@@ -2249,3 +2249,12 @@ setting-price-country = Pays des prix
 setting-price-country-help = Le code pays à deux lettres pour l'historique des prix, par exemple FR ou US. Votre Depot récupère les prix avec sa propre clé IsThereAnyDeal.
 play-mode-local_four = Quatre ou plus sur un PC
 play-mode-crossplay = Multiplateforme
+series-installed = Installé
+series-on-depot = Sur votre Depot
+series-owned = Dans votre bibliothèque
+series-count = { $count ->
+    [one] { $count } jeu dans votre bibliothèque
+   *[other] { $count } jeux dans votre bibliothèque
+}
+series-empty-title = Aucun jeu de cette série
+series-empty-description = Aucun de vos jeux n'appartient à cette série pour l'instant. Ses détails ont pu changer après une mise à jour des métadonnées.
