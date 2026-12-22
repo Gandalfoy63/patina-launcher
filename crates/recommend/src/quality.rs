@@ -1,23 +1,35 @@
-//! How well a store game is received, from its user reviews and how many
-//! people play it now. Discover uses it to keep poorly reviewed games out
-//! of the way: mixed ones go to the end of a row, poor ones behind its
-//! "More" button. Games with too few reviews to judge are left alone.
+//! A store game's score out of 100, as points: every good sign adds some.
+//! What players say and how many play count for more than genres and tags,
+//! which a developer picks freely. Games disclosing AI-generated content
+//! lose points but can still rank on their reviews. Poorly reviewed games,
+//! and those with too few points, go behind a row's "More" button.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// Under this many reviews the percentage says little; such games are unrated.
+/// Under this many reviews the percentage says little.
 pub const MIN_REVIEWS_TO_JUDGE: u32 = 30;
 /// Steam calls 70 % and up positive, 40 to 69 % mixed, under 40 % negative.
 const POSITIVE_FROM_PERCENT: u8 = 70;
 const MIXED_FROM_PERCENT: u8 = 40;
 /// 95 % confidence for the lower bound of the share of positive reviews.
 const WILSON_Z: f64 = 1.96;
-/// Players now add at most this many points, at a million concurrent.
-const MAX_PLAYER_POINTS: f64 = 10.0;
-const PLAYER_POINTS_PER_DECADE: f64 = MAX_PLAYER_POINTS / 6.0;
-/// The most a game's reception moves it up or down a ranked row.
-const MAX_RANK_SHIFT: f64 = 15.0;
+
+const REVIEW_POINTS: f64 = 30.0;
+const FAME_POINTS: f64 = 20.0;
+const PLAYER_POINTS: f64 = 15.0;
+const TASTE_POINTS: f64 = 25.0;
+const WISHLIST_POINTS: u8 = 5;
+const DEAL_POINTS: f64 = 5.0;
+const AI_CONTENT_PENALTY: u8 = 15;
+/// Full fame at this many reviews, on a log scale.
+const FAMOUS_AT_REVIEWS: f64 = 100_000.0;
+/// Full player points at this many players now, on a log scale.
+const BUSY_AT_PLAYERS: f64 = 100_000.0;
+/// Steam's popular upcoming list holds this many; first place is full fame.
+const POPULAR_LIST_LENGTH: f64 = 50.0;
+/// A released game under this total goes behind "More".
+pub const MIN_POINTS_SHOWN: u8 = 20;
 
 /// What a store says about a game.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -25,6 +37,11 @@ pub struct Signals {
     pub percent_positive: Option<u8>,
     pub review_count: Option<u32>,
     pub current_players: Option<u32>,
+    /// Place in the store's most anticipated list, 0 first.
+    pub popular_rank: Option<u32>,
+    pub has_ai_content: bool,
+    pub discount_percent: u8,
+    pub is_wishlisted: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
@@ -36,6 +53,21 @@ pub enum Reception {
     Unrated,
     Mixed,
     Negative,
+}
+
+/// The score and where each point came from, shown on hover.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Points {
+    pub total: u8,
+    pub reviews: u8,
+    pub fame: u8,
+    pub players: u8,
+    pub taste: u8,
+    pub wishlist: u8,
+    pub deal: u8,
+    /// Points taken away for AI-generated content.
+    pub ai_penalty: u8,
 }
 
 impl Signals {
@@ -55,33 +87,80 @@ impl Signals {
         }
     }
 
-    /// 0 to 100: the share of positive reviews we can be sure of given how
-    /// many there are, so 98 % of 400 000 beats 100 % of 12, plus a few
-    /// points for a large player base.
-    pub fn score(&self) -> f64 {
+    /// Points for this game, given how well it fits the taste (0 to 100).
+    pub fn points(&self, taste_percent: Option<u8>) -> Points {
         let reviews = match (self.percent_positive, self.review_count) {
             (Some(percent), Some(count)) if count > 0 => {
-                wilson_lower_bound(f64::from(percent) / 100.0, f64::from(count)) * 100.0
+                wilson_lower_bound(f64::from(percent.min(100)) / 100.0, f64::from(count))
+                    * REVIEW_POINTS
             }
             _ => 0.0,
         };
-        let players = self.current_players.map_or(0.0, |players| {
-            (f64::from(players.max(1)).log10() * PLAYER_POINTS_PER_DECADE).min(MAX_PLAYER_POINTS)
+        let by_reviews = self
+            .review_count
+            .map_or(0.0, |count| log_share(f64::from(count), FAMOUS_AT_REVIEWS));
+        let by_anticipation = self.popular_rank.map_or(0.0, |rank| {
+            (1.0 - f64::from(rank) / POPULAR_LIST_LENGTH).max(0.0)
         });
-        (reviews + players).min(100.0)
+        let fame = by_reviews.max(by_anticipation) * FAME_POINTS;
+        let players = self.current_players.map_or(0.0, |count| {
+            log_share(f64::from(count), BUSY_AT_PLAYERS) * PLAYER_POINTS
+        });
+        let taste = f64::from(taste_percent.unwrap_or(0).min(100)) / 100.0 * TASTE_POINTS;
+        let deal = f64::from(self.discount_percent.min(100)) / 100.0 * DEAL_POINTS;
+
+        let mut points = Points {
+            reviews: round(reviews),
+            fame: round(fame),
+            players: round(players),
+            taste: round(taste),
+            wishlist: if self.is_wishlisted {
+                WISHLIST_POINTS
+            } else {
+                0
+            },
+            deal: round(deal),
+            ai_penalty: if self.has_ai_content {
+                AI_CONTENT_PENALTY
+            } else {
+                0
+            },
+            total: 0,
+        };
+        let earned = [
+            points.reviews,
+            points.fame,
+            points.players,
+            points.taste,
+            points.wishlist,
+            points.deal,
+        ]
+        .iter()
+        .map(|value| u16::from(*value))
+        .sum::<u16>();
+        let total = earned.saturating_sub(u16::from(points.ai_penalty)).min(100);
+        points.total = u8::try_from(total).unwrap_or(100);
+        points
     }
 
-    /// Points added to a match percentage when ranking: a well received game
-    /// moves up, a poorly received one down, an unrated one stays put.
-    pub fn rank_shift(&self) -> f64 {
-        if self.reception() == Reception::Unrated {
-            return 0.0;
-        }
-        // Centred on where Steam starts calling reviews positive.
-        let from_positive = f64::from(POSITIVE_FROM_PERCENT);
-        let centred = (self.score() - from_positive) / (100.0 - from_positive);
-        (centred * MAX_RANK_SHIFT).clamp(-MAX_RANK_SHIFT, MAX_RANK_SHIFT)
+    /// Whether a game belongs behind a row's "More" button.
+    pub fn is_held_back(&self, points: &Points) -> bool {
+        self.reception() == Reception::Negative
+            || (self.popular_rank.is_none() && points.total < MIN_POINTS_SHOWN)
     }
+}
+
+/// 0 to 1 on a log scale, full at `full`.
+fn log_share(value: f64, full: f64) -> f64 {
+    if value < 1.0 {
+        return 0.0;
+    }
+    ((value + 1.0).log10() / (full + 1.0).log10()).min(1.0)
+}
+
+fn round(value: f64) -> u8 {
+    // Every part is between 0 and 30 by construction.
+    value.round().clamp(0.0, 100.0) as u8
 }
 
 fn wilson_lower_bound(share: f64, count: f64) -> f64 {
@@ -89,26 +168,6 @@ fn wilson_lower_bound(share: f64, count: f64) -> f64 {
     let centre = share + z2 / (2.0 * count);
     let margin = WILSON_Z * ((share * (1.0 - share) + z2 / (4.0 * count)) / count).sqrt();
     ((centre - margin) / (1.0 + z2 / count)).max(0.0)
-}
-
-/// Splits a ranked list: positive and unrated games keep their order, mixed
-/// ones follow them, and negative ones come back apart for a "More" button.
-pub fn partition_by_reception<T>(
-    items: Vec<T>,
-    reception: impl Fn(&T) -> Reception,
-) -> (Vec<T>, Vec<T>) {
-    let mut shown = Vec::new();
-    let mut mixed = Vec::new();
-    let mut more = Vec::new();
-    for item in items {
-        match reception(&item) {
-            Reception::Positive | Reception::Unrated => shown.push(item),
-            Reception::Mixed => mixed.push(item),
-            Reception::Negative => more.push(item),
-        }
-    }
-    shown.extend(mixed);
-    (shown, more)
 }
 
 #[cfg(test)]
@@ -120,6 +179,7 @@ mod tests {
             percent_positive: Some(percent),
             review_count: Some(count),
             current_players: players,
+            ..Signals::default()
         }
     }
 
@@ -134,42 +194,57 @@ mod tests {
     }
 
     #[test]
-    fn many_reviews_beat_a_perfect_handful() {
-        let classic = signals(98, 400_000, None).score();
-        let tiny = signals(100, 12, None).score();
-        assert!(classic > 97.0, "{classic}");
-        assert!(tiny < 80.0, "{tiny}");
-        assert!(classic > tiny);
+    fn a_famous_well_loved_game_beats_a_perfect_taste_match_nobody_knows() {
+        let classic = signals(98, 400_000, Some(20_000)).points(Some(50));
+        let unknown = signals(100, 1, None).points(Some(100));
+        assert!(classic.total >= 75, "{classic:?}");
+        assert!(unknown.total < 40, "{unknown:?}");
+        assert!(classic.total > unknown.total);
+        assert_eq!(classic.reviews, 29);
+        assert_eq!(classic.fame, 20);
     }
 
     #[test]
-    fn players_add_a_few_points_at_most() {
-        let quiet = signals(85, 10_000, Some(10)).score();
-        let busy = signals(85, 10_000, Some(500_000)).score();
-        assert!(busy > quiet);
-        assert!(busy - signals(85, 10_000, None).score() <= MAX_PLAYER_POINTS);
+    fn popularity_outweighs_categories() {
+        let maximum_taste = TASTE_POINTS;
+        let maximum_popularity = REVIEW_POINTS + FAME_POINTS + PLAYER_POINTS;
+        assert!(maximum_popularity > 2.0 * maximum_taste);
     }
 
     #[test]
-    fn rank_shift_moves_good_up_bad_down_and_unrated_nowhere() {
-        assert!(signals(96, 50_000, Some(20_000)).rank_shift() > 10.0);
-        assert!(signals(25, 5_000, None).rank_shift() < -10.0);
-        assert_eq!(signals(10, 3, None).rank_shift(), 0.0);
-        assert!(signals(5, 1_000_000, None).rank_shift() >= -MAX_RANK_SHIFT);
+    fn ai_content_costs_points_but_good_reviews_still_carry_a_game() {
+        let mut good = signals(94, 30_000, Some(5_000));
+        let without = good.points(Some(70));
+        good.has_ai_content = true;
+        let with = good.points(Some(70));
+        assert_eq!(without.total - with.total, AI_CONTENT_PENALTY);
+        assert!(!good.is_held_back(&with), "{with:?}");
+
+        let mut slop = signals(100, 1, None);
+        slop.has_ai_content = true;
+        let points = slop.points(Some(92));
+        assert!(slop.is_held_back(&points), "{points:?}");
     }
 
     #[test]
-    fn mixed_games_move_to_the_end_and_negative_ones_apart() {
-        let items = vec![
-            ("bad", Reception::Negative),
-            ("mixed", Reception::Mixed),
-            ("good", Reception::Positive),
-            ("new", Reception::Unrated),
-        ];
-        let (shown, more) = partition_by_reception(items, |item| item.1);
-        let names: Vec<&str> = shown.iter().map(|item| item.0).collect();
-        assert_eq!(names, ["good", "new", "mixed"]);
-        assert_eq!(more.len(), 1);
-        assert_eq!(more[0].0, "bad");
+    fn negative_reviews_are_held_back_and_extras_add_up() {
+        let bad = signals(25, 5_000, Some(300));
+        assert!(bad.is_held_back(&bad.points(Some(100))));
+        let mut liked = signals(90, 2_000, None);
+        let base = liked.points(Some(60)).total;
+        liked.is_wishlisted = true;
+        liked.discount_percent = 60;
+        assert_eq!(liked.points(Some(60)).total, base + WISHLIST_POINTS + 3);
+    }
+
+    #[test]
+    fn anticipated_games_get_fame_before_any_review() {
+        let upcoming = Signals {
+            popular_rank: Some(0),
+            ..Signals::default()
+        };
+        let points = upcoming.points(Some(40));
+        assert_eq!(points.fame, 20);
+        assert!(!upcoming.is_held_back(&points));
     }
 }

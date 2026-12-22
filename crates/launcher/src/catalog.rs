@@ -24,6 +24,16 @@ const PAUSE_BETWEEN_PAGES: Duration = Duration::from_millis(1600);
 const MAX_IMAGE_BYTES: u64 = 10 * 1024 * 1024;
 const CATALOG_FOLDER: &str = "catalog";
 const LISTS_CHECKED_KEY: &str = "catalog_lists_checked_at";
+/// Reviews and player counts move slowly; once a day is enough.
+const RECEPTION_FRESH_FOR_SECONDS: i64 = 24 * 60 * 60;
+/// Ten batched store calls a run.
+const RECEPTION_PER_RUN: i64 = 400;
+/// Player counts take a call each, so only the games most likely shown.
+const PLAYERS_PER_RUN: usize = 120;
+const PAUSE_BETWEEN_PLAYER_CALLS: Duration = Duration::from_millis(300);
+/// AI disclosures rarely change; store pages count against Steam's limit.
+const AI_CHECK_FRESH_FOR_SECONDS: i64 = 30 * 24 * 60 * 60;
+const AI_CHECKS_PER_RUN: i64 = 40;
 
 fn list_name(list: FeaturedList) -> &'static str {
     match list {
@@ -75,13 +85,135 @@ pub async fn refresh(app: &AppHandle, is_forced: bool) -> CommandResult<()> {
     if refresh_details(app).await? > 0 {
         let _ = app.emit(CATALOG_CHANGED_EVENT, ());
     }
+    if refresh_reception(&state).await? > 0 {
+        let _ = app.emit(CATALOG_CHANGED_EVENT, ());
+    }
+    if refresh_ai_disclosures(&state).await? > 0 {
+        let _ = app.emit(CATALOG_CHANGED_EVENT, ());
+    }
     Ok(())
+}
+
+/// Reads store pages for Steam's AI-generated content disclosure, games on
+/// the store front first. A page that fails is tried again next run.
+async fn refresh_ai_disclosures(state: &AppState) -> CommandResult<usize> {
+    let stale_before = now_seconds() - AI_CHECK_FRESH_FOR_SECONDS;
+    let pending = sqlx::query!(
+        r#"SELECT id AS "id!", steam_app_id AS "steam_app_id!"
+           FROM catalog_games
+           WHERE steam_app_id IS NOT NULL AND is_game = 1 AND (ai_checked_at IS NULL OR ai_checked_at < ?)
+           ORDER BY lists != '[]' DESC, popular_rank IS NOT NULL DESC, seen_at DESC
+           LIMIT ?"#,
+        stale_before,
+        AI_CHECKS_PER_RUN
+    )
+    .fetch_all(&state.pool)
+    .await?;
+    for row in &pending {
+        tokio::time::sleep(PAUSE_BETWEEN_PAGES).await;
+        let page = match steam_store::fetch_store_page(&state.http, &row.steam_app_id).await {
+            Ok(page) => page,
+            Err(error) => {
+                tracing::debug!(?error, "could not read a store page");
+                continue;
+            }
+        };
+        let has_ai_content = steam_store::has_ai_disclosure(&page);
+        let now = now_seconds();
+        sqlx::query!(
+            "UPDATE catalog_games SET has_ai_content = ?, ai_checked_at = ? WHERE id = ?",
+            has_ai_content,
+            now,
+            row.id
+        )
+        .execute(&state.pool)
+        .await?;
+    }
+    Ok(pending.len())
+}
+
+/// Reads Steam's user reviews and players now for games not checked today.
+/// A failed call only costs those games' signals until the next run.
+/// Returns how many games it went through.
+async fn refresh_reception(state: &AppState) -> CommandResult<usize> {
+    let stale_before = now_seconds() - RECEPTION_FRESH_FOR_SECONDS;
+    let pending = sqlx::query!(
+        r#"SELECT id AS "id!", steam_app_id AS "steam_app_id!", is_coming_soon AS "is_coming_soon: bool"
+           FROM catalog_games
+           WHERE steam_app_id IS NOT NULL AND (reception_at IS NULL OR reception_at < ?)
+           ORDER BY lists != '[]' DESC, seen_at DESC
+           LIMIT ?"#,
+        stale_before,
+        RECEPTION_PER_RUN
+    )
+    .fetch_all(&state.pool)
+    .await?;
+    let app_ids: Vec<&str> = pending
+        .iter()
+        .map(|row| row.steam_app_id.as_str())
+        .collect();
+    let mut reviews = HashMap::new();
+    for batch in app_ids.chunks(steam_store::ASSETS_BATCH) {
+        let parsed = match steam_store::fetch_assets(&state.http, batch).await {
+            Ok(body) => steam_store::parse_reviews(&body),
+            Err(error) => Err(error),
+        };
+        match parsed {
+            Ok(found) => reviews.extend(found),
+            Err(error) => tracing::debug!(?error, "could not read store reviews"),
+        }
+    }
+    let mut players_left = PLAYERS_PER_RUN;
+    for row in &pending {
+        let Some(summary) = reviews.get(&row.steam_app_id) else {
+            continue;
+        };
+        // Unreleased games have no players; skip the call.
+        let players = if row.is_coming_soon || players_left == 0 {
+            None
+        } else {
+            players_left -= 1;
+            tokio::time::sleep(PAUSE_BETWEEN_PLAYER_CALLS).await;
+            current_players(state, &row.steam_app_id).await
+        };
+        let now = now_seconds();
+        let percent = summary.percent_positive.map(i64::from);
+        let count = i64::from(summary.review_count);
+        let players = players.map(i64::from);
+        sqlx::query!(
+            "UPDATE catalog_games SET percent_positive = ?, user_review_count = ?,
+                 current_players = coalesce(?, current_players), reception_at = ?
+             WHERE id = ?",
+            percent,
+            count,
+            players,
+            now,
+            row.id
+        )
+        .execute(&state.pool)
+        .await?;
+    }
+    Ok(pending.len())
+}
+
+async fn current_players(state: &AppState, app_id: &str) -> Option<u32> {
+    let parsed = match steam_store::fetch_current_players(&state.http, app_id).await {
+        Ok(body) => steam_store::parse_current_players(&body),
+        Err(error) => Err(error),
+    };
+    parsed
+        .inspect_err(|error| tracing::debug!(?error, "could not read a player count"))
+        .ok()
+        .flatten()
 }
 
 async fn refresh_lists(app: &AppHandle, state: &AppState) -> CommandResult<()> {
     let steam = refresh_steam_lists(state).await;
     if let Err(error) = &steam {
         tracing::warn!(?error, "could not read the Steam store front");
+    }
+    if let Err(error) = refresh_popular_upcoming(state).await {
+        tracing::warn!(?error, "could not read Steam's popular upcoming games");
     }
     if let Err(error) = refresh_free_games(state).await {
         tracing::warn!(?error, "could not read Epic free games");
@@ -98,6 +230,41 @@ async fn refresh_lists(app: &AppHandle, state: &AppState) -> CommandResult<()> {
         .await?;
     }
     let _ = app.emit(CATALOG_CHANGED_EVENT, ());
+    Ok(())
+}
+
+/// Steam's most wishlisted upcoming games, in order. Coming soon shows
+/// these, so it lists games people know rather than every new page.
+async fn refresh_popular_upcoming(state: &AppState) -> CommandResult<()> {
+    let body = steam_store::fetch_popular_upcoming(&state.http).await?;
+    let games = steam_store::parse_search_results(&body)?;
+    let now = now_seconds();
+    let mut transaction = state.pool.begin().await?;
+    sqlx::query!("UPDATE catalog_games SET popular_rank = NULL WHERE popular_rank IS NOT NULL")
+        .execute(&mut *transaction)
+        .await?;
+    for (rank, (app_id, title)) in games.iter().enumerate() {
+        let id = steam_id(app_id);
+        let store_url = steam_store::store_page_url(app_id);
+        let rank = i64::try_from(rank).unwrap_or(i64::MAX);
+        sqlx::query!(
+            "INSERT INTO catalog_games (id, title, platforms, store_url, is_coming_soon, lists, steam_app_id, seen_at, popular_rank)
+             VALUES (?, ?, '[\"pc\"]', ?, 1, '[]', ?, ?, ?)
+             ON CONFLICT (id) DO UPDATE SET
+                 is_coming_soon = 1,
+                 popular_rank = excluded.popular_rank,
+                 seen_at = excluded.seen_at",
+            id,
+            title,
+            store_url,
+            app_id,
+            now,
+            rank
+        )
+        .execute(&mut *transaction)
+        .await?;
+    }
+    transaction.commit().await?;
     Ok(())
 }
 

@@ -7,6 +7,7 @@ use patina_core::platform::Platform;
 use patina_recommend::{
     Adjustment, Completion, Feature, FeatureKind, GameFeatures, Match, PlayRecord, TasteEntry,
     TasteProfile, most_similar,
+    quality::{Points, Reception, Signals},
 };
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
@@ -138,6 +139,16 @@ pub struct DiscoverItem {
     pub fit: Option<Match>,
     pub similar_to: Option<SimilarGame>,
     pub feedback: Option<Feedback>,
+    /// The score out of 100 and its parts, for store games.
+    pub points: Option<Points>,
+    pub reception: Option<Reception>,
+    pub percent_positive: Option<u8>,
+    pub review_count: Option<u32>,
+    pub has_ai_content: bool,
+    /// Negative reviews or too few points: shown only behind "More".
+    #[serde(skip)]
+    #[ts(skip)]
+    pub is_held_back: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -163,6 +174,8 @@ pub struct DiscoverRow {
     /// The played game, for "Because you played"; the genre, for "Top in".
     pub subject: Option<String>,
     pub items: Vec<DiscoverItem>,
+    /// Poorly reviewed games and those with too few points, for "More".
+    pub more: Vec<DiscoverItem>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -210,6 +223,11 @@ struct CatalogRow {
     age_rating: Option<i64>,
     score: Option<i64>,
     review_count: Option<i64>,
+    percent_positive: Option<i64>,
+    user_review_count: Option<i64>,
+    current_players: Option<i64>,
+    popular_rank: Option<i64>,
+    has_ai_content: bool,
     store_url: String,
     price: Option<Price>,
     is_free: bool,
@@ -221,6 +239,30 @@ struct CatalogRow {
 }
 
 impl CatalogRow {
+    fn signals(&self, is_wishlisted: bool) -> Signals {
+        Signals {
+            percent_positive: self
+                .percent_positive
+                .and_then(|value| u8::try_from(value).ok()),
+            review_count: self
+                .user_review_count
+                .and_then(|value| u32::try_from(value).ok()),
+            current_players: self
+                .current_players
+                .and_then(|value| u32::try_from(value).ok()),
+            popular_rank: self
+                .popular_rank
+                .and_then(|value| u32::try_from(value).ok()),
+            has_ai_content: self.has_ai_content,
+            discount_percent: self
+                .price
+                .as_ref()
+                .and_then(|price| u8::try_from(price.discount_percent).ok())
+                .unwrap_or(0),
+            is_wishlisted,
+        }
+    }
+
     fn features(&self) -> GameFeatures {
         GameFeatures {
             genres: self.genres.clone(),
@@ -257,7 +299,9 @@ async fn load_catalog(pool: &SqlitePool, filter: &ContentFilter) -> CommandResul
                   release_year AS "release_year: i32", release_date, is_coming_soon AS "is_coming_soon: bool",
                   is_adult AS "is_adult: bool", age_rating, score, review_count, store_url, currency,
                   price_cents, original_price_cents, discount_percent, is_free AS "is_free: bool",
-                  lists, steam_app_id, cover_path, hero_path, header_path
+                  lists, steam_app_id, cover_path, hero_path, header_path,
+                  percent_positive, user_review_count, current_players, popular_rank,
+                  has_ai_content AS "has_ai_content: bool"
            FROM catalog_games WHERE is_game = 1"#
     )
     .fetch_all(pool)
@@ -292,6 +336,11 @@ async fn load_catalog(pool: &SqlitePool, filter: &ContentFilter) -> CommandResul
             age_rating: row.age_rating,
             score: row.score,
             review_count: row.review_count,
+            percent_positive: row.percent_positive,
+            user_review_count: row.user_review_count,
+            current_players: row.current_players,
+            popular_rank: row.popular_rank,
+            has_ai_content: row.has_ai_content,
             store_url: row.store_url,
             is_free: row.is_free,
             steam_app_id: row.steam_app_id,
@@ -549,7 +598,12 @@ async fn load_context(
     .await?
     .into_iter()
     .collect();
-    let mut records: Vec<PlayRecord> = owned.iter().map(|game| game.record.clone()).collect();
+    // Apps such as Wallpaper Engine are not games: they never shape the taste.
+    let mut records: Vec<PlayRecord> = owned
+        .iter()
+        .filter(|game| !patina_recommend::is_software(&game.record.features.genres))
+        .map(|game| game.record.clone())
+        .collect();
     records.extend(catalog.iter().filter_map(|row| {
         let verdict = feedback.get(&row.id);
         let is_seed = catalog_seeds.contains(&row.id) || verdict == Some(&Feedback::Up);
@@ -578,6 +632,7 @@ async fn load_context(
                 .as_ref()
                 .is_some_and(|app_id| owned_steam.contains_key(app_id));
             !taste.is_muted(&row.features())
+                && !patina_recommend::is_software(&row.genres)
                 && !matches!(
                     feedback.get(&row.id),
                     Some(Feedback::NotInterested | Feedback::Down)
@@ -587,6 +642,7 @@ async fn load_context(
     let played = owned
         .iter()
         .enumerate()
+        .filter(|(_, game)| !patina_recommend::is_software(&game.record.features.genres))
         .map(|(index, game)| (index, game.record.clone()))
         .collect();
     let wishlist = sqlx::query_scalar!(
@@ -635,7 +691,16 @@ impl Context {
     fn item(&self, row: &CatalogRow) -> DiscoverItem {
         let features = row.features();
         let fit = self.taste.score(&features);
+        let is_wishlisted = self.wishlist.contains(&row.id);
+        let signals = row.signals(is_wishlisted);
+        let points = signals.points(fit.as_ref().map(|fit| fit.percent));
         DiscoverItem {
+            points: Some(points),
+            reception: Some(signals.reception()),
+            percent_positive: signals.percent_positive,
+            review_count: signals.review_count,
+            has_ai_content: signals.has_ai_content,
+            is_held_back: signals.is_held_back(&points),
             key: row.id.clone(),
             catalog_id: Some(row.id.clone()),
             game_id: self.owned_id(row),
@@ -651,7 +716,7 @@ impl Context {
             is_free: row.is_free,
             free_until: None,
             store_url: Some(row.store_url.clone()),
-            is_wishlisted: self.wishlist.contains(&row.id),
+            is_wishlisted,
             similar_to: fit.as_ref().and_then(|_| self.similar_to(&features)),
             fit,
             feedback: self.feedback.get(&row.id).copied(),
@@ -679,6 +744,12 @@ impl Context {
             fit: self.taste.score(&game.record.features),
             similar_to: None,
             feedback: self.feedback.get(&owned_key(&game.id)).copied(),
+            points: None,
+            reception: None,
+            percent_positive: None,
+            review_count: None,
+            has_ai_content: false,
+            is_held_back: false,
         }
     }
 
@@ -691,25 +762,37 @@ impl Context {
             .map(|row| self.item(row))
             .filter(|item| item.fit.is_some())
             .collect();
-        items.sort_by_key(|item| std::cmp::Reverse(item.fit.as_ref().map_or(0, |fit| fit.percent)));
+        sort_by_points(&mut items);
         items
     }
 
     fn list_row(&self, list: &str) -> Vec<DiscoverItem> {
-        self.catalog
+        let mut items: Vec<DiscoverItem> = self
+            .catalog
             .iter()
             .filter(|row| row.is_in(list))
             .map(|row| self.item(row))
-            .take(ROW_LENGTH)
-            .collect()
+            .collect();
+        sort_by_points(&mut items);
+        items
     }
 }
 
+/// Highest score first; the sort is stable, so ties keep the store's order.
+fn sort_by_points(items: &mut [DiscoverItem]) {
+    items.sort_by_key(|item| std::cmp::Reverse(item.points.map_or(0, |points| points.total)));
+}
+
+/// A row of at most `ROW_LENGTH` games; held-back games move to "More".
 fn row(kind: RowKind, subject: Option<String>, items: Vec<DiscoverItem>) -> Option<DiscoverRow> {
-    (items.len() >= MIN_ROW_LENGTH).then_some(DiscoverRow {
+    let (more, shown): (Vec<DiscoverItem>, Vec<DiscoverItem>) =
+        items.into_iter().partition(|item| item.is_held_back);
+    let items: Vec<DiscoverItem> = shown.into_iter().take(ROW_LENGTH).collect();
+    (items.len() >= MIN_ROW_LENGTH).then(|| DiscoverRow {
         kind,
         subject,
         items,
+        more: more.into_iter().take(ROW_LENGTH).collect(),
     })
 }
 
@@ -723,12 +806,7 @@ pub async fn feed(
     let mut rows: Vec<Option<DiscoverRow>> = Vec::new();
 
     if !context.taste.is_empty() {
-        let recommended: Vec<DiscoverItem> = context
-            .unowned_by_match()
-            .into_iter()
-            .take(ROW_LENGTH)
-            .collect();
-        rows.push(row(RowKind::Recommended, None, recommended));
+        rows.push(row(RowKind::Recommended, None, context.unowned_by_match()));
     }
     rows.push(row(RowKind::FreeNow, None, free_now));
     rows.extend(because_you_played(&context));
@@ -834,6 +912,12 @@ async fn free_now(pool: &SqlitePool, context: &Context) -> CommandResult<Vec<Dis
             is_wishlisted: false,
             fit: None,
             similar_to: None,
+            points: None,
+            reception: None,
+            percent_positive: None,
+            review_count: None,
+            has_ai_content: false,
+            is_held_back: false,
         })
         .collect();
     items.extend(
@@ -872,27 +956,27 @@ fn because_you_played(context: &Context) -> Vec<Option<DiscoverRow>> {
         .take(BECAUSE_YOU_PLAYED_ROWS)
         .map(|(index, items)| {
             let title = context.owned.get(index).map(|game| game.title.clone());
-            row(
-                RowKind::BecauseYouPlayed,
-                title,
-                items.into_iter().take(ROW_LENGTH).collect(),
-            )
+            row(RowKind::BecauseYouPlayed, title, items)
         })
         .collect()
 }
 
+/// Games people are waiting for: Steam's most anticipated and the user's
+/// wishlist, best score first. Every other upcoming page waits in "More".
 fn upcoming(context: &Context) -> Vec<DiscoverItem> {
-    let mut rows: Vec<&CatalogRow> = context
+    let mut items: Vec<DiscoverItem> = context
         .catalog
         .iter()
         .filter(|row| row.is_coming_soon)
+        .map(|row| {
+            let mut item = context.item(row);
+            let is_known = row.popular_rank.is_some() || item.is_wishlisted;
+            item.is_held_back = item.is_held_back || !is_known;
+            item
+        })
         .collect();
-    // Dated releases first, soonest first; vague dates after.
-    rows.sort_by_key(|row| row.release_date.unwrap_or(i64::MAX));
-    rows.into_iter()
-        .take(ROW_LENGTH)
-        .map(|row| context.item(row))
-        .collect()
+    sort_by_points(&mut items);
+    items
 }
 
 fn top_in_genre(context: &Context) -> Option<DiscoverRow> {
@@ -903,15 +987,12 @@ fn top_in_genre(context: &Context) -> Option<DiscoverRow> {
         .find(|entry| entry.feature.kind == FeatureKind::Genre && entry.weight > 0.0)?
         .feature
         .value;
-    let mut rows: Vec<&CatalogRow> = context
+    let rows: Vec<&CatalogRow> = context
         .catalog
         .iter()
         .filter(|row| !row.is_coming_soon)
         .filter(|row| row.genres.iter().any(|name| name.to_lowercase() == genre))
         .collect();
-    rows.sort_by_key(|row| {
-        std::cmp::Reverse((row.score.unwrap_or(0), row.review_count.unwrap_or(0)))
-    });
     let display = rows
         .first()
         .and_then(|row| {
@@ -921,11 +1002,8 @@ fn top_in_genre(context: &Context) -> Option<DiscoverRow> {
                 .cloned()
         })
         .unwrap_or(genre);
-    let items = rows
-        .into_iter()
-        .take(ROW_LENGTH)
-        .map(|row| context.item(row))
-        .collect();
+    let mut items: Vec<DiscoverItem> = rows.into_iter().map(|row| context.item(row)).collect();
+    sort_by_points(&mut items);
     row(RowKind::TopInGenre, Some(display), items)
 }
 
@@ -940,19 +1018,12 @@ fn on_sale(context: &Context) -> Vec<DiscoverItem> {
         })
         .map(|row| context.item(row))
         .collect();
-    items.sort_by_key(|item| {
-        std::cmp::Reverse((
-            item.fit.as_ref().map_or(0, |fit| fit.percent),
-            item.price
-                .as_ref()
-                .map_or(0, |price| price.discount_percent),
-        ))
-    });
-    items.into_iter().take(ROW_LENGTH).collect()
+    sort_by_points(&mut items);
+    items
 }
 
 fn something_different(context: &Context) -> Vec<DiscoverItem> {
-    let mut rows: Vec<&CatalogRow> = context
+    let rows: Vec<&CatalogRow> = context
         .catalog
         .iter()
         .filter(|row| context.owned_id(row).is_none() && !row.is_coming_soon)
@@ -967,13 +1038,9 @@ fn something_different(context: &Context) -> Vec<DiscoverItem> {
                 .is_some_and(|fit| fit.percent < DIFFERENT_BELOW_PERCENT)
         })
         .collect();
-    rows.sort_by_key(|row| {
-        std::cmp::Reverse((row.score.unwrap_or(0), row.review_count.unwrap_or(0)))
-    });
-    rows.into_iter()
-        .take(ROW_LENGTH)
-        .map(|row| context.item(row))
-        .collect()
+    let mut items: Vec<DiscoverItem> = rows.into_iter().map(|row| context.item(row)).collect();
+    sort_by_points(&mut items);
+    items
 }
 
 /// Owned games barely touched, best match first: the backlog, ranked.
@@ -982,6 +1049,7 @@ fn try_next(context: &Context) -> Vec<DiscoverItem> {
         .owned
         .iter()
         .filter(|game| game.record.minutes < 60)
+        .filter(|game| !patina_recommend::is_software(&game.record.features.genres))
         .filter(|game| context.filters.allows_owned(game))
         .filter(|game| context.feedback.get(&owned_key(&game.id)) != Some(&Feedback::NotInterested))
         .filter(|game| {
@@ -1390,8 +1458,8 @@ mod tests {
         let id = format!("steam:{app_id}");
         sqlx::query(
             "INSERT INTO catalog_games (id, title, platforms, genres, store_url, is_adult, is_coming_soon,
-                 age_rating, lists, steam_app_id, seen_at)
-             VALUES (?, ?, '[\"pc\"]', ?, 'https://example.invalid', ?, ?, 12, '[\"top_sellers\"]', ?, 1)",
+                 age_rating, lists, steam_app_id, seen_at, percent_positive, user_review_count)
+             VALUES (?, ?, '[\"pc\"]', ?, 'https://example.invalid', ?, ?, 12, '[\"top_sellers\"]', ?, 1, 90, 20000)",
         )
         .bind(&id)
         .bind(format!("Game {app_id}"))
@@ -1662,6 +1730,47 @@ mod tests {
             feedback_of(&pool, &profile, "steam:2").await.expect("get"),
             None
         );
+    }
+
+    #[tokio::test]
+    async fn unknown_ai_games_wait_behind_more_and_fame_beats_tags() {
+        let pool = test_pool().await;
+        let profile = library_with_played_action_game(&pool).await;
+        for app_id in ["1", "2", "3"] {
+            add_catalog(&pool, app_id, r#"["Action"]"#, false, false).await;
+        }
+        add_catalog(&pool, "8", r#"["Action"]"#, false, false).await;
+        add_catalog(&pool, "9", r#"["Sports"]"#, false, false).await;
+        // Game 8 fits the taste perfectly but nobody reviewed it and it
+        // discloses AI content; game 9 is off-taste but famous and loved.
+        sqlx::query(
+            "UPDATE catalog_games SET percent_positive = NULL, user_review_count = 1, has_ai_content = 1
+             WHERE id = 'steam:8'",
+        )
+        .execute(&pool)
+        .await
+        .expect("unknown game");
+        sqlx::query(
+            "UPDATE catalog_games SET percent_positive = 97, user_review_count = 500000, current_players = 90000
+             WHERE id = 'steam:9'",
+        )
+        .execute(&pool)
+        .await
+        .expect("famous game");
+
+        let feed = feed(&pool, &profile, DiscoverFilters::default())
+            .await
+            .expect("feed");
+        let top_sellers = feed
+            .rows
+            .iter()
+            .find(|row| row.kind == RowKind::TopSellers)
+            .expect("top sellers");
+        assert!(!keys(top_sellers).contains(&"steam:8"));
+        assert!(top_sellers.more.iter().any(|item| item.key == "steam:8"));
+        assert_eq!(keys(top_sellers).first(), Some(&"steam:9"));
+        let famous = &top_sellers.items[0];
+        assert!(famous.points.expect("points").total > 60);
     }
 
     #[tokio::test]

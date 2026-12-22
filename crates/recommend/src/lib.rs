@@ -83,6 +83,30 @@ pub struct GameFeatures {
     pub release_year: Option<i32>,
 }
 
+/// Steam's genres for software. A title with any of them is an app, such
+/// as Wallpaper Engine, even when the store files it as a game; apps say
+/// nothing about taste in games. Education is left out: games use it too.
+const SOFTWARE_GENRES: &[&str] = &[
+    "Utilities",
+    "Design & Illustration",
+    "Animation & Modeling",
+    "Photo Editing",
+    "Video Production",
+    "Audio Production",
+    "Software Training",
+    "Web Publishing",
+    "Game Development",
+    "Accounting",
+];
+
+pub fn is_software(genres: &[String]) -> bool {
+    genres.iter().any(|genre| {
+        SOFTWARE_GENRES
+            .iter()
+            .any(|software| software.eq_ignore_ascii_case(genre.trim()))
+    })
+}
+
 pub fn era_of(year: i32) -> String {
     format!("{}s", year - year.rem_euclid(10))
 }
@@ -380,6 +404,24 @@ pub fn most_similar<'a, Id>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn apps_filed_as_games_are_software() {
+        let wallpaper_engine: Vec<String> = [
+            "Casual",
+            "Indie",
+            "Animation & Modeling",
+            "Design & Illustration",
+            "Photo Editing",
+            "Utilities",
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        assert!(is_software(&wallpaper_engine));
+        let portal = vec!["Action".to_owned(), "Adventure".to_owned()];
+        assert!(!is_software(&portal));
+        assert!(!is_software(&["Education".to_owned(), "Puzzle".to_owned()]));
+    }
 
     fn game(genres: &[&str], tags: &[&str], year: Option<i32>) -> GameFeatures {
         GameFeatures {

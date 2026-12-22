@@ -550,6 +550,25 @@ struct ItemsResponse {
 struct StoreItem {
     appid: Option<u64>,
     assets: Option<ItemAssets>,
+    reviews: Option<ItemReviews>,
+}
+
+#[derive(Deserialize)]
+struct ItemReviews {
+    summary_filtered: Option<ReviewSummaryBody>,
+}
+
+#[derive(Deserialize)]
+struct ReviewSummaryBody {
+    review_count: Option<u32>,
+    percent_positive: Option<u8>,
+}
+
+/// Steam's user review totals for an app, all languages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReviewSummary {
+    pub review_count: u32,
+    pub percent_positive: Option<u8>,
 }
 
 #[derive(Deserialize)]
@@ -598,6 +617,36 @@ pub fn parse_assets(body: &str) -> Result<HashMap<String, StoreAssets>> {
         .collect())
 }
 
+/// Review totals by app id, from the same `GetItems` answer as the art.
+/// An app without reviews yet is listed with a count of zero.
+pub fn parse_reviews(body: &str) -> Result<HashMap<String, ReviewSummary>> {
+    let body: ItemsBody = serde_json::from_str(body)
+        .map_err(|error| crate::MetadataError::Format(error.to_string()))?;
+    Ok(body
+        .response
+        .store_items
+        .into_iter()
+        .filter_map(|item| {
+            let app_id = item.appid?.to_string();
+            let summary = item.reviews.and_then(|reviews| reviews.summary_filtered);
+            let review_count = summary
+                .as_ref()
+                .and_then(|summary| summary.review_count)
+                .unwrap_or(0);
+            let percent_positive = summary
+                .and_then(|summary| summary.percent_positive)
+                .filter(|percent| *percent <= 100 && review_count > 0);
+            Some((
+                app_id,
+                ReviewSummary {
+                    review_count,
+                    percent_positive,
+                },
+            ))
+        })
+        .collect())
+}
+
 fn items_request(app_ids: &[&str]) -> String {
     let ids: Vec<serde_json::Value> = app_ids
         .iter()
@@ -607,7 +656,7 @@ fn items_request(app_ids: &[&str]) -> String {
     serde_json::json!({
         "ids": ids,
         "context": { "language": "english", "country_code": PRICE_COUNTRY },
-        "data_request": { "include_assets": true },
+        "data_request": { "include_assets": true, "include_reviews": true },
     })
     .to_string()
 }
@@ -620,9 +669,163 @@ pub async fn fetch_assets(http: &reqwest::Client, app_ids: &[&str]) -> Result<St
     Ok(response.text().await?)
 }
 
+/// The English store page, which is where Steam shows a developer's AI
+/// disclosure; no API carries it.
+pub async fn fetch_store_page(http: &reqwest::Client, app_id: &str) -> Result<String> {
+    if !app_id.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(crate::MetadataError::Format("not an app id".to_owned()));
+    }
+    let url = format!("https://store.steampowered.com/app/{app_id}/?l=english&cc={PRICE_COUNTRY}");
+    let response = check_status(http.get(url).send().await?)?;
+    Ok(response.text().await?)
+}
+
+const AI_SECTION: &str = r#"id="game_area_content_descriptors""#;
+const AI_HEADING: &str = "<h2>AI Generated Content Disclosure</h2>";
+/// The heading sits right after the section's opening tag.
+const AI_HEADING_WITHIN: usize = 400;
+
+/// Whether the page has Steam's AI disclosure section. The heading must be
+/// at the start of that section, so a description quoting it does not count.
+pub fn has_ai_disclosure(page: &str) -> bool {
+    page.match_indices(AI_SECTION).any(|(start, _)| {
+        let end = (start + AI_HEADING_WITHIN).min(page.len());
+        page.get(start..end)
+            .is_some_and(|section| section.contains(AI_HEADING))
+    })
+}
+
+const PLAYERS_URL: &str =
+    "https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/";
+
+/// How many people play an app right now, in one keyless call.
+pub async fn fetch_current_players(http: &reqwest::Client, app_id: &str) -> Result<String> {
+    let url = reqwest::Url::parse_with_params(PLAYERS_URL, &[("appid", app_id)])
+        .map_err(|error| crate::MetadataError::Format(error.to_string()))?;
+    let response = check_status(http.get(url).send().await?)?;
+    Ok(response.text().await?)
+}
+
+#[derive(Deserialize)]
+struct PlayersBody {
+    response: PlayersResponse,
+}
+
+#[derive(Deserialize)]
+struct PlayersResponse {
+    player_count: Option<u32>,
+    result: Option<u8>,
+}
+
+/// The player count, or `None` when Steam has none for the app.
+pub fn parse_current_players(body: &str) -> Result<Option<u32>> {
+    let body: PlayersBody = serde_json::from_str(body)
+        .map_err(|error| crate::MetadataError::Format(error.to_string()))?;
+    Ok(body
+        .response
+        .player_count
+        .filter(|_| body.response.result == Some(1)))
+}
+
+/// Steam's search, sorted by how many people wishlist and follow each game.
+const POPULAR_UPCOMING_URL: &str = "https://store.steampowered.com/search/results/?filter=popularcomingsoon&json=1&count=50&l=english";
+
+/// The most anticipated upcoming games, most anticipated first.
+pub async fn fetch_popular_upcoming(http: &reqwest::Client) -> Result<String> {
+    let url = format!("{POPULAR_UPCOMING_URL}&cc={PRICE_COUNTRY}");
+    let response = check_status(http.get(url).send().await?)?;
+    Ok(response.text().await?)
+}
+
+#[derive(Deserialize)]
+struct SearchBody {
+    #[serde(default)]
+    items: Vec<SearchItem>,
+}
+
+#[derive(Deserialize)]
+struct SearchItem {
+    name: String,
+    logo: Option<String>,
+}
+
+/// `(app id, title)` pairs in the search's order. The answer carries no
+/// app id, only the capsule URL, whose path holds it: `/apps/<id>/`.
+pub fn parse_search_results(body: &str) -> Result<Vec<(String, String)>> {
+    let body: SearchBody = serde_json::from_str(body)
+        .map_err(|error| crate::MetadataError::Format(error.to_string()))?;
+    let mut seen = std::collections::HashSet::new();
+    Ok(body
+        .items
+        .into_iter()
+        .filter_map(|item| {
+            let logo = item.logo?;
+            let after = logo.split("/apps/").nth(1)?;
+            let app_id = after.split('/').next()?;
+            if app_id.is_empty() || !app_id.bytes().all(|byte| byte.is_ascii_digit()) {
+                return None;
+            }
+            seen.insert(app_id.to_owned())
+                .then(|| (app_id.to_owned(), item.name))
+        })
+        .collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_review_totals_from_store_items() {
+        let body = r#"{"response":{"store_items":[
+            {"appid":620,"reviews":{"summary_filtered":{"review_count":394119,"percent_positive":98,"review_score":9}}},
+            {"appid":5628110},
+            {"appid":7,"reviews":{"summary_filtered":{"review_count":0,"percent_positive":0}}}]}}"#;
+        let reviews = parse_reviews(body).unwrap();
+        assert_eq!(
+            reviews["620"],
+            ReviewSummary {
+                review_count: 394_119,
+                percent_positive: Some(98)
+            }
+        );
+        assert_eq!(reviews["5628110"].review_count, 0);
+        assert_eq!(reviews["7"].percent_positive, None);
+    }
+
+    #[test]
+    fn finds_the_ai_disclosure_section_only() {
+        let disclosed = r#"<div class="game_page_autocollapse">
+		<div id="game_area_content_descriptors" class="game_area_description">
+			<h2>AI Generated Content Disclosure</h2><p>The developers describe"#;
+        assert!(has_ai_disclosure(disclosed));
+        let quoted = r#"<div id="game_area_description"><h2>AI Generated Content Disclosure</h2></div>
+            <div id="game_area_content_descriptors"><h2>Mature Content Description</h2></div>"#;
+        assert!(!has_ai_disclosure(quoted));
+        assert!(!has_ai_disclosure("<html>Portal 2</html>"));
+    }
+
+    #[test]
+    fn reads_current_players() {
+        let found = r#"{"response":{"player_count":2355,"result":1}}"#;
+        assert_eq!(parse_current_players(found).unwrap(), Some(2355));
+        let missing = r#"{"response":{"result":42}}"#;
+        assert_eq!(parse_current_players(missing).unwrap(), None);
+        assert!(parse_current_players("<html>").is_err());
+    }
+
+    #[test]
+    fn reads_app_ids_from_search_capsules() {
+        let body = r#"{"desc":"","items":[
+            {"name":"ANANTA","logo":"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/4814120/2dd5/capsule_sm_120.jpg?t=1"},
+            {"name":"Bundle","logo":"https://shared.fastly.steamstatic.com/store_item_assets/steam/bundles/55/x.jpg"},
+            {"name":"ANANTA again","logo":"https://x.invalid/steam/apps/4814120/y.jpg"},
+            {"name":"No logo"}]}"#;
+        assert_eq!(
+            parse_search_results(body).unwrap(),
+            [("4814120".to_owned(), "ANANTA".to_owned())]
+        );
+    }
 
     #[test]
     fn reads_the_requirements_lists() {

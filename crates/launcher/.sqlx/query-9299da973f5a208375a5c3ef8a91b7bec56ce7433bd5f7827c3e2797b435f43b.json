@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE catalog_games SET percent_positive = ?, user_review_count = ?,\n                 current_players = coalesce(?, current_players), reception_at = ?\n             WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "9299da973f5a208375a5c3ef8a91b7bec56ce7433bd5f7827c3e2797b435f43b"
+}

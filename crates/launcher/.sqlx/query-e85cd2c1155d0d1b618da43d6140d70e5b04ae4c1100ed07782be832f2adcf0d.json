@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\", steam_app_id AS \"steam_app_id!\", is_coming_soon AS \"is_coming_soon: bool\"\n           FROM catalog_games\n           WHERE steam_app_id IS NOT NULL AND (reception_at IS NULL OR reception_at < ?)\n           ORDER BY lists != '[]' DESC, seen_at DESC\n           LIMIT ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "steam_app_id!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "steam_app_id"
+          }
+        }
+      },
+      {
+        "name": "is_coming_soon: bool",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "is_coming_soon"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "e85cd2c1155d0d1b618da43d6140d70e5b04ae4c1100ed07782be832f2adcf0d"
+}

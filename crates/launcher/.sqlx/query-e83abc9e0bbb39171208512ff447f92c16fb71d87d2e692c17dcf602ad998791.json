@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE catalog_games SET popular_rank = NULL WHERE popular_rank IS NOT NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "e83abc9e0bbb39171208512ff447f92c16fb71d87d2e692c17dcf602ad998791"
+}

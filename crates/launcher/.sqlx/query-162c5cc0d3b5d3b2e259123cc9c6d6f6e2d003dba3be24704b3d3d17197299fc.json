@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE catalog_games SET has_ai_content = ?, ai_checked_at = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "162c5cc0d3b5d3b2e259123cc9c6d6f6e2d003dba3be24704b3d3d17197299fc"
+}

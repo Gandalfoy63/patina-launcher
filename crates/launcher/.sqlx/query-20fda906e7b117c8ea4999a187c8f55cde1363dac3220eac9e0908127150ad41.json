@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id!\", title, platforms, genres, tags, description, developer,\n                  release_year AS \"release_year: i32\", release_date, is_coming_soon AS \"is_coming_soon: bool\",\n                  is_adult AS \"is_adult: bool\", age_rating, score, review_count, store_url, currency,\n                  price_cents, original_price_cents, discount_percent, is_free AS \"is_free: bool\",\n                  lists, steam_app_id, cover_path, hero_path, header_path\n           FROM catalog_games WHERE is_game = 1",
+  "query": "SELECT id AS \"id!\", title, platforms, genres, tags, description, developer,\n                  release_year AS \"release_year: i32\", release_date, is_coming_soon AS \"is_coming_soon: bool\",\n                  is_adult AS \"is_adult: bool\", age_rating, score, review_count, store_url, currency,\n                  price_cents, original_price_cents, discount_percent, is_free AS \"is_free: bool\",\n                  lists, steam_app_id, cover_path, hero_path, header_path,\n                  percent_positive, user_review_count, current_players, popular_rank,\n                  has_ai_content AS \"has_ai_content: bool\"\n           FROM catalog_games WHERE is_game = 1",
   "describe": {
     "columns": [
       {
@@ -277,6 +277,61 @@
             "name": "header_path"
           }
         }
+      },
+      {
+        "name": "percent_positive",
+        "ordinal": 25,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "percent_positive"
+          }
+        }
+      },
+      {
+        "name": "user_review_count",
+        "ordinal": 26,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "user_review_count"
+          }
+        }
+      },
+      {
+        "name": "current_players",
+        "ordinal": 27,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "current_players"
+          }
+        }
+      },
+      {
+        "name": "popular_rank",
+        "ordinal": 28,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "popular_rank"
+          }
+        }
+      },
+      {
+        "name": "has_ai_content: bool",
+        "ordinal": 29,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "has_ai_content"
+          }
+        }
       }
     ],
     "parameters": {
@@ -307,8 +362,13 @@
       true,
       true,
       true,
-      true
+      true,
+      true,
+      true,
+      true,
+      true,
+      false
     ]
   },
-  "hash": "e27b30d3ddf1f0023baa523991ca0469ab32c91501ee7ed9d2220f8d7f4839ee"
+  "hash": "20fda906e7b117c8ea4999a187c8f55cde1363dac3220eac9e0908127150ad41"
 }
