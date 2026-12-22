@@ -105,6 +105,7 @@ pub async fn launch_with(
         .clone()
         .ok_or_else(|| CommandError::new(ErrorCode::NotInstalled, "no launch target"))?;
 
+    let mut performance = None;
     let tracking = match kind {
         "uri" => {
             app.opener()
@@ -158,6 +159,7 @@ pub async fn launch_with(
             if let Some(directory) = working_directory {
                 command.current_dir(directory);
             }
+            performance = crate::performance::attach(&state, game_id, &mut command, false).await;
             let child = command
                 .spawn()
                 .map_err(|error| CommandError::new(ErrorCode::LaunchFailed, error.to_string()))?;
@@ -179,6 +181,7 @@ pub async fn launch_with(
             .await?;
             let mut command = tokio::process::Command::from(command);
             command.envs(&options.environment);
+            performance = crate::performance::attach(&state, game_id, &mut command, true).await;
             let child = command
                 .spawn()
                 .map_err(|error| CommandError::new(ErrorCode::LaunchFailed, error.to_string()))?;
@@ -232,6 +235,16 @@ pub async fn launch_with(
             Tracking::Folder(folder) => watch_folder_processes(folder).await,
         };
         finish_session(&app, &game_id, played_from).await;
+        if let Some(session) = performance {
+            let state = app.state::<AppState>();
+            crate::performance::after_session(&state, &game_id, session, started_at).await;
+            let _ = app.emit(
+                crate::performance::REPORT_EVENT,
+                crate::performance::ReportEvent {
+                    game_id: game_id.clone(),
+                },
+            );
+        }
     });
     Ok(())
 }

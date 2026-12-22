@@ -420,6 +420,84 @@ pub fn parse_featured(body: &str) -> Result<Vec<FeaturedGame>> {
     Ok(games)
 }
 
+/// One line of a store page's requirements, such as `Memory`, `8 GB RAM`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RequirementLine {
+    pub label: String,
+    pub value: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StoreRequirements {
+    pub minimum: Vec<RequirementLine>,
+    pub recommended: Vec<RequirementLine>,
+}
+
+/// The `<li><strong>Label:</strong> value</li>` lines of one list.
+fn requirement_lines(html: &str) -> Vec<RequirementLine> {
+    html.split("<li>")
+        .skip(1)
+        .filter_map(|item| {
+            let text = strip_html(item);
+            let (label, value) = text.split_once(':')?;
+            let (label, value) = (label.trim(), value.trim());
+            (!label.is_empty() && !value.is_empty()).then(|| RequirementLine {
+                label: label.to_owned(),
+                value: value.to_owned(),
+            })
+        })
+        .collect()
+}
+
+/// The Windows requirements of an `appdetails` answer, which Proton runs on
+/// Linux too. `None` when the page lists none. Fetch the page in English so
+/// labels read the same for every game.
+pub fn parse_requirements(app_id: &str, body: &str) -> Result<Option<StoreRequirements>> {
+    let envelopes: HashMap<String, serde_json::Value> = serde_json::from_str(body)
+        .map_err(|error| crate::MetadataError::Format(error.to_string()))?;
+    // Steam sends `[]` instead of an object when there are none.
+    let Some(requirements) = envelopes
+        .get(app_id)
+        .and_then(|envelope| envelope.get("data"))
+        .and_then(|data| data.get("pc_requirements"))
+        .and_then(serde_json::Value::as_object)
+    else {
+        return Ok(None);
+    };
+    let list = |key: &str| {
+        requirements
+            .get(key)
+            .and_then(serde_json::Value::as_str)
+            .map(requirement_lines)
+            .unwrap_or_default()
+    };
+    let parsed = StoreRequirements {
+        minimum: list("minimum"),
+        recommended: list("recommended"),
+    };
+    Ok((!parsed.minimum.is_empty() || !parsed.recommended.is_empty()).then_some(parsed))
+}
+
+/// Bytes in a size such as `8 GB RAM`, `8192 MB` or `1.5 GB`.
+pub fn parse_size_bytes(text: &str) -> Option<u64> {
+    const UNITS: [(&str, u64); 3] = [("TB", 1 << 40), ("GB", 1 << 30), ("MB", 1 << 20)];
+    let upper = text.to_ascii_uppercase();
+    let words: Vec<&str> = upper.split_whitespace().collect();
+    for (index, word) in words.iter().enumerate() {
+        let (number, unit) = match word.find(|character: char| character.is_ascii_alphabetic()) {
+            Some(split) => (&word[..split], &word[split..]),
+            None => (*word, words.get(index + 1).copied().unwrap_or_default()),
+        };
+        let Ok(number) = number.replace(',', ".").parse::<f64>() else {
+            continue;
+        };
+        if let Some((_, scale)) = UNITS.iter().find(|(name, _)| unit.starts_with(name)) {
+            return Some((number * *scale as f64) as u64);
+        }
+    }
+    None
+}
+
 pub async fn fetch_featured(http: &reqwest::Client) -> Result<String> {
     let response = check_status(http.get(featured_url()).send().await?)?;
     Ok(response.text().await?)
@@ -533,6 +611,31 @@ pub async fn fetch_assets(http: &reqwest::Client, app_ids: &[&str]) -> Result<St
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_the_requirements_lists() {
+        let body = r#"{"220":{"success":true,"data":{"pc_requirements":{"minimum":"<strong>Minimum:</strong><br><ul class=\"bb_ul\"><li><strong>OS:</strong> Windows 10<br></li><li><strong>Processor:</strong> Intel Core i5-4460<br></li><li><strong>Memory:</strong> 8 GB RAM<br></li><li><strong>Storage:</strong> 50 GB available space</li></ul>","recommended":"<strong>Recommended:</strong><br><ul class=\"bb_ul\"><li><strong>Memory:</strong> 16 GB RAM</li></ul>"}}}}"#;
+        let requirements = parse_requirements("220", body).unwrap().unwrap();
+        assert_eq!(requirements.minimum.len(), 4);
+        assert_eq!(
+            requirements.minimum[2],
+            RequirementLine {
+                label: "Memory".to_owned(),
+                value: "8 GB RAM".to_owned()
+            }
+        );
+        assert_eq!(requirements.recommended[0].value, "16 GB RAM");
+        let none = r#"{"220":{"success":true,"data":{"pc_requirements":[]}}}"#;
+        assert_eq!(parse_requirements("220", none).unwrap(), None);
+    }
+
+    #[test]
+    fn reads_sizes() {
+        assert_eq!(parse_size_bytes("8 GB RAM"), Some(8 << 30));
+        assert_eq!(parse_size_bytes("8192 MB RAM"), Some(8 << 30));
+        assert_eq!(parse_size_bytes("1.5GB"), Some(3 << 29));
+        assert_eq!(parse_size_bytes("Version 11"), None);
+    }
 
     #[test]
     fn parses_a_store_page() {

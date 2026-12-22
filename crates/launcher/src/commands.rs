@@ -2675,3 +2675,58 @@ pub async fn rate_emulator_config(
 ) -> CommandResult<patina_core::emulator_data::EmulatorConfig> {
     crate::emulator_data::rate_config(&state, config_id, is_positive).await
 }
+
+#[tauri::command]
+pub async fn get_performance_tools(
+    state: State<'_, AppState>,
+) -> CommandResult<crate::performance::PerformanceTools> {
+    crate::performance::tools(&state).await
+}
+
+#[tauri::command]
+pub async fn install_mangohud(
+    state: State<'_, AppState>,
+) -> CommandResult<crate::performance::PerformanceTools> {
+    crate::performance::install_mangohud(&state).await
+}
+
+#[tauri::command]
+pub async fn list_performance_reports(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<Vec<crate::performance::PerformanceReport>> {
+    crate::performance::reports(&state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn delete_performance_report(
+    state: State<'_, AppState>,
+    report_id: i64,
+) -> CommandResult<()> {
+    crate::performance::delete_report(&state, report_id).await
+}
+
+#[tauri::command]
+pub async fn share_performance_report(
+    state: State<'_, AppState>,
+    report_id: i64,
+    game_key: String,
+) -> CommandResult<crate::performance::PerformanceReport> {
+    crate::performance::share_report(&state, report_id, &game_key).await
+}
+
+#[tauri::command]
+pub async fn get_game_performance(
+    state: State<'_, AppState>,
+    game_key: String,
+) -> CommandResult<patina_core::performance::GamePerformance> {
+    crate::performance::community(&state, &game_key).await
+}
+
+#[tauri::command]
+pub async fn check_can_run(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<crate::run_check::RunCheck> {
+    crate::run_check::check(&state, &game_id).await
+}

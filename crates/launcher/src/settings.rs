@@ -163,6 +163,10 @@ pub struct Settings {
     /// The in-game overlay opens on its shortcut or the Home button.
     pub overlay_enabled: bool,
     pub overlay_hotkey: String,
+    /// Linux: show MangoHud's frame rate overlay in games Patina starts.
+    pub performance_overlay: bool,
+    /// Linux: log each session through MangoHud and keep a report of it.
+    pub performance_reports: bool,
     pub notify_friends: bool,
     /// Desktop notifications for chat messages.
     pub notify_chat: bool,
@@ -220,6 +224,9 @@ impl Default for Settings {
             clip_audio: true,
             overlay_enabled: true,
             overlay_hotkey: DEFAULT_OVERLAY_HOTKEY.to_owned(),
+            // Off until turned on: both load MangoHud into every game.
+            performance_overlay: false,
+            performance_reports: false,
             notify_friends: true,
             notify_chat: true,
             discord_presence: false,

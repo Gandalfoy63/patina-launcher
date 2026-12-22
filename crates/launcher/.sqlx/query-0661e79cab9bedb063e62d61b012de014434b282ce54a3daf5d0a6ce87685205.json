@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE performance_reports SET shared_at = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "0661e79cab9bedb063e62d61b012de014434b282ce54a3daf5d0a6ce87685205"
+}

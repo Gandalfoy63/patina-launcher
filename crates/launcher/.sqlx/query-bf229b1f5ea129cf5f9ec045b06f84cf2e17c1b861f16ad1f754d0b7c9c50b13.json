@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM performance_reports WHERE id = ? AND profile_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "bf229b1f5ea129cf5f9ec045b06f84cf2e17c1b861f16ad1f754d0b7c9c50b13"
+}

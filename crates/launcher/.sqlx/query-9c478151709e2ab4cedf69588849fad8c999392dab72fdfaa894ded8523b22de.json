@@ -1,0 +1,218 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id, started_at, duration_seconds, frame_count, average_fps, low_fps,\n             stutter_count, max_cpu_temp, max_gpu_temp, max_ram_gb, timeline, device, cpu, gpu,\n             emulator_id, settings_preset, shared_at\n         FROM performance_reports WHERE game_id = ? AND profile_id = ?\n         ORDER BY started_at DESC LIMIT ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "performance_reports",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "started_at",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "performance_reports",
+            "name": "started_at"
+          }
+        }
+      },
+      {
+        "name": "duration_seconds",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "performance_reports",
+            "name": "duration_seconds"
+          }
+        }
+      },
+      {
+        "name": "frame_count",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "performance_reports",
+            "name": "frame_count"
+          }
+        }
+      },
+      {
+        "name": "average_fps",
+        "ordinal": 4,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "performance_reports",
+            "name": "average_fps"
+          }
+        }
+      },
+      {
+        "name": "low_fps",
+        "ordinal": 5,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "performance_reports",
+            "name": "low_fps"
+          }
+        }
+      },
+      {
+        "name": "stutter_count",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "performance_reports",
+            "name": "stutter_count"
+          }
+        }
+      },
+      {
+        "name": "max_cpu_temp",
+        "ordinal": 7,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "performance_reports",
+            "name": "max_cpu_temp"
+          }
+        }
+      },
+      {
+        "name": "max_gpu_temp",
+        "ordinal": 8,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "performance_reports",
+            "name": "max_gpu_temp"
+          }
+        }
+      },
+      {
+        "name": "max_ram_gb",
+        "ordinal": 9,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "performance_reports",
+            "name": "max_ram_gb"
+          }
+        }
+      },
+      {
+        "name": "timeline",
+        "ordinal": 10,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "performance_reports",
+            "name": "timeline"
+          }
+        }
+      },
+      {
+        "name": "device",
+        "ordinal": 11,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "performance_reports",
+            "name": "device"
+          }
+        }
+      },
+      {
+        "name": "cpu",
+        "ordinal": 12,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "performance_reports",
+            "name": "cpu"
+          }
+        }
+      },
+      {
+        "name": "gpu",
+        "ordinal": 13,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "performance_reports",
+            "name": "gpu"
+          }
+        }
+      },
+      {
+        "name": "emulator_id",
+        "ordinal": 14,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "performance_reports",
+            "name": "emulator_id"
+          }
+        }
+      },
+      {
+        "name": "settings_preset",
+        "ordinal": 15,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "performance_reports",
+            "name": "settings_preset"
+          }
+        }
+      },
+      {
+        "name": "shared_at",
+        "ordinal": 16,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "performance_reports",
+            "name": "shared_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "9c478151709e2ab4cedf69588849fad8c999392dab72fdfaa894ded8523b22de"
+}

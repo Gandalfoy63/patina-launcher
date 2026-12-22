@@ -13,6 +13,7 @@ pub mod launch;
 pub mod pcsx2;
 pub mod registry;
 pub mod release;
+pub mod requirements;
 pub mod retroarch;
 pub mod shader_cache;
 pub mod system_files;

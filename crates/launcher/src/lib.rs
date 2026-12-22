@@ -23,6 +23,7 @@ pub mod downloads;
 pub mod emulator_data;
 pub mod emulators;
 pub mod error;
+pub mod frame_log;
 pub mod groups;
 pub mod hardware;
 pub mod hotkeys;
@@ -36,6 +37,7 @@ pub mod lan_share;
 pub mod launch;
 pub mod library;
 pub mod live;
+pub mod mangohud;
 pub mod metadata;
 pub mod model;
 pub mod modio;
@@ -45,6 +47,7 @@ pub mod netplay;
 pub mod nexus;
 pub mod notifications;
 pub mod overlay;
+pub mod performance;
 pub mod platform_folders;
 pub mod plugins;
 pub mod profiles;
@@ -53,6 +56,7 @@ pub mod protondb;
 pub mod recap;
 pub mod remote;
 pub mod reorganize;
+pub mod run_check;
 pub mod runners;
 pub mod saves;
 pub mod screenshots;
@@ -370,6 +374,13 @@ pub fn run() -> anyhow::Result<()> {
             commands::update_emulator_config,
             commands::delete_emulator_config,
             commands::rate_emulator_config,
+            commands::get_performance_tools,
+            commands::install_mangohud,
+            commands::list_performance_reports,
+            commands::delete_performance_report,
+            commands::share_performance_report,
+            commands::get_game_performance,
+            commands::check_can_run,
             commands::get_modpack_comments,
             commands::add_modpack_comment,
             commands::delete_modpack_comment,

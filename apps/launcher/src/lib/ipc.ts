@@ -44,6 +44,7 @@ import type { GameCommunity } from "@patina/bindings/GameCommunity";
 import type { GameDetail } from "@patina/bindings/GameDetail";
 import type { GameInvite } from "@patina/bindings/GameInvite";
 import type { GameMods } from "@patina/bindings/GameMods";
+import type { GamePerformance } from "@patina/bindings/GamePerformance";
 import type { GameReviews } from "@patina/bindings/GameReviews";
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import type { GroupDetail } from "@patina/bindings/GroupDetail";
@@ -83,6 +84,8 @@ import type { OpenRequest } from "@patina/bindings/OpenRequest";
 import type { OverlayState } from "@patina/bindings/OverlayState";
 import type { OverlaySupport } from "@patina/bindings/OverlaySupport";
 import type { People } from "@patina/bindings/People";
+import type { PerformanceReport } from "@patina/bindings/PerformanceReport";
+import type { PerformanceTools } from "@patina/bindings/PerformanceTools";
 import type { PersonalRecap } from "@patina/bindings/PersonalRecap";
 import type { PersonProfile } from "@patina/bindings/PersonProfile";
 import type { Platform } from "@patina/bindings/Platform";
@@ -106,6 +109,7 @@ import type { ReorganizePlan } from "@patina/bindings/ReorganizePlan";
 import type { ReorganizeReport } from "@patina/bindings/ReorganizeReport";
 import type { ReviewUpdate } from "@patina/bindings/ReviewUpdate";
 import type { Rsvp } from "@patina/bindings/Rsvp";
+import type { RunCheck } from "@patina/bindings/RunCheck";
 import type { RunnerInfo } from "@patina/bindings/RunnerInfo";
 import type { SaveEntry } from "@patina/bindings/SaveEntry";
 import type { SavesOverview } from "@patina/bindings/SavesOverview";
@@ -305,6 +309,17 @@ export const api = {
   nexusSignOut: () => call<void>("nexus_sign_out"),
   linkNexusGame: (gameId: string, domain: string) =>
     call<void>("link_nexus_game", { gameId, domain }),
+  getPerformanceTools: () => call<PerformanceTools>("get_performance_tools"),
+  installMangohud: () => call<PerformanceTools>("install_mangohud"),
+  listPerformanceReports: (gameId: string) =>
+    call<PerformanceReport[]>("list_performance_reports", { gameId }),
+  deletePerformanceReport: (reportId: number) =>
+    call<void>("delete_performance_report", { reportId }),
+  sharePerformanceReport: (reportId: number, gameKey: string) =>
+    call<PerformanceReport>("share_performance_report", { reportId, gameKey }),
+  getGamePerformance: (gameKey: string) =>
+    call<GamePerformance>("get_game_performance", { gameKey }),
+  checkCanRun: (gameId: string) => call<RunCheck>("check_can_run", { gameId }),
   getHardwareInfo: () => call<HardwareInfo>("get_hardware_info"),
   getEmulatorData: (gameId: string) => call<EmulatorDataStatus>("get_emulator_data", { gameId }),
   listShaderCaches: (gameId: string) => call<ShaderCache[]>("list_shader_caches", { gameId }),

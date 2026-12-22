@@ -32,6 +32,7 @@ import { describeError, QueryError } from "../components/ErrorMessage";
 import { GameClips } from "../components/GameClips";
 import { GameCollectionsDialog } from "../components/GameCollectionsDialog";
 import { GameMods } from "../components/GameMods";
+import { GamePerformance } from "../components/GamePerformance";
 import { Leaderboard } from "../components/Leaderboard";
 import { OverlayInjection } from "../components/OverlayInjection";
 import { useI18n } from "../i18n/I18nProvider";
@@ -295,6 +296,15 @@ function GameView({ game }: { game: GameDetail }) {
                 {t("section-mods")}
               </h2>
               <GameMods gameId={summary.id} gameKey={summary.game_key} />
+            </section>
+          )}
+
+          {isLaunchedByPatina && installedSource && (
+            <section aria-labelledby="performance-heading">
+              <h2 id="performance-heading" className="mb-4 font-semibold text-fg text-lg">
+                {t("section-performance")}
+              </h2>
+              <GamePerformance gameId={summary.id} gameKey={summary.game_key} />
             </section>
           )}
 

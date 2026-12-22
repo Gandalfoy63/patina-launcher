@@ -1148,6 +1148,26 @@ impl DepotClient {
         Ok(Self::check(response).await?.json().await?)
     }
 
+    pub async fn game_performance(
+        &self,
+        game_key: &str,
+    ) -> CommandResult<patina_core::performance::GamePerformance> {
+        self.get_json(&format!(
+            "/social/performance?game_key={}",
+            percent_encode(game_key)
+        ))
+        .await
+    }
+
+    pub async fn share_performance_report(
+        &self,
+        report: &patina_core::performance::NewPerformanceReport,
+    ) -> CommandResult<()> {
+        self.send(reqwest::Method::POST, "/social/performance", Some(report))
+            .await
+            .map(|_| ())
+    }
+
     /// Shader caches that fit this computer (`docs/provider-api.md`).
     pub async fn shader_caches(
         &self,

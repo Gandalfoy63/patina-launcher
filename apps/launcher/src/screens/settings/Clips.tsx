@@ -16,6 +16,7 @@ export function ClipsSettings({ settings }: { settings: Settings }) {
   return (
     <div className="flex max-w-2xl flex-col gap-10">
       <OverlaySettings settings={settings} />
+      <PerformanceSettings settings={settings} />
       <ClipSettings settings={settings} />
     </div>
   );
@@ -53,6 +54,77 @@ function OverlaySettings({ settings }: { settings: Settings }) {
           {t("action-save")}
         </Button>
       </form>
+      {update.isError && (
+        <p role="alert" className="text-danger">
+          {describeError(t, update.error)}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** MangoHud on Linux: the frame rate overlay and session reports, off until turned on. */
+function PerformanceSettings({ settings }: { settings: Settings }) {
+  const { t } = useI18n();
+  const client = useQueryClient();
+  const update = useUpdateSettings();
+  const tools = useQuery({ queryKey: keys.performanceTools, queryFn: api.getPerformanceTools });
+  const install = useMutation({
+    mutationFn: api.installMangohud,
+    onSuccess: (data) => client.setQueryData(keys.performanceTools, data),
+  });
+  if (tools.data && !tools.data.is_supported) return null;
+  const copy = tools.data?.mangohud;
+  return (
+    <section aria-labelledby="performance-settings" className="flex flex-col gap-4">
+      <h2 id="performance-settings" className="font-semibold text-fg text-lg">
+        {t("performance-settings")}
+      </h2>
+      <p className="text-fg-muted">{t("performance-settings-hint")}</p>
+      {tools.isPending && <Skeleton className="h-10" />}
+      {tools.isError && <QueryError error={tools.error} onRetry={() => void tools.refetch()} />}
+      {copy && copy.kind !== "missing" && (
+        <p className="flex items-center gap-2 text-fg" role="status">
+          <CircleCheck aria-hidden size={16} className="text-success" />
+          {copy.kind === "system"
+            ? t("performance-mangohud-system")
+            : t("performance-mangohud-patina", { version: copy.version })}
+        </p>
+      )}
+      {copy?.kind === "missing" && tools.data && (
+        <div className="flex flex-col gap-2">
+          <p className="flex items-center gap-2 text-fg">
+            <TriangleAlert aria-hidden size={16} className="text-warning" />
+            {t("performance-mangohud-missing")}
+          </p>
+          <Button
+            variant="primary"
+            icon={Download}
+            className="self-start"
+            isLoading={install.isPending}
+            onClick={() => install.mutate()}
+          >
+            {t("performance-mangohud-install", { version: tools.data.mangohud_version })}
+          </Button>
+        </div>
+      )}
+      {install.isError && (
+        <p role="alert" className="text-danger">
+          {describeError(t, install.error)}
+        </p>
+      )}
+      <Switch
+        label={t("performance-overlay")}
+        description={t("performance-overlay-hint")}
+        checked={settings.performance_overlay}
+        onChange={(checked) => update.mutate({ ...settings, performance_overlay: checked })}
+      />
+      <Switch
+        label={t("performance-reports-setting")}
+        description={t("performance-reports-setting-hint")}
+        checked={settings.performance_reports}
+        onChange={(checked) => update.mutate({ ...settings, performance_reports: checked })}
+      />
       {update.isError && (
         <p role="alert" className="text-danger">
           {describeError(t, update.error)}

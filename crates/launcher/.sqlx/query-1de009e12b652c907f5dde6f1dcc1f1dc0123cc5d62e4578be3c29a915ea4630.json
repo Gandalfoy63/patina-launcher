@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO performance_reports (game_id, profile_id, started_at, duration_seconds,\n             frame_count, average_fps, low_fps, stutter_count, max_cpu_temp, max_gpu_temp,\n             max_ram_gb, timeline, device, cpu, gpu, emulator_id, settings_preset)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 17
+    },
+    "nullable": []
+  },
+  "hash": "1de009e12b652c907f5dde6f1dcc1f1dc0123cc5d62e4578be3c29a915ea4630"
+}

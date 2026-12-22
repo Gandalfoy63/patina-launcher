@@ -514,6 +514,29 @@ pub async fn rate_config(
         .await
 }
 
+/// The emulator and shared settings variant a session runs with, for its
+/// performance report.
+pub async fn session_settings(
+    state: &AppState,
+    game_id: &str,
+) -> (Option<String>, Option<HardwarePreset>) {
+    let context = match context(state, game_id).await {
+        Ok(context) => context,
+        Err(error) => {
+            tracing::warn!(%error, "the report will not name the emulator");
+            return (None, None);
+        }
+    };
+    let preset = match applied(state, game_id, context.emulator.id).await {
+        Ok(applied) => applied.and_then(|applied| applied.variant.preset),
+        Err(error) => {
+            tracing::warn!(%error, "the report will not name the settings");
+            None
+        }
+    };
+    (Some(context.emulator.id.to_owned()), preset)
+}
+
 /// Writes the game's shared settings before it starts. Every launch of
 /// Patina's copy goes through here, so settings an earlier run left behind
 /// are put back even when this game has none.

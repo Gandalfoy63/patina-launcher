@@ -1,3 +1,4 @@
+import type { ReportEvent } from "@patina/bindings/ReportEvent";
 import type { SessionEvent } from "@patina/bindings/SessionEvent";
 import type { Settings } from "@patina/bindings/Settings";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -62,6 +63,10 @@ export const keys = {
   gameMods: (gameId: string) => ["mods", gameId] as const,
   modioStatus: (gameId: string) => ["mods", gameId, "modio"] as const,
   modpacks: (gameKey: string) => ["modpacks", gameKey] as const,
+  performanceTools: ["performance", "tools"] as const,
+  performanceReports: (gameId: string) => ["performance", "reports", gameId] as const,
+  gamePerformance: (gameKey: string) => ["performance", "community", gameKey] as const,
+  canRun: (gameId: string) => ["performance", "can-run", gameId] as const,
   emulatorData: (gameId: string) => ["emulator-data", gameId] as const,
   shaderCaches: (gameId: string) => ["emulator-data", gameId, "caches"] as const,
   emulatorConfigs: (gameId: string) => ["emulator-data", gameId, "configs"] as const,
@@ -115,6 +120,7 @@ const FEED_CHANGED_EVENT = "feed-changed";
 const CHAT_CHANGED_EVENT = "chat-changed";
 const GROUPS_CHANGED_EVENT = "groups-changed";
 const CLIPS_CHANGED_EVENT = "clips-changed";
+const PERFORMANCE_REPORT_EVENT = "performance-report";
 const SCREENSHOTS_CHANGED_EVENT = "screenshots-changed";
 const MODS_CHANGED_EVENT = "mods-changed";
 const CHALLENGES_CHANGED_EVENT = "challenges-changed";
@@ -198,6 +204,9 @@ export function useBackendEvents() {
     const challengesChanged = listen(CHALLENGES_CHANGED_EVENT, () => {
       void client.invalidateQueries({ queryKey: keys.challenges });
     });
+    const reportReady = listen<ReportEvent>(PERFORMANCE_REPORT_EVENT, (event) => {
+      void client.invalidateQueries({ queryKey: keys.performanceReports(event.payload.game_id) });
+    });
     const clipsChanged = listen<string>(CLIPS_CHANGED_EVENT, (event) => {
       void client.invalidateQueries({ queryKey: keys.clips(event.payload) });
     });
@@ -217,6 +226,7 @@ export function useBackendEvents() {
     return () => {
       void notificationAdded.then((unlisten) => unlisten());
       void clipsChanged.then((unlisten) => unlisten());
+      void reportReady.then((unlisten) => unlisten());
       void screenshotsChanged.then((unlisten) => unlisten());
       void modsChanged.then((unlisten) => unlisten());
       void socialChanged.then((unlisten) => unlisten());
