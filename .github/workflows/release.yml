@@ -105,8 +105,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          # The root package.json holds the Tauri CLI; it finds crates/launcher/tauri.conf.json.
-          projectPath: .
+          # The launcher's config; `pnpm tauri` runs the root package.json's CLI from there.
+          projectPath: crates/launcher
           tauriScript: pnpm tauri
           tagName: v__VERSION__
           releaseName: Patina v__VERSION__
