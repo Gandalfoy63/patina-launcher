@@ -688,10 +688,22 @@ pub async fn install_proton_ge(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> CommandResult<RunnerInfo> {
-    crate::runners::install_proton_ge(&state.http, &state.paths.runners_dir, |received, total| {
-        let _ = app.emit(PROTON_PROGRESS_EVENT, (received, total));
-    })
-    .await
+    let reporter = crate::tasks::TaskReporter::start(
+        &app,
+        crate::tasks::TaskKind::Runner,
+        "proton-ge",
+        "GE-Proton",
+    );
+    let result = crate::runners::install_proton_ge(
+        &state.http,
+        &state.paths.runners_dir,
+        |received, total| {
+            reporter.downloading(received, total);
+            let _ = app.emit(PROTON_PROGRESS_EVENT, (received, total));
+        },
+    )
+    .await;
+    reporter.finish(result)
 }
 
 #[tauri::command]

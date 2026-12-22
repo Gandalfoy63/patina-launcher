@@ -17,6 +17,7 @@ use crate::db::now_seconds;
 use crate::error::{CommandError, CommandResult, ErrorCode};
 use crate::settings::Settings;
 use crate::state::{AppPaths, AppState};
+use crate::tasks::{TaskKind, TaskReporter};
 
 pub const INSTALL_PROGRESS_EVENT: &str = "emulator-install-progress";
 /// Emulator builds are under 200 MB; this stops a runaway download.
@@ -162,6 +163,15 @@ pub async fn install_latest(
     app: &AppHandle,
     emulator: &'static EmulatorInfo,
 ) -> CommandResult<EmulatorStatus> {
+    let reporter = TaskReporter::start(app, TaskKind::Emulator, emulator.id, emulator.name);
+    reporter.finish(install_release(app, emulator, &reporter).await)
+}
+
+async fn install_release(
+    app: &AppHandle,
+    emulator: &'static EmulatorInfo,
+    reporter: &TaskReporter,
+) -> CommandResult<EmulatorStatus> {
     let state = app.state::<AppState>();
     let source = emulator
         .source
@@ -202,6 +212,7 @@ pub async fn install_latest(
         &download_path,
         MAX_EMULATOR_BYTES,
         |received, total| {
+            reporter.downloading(received, total);
             let _ = app.emit(
                 INSTALL_PROGRESS_EVENT,
                 InstallProgress {
@@ -225,6 +236,7 @@ pub async fn install_latest(
     let size = asset.size;
     let sha256 = asset.sha256();
     let paths = state.paths.clone();
+    reporter.installing();
     let result = tokio::task::spawn_blocking(move || {
         let downloaded = Downloaded {
             path: &download_path,

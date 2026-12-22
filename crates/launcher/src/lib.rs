@@ -93,6 +93,7 @@ pub mod storage;
 pub mod sunshine;
 pub mod system;
 pub mod system_profile;
+pub mod tasks;
 pub mod themes;
 pub mod transfer;
 pub mod tray;

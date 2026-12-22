@@ -582,6 +582,17 @@ error-too_many_attempts = Trop de codes erronés. Attendez 30 secondes et réess
 settings-depot = Depot
 downloads-empty-linked = Installez un jeu depuis { $depot } et il apparaîtra ici.
 downloads-schedule-link = Horaires et limite de débit
+downloads-bar-label = { $title }, ouvrir les téléchargements
+downloads-bar-queued = { $count ->
+    [one] Un téléchargement en attente
+   *[other] { $count } téléchargements en attente
+}
+downloads-bar-percent = { $percent } %
+downloads-bar-more = +{ $count } autres
+task-phase-downloading = Téléchargement
+task-phase-installing = Installation
+task-phase-completed = Installé
+task-phase-failed = L'installation a échoué. Ouvrez les paramètres pour réessayer.
 downloads-current = Téléchargement en cours
 downloads-queue = À suivre ({ $count })
 downloads-failed = Échecs

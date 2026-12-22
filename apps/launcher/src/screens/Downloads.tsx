@@ -3,7 +3,6 @@ import type { DownloadProgress } from "@patina/bindings/DownloadProgress";
 import type { Platform } from "@patina/bindings/Platform";
 import { Badge, Button, EmptyState, IconButton, Progress, Skeleton } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { listen } from "@tauri-apps/api/event";
 import {
   ArrowDown,
   ArrowUp,
@@ -18,46 +17,22 @@ import {
   Server,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { BandwidthGraph } from "../components/BandwidthGraph";
 import { PlatformIcon } from "../components/BrandIcon";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { useI18n } from "../i18n/I18nProvider";
+import { GRAPH_SAMPLES, useLiveProgress } from "../lib/downloadProgress";
 import { formatBytes, formatPlaytime, formatRelativeTime } from "../lib/format";
 import { api } from "../lib/ipc";
 import { platformLabel } from "../lib/labels";
-import { DOWNLOAD_PROGRESS_EVENT, keys, useDepotStatus, useDownloads } from "../lib/queries";
+import { keys, useDepotStatus, useDownloads } from "../lib/queries";
 
-/** A minute of samples at one progress event every half second. */
-const GRAPH_SAMPLES = 120;
 const SECONDS_PER_MINUTE = 60;
 const ACTIVE = new Set(["downloading", "verifying", "installing"]);
 const WAITING = new Set(["queued", "paused"]);
 const DEPOT_SETTINGS_PATH = "/settings?tab=depot";
-
-type Live = { progress: DownloadProgress | null; samples: number[] };
-
-/** Progress events for the running download, with a minute of speed samples. */
-function useLiveProgress(): Live {
-  const [live, setLive] = useState<Live>({ progress: null, samples: [] });
-  useEffect(() => {
-    const unlisten = listen<DownloadProgress>(DOWNLOAD_PROGRESS_EVENT, (event) => {
-      setLive((previous) => {
-        const isSameDownload = previous.progress?.id === event.payload.id;
-        const samples = isSameDownload ? previous.samples : [];
-        return {
-          progress: event.payload,
-          samples: [...samples, event.payload.bytes_per_second].slice(-GRAPH_SAMPLES),
-        };
-      });
-    });
-    return () => {
-      void unlisten.then((stop) => stop());
-    };
-  }, []);
-  return live;
-}
 
 function useDownloadAction<T>(action: (value: T) => Promise<void>) {
   const client = useQueryClient();

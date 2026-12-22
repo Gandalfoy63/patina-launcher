@@ -585,6 +585,17 @@ error-too_many_attempts = Too many wrong PINs. Wait 30 seconds and try again.
 settings-depot = Depot
 downloads-empty-linked = Install a game from { $depot } and it appears here.
 downloads-schedule-link = Schedule and speed limit
+downloads-bar-label = { $title }, open downloads
+downloads-bar-queued = { $count ->
+    [one] One download waiting
+   *[other] { $count } downloads waiting
+}
+downloads-bar-percent = { $percent }%
+downloads-bar-more = +{ $count } more
+task-phase-downloading = Downloading
+task-phase-installing = Installing
+task-phase-completed = Installed
+task-phase-failed = The install failed. Open Settings to try again.
 downloads-current = Current download
 downloads-queue = Up next ({ $count })
 downloads-failed = Failed

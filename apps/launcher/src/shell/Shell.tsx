@@ -38,6 +38,7 @@ import { Backdrop } from "./Backdrop";
 import { BigPictureShell } from "./BigPictureShell";
 import { DepotLinkPrompt } from "./DepotLinkPrompt";
 import { DiscordLoginResult } from "./DiscordLoginResult";
+import { DownloadsBar } from "./DownloadsBar";
 import { NotificationCenter } from "./NotificationCenter";
 import { ProfileMenu } from "./ProfileMenu";
 import { ScanButton } from "./ScanButton";
@@ -189,6 +190,7 @@ export function Shell() {
         <main id="main" className="min-h-0 flex-1 overflow-y-auto">
           <Outlet />
         </main>
+        <DownloadsBar />
       </div>
     </div>
   );
