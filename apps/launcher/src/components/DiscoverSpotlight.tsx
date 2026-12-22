@@ -239,6 +239,13 @@ export function Spotlight({ items }: { items: DiscoverItem[] }) {
   const picks = items.slice(0, SPOTLIGHT_SIZE);
   const [selectedKey, setSelectedKey] = useState(picks[0]?.key ?? null);
   const [shown, setShown] = useState<Shown>({ kind: "hero" });
+  // Like Epic's store: the next pick every ten seconds, held while the
+  // pointer or focus is on the spotlight, off with reduced motion.
+  const isReduced = useReducedMotion();
+  const [isHovered, setIsHovered] = useState(false);
+  const [hasFocus, setHasFocus] = useState(false);
+  const isRotating = !isReduced && picks.length > 1;
+  const isPaused = isHovered || hasFocus;
   const selected = picks.find((item) => item.key === selectedKey) ?? picks[0];
   const media = useStoreMedia(selected?.catalog_id ?? null, "featured");
   if (!selected) return null;
@@ -248,9 +255,23 @@ export function Spotlight({ items }: { items: DiscoverItem[] }) {
     setSelectedKey(key);
     setShown({ kind: "hero" });
   };
+  const advance = () => {
+    const index = picks.findIndex((item) => item.key === selected.key);
+    const next = picks[(index + 1) % picks.length];
+    if (next) select(next.key);
+  };
 
   return (
-    <section aria-labelledby="spotlight-heading" className="flex flex-col gap-4">
+    <section
+      aria-labelledby="spotlight-heading"
+      className="flex flex-col gap-4"
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      onFocus={() => setHasFocus(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false);
+      }}
+    >
       <h2 id="spotlight-heading" className="font-semibold text-fg text-xl">
         {t("discover-spotlight")}
       </h2>
@@ -332,7 +353,7 @@ export function Spotlight({ items }: { items: DiscoverItem[] }) {
                   item={item}
                   onFocus={() => select(item.key)}
                   className={cx(
-                    "flex items-center gap-3 rounded-md border-l-2 p-2 outline-none transition-colors duration-(--duration-fast) ease-standard focus-visible:ring-2 focus-visible:ring-focus",
+                    "relative flex items-center gap-3 overflow-hidden rounded-md border-l-2 p-2 outline-none transition-colors duration-(--duration-fast) ease-standard focus-visible:ring-2 focus-visible:ring-focus",
                     isSelected
                       ? "border-accent bg-surface-raised text-fg"
                       : "border-transparent text-fg-muted hover:bg-surface-hover hover:text-fg",
@@ -343,6 +364,16 @@ export function Spotlight({ items }: { items: DiscoverItem[] }) {
                     <span className="line-clamp-2 text-sm leading-snug">{item.title}</span>
                     <ReviewLine item={item} />
                   </span>
+                  {isSelected && isRotating && (
+                    // The time left before the next pick; its end moves the spotlight on.
+                    <span
+                      key={item.key}
+                      aria-hidden
+                      onAnimationEnd={advance}
+                      style={{ animationPlayState: isPaused ? "paused" : "running" }}
+                      className="absolute inset-x-0 bottom-0 h-0.5 origin-left animate-[spotlight-progress_10s_linear_forwards] bg-accent"
+                    />
+                  )}
                 </ItemLink>
               </li>
             );

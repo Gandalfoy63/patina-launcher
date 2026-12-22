@@ -26,3 +26,14 @@ body {
 :root[data-idle] .ten-foot-pan {
   animation-play-state: paused;
 }
+
+/* Discover's featured picks: the bar under the current pick fills over the
+   ten seconds before the next one. */
+@keyframes spotlight-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
