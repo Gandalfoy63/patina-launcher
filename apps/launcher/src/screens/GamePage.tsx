@@ -372,7 +372,7 @@ function GameView({ game }: { game: GameDetail }) {
             </section>
           )}
 
-          {summary.is_installed && (
+          {(summary.is_installed || summary.stores.includes("depot")) && (
             <section aria-labelledby="soundtrack-heading">
               <h2 id="soundtrack-heading" className="mb-4 font-semibold text-fg text-lg">
                 {t("section-soundtrack")}

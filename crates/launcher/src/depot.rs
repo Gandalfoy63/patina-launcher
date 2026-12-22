@@ -908,6 +908,17 @@ impl DepotClient {
         self.get_json(&format!("/games/{game_id}")).await
     }
 
+    /// The tracks of a Depot game's soundtrack folder, newest build.
+    pub async fn soundtrack(
+        &self,
+        game_id: &str,
+    ) -> CommandResult<patina_core::soundtrack::DepotSoundtrack> {
+        if !is_canonical_key(game_id) {
+            return Err(CommandError::not_found("Depot game"));
+        }
+        self.get_json(&format!("/games/{game_id}/soundtrack")).await
+    }
+
     /// One build of a game, for installing an older version.
     pub async fn game_build(
         &self,

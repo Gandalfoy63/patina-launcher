@@ -1,5 +1,7 @@
+import type { Track } from "@patina/bindings/Track";
 import { Button, IconButton, Progress, Skeleton } from "@patina/ui";
 import { useQuery } from "@tanstack/react-query";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { Music, Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider";
@@ -8,6 +10,13 @@ import { keys } from "../lib/queries";
 import { QueryError } from "./ErrorMessage";
 
 const SECONDS_PER_MINUTE = 60;
+/** Matches `TRACK_SCHEME` in the backend. */
+const TRACK_SCHEME = "patina-track";
+
+function trackUrl(track: Track): string {
+  if (track.stream_id) return convertFileSrc(track.stream_id, TRACK_SCHEME);
+  return fileUrl(track.path) ?? "";
+}
 
 function clock(seconds: number): string {
   if (!Number.isFinite(seconds)) return "0:00";
@@ -15,7 +24,7 @@ function clock(seconds: number): string {
   return `${Math.floor(whole / SECONDS_PER_MINUTE)}:${String(whole % SECONDS_PER_MINUTE).padStart(2, "0")}`;
 }
 
-/** Plays the game's soundtrack when its files are on this PC. */
+/** Plays the game's soundtrack from this PC, or streams it from the Depot. */
 export function GameSoundtrack({ gameId }: { gameId: string }) {
   const { t } = useI18n();
   const tracks = useQuery({
@@ -34,7 +43,7 @@ export function GameSoundtrack({ gameId }: { gameId: string }) {
   useEffect(() => {
     const element = audio.current;
     if (!element || !track) return;
-    element.src = fileUrl(track.path) ?? "";
+    element.src = trackUrl(track);
     element.play().then(
       () => setPlayError(false),
       () => setPlayError(true),
@@ -121,7 +130,7 @@ export function GameSoundtrack({ gameId }: { gameId: string }) {
       )}
       <ol className="flex max-h-64 flex-col overflow-y-auto rounded-md border border-border">
         {list.map((item, position) => (
-          <li key={item.path}>
+          <li key={item.stream_id ?? item.path ?? item.title}>
             <button
               type="button"
               aria-current={position === index ? "true" : undefined}

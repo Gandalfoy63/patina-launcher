@@ -130,6 +130,15 @@ pub fn run() -> anyhow::Result<()> {
         builder = builder.plugin(updater);
     }
     let app = builder
+        .register_asynchronous_uri_scheme_protocol(
+            soundtrack::TRACK_SCHEME,
+            |context, request, responder| {
+                let app = context.app_handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    responder.respond(soundtrack::stream(&app, request).await);
+                });
+            },
+        )
         .plugin(tauri_plugin_single_instance::init(
             |app, arguments, _cwd| {
                 if let Some(link) = arguments.iter().find(|argument| nexus::is_link(argument)) {

@@ -1,30 +1,193 @@
 //! Soundtrack player (section 8.16): finds a game's soundtrack on this PC,
 //! in a soundtrack folder inside its install, or among Steam's soundtrack
 //! downloads (`steamapps/music`) next to it, and lets the webview play
-//! those files and nothing else.
+//! those files and nothing else. A Depot game with no soundtrack here
+//! streams the one in its Depot folder through `patina-track`, which serves
+//! only the tracks Patina listed.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
 
 use patina_core::ports::normalized_title;
+use patina_core::soundtrack::{self, MAX_TRACKS, is_soundtrack_name};
 use serde::Serialize;
+use tauri::http::{Request, Response, StatusCode, header};
 use tauri::{AppHandle, Manager};
 use ts_rs::TS;
 
-use crate::error::CommandResult;
+use crate::error::{CommandError, CommandResult, ErrorCode};
 use crate::state::AppState;
 
-const AUDIO_EXTENSIONS: &[&str] = &["mp3", "flac", "ogg", "opus", "m4a", "wav"];
-/// Folder names, lowercase, that hold a soundtrack inside a game.
-const SOUNDTRACK_FOLDERS: &[&str] = &["soundtrack", "ost", "original soundtrack", "music"];
 /// How deep inside an install to look for a soundtrack folder.
 const MAX_FOLDER_DEPTH: usize = 3;
-const MAX_TRACKS: usize = 500;
 
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
 pub struct Track {
-    pub path: String,
     pub title: String,
+    /// A file on this PC, played through the asset protocol.
+    pub path: Option<String>,
+    /// A Depot track, played as `patina-track://localhost/<stream_id>`.
+    pub stream_id: Option<String>,
+}
+
+/// The URI scheme of Depot tracks.
+pub const TRACK_SCHEME: &str = "patina-track";
+/// The most a single answer to the player carries; it asks again for more.
+const STREAM_CHUNK_BYTES: u64 = 4 * 1024 * 1024;
+/// Listed streams kept; older ones go when the list grows past it.
+const MAX_STREAMS: usize = 2 * soundtrack::MAX_TRACKS;
+const DEPOT_STORE: &str = "depot";
+
+/// A Depot track the player may ask for.
+#[derive(Debug, Clone)]
+struct Stream {
+    profile_id: String,
+    depot_game_id: String,
+    build_id: String,
+    path: String,
+    size_bytes: u64,
+}
+
+static STREAMS: LazyLock<Mutex<HashMap<String, Stream>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// The bytes of a `Range` header the player asked for, at most one chunk,
+/// or `None` when it starts past the end. `bytes=a-`, `bytes=a-b`.
+fn range_to_send(range: Option<&str>, size: u64) -> Option<(u64, u64)> {
+    let (start, asked_end) = range
+        .and_then(|range| range.strip_prefix("bytes="))
+        .and_then(|range| range.split_once('-'))
+        .map_or((Some(0), None), |(start, end)| {
+            (
+                start.trim().parse::<u64>().ok(),
+                end.trim().parse::<u64>().ok(),
+            )
+        });
+    let start = start?;
+    if start >= size {
+        return None;
+    }
+    let chunk_end = start.saturating_add(STREAM_CHUNK_BYTES - 1);
+    let end = asked_end.unwrap_or(u64::MAX).min(chunk_end).min(size - 1);
+    (end >= start).then_some((start, end))
+}
+
+fn plain(status: StatusCode) -> Response<Vec<u8>> {
+    let mut response = Response::new(Vec::new());
+    *response.status_mut() = status;
+    response
+}
+
+/// Answers the player's request for a listed Depot track.
+pub async fn stream(app: &AppHandle, request: Request<Vec<u8>>) -> Response<Vec<u8>> {
+    let stream_id = request.uri().path().trim_start_matches('/');
+    let Some(stream) = STREAMS
+        .lock()
+        .expect("streams lock is never poisoned")
+        .get(stream_id)
+        .cloned()
+    else {
+        return plain(StatusCode::NOT_FOUND);
+    };
+    let range = request
+        .headers()
+        .get(header::RANGE)
+        .and_then(|value| value.to_str().ok());
+    let Some((start, end)) = range_to_send(range, stream.size_bytes) else {
+        let mut response = plain(StatusCode::RANGE_NOT_SATISFIABLE);
+        if let Ok(value) = format!("bytes */{}", stream.size_bytes).parse() {
+            response.headers_mut().insert(header::CONTENT_RANGE, value);
+        }
+        return response;
+    };
+    let state = app.state::<AppState>();
+    let bytes = async {
+        let client = crate::depot::client_for(&state.pool, &stream.profile_id).await?;
+        let response = client
+            .file_range(
+                &stream.depot_game_id,
+                Some(&stream.build_id),
+                &stream.path,
+                start,
+                end - start + 1,
+            )
+            .await?;
+        Ok::<_, CommandError>(response.bytes().await?)
+    }
+    .await;
+    let bytes = match bytes {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            tracing::warn!(?error, "could not stream a Depot track");
+            return plain(StatusCode::BAD_GATEWAY);
+        }
+    };
+    let end = start + bytes.len().saturating_sub(1) as u64;
+    let content_type = stream
+        .path
+        .rsplit_once('.')
+        .and_then(|(_, extension)| soundtrack::content_type(extension))
+        .unwrap_or("application/octet-stream");
+    Response::builder()
+        .status(StatusCode::PARTIAL_CONTENT)
+        .header(header::CONTENT_TYPE, content_type)
+        .header(header::ACCEPT_RANGES, "bytes")
+        .header(
+            header::CONTENT_RANGE,
+            format!("bytes {start}-{end}/{}", stream.size_bytes),
+        )
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(bytes.to_vec())
+        .unwrap_or_else(|_| plain(StatusCode::INTERNAL_SERVER_ERROR))
+}
+
+/// The game's Depot soundtrack, each track registered for the player.
+/// Empty when the game is not from the Depot or its folder has none.
+async fn from_depot(state: &AppState, game_id: &str) -> CommandResult<Vec<Track>> {
+    let depot_game_id = sqlx::query_scalar!(
+        "SELECT external_id FROM game_sources WHERE game_id = ? AND store = ? LIMIT 1",
+        game_id,
+        DEPOT_STORE
+    )
+    .fetch_optional(&state.pool)
+    .await?;
+    let Some(depot_game_id) = depot_game_id else {
+        return Ok(Vec::new());
+    };
+    let profile_id = state.profile_id();
+    let soundtrack = crate::depot::client_for(&state.pool, &profile_id)
+        .await?
+        .soundtrack(&depot_game_id)
+        .await?;
+    let mut streams = STREAMS.lock().expect("streams lock is never poisoned");
+    if streams.len() + soundtrack.tracks.len() > MAX_STREAMS {
+        streams.clear();
+    }
+    Ok(soundtrack
+        .tracks
+        .into_iter()
+        .take(soundtrack::MAX_TRACKS)
+        .map(|track| {
+            let stream_id = uuid::Uuid::new_v4().to_string();
+            streams.insert(
+                stream_id.clone(),
+                Stream {
+                    profile_id: profile_id.clone(),
+                    depot_game_id: depot_game_id.clone(),
+                    build_id: soundtrack.build_id.clone(),
+                    path: track.path,
+                    size_bytes: u64::try_from(track.size_bytes).unwrap_or(0),
+                },
+            );
+            Track {
+                title: track.title,
+                path: None,
+                stream_id: Some(stream_id),
+            }
+        })
+        .collect())
 }
 
 /// A track's name from its file name: `03 - Resurrections.flac` is
@@ -34,29 +197,13 @@ pub fn track_title(path: &Path) -> String {
         .file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let trimmed = stem
-        .trim_start_matches(|character: char| character.is_ascii_digit())
-        .trim_start_matches([' ', '-', '.', '_']);
-    if trimmed.is_empty() {
-        stem
-    } else {
-        trimmed.to_owned()
-    }
+    soundtrack::track_title(&stem)
 }
 
 fn is_audio(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
-        .is_some_and(|extension| {
-            AUDIO_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())
-        })
-}
-
-fn is_soundtrack_name(name: &str) -> bool {
-    let name = name.to_lowercase();
-    SOUNDTRACK_FOLDERS.contains(&name.as_str())
-        || name.ends_with(" soundtrack")
-        || name.ends_with(" ost")
+        .is_some_and(soundtrack::is_audio_extension)
 }
 
 /// Soundtrack folders inside an install, shallow ones first. Blocking.
@@ -145,7 +292,11 @@ pub async fn for_game(app: &AppHandle, game_id: &str) -> CommandResult<Vec<Track
     })
     .await?;
     let Some((folder, tracks)) = found else {
-        return Ok(Vec::new());
+        return match from_depot(&state, game_id).await {
+            Ok(tracks) => Ok(tracks),
+            Err(error) if error.code == ErrorCode::NotFound => Ok(Vec::new()),
+            Err(error) => Err(error),
+        };
     };
     // The webview may read this folder's files, and only these.
     if let Err(error) = app.asset_protocol_scope().allow_directory(&folder, true) {
@@ -156,7 +307,8 @@ pub async fn for_game(app: &AppHandle, game_id: &str) -> CommandResult<Vec<Track
         .into_iter()
         .map(|path| Track {
             title: track_title(&path),
-            path: path.display().to_string(),
+            path: Some(path.display().to_string()),
+            stream_id: None,
         })
         .collect())
 }
@@ -164,6 +316,26 @@ pub async fn for_game(app: &AppHandle, game_id: &str) -> CommandResult<Vec<Track
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_player_gets_at_most_one_chunk_of_what_it_asked() {
+        let chunk = STREAM_CHUNK_BYTES;
+        assert_eq!(range_to_send(None, 100), Some((0, 99)));
+        assert_eq!(
+            range_to_send(Some("bytes=0-"), 10 * chunk),
+            Some((0, chunk - 1))
+        );
+        assert_eq!(range_to_send(Some("bytes=10-19"), 100), Some((10, 19)));
+        assert_eq!(range_to_send(Some("bytes=90-500"), 100), Some((90, 99)));
+        assert_eq!(range_to_send(Some("bytes=100-"), 100), None);
+        assert_eq!(
+            range_to_send(Some("bytes=-20"), 100),
+            None,
+            "suffix ranges are not sent"
+        );
+        assert_eq!(range_to_send(Some("bytes=30-10"), 100), None);
+        assert_eq!(range_to_send(None, 0), None);
+    }
 
     #[test]
     fn titles_lose_their_track_numbers() {
