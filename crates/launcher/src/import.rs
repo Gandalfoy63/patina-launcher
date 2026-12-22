@@ -1,6 +1,7 @@
 //! Runs every library source, merges the results, copies artwork into the
 //! launcher data folder, and fetches missing Steam artwork in the background.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use patina_core::game::Store;
@@ -9,11 +10,13 @@ use patina_importers::library_folder::LibraryFolderSource;
 use patina_importers::rom_folder::RomFolderSource;
 use patina_importers::steam::SteamSource;
 use patina_importers::{Artwork, ImportedGame, LibrarySource};
+use patina_metadata::steam_owned::OwnedGame;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::error::CommandResult;
 use crate::library::{self, MergeOutcome};
 use crate::model::{ImportReport, SourceReport};
+use crate::secrets::{self, Secret};
 use crate::state::{AppPaths, AppState};
 
 pub const LIBRARY_CHANGED_EVENT: &str = "library-changed";
@@ -29,10 +32,22 @@ pub async fn import_all(app: &AppHandle) -> CommandResult<ImportReport> {
     let mut report = ImportReport::default();
 
     let steam = tokio::task::spawn_blocking(|| {
-        SteamSource::detect().map(|steam| (steam.root().display().to_string(), steam.scan()))
+        SteamSource::detect().map(|steam| {
+            (
+                steam.root().display().to_string(),
+                steam.scan(),
+                steam.most_recent_account(),
+            )
+        })
     })
     .await?;
-    if let Some((location, scan)) = steam {
+    if let Some((location, scan, account)) = steam {
+        let scan = match (scan, account) {
+            (Ok(installed), Some(account)) => {
+                Ok(add_owned_steam_games(&state, installed, &account).await)
+            }
+            (scan, _) => scan,
+        };
         import_source(
             &state,
             &mut report,
@@ -110,6 +125,52 @@ pub async fn import_all(app: &AppHandle) -> CommandResult<ImportReport> {
 
     start_background_pass(app);
     Ok(report)
+}
+
+/// Steam's local files list only installed games. With the user's Steam
+/// Web API key, the account's other games join as not installed, with
+/// their playtime, so Steam's Install button is one click away.
+async fn add_owned_steam_games(
+    state: &AppState,
+    installed: Vec<ImportedGame>,
+    account: &str,
+) -> Vec<ImportedGame> {
+    let key = match tokio::task::spawn_blocking(|| secrets::get(Secret::SteamWebApiKey)).await {
+        Ok(Ok(Some(key))) => key,
+        Ok(Ok(None)) => return installed,
+        Ok(Err(error)) => {
+            tracing::warn!(?error, "could not read the Steam Web API key");
+            return installed;
+        }
+        Err(error) => {
+            tracing::warn!(?error, "could not read the Steam Web API key");
+            return installed;
+        }
+    };
+    match patina_metadata::steam_owned::owned_games(&state.http, &key, account).await {
+        Ok(owned) => with_owned(installed, owned),
+        Err(error) => {
+            tracing::warn!(%error, "could not list the Steam account's games");
+            installed
+        }
+    }
+}
+
+fn with_owned(mut games: Vec<ImportedGame>, owned: Vec<OwnedGame>) -> Vec<ImportedGame> {
+    let installed: HashSet<String> = games.iter().map(|game| game.external_id.clone()).collect();
+    games.extend(
+        owned
+            .into_iter()
+            .filter(|game| !installed.contains(&game.app_id.to_string()))
+            .map(|game| {
+                let mut imported =
+                    ImportedGame::pc(Store::Steam, game.app_id.to_string(), game.name);
+                imported.playtime_minutes = game.playtime_minutes;
+                imported.last_played = game.last_played;
+                imported
+            }),
+    );
+    games
 }
 
 type StoreScan = (
@@ -312,4 +373,31 @@ pub fn allow_artwork_folder(app: &AppHandle, folder: &Path) {
 
 fn path_string(path: Option<PathBuf>) -> Option<String> {
     path.map(|path| path.display().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn owned_steam_games_join_the_installed_ones_once() {
+        let mut installed = ImportedGame::pc(Store::Steam, "620", "Portal 2");
+        installed.is_installed = true;
+        let owned = |app_id, name: &str| OwnedGame {
+            app_id,
+            name: name.to_owned(),
+            playtime_minutes: 90,
+            last_played: Some(1_700_000_000),
+        };
+        let games = with_owned(
+            vec![installed],
+            vec![owned(620, "Portal 2"), owned(400, "Portal")],
+        );
+        assert_eq!(games.len(), 2);
+        assert!(games[0].is_installed);
+        assert_eq!(games[1].external_id, "400");
+        assert!(!games[1].is_installed);
+        assert_eq!(games[1].playtime_minutes, 90);
+        assert_eq!(games[1].last_played, Some(1_700_000_000));
+    }
 }
