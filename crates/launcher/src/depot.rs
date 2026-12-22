@@ -1309,6 +1309,21 @@ impl DepotClient {
         .map(|_| ())
     }
 
+    /// Price history from the Depot's IsThereAnyDeal key.
+    pub async fn prices(
+        &self,
+        query: &patina_core::prices::PriceQuery,
+    ) -> CommandResult<patina_core::prices::PriceHistory> {
+        let mut path = format!("/prices?country={}", percent_encode(&query.country));
+        if let Some(app_id) = query.steam_app_id {
+            path.push_str(&format!("&steam_app_id={app_id}"));
+        }
+        if let Some(title) = &query.title {
+            path.push_str(&format!("&title={}", percent_encode(title)));
+        }
+        self.get_json(&path).await
+    }
+
     /// Box art, scans and manuals ScreenScraper has for a ROM.
     pub async fn scans(
         &self,

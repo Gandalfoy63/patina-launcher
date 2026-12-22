@@ -21,6 +21,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { PlatformIcon } from "../components/BrandIcon";
 import { FeedbackButtons, matchExplanation } from "../components/DiscoverCard";
 import { describeError, QueryError } from "../components/ErrorMessage";
+import { PriceHistory } from "../components/PriceHistory";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatDate, formatPrice } from "../lib/format";
 import { api, fileUrl, PatinaError } from "../lib/ipc";
@@ -209,6 +210,12 @@ function StoreGameView({ game }: { game: CatalogGameDetail }) {
               </ul>
             )}
           </section>
+          {item.catalog_id && (
+            <PriceHistory
+              queryKey={keys.catalogPrices(item.catalog_id)}
+              load={() => api.getCatalogPrices(item.catalog_id ?? "")}
+            />
+          )}
         </div>
         <aside>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-3">

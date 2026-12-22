@@ -112,6 +112,7 @@ import type { PlatformFoldersReport } from "@patina/bindings/PlatformFoldersRepo
 import type { PluginInfo } from "@patina/bindings/PluginInfo";
 import type { PowerAction } from "@patina/bindings/PowerAction";
 import type { PresenceGame } from "@patina/bindings/PresenceGame";
+import type { PriceHistory } from "@patina/bindings/PriceHistory";
 import type { PrivacySettings } from "@patina/bindings/PrivacySettings";
 import type { Profile } from "@patina/bindings/Profile";
 import type { ProfileLimits } from "@patina/bindings/ProfileLimits";
@@ -523,6 +524,9 @@ export const api = {
   acceptInvite: (inviteId: number) => call<void>("accept_invite", { inviteId }),
   declineInvite: (inviteId: number) => call<void>("decline_invite", { inviteId }),
   setBigPicture: (isOn: boolean) => call<BigPictureState>("set_big_picture", { isOn }),
+  getGamePrices: (gameId: string) => call<PriceHistory | null>("get_game_prices", { gameId }),
+  getCatalogPrices: (catalogId: string) =>
+    call<PriceHistory | null>("get_catalog_prices", { catalogId }),
   setGameNight: (isOn: boolean) => call<BigPictureState>("set_game_night", { isOn }),
   getSystemInfo: () => call<SystemInfo>("get_system_info"),
   powerAction: (action: PowerAction) => call<void>("power_action", { action }),

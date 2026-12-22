@@ -58,6 +58,7 @@ pub mod picker;
 pub mod platform_folders;
 mod plugins;
 pub mod ports;
+pub mod prices;
 pub mod profiles;
 pub mod progress;
 pub mod progression;
@@ -429,6 +430,8 @@ pub fn run() -> anyhow::Result<()> {
             commands::get_soundtrack,
             commands::read_screenshot,
             commands::set_game_night,
+            commands::get_game_prices,
+            commands::get_catalog_prices,
             commands::save_edited_screenshot,
             commands::get_speedrun,
             commands::create_splits,

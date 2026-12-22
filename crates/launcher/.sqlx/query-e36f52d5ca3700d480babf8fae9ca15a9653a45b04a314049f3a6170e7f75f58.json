@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT title, platforms, steam_app_id FROM catalog_games WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "title",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "platforms",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "platforms"
+          }
+        }
+      },
+      {
+        "name": "steam_app_id",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "steam_app_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "e36f52d5ca3700d480babf8fae9ca15a9653a45b04a314049f3a6170e7f75f58"
+}

@@ -33,6 +33,7 @@ export function Metadata({ settings }: { settings: Settings }) {
         checked={settings.fetch_metadata}
         onChange={(checked) => update.mutate({ ...settings, fetch_metadata: checked })}
       />
+      <PriceCountry settings={settings} />
       {update.isError && (
         <p role="alert" className="text-danger">
           {describeError(t, update.error)}
@@ -109,6 +110,44 @@ export function Metadata({ settings }: { settings: Settings }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** Where price history comes from; the Depot's IsThereAnyDeal key fetches it. */
+function PriceCountry({ settings }: { settings: Settings }) {
+  const { t } = useI18n();
+  const update = useUpdateSettings();
+  const [country, setCountry] = useState(settings.price_country);
+  const isValid = /^[A-Z]{2}$/.test(country);
+  return (
+    <form
+      className="flex items-end gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (isValid) update.mutate({ ...settings, price_country: country });
+      }}
+    >
+      <Field label={t("setting-price-country")} description={t("setting-price-country-help")}>
+        {(id) => (
+          <Input
+            id={id}
+            value={country}
+            maxLength={2}
+            aria-invalid={!isValid}
+            className="w-20 uppercase"
+            onChange={(event) => setCountry(event.target.value.toUpperCase())}
+          />
+        )}
+      </Field>
+      <Button
+        type="submit"
+        variant="secondary"
+        isLoading={update.isPending}
+        disabled={!isValid || country === settings.price_country}
+      >
+        {t("action-save")}
+      </Button>
+    </form>
   );
 }
 

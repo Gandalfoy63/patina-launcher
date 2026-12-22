@@ -23,6 +23,8 @@ export const keys = {
   reorganizeUndo: ["reorganize-undo"] as const,
   discover: (filters: object) => ["discover", filters] as const,
   catalogGame: (catalogId: string) => ["catalog-game", catalogId] as const,
+  gamePrices: (gameId: string) => ["prices", "game", gameId] as const,
+  catalogPrices: (catalogId: string) => ["prices", "catalog", catalogId] as const,
   wishlist: ["wishlist"] as const,
   calendar: ["calendar"] as const,
   taste: ["taste"] as const,

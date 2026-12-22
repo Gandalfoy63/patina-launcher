@@ -49,6 +49,7 @@ import { LaunchScripts } from "../components/LaunchScripts";
 import { Leaderboard } from "../components/Leaderboard";
 import { NativePorts } from "../components/NativePorts";
 import { OverlayInjection } from "../components/OverlayInjection";
+import { PriceHistory } from "../components/PriceHistory";
 import { RomPatches } from "../components/RomPatches";
 import { SharedSaveStates } from "../components/SharedSaveStates";
 import { useI18n } from "../i18n/I18nProvider";
@@ -274,6 +275,13 @@ function GameView({ game }: { game: GameDetail }) {
           </section>
 
           <GamePlayTogether game={game} />
+
+          {summary.platform === "pc" && (
+            <PriceHistory
+              queryKey={keys.gamePrices(summary.id)}
+              load={() => api.getGamePrices(summary.id)}
+            />
+          )}
 
           <GameHistory gameId={summary.id} />
 

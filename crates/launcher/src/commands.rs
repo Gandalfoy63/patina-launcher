@@ -86,6 +86,12 @@ pub async fn update_settings(
     }
     crate::hotkeys::check(&settings)?;
     crate::obs::check_settings(&settings)?;
+    if !patina_core::prices::is_valid_country(&settings.price_country) {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "the price country is a two-letter code such as US or FR",
+        ));
+    }
     for (platform, emulator_id) in &settings.emulators {
         let is_valid = patina_emulators::registry::find(emulator_id)
             .is_some_and(|emulator| emulator.platforms.contains(platform));
@@ -3417,4 +3423,22 @@ pub async fn save_edited_screenshot(
 pub fn set_game_night(app: AppHandle, is_on: bool) -> crate::big_picture::BigPictureState {
     crate::big_picture::set_game_night(&app, is_on);
     crate::big_picture::current(&app)
+}
+
+/// A library game's price history from the Depot's IsThereAnyDeal key.
+#[tauri::command]
+pub async fn get_game_prices(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<Option<patina_core::prices::PriceHistory>> {
+    crate::prices::for_game(&state, &game_id).await
+}
+
+/// A store game's price history from the Depot's IsThereAnyDeal key.
+#[tauri::command]
+pub async fn get_catalog_prices(
+    state: State<'_, AppState>,
+    catalog_id: String,
+) -> CommandResult<Option<patina_core::prices::PriceHistory>> {
+    crate::prices::for_catalog(&state, &catalog_id).await
 }

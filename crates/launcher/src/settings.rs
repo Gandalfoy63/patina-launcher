@@ -193,6 +193,8 @@ pub struct Settings {
     pub now_playing_file: bool,
     /// Starts or splits the speedrun timer; empty is off.
     pub split_hotkey: String,
+    /// Where price history is from: ISO 3166-1 alpha-2, uppercase.
+    pub price_country: String,
     /// Record the game's sound with the clip, where the recorder can.
     pub clip_audio: bool,
     /// The in-game overlay opens on its shortcut or the Home button.
@@ -266,6 +268,7 @@ impl Default for Settings {
             obs_idle_scene: String::new(),
             now_playing_file: false,
             split_hotkey: String::new(),
+            price_country: patina_core::prices::DEFAULT_COUNTRY.to_owned(),
             clip_audio: true,
             overlay_enabled: true,
             overlay_hotkey: DEFAULT_OVERLAY_HOTKEY.to_owned(),
