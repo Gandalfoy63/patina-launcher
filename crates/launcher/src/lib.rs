@@ -54,6 +54,7 @@ pub mod performance;
 pub mod picker;
 pub mod platform_folders;
 mod plugins;
+pub mod ports;
 pub mod profiles;
 pub mod progress;
 pub mod progression;
@@ -409,6 +410,9 @@ pub fn run() -> anyhow::Result<()> {
             commands::list_depot_builds,
             commands::install_depot_version,
             commands::pick_games,
+            commands::get_game_ports,
+            commands::install_native_port,
+            commands::uninstall_native_port,
             commands::get_game_scans,
             commands::get_scan_file,
             commands::open_scan_manual,

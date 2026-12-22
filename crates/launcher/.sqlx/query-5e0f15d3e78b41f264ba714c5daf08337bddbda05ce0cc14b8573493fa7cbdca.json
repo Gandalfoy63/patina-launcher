@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE launch_options SET preferred_source_id = NULL\n             WHERE game_id = ? AND preferred_source_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "5e0f15d3e78b41f264ba714c5daf08337bddbda05ce0cc14b8573493fa7cbdca"
+}

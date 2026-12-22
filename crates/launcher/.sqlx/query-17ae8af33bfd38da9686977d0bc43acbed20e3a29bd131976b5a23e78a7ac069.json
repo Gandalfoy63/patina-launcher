@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT launch_target FROM game_sources\n         WHERE game_id = ? AND is_installed = 1 AND launch_kind = 'rom' ORDER BY id LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "launch_target",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "launch_target"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "17ae8af33bfd38da9686977d0bc43acbed20e3a29bd131976b5a23e78a7ac069"
+}

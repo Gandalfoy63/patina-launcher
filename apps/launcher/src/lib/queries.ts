@@ -70,6 +70,7 @@ export const keys = {
   quickResume: (gameId: string) => ["game", gameId, "quick-resume"] as const,
   gameSaveStates: (gameId: string) => ["game", gameId, "save-states"] as const,
   gameScans: (gameId: string) => ["game", gameId, "scans"] as const,
+  gamePorts: (gameId: string) => ["game", gameId, "ports"] as const,
   scanFile: (mediaId: number) => ["scans", "file", mediaId] as const,
   depotBuilds: (depotGameId: string) => ["depot", "builds", depotGameId] as const,
   remapStatus: ["remap", "status"] as const,

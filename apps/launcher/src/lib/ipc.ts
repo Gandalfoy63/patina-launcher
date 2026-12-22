@@ -49,6 +49,7 @@ import type { GameInvite } from "@patina/bindings/GameInvite";
 import type { GameLayout } from "@patina/bindings/GameLayout";
 import type { GameMods } from "@patina/bindings/GameMods";
 import type { GamePerformance } from "@patina/bindings/GamePerformance";
+import type { GamePorts } from "@patina/bindings/GamePorts";
 import type { GameReviews } from "@patina/bindings/GameReviews";
 import type { GameSaveStates } from "@patina/bindings/GameSaveStates";
 import type { GameSummary } from "@patina/bindings/GameSummary";
@@ -344,6 +345,11 @@ export const api = {
   resumeGame: (gameId: string) => call<void>("resume_game", { gameId }),
   getQuickResume: (gameId: string) => call<QuickResumeStatus>("get_quick_resume", { gameId }),
   deleteQuickResume: (gameId: string) => call<void>("delete_quick_resume", { gameId }),
+  getGamePorts: (gameId: string) => call<GamePorts>("get_game_ports", { gameId }),
+  installNativePort: (gameId: string, portId: string) =>
+    call<GamePorts>("install_native_port", { gameId, portId }),
+  uninstallNativePort: (gameId: string, portId: string) =>
+    call<GamePorts>("uninstall_native_port", { gameId, portId }),
   getGameScans: (gameId: string) => call<ScanLookup | null>("get_game_scans", { gameId }),
   getScanFile: (mediaId: number, format: ScanFormat) =>
     call<string>("get_scan_file", { mediaId, format }),

@@ -3076,3 +3076,32 @@ pub async fn open_scan_manual(
 ) -> CommandResult<()> {
     crate::scans::open_manual(&app, &state, media_id).await
 }
+
+/// Native ports for the game, and whether installing them is on.
+#[tauri::command]
+pub async fn get_game_ports(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<crate::ports::GamePorts> {
+    crate::ports::for_game(&state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn install_native_port(
+    state: State<'_, AppState>,
+    game_id: String,
+    port_id: String,
+) -> CommandResult<crate::ports::GamePorts> {
+    crate::profiles::ensure_not_child(&state).await?;
+    crate::ports::install(&state, &game_id, &port_id).await
+}
+
+#[tauri::command]
+pub async fn uninstall_native_port(
+    state: State<'_, AppState>,
+    game_id: String,
+    port_id: String,
+) -> CommandResult<crate::ports::GamePorts> {
+    crate::profiles::ensure_not_child(&state).await?;
+    crate::ports::uninstall(&state, &game_id, &port_id).await
+}

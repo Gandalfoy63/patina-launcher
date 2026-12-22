@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO native_ports (port_id, game_id, version, install_dir, program_path, installed_at)\n         VALUES (?, ?, ?, ?, ?, ?)\n         ON CONFLICT (port_id, game_id) DO UPDATE SET version = excluded.version,\n             install_dir = excluded.install_dir, program_path = excluded.program_path,\n             installed_at = excluded.installed_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "ce8ab58465716e1654cf31ec2c0dbf59a8d31ebcb31326210a075b392d6f7f1d"
+}

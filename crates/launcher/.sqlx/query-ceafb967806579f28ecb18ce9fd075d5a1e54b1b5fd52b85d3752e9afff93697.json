@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO game_sources (game_id, store, external_id, is_installed, install_path, launch_kind,\n               launch_target, launch_arguments, launch_working_directory, version, seen_at)\n           VALUES (?, 'manual', ?, 1, ?, 'executable', ?, '[]', ?, ?, ?)\n           ON CONFLICT (store, external_id) DO UPDATE SET game_id = excluded.game_id,\n               is_installed = 1, install_path = excluded.install_path,\n               launch_target = excluded.launch_target,\n               launch_working_directory = excluded.launch_working_directory,\n               version = excluded.version, seen_at = excluded.seen_at\n           RETURNING id AS \"id!\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ceafb967806579f28ecb18ce9fd075d5a1e54b1b5fd52b85d3752e9afff93697"
+}

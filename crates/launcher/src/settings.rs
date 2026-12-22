@@ -175,6 +175,9 @@ pub struct Settings {
     pub windows_gamepad_driver: GamepadDriver,
     /// The display filter (shader and frame) of each emulated platform.
     pub display_filters: Vec<patina_core::display::PlatformDisplayFilter>,
+    /// Install native ports from their projects' GitHub releases. Off until
+    /// the user turns it on.
+    pub native_ports_enabled: bool,
     /// Record the game's sound with the clip, where the recorder can.
     pub clip_audio: bool,
     /// The in-game overlay opens on its shortcut or the Home button.
@@ -241,6 +244,7 @@ impl Default for Settings {
             controller_combos: patina_core::controller::HotkeyCombos::default(),
             windows_gamepad_driver: GamepadDriver::None,
             display_filters: Vec::new(),
+            native_ports_enabled: false,
             clip_audio: true,
             overlay_enabled: true,
             overlay_hotkey: DEFAULT_OVERLAY_HOTKEY.to_owned(),

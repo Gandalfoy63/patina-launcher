@@ -42,6 +42,7 @@ import { GameScans } from "../components/GameScans";
 import { GameVersions } from "../components/GameVersions";
 import { LaunchScripts } from "../components/LaunchScripts";
 import { Leaderboard } from "../components/Leaderboard";
+import { NativePorts } from "../components/NativePorts";
 import { OverlayInjection } from "../components/OverlayInjection";
 import { RomPatches } from "../components/RomPatches";
 import { SharedSaveStates } from "../components/SharedSaveStates";
@@ -322,6 +323,8 @@ function GameView({ game }: { game: GameDetail }) {
               </div>
             </section>
           )}
+
+          {isEmulated && <NativePorts gameId={game.summary.id} />}
 
           {isEmulated && (
             <section aria-labelledby="scans-heading">

@@ -5,7 +5,7 @@ import type { Platform } from "@patina/bindings/Platform";
 import type { PlatformEmulators } from "@patina/bindings/PlatformEmulators";
 import type { Settings } from "@patina/bindings/Settings";
 import type { SystemFileKind } from "@patina/bindings/SystemFileKind";
-import { Badge, Button, EmptyState, Field, Progress, Select, Skeleton } from "@patina/ui";
+import { Badge, Button, EmptyState, Field, Progress, Select, Skeleton, Switch } from "@patina/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -83,7 +83,32 @@ export function Emulators({ settings }: { settings: Settings }) {
       <GlobalCombos settings={settings} />
       <GamepadDriverSetting settings={settings} />
       <DisplayFilterSettings settings={settings} />
+      <NativePortsSetting settings={settings} />
     </div>
+  );
+}
+
+/** Off by default: installing ports downloads programs from GitHub. */
+function NativePortsSetting({ settings }: { settings: Settings }) {
+  const { t } = useI18n();
+  const update = useUpdateSettings();
+  return (
+    <section aria-labelledby="native-ports-heading" className="flex max-w-xl flex-col gap-3">
+      <h3 id="native-ports-heading" className="font-semibold text-fg">
+        {t("ports-setting-heading")}
+      </h3>
+      <Switch
+        label={t("ports-setting")}
+        description={t("ports-setting-help")}
+        checked={settings.native_ports_enabled}
+        onChange={(checked) => update.mutate({ ...settings, native_ports_enabled: checked })}
+      />
+      {update.isError && (
+        <p role="alert" className="text-danger">
+          {describeError(t, update.error)}
+        </p>
+      )}
+    </section>
   );
 }
 

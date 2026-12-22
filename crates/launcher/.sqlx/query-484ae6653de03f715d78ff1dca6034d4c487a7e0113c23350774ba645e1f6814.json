@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM native_ports WHERE port_id = ? AND game_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "484ae6653de03f715d78ff1dca6034d4c487a7e0113c23350774ba645e1f6814"
+}
