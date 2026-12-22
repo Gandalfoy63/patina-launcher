@@ -39,6 +39,7 @@ import { GameCollectionsDialog } from "../components/GameCollectionsDialog";
 import { GameMods } from "../components/GameMods";
 import { GamePerformance } from "../components/GamePerformance";
 import { GameScans } from "../components/GameScans";
+import { GameStorage } from "../components/GameStorage";
 import { GameVersions } from "../components/GameVersions";
 import { LaunchScripts } from "../components/LaunchScripts";
 import { Leaderboard } from "../components/Leaderboard";
@@ -117,6 +118,13 @@ function GameView({ game }: { game: GameDetail }) {
   const installedSource = game.sources.find((source) => source.is_installed && source.install_path);
   // Store launches (steam://) ignore Patina's arguments and runner, so the form only shows when Patina starts the game.
   const isEmulated = game.sources.some((source) => source.launch_kind === "rom");
+  // Store apps move their own games; Patina moves what it laid out.
+  const isLaidOutByPatina = game.sources.some(
+    (source) =>
+      source.is_installed &&
+      source.install_path &&
+      (source.store === "manual" || source.store === "depot"),
+  );
   const isLaunchedByPatina =
     isEmulated || game.sources.some((source) => source.launch_kind === "executable");
   const verifiedName = game.sources.find((source) => source.verified_name)?.verified_name;
@@ -341,6 +349,15 @@ function GameView({ game }: { game: GameDetail }) {
                 {t("section-save-states")}
               </h2>
               <SharedSaveStates gameId={game.summary.id} />
+            </section>
+          )}
+
+          {isLaidOutByPatina && (
+            <section aria-labelledby="storage-heading">
+              <h2 id="storage-heading" className="mb-4 font-semibold text-fg text-lg">
+                {t("section-storage")}
+              </h2>
+              <GameStorage gameId={game.summary.id} />
             </section>
           )}
 

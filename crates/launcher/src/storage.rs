@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::error::CommandResult;
+use crate::error::{CommandError, CommandResult, ErrorCode};
 use crate::state::AppState;
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -146,6 +146,120 @@ pub async fn forecast(state: &AppState) -> CommandResult<Vec<DriveForecast>> {
             .collect()
     })
     .await?)
+}
+
+/// Bytes in every regular file below `folder`, links not followed. Blocking.
+pub fn folder_size(folder: &Path) -> u64 {
+    walkdir::WalkDir::new(folder)
+        .follow_links(false)
+        .into_iter()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_file())
+        .filter_map(|entry| entry.metadata().ok())
+        .map(|metadata| metadata.len())
+        .sum()
+}
+
+/// Copies `from` into the new folder `to`, file by file, then checks every
+/// file the game's manifest has a BLAKE3 checksum for, and every other
+/// file's size. Symbolic links are copied as links only when they are
+/// relative and stay inside the game (Linux games ship some); anything else
+/// stops the copy. Blocking.
+pub fn copy_verified(from: &Path, to: &Path) -> CommandResult<()> {
+    if to.exists() {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "a folder is already there",
+        ));
+    }
+    for entry in walkdir::WalkDir::new(from).follow_links(false) {
+        let entry =
+            entry.map_err(|error| CommandError::new(ErrorCode::Storage, error.to_string()))?;
+        let relative = entry
+            .path()
+            .strip_prefix(from)
+            .expect("walkdir stays below its root");
+        let target = to.join(relative);
+        let kind = entry.file_type();
+        if kind.is_dir() {
+            std::fs::create_dir_all(&target)?;
+        } else if kind.is_file() {
+            std::fs::copy(entry.path(), &target)?;
+            let (source_size, copied_size) = (
+                entry.metadata().map_err(std::io::Error::from)?.len(),
+                std::fs::metadata(&target)?.len(),
+            );
+            if source_size != copied_size {
+                return Err(copy_mismatch());
+            }
+        } else if kind.is_symlink() {
+            copy_link(from, entry.path(), &target)?;
+        }
+    }
+    verify_checksums(to)
+}
+
+fn copy_mismatch() -> CommandError {
+    CommandError::new(
+        ErrorCode::ChecksumMismatch,
+        "a copied file does not match the original",
+    )
+}
+
+#[cfg(unix)]
+fn copy_link(root: &Path, link: &Path, target: &Path) -> CommandResult<()> {
+    let pointed = std::fs::read_link(link)?;
+    let relative_link = link
+        .parent()
+        .and_then(|parent| parent.strip_prefix(root).ok())
+        .unwrap_or_else(|| Path::new(""))
+        .join(&pointed);
+    let is_inside = pointed.is_relative()
+        && patina_core::manifest::is_contained_relative_path(&relative_link.to_string_lossy());
+    if !is_inside {
+        return Err(CommandError::new(
+            ErrorCode::InvalidInput,
+            "the game has a link that points outside its folder",
+        ));
+    }
+    std::os::unix::fs::symlink(pointed, target)?;
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn copy_link(_root: &Path, _link: &Path, _target: &Path) -> CommandResult<()> {
+    Err(CommandError::new(
+        ErrorCode::InvalidInput,
+        "the game has a link Patina cannot copy",
+    ))
+}
+
+/// Every file the manifest in `game_dir` lists a BLAKE3 checksum for still
+/// matches it. Blocking.
+pub fn verify_checksums(game_dir: &Path) -> CommandResult<()> {
+    let manifest_path = game_dir
+        .join(patina_core::manifest::MANIFEST_DIR)
+        .join(patina_core::manifest::MANIFEST_FILE);
+    let text = std::fs::read_to_string(manifest_path)?;
+    let manifest = patina_core::manifest::GameManifest::parse(&text).map_err(|_| {
+        CommandError::new(ErrorCode::InvalidInput, "the game's manifest is not valid")
+    })?;
+    for (relative, checksum) in &manifest.checksums {
+        let Some(expected) = checksum.strip_prefix("blake3:") else {
+            continue;
+        };
+        if !patina_core::manifest::is_contained_relative_path(relative) {
+            return Err(CommandError::new(
+                ErrorCode::InvalidInput,
+                "the game's manifest lists a file outside its folder",
+            ));
+        }
+        let actual = crate::downloads::blake3_file(&game_dir.join(relative))?;
+        if !actual.eq_ignore_ascii_case(expected) {
+            return Err(copy_mismatch());
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

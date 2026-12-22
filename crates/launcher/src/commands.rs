@@ -3170,3 +3170,34 @@ pub async fn get_space_forecast(
 ) -> CommandResult<Vec<crate::storage::DriveForecast>> {
     crate::storage::forecast(&state).await
 }
+
+/// Games better on another drive: played lately on a hard drive, or left
+/// alone for months on a solid-state one.
+#[tauri::command]
+pub async fn get_move_suggestions(
+    state: State<'_, AppState>,
+) -> CommandResult<Vec<crate::relocate::MoveSuggestion>> {
+    crate::relocate::suggestions(&state).await
+}
+
+/// The library folder an installed game can move from, when Patina can move it.
+#[tauri::command]
+pub async fn get_movable_game(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<Option<String>> {
+    Ok(crate::relocate::movable_game(&state, &game_id)
+        .await?
+        .map(|game| game.library_root.display().to_string()))
+}
+
+#[tauri::command]
+pub async fn move_game(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    game_id: String,
+    library_folder_id: i64,
+) -> CommandResult<()> {
+    profiles::ensure_not_child(&state).await?;
+    crate::relocate::move_game(&app, &game_id, library_folder_id).await
+}

@@ -1,0 +1,69 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT g.id AS \"game_id!\", g.title, g.added_at, s.install_path AS \"install_path!\",\n                  (SELECT max(p.ended_at) FROM play_sessions p WHERE p.game_id = g.id AND p.profile_id = ?) AS \"last_played: i64\"\n           FROM game_sources s JOIN games g ON g.id = s.game_id\n           WHERE s.store IN ('manual', 'depot') AND s.is_installed = 1 AND s.install_path IS NOT NULL\n           ORDER BY g.sort_title",
+  "describe": {
+    "columns": [
+      {
+        "name": "game_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "title",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "added_at",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "added_at"
+          }
+        }
+      },
+      {
+        "name": "install_path!",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "install_path"
+          }
+        }
+      },
+      {
+        "name": "last_played: i64",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "c57b851ff6cb3d97194532f5ace4c4dcf4e96d714d7dfd6eea680d1842fc2dd0"
+}

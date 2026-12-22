@@ -63,6 +63,7 @@ pub mod progression;
 pub mod protondb;
 pub mod quick_resume;
 pub mod recap;
+pub mod relocate;
 pub mod remap;
 pub mod remote;
 pub mod reorganize;
@@ -415,6 +416,9 @@ pub fn run() -> anyhow::Result<()> {
             commands::install_depot_version,
             commands::pick_games,
             commands::get_space_forecast,
+            commands::get_move_suggestions,
+            commands::get_movable_game,
+            commands::move_game,
             commands::get_obs_scenes,
             commands::get_now_playing_path,
             commands::list_my_devices,

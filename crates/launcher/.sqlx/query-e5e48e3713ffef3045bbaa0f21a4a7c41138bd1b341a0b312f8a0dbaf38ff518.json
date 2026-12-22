@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE games SET cover_path = ?, hero_path = ?, logo_path = ?, header_path = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "e5e48e3713ffef3045bbaa0f21a4a7c41138bd1b341a0b312f8a0dbaf38ff518"
+}

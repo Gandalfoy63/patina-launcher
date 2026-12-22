@@ -43,6 +43,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { BrandMark, RUNNER_MARKS } from "../components/BrandIcon";
 import { describeError, QueryError } from "../components/ErrorMessage";
+import { MoveSuggestions } from "../components/MoveSuggestions";
 import { PlatformFoldersDialog } from "../components/PlatformFolders";
 import { ReorganizeRoms } from "../components/ReorganizeRoms";
 import { useI18n } from "../i18n/I18nProvider";
@@ -192,6 +193,7 @@ export function Settings() {
           {selected.id === "library" && (
             <div className="flex flex-col gap-10">
               <LibraryFolders />
+              <MoveSuggestions />
               <ReorganizeRoms />
               <DatFiles />
             </div>

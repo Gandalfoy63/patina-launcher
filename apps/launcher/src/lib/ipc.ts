@@ -80,6 +80,7 @@ import type { ModpackDraft } from "@patina/bindings/ModpackDraft";
 import type { ModpackInstall } from "@patina/bindings/ModpackInstall";
 import type { ModpackSummary } from "@patina/bindings/ModpackSummary";
 import type { MonthTime } from "@patina/bindings/MonthTime";
+import type { MoveSuggestion } from "@patina/bindings/MoveSuggestion";
 import type { MyProfile } from "@patina/bindings/MyProfile";
 import type { NetplayHost } from "@patina/bindings/NetplayHost";
 import type { NetplayInfo } from "@patina/bindings/NetplayInfo";
@@ -348,6 +349,10 @@ export const api = {
   resumeGame: (gameId: string) => call<void>("resume_game", { gameId }),
   getQuickResume: (gameId: string) => call<QuickResumeStatus>("get_quick_resume", { gameId }),
   deleteQuickResume: (gameId: string) => call<void>("delete_quick_resume", { gameId }),
+  getMoveSuggestions: () => call<MoveSuggestion[]>("get_move_suggestions"),
+  getMovableGame: (gameId: string) => call<string | null>("get_movable_game", { gameId }),
+  moveGame: (gameId: string, libraryFolderId: number) =>
+    call<void>("move_game", { gameId, libraryFolderId }),
   getSpaceForecast: () => call<DriveForecast[]>("get_space_forecast"),
   getObsScenes: () => call<string[]>("get_obs_scenes"),
   getNowPlayingPath: () => call<string>("get_now_playing_path"),

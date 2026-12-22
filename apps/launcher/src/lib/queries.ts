@@ -75,6 +75,8 @@ export const keys = {
   myDevices: ["streaming", "devices"] as const,
   obsScenes: ["streaming", "obs-scenes"] as const,
   spaceForecast: ["downloads", "space-forecast"] as const,
+  moveSuggestions: ["storage", "move-suggestions"] as const,
+  movableGame: (gameId: string) => ["storage", "movable", gameId] as const,
   nowPlayingPath: ["streaming", "now-playing-path"] as const,
   scanFile: (mediaId: number) => ["scans", "file", mediaId] as const,
   depotBuilds: (depotGameId: string) => ["depot", "builds", depotGameId] as const,
