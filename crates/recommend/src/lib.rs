@@ -6,6 +6,8 @@
 //! weight. A game's match is how well its features fit that profile, with the
 //! features that count most given as the reasons.
 
+pub mod quality;
+
 use std::collections::BTreeMap;
 
 use patina_core::platform::Platform;
