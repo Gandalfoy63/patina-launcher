@@ -87,6 +87,15 @@ pub enum NotificationBody {
         group_id: i64,
         name: String,
     },
+    /// A friend sent this person a save state.
+    SaveStateReceived {
+        #[ts(type = "number")]
+        state_id: i64,
+        display_name: String,
+        title: String,
+        /// The game, when it is in this person's library.
+        game_id: Option<String>,
+    },
     /// Last year's review is ready, on 1 January.
     YearInReview {
         year: i32,
@@ -213,6 +222,19 @@ pub fn desktop_text(settings: &Settings, body: &NotificationBody) -> Option<(Str
             (
                 text("notify-group-title", &[]),
                 text("notify-group-invite", &[("name", name)]),
+            )
+        }),
+        NotificationBody::SaveStateReceived {
+            display_name,
+            title,
+            ..
+        } => settings.notify_friends.then(|| {
+            (
+                text("notify-save-state-title", &[]),
+                text(
+                    "notify-save-state",
+                    &[("name", display_name), ("title", title)],
+                ),
             )
         }),
         NotificationBody::YearInReview { year } => Some((

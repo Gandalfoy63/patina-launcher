@@ -50,6 +50,7 @@ import type { GameLayout } from "@patina/bindings/GameLayout";
 import type { GameMods } from "@patina/bindings/GameMods";
 import type { GamePerformance } from "@patina/bindings/GamePerformance";
 import type { GameReviews } from "@patina/bindings/GameReviews";
+import type { GameSaveStates } from "@patina/bindings/GameSaveStates";
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import type { GroupDetail } from "@patina/bindings/GroupDetail";
 import type { GroupEvent } from "@patina/bindings/GroupEvent";
@@ -135,6 +136,7 @@ import type { SetupPlan } from "@patina/bindings/SetupPlan";
 import type { ShaderCache } from "@patina/bindings/ShaderCache";
 import type { ShaderPackStatus } from "@patina/bindings/ShaderPackStatus";
 import type { SharedLayout } from "@patina/bindings/SharedLayout";
+import type { SharedSaveState } from "@patina/bindings/SharedSaveState";
 import type { SmartFilter } from "@patina/bindings/SmartFilter";
 import type { SystemFileKind } from "@patina/bindings/SystemFileKind";
 import type { SystemInfo } from "@patina/bindings/SystemInfo";
@@ -340,6 +342,12 @@ export const api = {
   resumeGame: (gameId: string) => call<void>("resume_game", { gameId }),
   getQuickResume: (gameId: string) => call<QuickResumeStatus>("get_quick_resume", { gameId }),
   deleteQuickResume: (gameId: string) => call<void>("delete_quick_resume", { gameId }),
+  getGameSaveStates: (gameId: string) => call<GameSaveStates>("get_game_save_states", { gameId }),
+  sendSaveState: (gameId: string, fileName: string, recipientId: number, note: string) =>
+    call<SharedSaveState>("send_save_state", { gameId, fileName, recipientId, note }),
+  installSaveState: (gameId: string, stateId: number) =>
+    call<string>("install_save_state", { gameId, stateId }),
+  deleteSaveState: (stateId: number) => call<void>("delete_save_state", { stateId }),
   pickGames: (request: PickRequest) => call<PickedGame[]>("pick_games", { request }),
   spinBacklogRoulette: (seen: string[], seed: number) =>
     call<PickedGame | null>("spin_backlog_roulette", { seen, seed }),

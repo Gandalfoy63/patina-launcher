@@ -12,6 +12,7 @@ import {
   Gamepad2,
   Inbox,
   MessageSquare,
+  Save,
   Trash2,
   UserPlus,
   UsersRound,
@@ -52,6 +53,8 @@ function describe(t: Translate, body: NotificationBody): string {
       return t("notification-group-invite", { name: body.name });
     case "year_in_review":
       return t("notification-year-in-review", { year: body.year });
+    case "save_state_received":
+      return t("notification-save-state", { name: body.display_name, title: body.title });
     case "event_reminder":
       return body.is_starting
         ? t(body.is_host ? "notification-event-host" : "notification-event-starting", {
@@ -82,6 +85,8 @@ function target(body: NotificationBody): string | null {
       return `/groups/${body.group_id}`;
     case "year_in_review":
       return `/recap/${body.year}`;
+    case "save_state_received":
+      return body.game_id ? `/game/${body.game_id}` : null;
     case "event_reminder":
       if (!body.game_id) return `/groups/${body.group_id}?tab=events`;
       return body.is_starting && body.is_host
@@ -111,6 +116,9 @@ function NotificationIcon({ body }: { body: NotificationBody }) {
   }
   if (body.kind === "year_in_review") {
     return <CalendarRange aria-hidden size={16} className="shrink-0 text-accent" />;
+  }
+  if (body.kind === "save_state_received") {
+    return <Save aria-hidden size={16} className="shrink-0 text-accent" />;
   }
   if (body.kind === "friend_request") {
     return <UserPlus aria-hidden size={16} className="shrink-0 text-accent" />;

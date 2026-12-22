@@ -68,6 +68,7 @@ export const keys = {
   gameDisplayFilter: (gameId: string) => ["game", gameId, "display-filter"] as const,
   romPatches: (gameId: string) => ["game", gameId, "rom-patches"] as const,
   quickResume: (gameId: string) => ["game", gameId, "quick-resume"] as const,
+  gameSaveStates: (gameId: string) => ["game", gameId, "save-states"] as const,
   depotBuilds: (depotGameId: string) => ["depot", "builds", depotGameId] as const,
   remapStatus: ["remap", "status"] as const,
   gameLayout: (gameId: string) => ["remap", "layout", gameId] as const,
@@ -130,6 +131,7 @@ const SOCIAL_CHANGED_EVENT = "social-changed";
 const FEED_CHANGED_EVENT = "feed-changed";
 const CHAT_CHANGED_EVENT = "chat-changed";
 const GROUPS_CHANGED_EVENT = "groups-changed";
+const SAVE_STATES_CHANGED_EVENT = "save-states-changed";
 const CLIPS_CHANGED_EVENT = "clips-changed";
 const PERFORMANCE_REPORT_EVENT = "performance-report";
 const SCREENSHOTS_CHANGED_EVENT = "screenshots-changed";
@@ -213,6 +215,11 @@ export function useBackendEvents() {
     const groupsChanged = listen(GROUPS_CHANGED_EVENT, () => {
       void client.invalidateQueries({ queryKey: ["groups"] });
     });
+    const saveStatesChanged = listen(SAVE_STATES_CHANGED_EVENT, () => {
+      void client.invalidateQueries({
+        predicate: (query) => query.queryKey[0] === "game" && query.queryKey[2] === "save-states",
+      });
+    });
     const challengesChanged = listen(CHALLENGES_CHANGED_EVENT, () => {
       void client.invalidateQueries({ queryKey: keys.challenges });
     });
@@ -246,6 +253,7 @@ export function useBackendEvents() {
       void chatChanged.then((unlisten) => unlisten());
       void groupsChanged.then((unlisten) => unlisten());
       void challengesChanged.then((unlisten) => unlisten());
+      void saveStatesChanged.then((unlisten) => unlisten());
       void requestsChanged.then((unlisten) => unlisten());
       void downloadsChanged.then((unlisten) => unlisten());
       void catalogChanged.then((unlisten) => unlisten());

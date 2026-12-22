@@ -1243,17 +1243,87 @@ impl DepotClient {
         destination: &std::path::Path,
         max_bytes: u64,
     ) -> CommandResult<()> {
+        self.download_capped(
+            &format!("/shader-caches/{cache_id}/file"),
+            destination,
+            max_bytes,
+        )
+        .await
+    }
+
+    /// Save states sent to or by this person.
+    pub async fn save_states(
+        &self,
+    ) -> CommandResult<Vec<patina_core::save_states::SharedSaveState>> {
+        self.get_json("/save-states").await
+    }
+
+    pub async fn send_save_state(
+        &self,
+        file: &std::path::Path,
+        details: &patina_core::save_states::SaveStateUpload,
+        checksum: &str,
+    ) -> CommandResult<patina_core::save_states::SharedSaveState> {
+        let opened = tokio::fs::File::open(file).await?;
+        let size = opened.metadata().await?.len();
+        let response = self
+            .downloads
+            .post(format!("{}/save-states", self.base))
+            .query(details)
+            .bearer_auth(&self.key)
+            .header(
+                patina_core::emulator_data::SHADER_CACHE_CHECKSUM_HEADER,
+                checksum,
+            )
+            .header(reqwest::header::CONTENT_LENGTH, size)
+            .body(reqwest::Body::from(opened))
+            .send()
+            .await?;
+        Ok(Self::check(response).await?.json().await?)
+    }
+
+    pub async fn download_save_state(
+        &self,
+        state_id: i64,
+        destination: &std::path::Path,
+        max_bytes: u64,
+    ) -> CommandResult<()> {
+        self.download_capped(
+            &format!("/save-states/{state_id}/file"),
+            destination,
+            max_bytes,
+        )
+        .await
+    }
+
+    pub async fn delete_save_state(&self, state_id: i64) -> CommandResult<()> {
+        self.send::<()>(
+            reqwest::Method::DELETE,
+            &format!("/save-states/{state_id}"),
+            None,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// Streams a Depot file to `destination`, refusing more than `max_bytes`.
+    async fn download_capped(
+        &self,
+        path: &str,
+        destination: &std::path::Path,
+        max_bytes: u64,
+    ) -> CommandResult<()> {
         use futures_util::StreamExt;
         use tokio::io::AsyncWriteExt;
 
         let response = self
             .downloads
-            .get(format!("{}/shader-caches/{cache_id}/file", self.base))
+            .get(format!("{}{path}", self.base))
             .bearer_auth(&self.key)
             .send()
             .await?;
         let response = Self::check(response).await?;
-        let too_large = || CommandError::new(ErrorCode::InvalidInput, "the cache is too large");
+        let too_large = || CommandError::new(ErrorCode::InvalidInput, "the file is too large");
         if response
             .content_length()
             .is_some_and(|length| length > max_bytes)

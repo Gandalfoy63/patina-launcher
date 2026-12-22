@@ -43,6 +43,7 @@ import { LaunchScripts } from "../components/LaunchScripts";
 import { Leaderboard } from "../components/Leaderboard";
 import { OverlayInjection } from "../components/OverlayInjection";
 import { RomPatches } from "../components/RomPatches";
+import { SharedSaveStates } from "../components/SharedSaveStates";
 import { useI18n } from "../i18n/I18nProvider";
 import { useBigPicture } from "../lib/bigPicture";
 import { platformFamily, setFeedbackFamily } from "../lib/feedback";
@@ -318,6 +319,15 @@ function GameView({ game }: { game: GameDetail }) {
                 <GameDisplayFilter gameId={game.summary.id} />
                 <RomPatches gameId={game.summary.id} />
               </div>
+            </section>
+          )}
+
+          {isEmulated && (
+            <section aria-labelledby="save-states-heading">
+              <h2 id="save-states-heading" className="mb-4 font-semibold text-fg text-lg">
+                {t("section-save-states")}
+              </h2>
+              <SharedSaveStates gameId={game.summary.id} />
             </section>
           )}
 

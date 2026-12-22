@@ -73,6 +73,7 @@ pub mod self_update;
 pub mod session;
 pub mod settings;
 pub mod setup;
+pub mod shared_states;
 pub mod shortcuts;
 pub mod social;
 pub mod state;
@@ -407,6 +408,10 @@ pub fn run() -> anyhow::Result<()> {
             commands::list_depot_builds,
             commands::install_depot_version,
             commands::pick_games,
+            commands::get_game_save_states,
+            commands::send_save_state,
+            commands::install_save_state,
+            commands::delete_save_state,
             commands::get_shader_pack_status,
             commands::install_shader_pack,
             commands::get_game_display_filter,

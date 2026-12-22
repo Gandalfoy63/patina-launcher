@@ -3011,3 +3011,38 @@ pub async fn set_game_display_filter(
 ) -> CommandResult<crate::display::GameDisplayFilter> {
     crate::display::set_for_game(&state, &game_id, is_enabled).await
 }
+
+#[tauri::command]
+pub async fn get_game_save_states(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<crate::shared_states::GameSaveStates> {
+    crate::shared_states::for_game(&state, &game_id).await
+}
+
+/// Sends one of the user's save states for the game to a friend.
+#[tauri::command]
+pub async fn send_save_state(
+    state: State<'_, AppState>,
+    game_id: String,
+    file_name: String,
+    recipient_id: i64,
+    note: String,
+) -> CommandResult<patina_core::save_states::SharedSaveState> {
+    crate::shared_states::send(&state, &game_id, &file_name, recipient_id, &note).await
+}
+
+/// Puts a received save state into a free slot; returns the slot's file name.
+#[tauri::command]
+pub async fn install_save_state(
+    state: State<'_, AppState>,
+    game_id: String,
+    state_id: i64,
+) -> CommandResult<String> {
+    crate::shared_states::install(&state, &game_id, state_id).await
+}
+
+#[tauri::command]
+pub async fn delete_save_state(state: State<'_, AppState>, state_id: i64) -> CommandResult<()> {
+    crate::shared_states::delete(&state, state_id).await
+}

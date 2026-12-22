@@ -83,7 +83,7 @@ pub fn enable_pcsx2_resume(data_dir: &Path) -> Result<()> {
 }
 
 /// PCSX2's save state folder: its own setting, else `sstates` in its data.
-fn pcsx2_states_dir(data_dir: &Path) -> PathBuf {
+pub(crate) fn pcsx2_states_dir(data_dir: &Path) -> PathBuf {
     let text = std::fs::read_to_string(data_dir.join("inis").join("PCSX2.ini")).unwrap_or_default();
     match Ini::parse(&text).get("Folders", "Savestates") {
         Some(folder) if Path::new(folder).is_absolute() => PathBuf::from(folder),

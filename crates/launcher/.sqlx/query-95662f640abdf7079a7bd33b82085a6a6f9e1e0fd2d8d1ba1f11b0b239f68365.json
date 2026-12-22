@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT merge_key, title,\n                  (SELECT serial FROM game_sources WHERE game_id = games.id AND serial IS NOT NULL LIMIT 1) AS serial\n           FROM games WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "merge_key",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "merge_key"
+          }
+        }
+      },
+      {
+        "name": "title",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "serial",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "serial"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "95662f640abdf7079a7bd33b82085a6a6f9e1e0fd2d8d1ba1f11b0b239f68365"
+}
