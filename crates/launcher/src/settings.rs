@@ -162,6 +162,9 @@ pub struct Settings {
     pub big_picture_card_playtime: bool,
     pub big_picture_card_age: bool,
     pub big_picture_card_players: bool,
+    /// Games with no cover art wait in a "No artwork" folder instead of
+    /// the library grid and list.
+    pub hide_games_without_art: bool,
     /// 0 to 100, 0 for off.
     pub menu_sound_volume: u8,
     /// 0 to 100, 0 for off.
@@ -258,6 +261,7 @@ impl Default for Settings {
             big_picture_card_playtime: true,
             big_picture_card_age: true,
             big_picture_card_players: true,
+            hide_games_without_art: true,
             menu_sound_volume: 40,
             rumble_strength: 40,
             pause_tracking: false,

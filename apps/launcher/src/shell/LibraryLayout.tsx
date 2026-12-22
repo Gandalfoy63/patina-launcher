@@ -1,13 +1,14 @@
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import { cx, Skeleton } from "@patina/ui";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Gamepad2, Search } from "lucide-react";
+import { ChevronRight, FolderClosed, Gamepad2, LayoutGrid, Search } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { NavLink, Outlet } from "react-router";
 import { useT } from "../i18n/I18nProvider";
+import { hasArt } from "../lib/art";
 import { useBigPicture } from "../lib/bigPicture";
 import { fileUrl } from "../lib/ipc";
-import { useGames } from "../lib/queries";
+import { useBootstrap, useGames } from "../lib/queries";
 
 const ROW_HEIGHT = 40;
 const SKELETON_ROWS = 12;
@@ -28,6 +29,8 @@ export function LibraryLayout() {
     </div>
   );
 }
+
+type ListRow = { kind: "game"; game: GameSummary } | { kind: "folder"; count: number };
 
 /** The store's square icon for the game, like Steam's list; a plain mark when there is none. */
 function GameIcon({ game }: { game: GameSummary }) {
@@ -60,6 +63,10 @@ function GameListPanel() {
   const [filter, setFilter] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  const bootstrap = useBootstrap();
+  const hidesMissingArt = bootstrap.data?.settings.hide_games_without_art ?? true;
+  const [isFolderOpen, setFolderOpen] = useState(false);
+
   const visible = useMemo<GameSummary[]>(() => {
     const needle = filter.trim().toLowerCase();
     const all = games.data ?? [];
@@ -67,8 +74,24 @@ function GameListPanel() {
     return needle ? sorted.filter((game) => game.title.toLowerCase().includes(needle)) : sorted;
   }, [games.data, filter]);
 
+  // Like a Steam collection: games without art in one folder at the end,
+  // closed until opened. A filter searches every game.
+  const rows = useMemo<ListRow[]>(() => {
+    if (!hidesMissingArt || filter.trim()) {
+      return visible.map((game) => ({ kind: "game", game }));
+    }
+    const withArt = visible.filter(hasArt);
+    const withoutArt = visible.filter((game) => !hasArt(game));
+    const list: ListRow[] = withArt.map((game) => ({ kind: "game", game }));
+    if (withoutArt.length > 0) {
+      list.push({ kind: "folder", count: withoutArt.length });
+      if (isFolderOpen) list.push(...withoutArt.map((game) => ({ kind: "game" as const, game })));
+    }
+    return list;
+  }, [visible, filter, hidesMissingArt, isFolderOpen]);
+
   const virtualizer = useVirtualizer({
-    count: visible.length,
+    count: rows.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
     overscan: 10,
@@ -100,9 +123,21 @@ function GameListPanel() {
           className="h-8 w-full rounded-sm border border-border bg-canvas pr-3 pl-8 text-fg text-sm placeholder:text-fg-subtle focus:border-focus focus:outline-none"
         />
       </div>
-      <p className="px-4 pb-2 font-semibold text-fg-subtle text-xs tabular-nums">
+      <NavLink
+        to="/library"
+        end
+        className={({ isActive }) =>
+          cx(
+            "mx-2 mb-1 flex items-center gap-2 rounded-sm px-2 py-1.5 font-semibold text-xs tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-focus",
+            isActive
+              ? "bg-surface-raised text-fg"
+              : "text-fg-subtle hover:bg-surface-hover hover:text-fg",
+          )
+        }
+      >
+        <LayoutGrid aria-hidden size={14} />
         {t("library-list-heading", { count: visible.length })}
-      </p>
+      </NavLink>
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         {games.isPending ? (
           <div className="flex flex-col gap-2 px-2" aria-busy="true">
@@ -116,8 +151,38 @@ function GameListPanel() {
         ) : (
           <ul className="relative" style={{ height: virtualizer.getTotalSize() }}>
             {virtualizer.getVirtualItems().map((item) => {
-              const game = visible[item.index];
-              if (!game) return null;
+              const row = rows[item.index];
+              if (!row) return null;
+              if (row.kind === "folder") {
+                return (
+                  <li
+                    key="no-art-folder"
+                    className="absolute right-0 left-0"
+                    style={{ top: item.start, height: ROW_HEIGHT }}
+                  >
+                    <button
+                      type="button"
+                      aria-expanded={isFolderOpen}
+                      onClick={() => setFolderOpen(!isFolderOpen)}
+                      className="flex h-full w-full items-center gap-3 rounded-sm px-2 text-fg-subtle text-sm outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
+                    >
+                      <ChevronRight
+                        aria-hidden
+                        size={14}
+                        className={cx(
+                          "shrink-0 transition-transform duration-(--duration-fast) ease-standard",
+                          isFolderOpen && "rotate-90",
+                        )}
+                      />
+                      <FolderClosed aria-hidden size={16} className="shrink-0" />
+                      <span className="truncate">
+                        {t("library-no-art-folder", { count: row.count })}
+                      </span>
+                    </button>
+                  </li>
+                );
+              }
+              const game = row.game;
               return (
                 <li
                   key={game.id}

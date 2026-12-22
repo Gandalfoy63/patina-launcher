@@ -1,10 +1,10 @@
 import type { Accent } from "@patina/bindings/Accent";
 import type { Settings } from "@patina/bindings/Settings";
 import type { ThemeBase } from "@patina/bindings/ThemeBase";
-import { Button, Field, IconButton, Select, Skeleton } from "@patina/ui";
+import { Button, Field, IconButton, Select, Skeleton, Switch } from "@patina/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Check, FileUp, LayoutGrid, Palette, SunMoon, Trash2 } from "lucide-react";
+import { Check, FileUp, FolderClosed, LayoutGrid, Palette, SunMoon, Trash2 } from "lucide-react";
 import { describeError, QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
 import { api } from "../../lib/ipc";
@@ -97,6 +97,14 @@ export function Appearance({ settings }: { settings: Settings }) {
           />
         )}
       </Field>
+
+      <Switch
+        icon={FolderClosed}
+        label={t("setting-hide-games-without-art")}
+        description={t("setting-hide-games-without-art-help")}
+        checked={settings.hide_games_without_art}
+        onChange={(checked) => change({ hide_games_without_art: checked })}
+      />
 
       <section aria-labelledby="themes-heading" className="flex flex-col gap-3">
         <h3 id="themes-heading" className="font-semibold text-fg">

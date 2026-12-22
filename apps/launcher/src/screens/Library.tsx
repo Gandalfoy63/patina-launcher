@@ -7,6 +7,7 @@ import { Button, cx, Dialog, EmptyState, IconButton, Select, Skeleton } from "@p
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   FilterX,
+  FolderClosed,
   FolderOpen,
   Gamepad2,
   LayoutGrid,
@@ -23,6 +24,7 @@ import { QueryError } from "../components/ErrorMessage";
 import { GameCard } from "../components/GameCard";
 import { isSameFilter, LibraryCollections } from "../components/LibraryCollections";
 import { useI18n } from "../i18n/I18nProvider";
+import { hasArt } from "../lib/art";
 import { useBigPicture } from "../lib/bigPicture";
 import { formatBytes, formatPlaytime, formatRelativeTime } from "../lib/format";
 import { platformLabel, storeLabel } from "../lib/labels";
@@ -89,6 +91,8 @@ function useLibraryParams() {
     isShort: params.get("short") === "yes",
     players: playersOf(params.get("players")),
     series: params.get("series"),
+    /** The "No artwork" folder: only games without cover art. */
+    isMissingArt: params.get("art") === "missing",
   };
   const update = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -146,6 +150,11 @@ export function Library() {
   };
 
   const allGames = games.data ?? [];
+  const hidesMissingArt = bootstrap.data?.settings.hide_games_without_art ?? true;
+  const missingArtCount = useMemo(
+    () => allGames.filter((game) => !hasArt(game)).length,
+    [allGames],
+  );
   const search = useSearch(filters.query);
   const visible = useMemo(() => {
     // A search query keeps its relevance order, like Steam's search results.
@@ -162,7 +171,11 @@ export function Library() {
         (!filters.isShort ||
           (game.average_session_minutes !== null &&
             game.average_session_minutes <= SHORT_SESSION_MINUTES)) &&
-        (members === null || members.has(game.id)),
+        (members === null || members.has(game.id)) &&
+        // A search finds every game; otherwise games without art wait in their folder.
+        (filters.isMissingArt
+          ? !hasArt(game)
+          : !hidesMissingArt || filters.query !== "" || hasArt(game)),
     );
     return filters.query ? filtered : sortGames(filtered, filters.sort);
   }, [
@@ -176,6 +189,8 @@ export function Library() {
     filters.players,
     filters.series,
     filters.sort,
+    filters.isMissingArt,
+    hidesMissingArt,
     members,
   ]);
 
@@ -332,6 +347,28 @@ export function Library() {
                 ? t("library-filters-active", { count: activeFilterCount })
                 : t("library-filters")}
             </Button>
+          )}
+          {filters.isMissingArt ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={X}
+              onClick={() => filters.update({ art: null })}
+            >
+              {t("library-no-art-folder", { count: missingArtCount })}
+            </Button>
+          ) : (
+            hidesMissingArt &&
+            missingArtCount > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={FolderClosed}
+                onClick={() => filters.update({ art: "missing" })}
+              >
+                {t("library-no-art-folder", { count: missingArtCount })}
+              </Button>
+            )
           )}
           {filters.series && (
             <Button
