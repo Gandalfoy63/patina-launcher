@@ -12,8 +12,9 @@ pub const MIN_REVIEWS_TO_JUDGE: u32 = 30;
 /// Steam calls 70 % and up positive, 40 to 69 % mixed, under 40 % negative.
 const POSITIVE_FROM_PERCENT: u8 = 70;
 const MIXED_FROM_PERCENT: u8 = 40;
-/// 95 % confidence for the lower bound of the share of positive reviews.
-const WILSON_Z: f64 = 1.96;
+/// Variety: a game sharing every genre with one already picked loses this
+/// many points when the row is ordered (maximal marginal relevance).
+const SAME_GENRES_PENALTY: f64 = 15.0;
 
 const REVIEW_POINTS: f64 = 30.0;
 const FAME_POINTS: f64 = 20.0;
@@ -89,10 +90,11 @@ impl Signals {
 
     /// Points for this game, given how well it fits the taste (0 to 100).
     pub fn points(&self, taste_percent: Option<u8>) -> Points {
+        // Only what lies above the neutral 50 % earns points.
         let reviews = match (self.percent_positive, self.review_count) {
             (Some(percent), Some(count)) if count > 0 => {
-                wilson_lower_bound(f64::from(percent.min(100)) / 100.0, f64::from(count))
-                    * REVIEW_POINTS
+                let rating = steamdb_rating(f64::from(percent.min(100)) / 100.0, f64::from(count));
+                ((rating - 0.5) / 0.5).max(0.0) * REVIEW_POINTS
             }
             _ => 0.0,
         };
@@ -148,6 +150,12 @@ impl Signals {
         self.reception() == Reception::Negative
             || (self.popular_rank.is_none() && points.total < MIN_POINTS_SHOWN)
     }
+
+    /// Too few reviews to know, and not among the most anticipated or
+    /// wishlisted: such games show only in New releases.
+    pub fn is_unproven(&self) -> bool {
+        self.reception() == Reception::Unrated && self.popular_rank.is_none() && !self.is_wishlisted
+    }
 }
 
 /// 0 to 1 on a log scale, full at `full`.
@@ -163,11 +171,54 @@ fn round(value: f64) -> u8 {
     value.round().clamp(0.0, 100.0) as u8
 }
 
-fn wilson_lower_bound(share: f64, count: f64) -> f64 {
-    let z2 = WILSON_Z * WILSON_Z;
-    let centre = share + z2 / (2.0 * count);
-    let margin = WILSON_Z * ((share * (1.0 - share) + z2 / (4.0 * count)) / count).sqrt();
-    ((centre - margin) / (1.0 + z2 / count)).max(0.0)
+/// SteamDB's rating (public domain, steamdb.info/blog/steamdb-rating):
+/// the share of positive reviews, pulled towards 50 % the fewer reviews
+/// there are, so 98 % of 400 000 beats 100 % of 12.
+fn steamdb_rating(share: f64, count: f64) -> f64 {
+    share - (share - 0.5) * 2f64.powf(-(count + 1.0).log10())
+}
+
+/// Orders a ranked list for variety: each next pick is the best score
+/// after a penalty for sharing genres with games already picked, so a row
+/// is not ten games of one kind. Scores are points out of 100.
+pub fn diversify<T>(
+    items: Vec<T>,
+    score: impl Fn(&T) -> f64,
+    genres: impl Fn(&T) -> &[String],
+) -> Vec<T> {
+    let mut left: Vec<T> = items;
+    let mut picked: Vec<T> = Vec::with_capacity(left.len());
+    while !left.is_empty() {
+        let adjusted = |item: &T| {
+            let overlap = picked
+                .iter()
+                .map(|chosen| genre_overlap(genres(item), genres(chosen)))
+                .fold(0.0, f64::max);
+            score(item) - overlap * SAME_GENRES_PENALTY
+        };
+        let best = (0..left.len())
+            .max_by(|&a, &b| {
+                adjusted(&left[a])
+                    .total_cmp(&adjusted(&left[b]))
+                    .then(b.cmp(&a))
+            })
+            .unwrap_or(0);
+        picked.push(left.remove(best));
+    }
+    picked
+}
+
+/// Shared genres over all genres of the two, 0 to 1.
+fn genre_overlap(left: &[String], right: &[String]) -> f64 {
+    if left.is_empty() || right.is_empty() {
+        return 0.0;
+    }
+    let shared = left
+        .iter()
+        .filter(|genre| right.iter().any(|other| other.eq_ignore_ascii_case(genre)))
+        .count();
+    let union = left.len() + right.len() - shared;
+    shared as f64 / union as f64
 }
 
 #[cfg(test)]
@@ -197,10 +248,10 @@ mod tests {
     fn a_famous_well_loved_game_beats_a_perfect_taste_match_nobody_knows() {
         let classic = signals(98, 400_000, Some(20_000)).points(Some(50));
         let unknown = signals(100, 1, None).points(Some(100));
-        assert!(classic.total >= 75, "{classic:?}");
+        assert!(classic.total >= 70, "{classic:?}");
         assert!(unknown.total < 40, "{unknown:?}");
         assert!(classic.total > unknown.total);
-        assert_eq!(classic.reviews, 29);
+        assert_eq!(classic.reviews, 28);
         assert_eq!(classic.fame, 20);
     }
 
@@ -235,6 +286,40 @@ mod tests {
         liked.is_wishlisted = true;
         liked.discount_percent = 60;
         assert_eq!(liked.points(Some(60)).total, base + WISHLIST_POINTS + 3);
+    }
+
+    #[test]
+    fn a_few_glowing_reviews_do_not_prove_a_game() {
+        let fresh = signals(100, 3, None);
+        assert!(fresh.is_unproven());
+        assert!(!signals(90, 5_000, None).is_unproven());
+        let wished = Signals {
+            is_wishlisted: true,
+            ..fresh
+        };
+        assert!(!wished.is_unproven());
+    }
+
+    #[test]
+    fn steamdb_rating_trusts_volume_and_mixed_reviews_earn_little() {
+        assert!((steamdb_rating(1.0, 0.0) - 0.5).abs() < 1e-9);
+        assert!(steamdb_rating(0.98, 400_000.0) > steamdb_rating(1.0, 12.0));
+        assert!(signals(55, 1_000, None).points(None).reviews <= 3);
+    }
+
+    #[test]
+    fn variety_breaks_up_runs_of_one_genre() {
+        let shooter = vec!["Action".to_owned(), "Shooter".to_owned()];
+        let puzzle = vec!["Puzzle".to_owned()];
+        let items = vec![
+            ("shooter a", 90.0, shooter.clone()),
+            ("shooter b", 88.0, shooter.clone()),
+            ("puzzle", 80.0, puzzle),
+            ("shooter c", 86.0, shooter),
+        ];
+        let ordered = diversify(items, |item| item.1, |item| &item.2);
+        let names: Vec<&str> = ordered.iter().map(|item| item.0).collect();
+        assert_eq!(names, ["shooter a", "puzzle", "shooter b", "shooter c"]);
     }
 
     #[test]

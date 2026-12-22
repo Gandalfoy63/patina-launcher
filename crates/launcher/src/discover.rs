@@ -22,6 +22,8 @@ const SECONDS_PER_DAY: i64 = 86_400;
 const ROW_LENGTH: usize = 20;
 /// Rows with fewer items than this are left out: a row of two looks broken.
 const MIN_ROW_LENGTH: usize = 3;
+/// The best picks ordered for variety before Recommended is cut to length.
+const DIVERSIFIED_PICKS: usize = 3 * ROW_LENGTH;
 const BECAUSE_YOU_PLAYED_ROWS: usize = 2;
 /// "Something different": well-rated games that fit the usual taste poorly.
 const DIFFERENT_BELOW_PERCENT: u8 = 45;
@@ -149,6 +151,10 @@ pub struct DiscoverItem {
     #[serde(skip)]
     #[ts(skip)]
     pub is_held_back: bool,
+    /// Too few reviews to judge: shown in New releases, else behind "More".
+    #[serde(skip)]
+    #[ts(skip)]
+    pub is_unproven: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -701,6 +707,7 @@ impl Context {
             review_count: signals.review_count,
             has_ai_content: signals.has_ai_content,
             is_held_back: signals.is_held_back(&points),
+            is_unproven: signals.is_unproven(),
             key: row.id.clone(),
             catalog_id: Some(row.id.clone()),
             game_id: self.owned_id(row),
@@ -750,6 +757,7 @@ impl Context {
             review_count: None,
             has_ai_content: false,
             is_held_back: false,
+            is_unproven: false,
         }
     }
 
@@ -785,8 +793,10 @@ fn sort_by_points(items: &mut [DiscoverItem]) {
 
 /// A row of at most `ROW_LENGTH` games; held-back games move to "More".
 fn row(kind: RowKind, subject: Option<String>, items: Vec<DiscoverItem>) -> Option<DiscoverRow> {
-    let (more, shown): (Vec<DiscoverItem>, Vec<DiscoverItem>) =
-        items.into_iter().partition(|item| item.is_held_back);
+    let shows_unproven = kind == RowKind::NewReleases;
+    let (more, shown): (Vec<DiscoverItem>, Vec<DiscoverItem>) = items
+        .into_iter()
+        .partition(|item| item.is_held_back || (item.is_unproven && !shows_unproven));
     let items: Vec<DiscoverItem> = shown.into_iter().take(ROW_LENGTH).collect();
     (items.len() >= MIN_ROW_LENGTH).then(|| DiscoverRow {
         kind,
@@ -806,7 +816,17 @@ pub async fn feed(
     let mut rows: Vec<Option<DiscoverRow>> = Vec::new();
 
     if !context.taste.is_empty() {
-        rows.push(row(RowKind::Recommended, None, context.unowned_by_match()));
+        // Variety only matters near the top; ordering the whole store
+        // this way would cost a pass over every pick for every game.
+        let mut ranked = context.unowned_by_match();
+        let rest = ranked.split_off(ranked.len().min(DIVERSIFIED_PICKS));
+        let mut recommended = patina_recommend::quality::diversify(
+            ranked,
+            |item| f64::from(item.points.map_or(0, |points| points.total)),
+            |item| &item.genres,
+        );
+        recommended.extend(rest);
+        rows.push(row(RowKind::Recommended, None, recommended));
     }
     rows.push(row(RowKind::FreeNow, None, free_now));
     rows.extend(because_you_played(&context));
@@ -918,6 +938,7 @@ async fn free_now(pool: &SqlitePool, context: &Context) -> CommandResult<Vec<Dis
             review_count: None,
             has_ai_content: false,
             is_held_back: false,
+            is_unproven: false,
         })
         .collect();
     items.extend(
@@ -1534,11 +1555,15 @@ mod tests {
             !recommended.contains(&"steam:5"),
             "adult games are hidden by default"
         );
-        assert_eq!(
-            recommended.last(),
+        // Variety may lift the one Sports game above a third Action game,
+        // but never above the best match.
+        assert_ne!(
+            recommended.first(),
             Some(&"steam:4"),
-            "the worst match comes last"
+            "the worst match never leads"
         );
+        let sports = recommended.iter().position(|key| *key == "steam:4");
+        assert_eq!(sports, Some(1), "variety breaks up a run of one genre");
 
         let top_sellers = feed
             .rows

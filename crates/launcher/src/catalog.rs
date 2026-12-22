@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use patina_metadata::epic;
-use patina_metadata::steam_store::{self, FeaturedList, StoreAssets, StoreListing};
+use patina_metadata::steam_store::{self, FeaturedList, SearchList, StoreAssets, StoreListing};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::db::now_seconds;
@@ -24,6 +24,7 @@ const PAUSE_BETWEEN_PAGES: Duration = Duration::from_millis(1600);
 const MAX_IMAGE_BYTES: u64 = 10 * 1024 * 1024;
 const CATALOG_FOLDER: &str = "catalog";
 const LISTS_CHECKED_KEY: &str = "catalog_lists_checked_at";
+const SEARCH_CHECKED_KEY: &str = "catalog_search_checked_at";
 /// Reviews and player counts move slowly; once a day is enough.
 const RECEPTION_FRESH_FOR_SECONDS: i64 = 24 * 60 * 60;
 /// Ten batched store calls a run.
@@ -79,6 +80,12 @@ pub async fn refresh(app: &AppHandle, is_forced: bool) -> CommandResult<()> {
     let is_fresh = checked_at.is_some_and(|at| now_seconds() - at < LISTS_FRESH_FOR_SECONDS);
     if !is_fresh || is_forced {
         refresh_lists(app, &state).await?;
+    }
+    // The search lists have their own date, so they load once even while the
+    // store front is fresh.
+    if is_forced || !is_setting_fresh(&state, SEARCH_CHECKED_KEY).await? {
+        refresh_search_lists(&state).await?;
+        let _ = app.emit(CATALOG_CHANGED_EVENT, ());
     }
     // Store pages left over from an interrupted run are read even while the
     // lists are fresh; with nothing pending this is one query.
@@ -212,9 +219,7 @@ async fn refresh_lists(app: &AppHandle, state: &AppState) -> CommandResult<()> {
     if let Err(error) = &steam {
         tracing::warn!(?error, "could not read the Steam store front");
     }
-    if let Err(error) = refresh_popular_upcoming(state).await {
-        tracing::warn!(?error, "could not read Steam's popular upcoming games");
-    }
+
     if let Err(error) = refresh_free_games(state).await {
         tracing::warn!(?error, "could not read Epic free games");
     }
@@ -233,10 +238,45 @@ async fn refresh_lists(app: &AppHandle, state: &AppState) -> CommandResult<()> {
     Ok(())
 }
 
+async fn is_setting_fresh(state: &AppState, key: &str) -> CommandResult<bool> {
+    let checked_at = sqlx::query_scalar!("SELECT value FROM settings WHERE key = ?", key)
+        .fetch_optional(&state.pool)
+        .await?
+        .and_then(|value| value.parse::<i64>().ok());
+    Ok(checked_at.is_some_and(|at| now_seconds() - at < LISTS_FRESH_FOR_SECONDS))
+}
+
+/// Popular upcoming, top sellers and top rated from Steam's search. Offline,
+/// nothing is dated, so the next open tries again.
+async fn refresh_search_lists(state: &AppState) -> CommandResult<()> {
+    let mut has_failed = false;
+    if let Err(error) = refresh_popular_upcoming(state).await {
+        tracing::warn!(?error, "could not read Steam's popular upcoming games");
+        has_failed = true;
+    }
+    for list in [SearchList::TopSellers, SearchList::TopRated] {
+        if let Err(error) = add_search_list(state, list).await {
+            tracing::warn!(?error, ?list, "could not read a Steam search list");
+            has_failed = true;
+        }
+    }
+    if !has_failed {
+        let now = now_seconds().to_string();
+        sqlx::query!(
+            "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            SEARCH_CHECKED_KEY,
+            now
+        )
+        .execute(&state.pool)
+        .await?;
+    }
+    Ok(())
+}
+
 /// Steam's most wishlisted upcoming games, in order. Coming soon shows
 /// these, so it lists games people know rather than every new page.
 async fn refresh_popular_upcoming(state: &AppState) -> CommandResult<()> {
-    let body = steam_store::fetch_popular_upcoming(&state.http).await?;
+    let body = steam_store::fetch_search(&state.http, SearchList::PopularUpcoming).await?;
     let games = steam_store::parse_search_results(&body)?;
     let now = now_seconds();
     let mut transaction = state.pool.begin().await?;
@@ -260,6 +300,34 @@ async fn refresh_popular_upcoming(state: &AppState) -> CommandResult<()> {
             app_id,
             now,
             rank
+        )
+        .execute(&mut *transaction)
+        .await?;
+    }
+    transaction.commit().await?;
+    Ok(())
+}
+
+/// Adds known, well-sold and well-reviewed games to the pool Discover picks
+/// from, so it is not only this week's store front. Their pages are read
+/// by the details pass like any new game.
+async fn add_search_list(state: &AppState, list: SearchList) -> CommandResult<()> {
+    let body = steam_store::fetch_search(&state.http, list).await?;
+    let games = steam_store::parse_search_results(&body)?;
+    let now = now_seconds();
+    let mut transaction = state.pool.begin().await?;
+    for (app_id, title) in &games {
+        let id = steam_id(app_id);
+        let store_url = steam_store::store_page_url(app_id);
+        sqlx::query!(
+            "INSERT INTO catalog_games (id, title, platforms, store_url, lists, steam_app_id, seen_at)
+             VALUES (?, ?, '[\"pc\"]', ?, '[]', ?, ?)
+             ON CONFLICT (id) DO UPDATE SET seen_at = excluded.seen_at",
+            id,
+            title,
+            store_url,
+            app_id,
+            now
         )
         .execute(&mut *transaction)
         .await?;

@@ -727,12 +727,33 @@ pub fn parse_current_players(body: &str) -> Result<Option<u32>> {
         .filter(|_| body.response.result == Some(1)))
 }
 
-/// Steam's search, sorted by how many people wishlist and follow each game.
-const POPULAR_UPCOMING_URL: &str = "https://store.steampowered.com/search/results/?filter=popularcomingsoon&json=1&count=50&l=english";
+/// Lists from Steam's store search, games only (`category1=998`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SearchList {
+    /// Sorted by how many people wishlist and follow each game.
+    PopularUpcoming,
+    /// Best sellers worldwide.
+    TopSellers,
+    /// Best reviewed.
+    TopRated,
+}
 
-/// The most anticipated upcoming games, most anticipated first.
-pub async fn fetch_popular_upcoming(http: &reqwest::Client) -> Result<String> {
-    let url = format!("{POPULAR_UPCOMING_URL}&cc={PRICE_COUNTRY}");
+impl SearchList {
+    fn query(self) -> &'static str {
+        match self {
+            Self::PopularUpcoming => "filter=popularcomingsoon&count=50",
+            Self::TopSellers => "filter=globaltopsellers&count=100",
+            Self::TopRated => "sort_by=Reviews_DESC&count=100",
+        }
+    }
+}
+
+/// One search list, in Steam's order.
+pub async fn fetch_search(http: &reqwest::Client, list: SearchList) -> Result<String> {
+    let url = format!(
+        "https://store.steampowered.com/search/results/?{}&category1=998&json=1&l=english&cc={PRICE_COUNTRY}",
+        list.query()
+    );
     let response = check_status(http.get(url).send().await?)?;
     Ok(response.text().await?)
 }

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO catalog_games (id, title, platforms, store_url, lists, steam_app_id, seen_at)\n             VALUES (?, ?, '[\"pc\"]', ?, '[]', ?, ?)\n             ON CONFLICT (id) DO UPDATE SET seen_at = excluded.seen_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "1ea761ef1c3d0c16d4369d6210b48a6d1454bac5c8064ab2b3f9d5691cf7a5e5"
+}
