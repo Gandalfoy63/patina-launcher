@@ -91,6 +91,7 @@ pub async fn launch_with(
     if let Err(error) = crate::saves::before_launch(app, game_id).await {
         tracing::warn!(%error, "could not check the Depot for newer saves");
     }
+    crate::launch_scripts::before_launch(&state.pool, game_id).await?;
     let options = library::load_launch_options(&state.pool, game_id).await?;
     let source = pick_source(&state, game_id, &options).await?;
     let kind = source.launch_kind.as_deref().unwrap_or_default();
@@ -238,6 +239,7 @@ pub async fn launch_with(
             Tracking::Folder(folder) => watch_folder_processes(folder).await,
         };
         finish_session(&app, &game_id, played_from).await;
+        crate::launch_scripts::after_session(&app.state::<AppState>().pool, &game_id).await;
         if let Some(session) = performance {
             let state = app.state::<AppState>();
             crate::performance::after_session(&state, &game_id, session, started_at).await;

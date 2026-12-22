@@ -35,6 +35,7 @@ pub mod injection;
 pub mod lan;
 pub mod lan_share;
 pub mod launch;
+pub mod launch_scripts;
 pub mod library;
 pub mod live;
 pub mod mangohud;
@@ -385,6 +386,8 @@ pub fn run() -> anyhow::Result<()> {
             commands::get_progression,
             commands::add_goal,
             commands::delete_goal,
+            commands::get_launch_scripts,
+            commands::save_launch_scripts,
             commands::get_modpack_comments,
             commands::add_modpack_comment,
             commands::delete_modpack_comment,

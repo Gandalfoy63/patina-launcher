@@ -1754,3 +1754,16 @@ goal-play_new_games = Essayer { $target } nouveaux jeux
 goal-progress = { $progress } / { $target }
 goal-dates = Du { $start } au { $end }
 recap-goals = { $done } objectifs atteints sur { $count }
+
+## Scripts de lancement
+launch-scripts = Scripts
+launch-scripts-help = Programmes que cet ordinateur lance autour du jeu, par exemple pour changer d'affichage. Ils restent sur cet ordinateur : ils ne sont jamais sauvegardés, partagés ni repris du Depot.
+launch-script-before = Avant le lancement du jeu
+launch-script-before-help = Patina l'attend, jusqu'à deux minutes. S'il échoue, le jeu ne démarre pas.
+launch-script-after = Après la fermeture du jeu
+launch-script-after-help = Se lance une fois le jeu fermé, jusqu'à deux minutes.
+launch-script-program = Programme
+launch-script-none = Aucun script
+launch-script-pick = Choisir un programme
+launch-script-clear = Retirer ce script
+launch-scripts-saved = Scripts enregistrés.

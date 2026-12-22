@@ -33,6 +33,7 @@ import { GameClips } from "../components/GameClips";
 import { GameCollectionsDialog } from "../components/GameCollectionsDialog";
 import { GameMods } from "../components/GameMods";
 import { GamePerformance } from "../components/GamePerformance";
+import { LaunchScripts } from "../components/LaunchScripts";
 import { Leaderboard } from "../components/Leaderboard";
 import { OverlayInjection } from "../components/OverlayInjection";
 import { useI18n } from "../i18n/I18nProvider";
@@ -282,6 +283,9 @@ function GameView({ game }: { game: GameDetail }) {
                 {t("section-launch-options")}
               </h2>
               <LaunchOptionsForm game={game} isLinux={isLinux} isEmulated={isEmulated} />
+              <div className="mt-6">
+                <LaunchScripts gameId={summary.id} />
+              </div>
               {summary.platform === "pc" && (
                 <div className="mt-6">
                   <OverlayInjection gameId={summary.id} />

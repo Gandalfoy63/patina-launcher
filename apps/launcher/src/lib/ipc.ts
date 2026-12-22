@@ -58,6 +58,7 @@ import type { HardwareInfo } from "@patina/bindings/HardwareInfo";
 import type { ImportReport } from "@patina/bindings/ImportReport";
 import type { ImportSummary } from "@patina/bindings/ImportSummary";
 import type { LaunchOptions } from "@patina/bindings/LaunchOptions";
+import type { LaunchScripts } from "@patina/bindings/LaunchScripts";
 import type { Leaderboard } from "@patina/bindings/Leaderboard";
 import type { LeaderboardMetric } from "@patina/bindings/LeaderboardMetric";
 import type { LeaderboardPeriod } from "@patina/bindings/LeaderboardPeriod";
@@ -311,6 +312,9 @@ export const api = {
   nexusSignOut: () => call<void>("nexus_sign_out"),
   linkNexusGame: (gameId: string, domain: string) =>
     call<void>("link_nexus_game", { gameId, domain }),
+  getLaunchScripts: (gameId: string) => call<LaunchScripts>("get_launch_scripts", { gameId }),
+  saveLaunchScripts: (gameId: string, scripts: LaunchScripts) =>
+    call<void>("save_launch_scripts", { gameId, scripts }),
   getProgression: () => call<Progression>("get_progression"),
   addGoal: (goal: NewGoal) => call<void>("add_goal", { goal }),
   deleteGoal: (goalId: number) => call<void>("delete_goal", { goalId }),

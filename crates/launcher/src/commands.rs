@@ -2767,3 +2767,20 @@ pub async fn delete_goal(
     crate::progression::push_soon(&app, true);
     Ok(())
 }
+
+#[tauri::command]
+pub async fn get_launch_scripts(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<crate::launch_scripts::LaunchScripts> {
+    crate::launch_scripts::load(&state.pool, &game_id).await
+}
+
+#[tauri::command]
+pub async fn save_launch_scripts(
+    state: State<'_, AppState>,
+    game_id: String,
+    scripts: crate::launch_scripts::LaunchScripts,
+) -> CommandResult<()> {
+    crate::launch_scripts::save(&state.pool, &game_id, &scripts).await
+}

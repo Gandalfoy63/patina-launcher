@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT phase, program, arguments FROM launch_scripts WHERE game_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "phase",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "launch_scripts",
+            "name": "phase"
+          }
+        }
+      },
+      {
+        "name": "program",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "launch_scripts",
+            "name": "program"
+          }
+        }
+      },
+      {
+        "name": "arguments",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "launch_scripts",
+            "name": "arguments"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a8617dca87586b644a9c60ea64396d7f31803b0f66c6ad3aad7c2467afcfb9bc"
+}

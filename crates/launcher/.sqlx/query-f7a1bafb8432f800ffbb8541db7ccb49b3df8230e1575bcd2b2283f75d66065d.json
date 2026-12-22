@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM launch_scripts WHERE game_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "f7a1bafb8432f800ffbb8541db7ccb49b3df8230e1575bcd2b2283f75d66065d"
+}

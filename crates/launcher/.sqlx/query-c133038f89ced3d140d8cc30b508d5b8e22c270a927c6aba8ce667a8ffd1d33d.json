@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO launch_scripts (game_id, phase, program, arguments) VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "c133038f89ced3d140d8cc30b508d5b8e22c270a927c6aba8ce667a8ffd1d33d"
+}

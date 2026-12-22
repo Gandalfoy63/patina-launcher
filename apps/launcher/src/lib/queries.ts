@@ -64,6 +64,7 @@ export const keys = {
   modioStatus: (gameId: string) => ["mods", gameId, "modio"] as const,
   modpacks: (gameKey: string) => ["modpacks", gameKey] as const,
   progression: ["progression"] as const,
+  launchScripts: (gameId: string) => ["launch-scripts", gameId] as const,
   performanceTools: ["performance", "tools"] as const,
   performanceReports: (gameId: string) => ["performance", "reports", gameId] as const,
   gamePerformance: (gameKey: string) => ["performance", "community", gameKey] as const,

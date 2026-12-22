@@ -1757,3 +1757,16 @@ goal-play_new_games = Try { $target } new games
 goal-progress = { $progress } / { $target }
 goal-dates = { $start } to { $end }
 recap-goals = { $done } of { $count } goals reached
+
+## Launch scripts
+launch-scripts = Scripts
+launch-scripts-help = Programs this computer runs around the game, such as one that changes the display. They stay on this computer: they are never backed up, shared or taken from the Depot.
+launch-script-before = Before the game starts
+launch-script-before-help = Patina waits for it, up to two minutes. If it fails, the game does not start.
+launch-script-after = After the game stops
+launch-script-after-help = Runs once the game has closed, up to two minutes.
+launch-script-program = Program
+launch-script-none = No script
+launch-script-pick = Choose a program
+launch-script-clear = Remove this script
+launch-scripts-saved = Scripts saved.

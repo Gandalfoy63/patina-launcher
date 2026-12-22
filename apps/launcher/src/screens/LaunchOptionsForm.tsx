@@ -41,11 +41,11 @@ function parseEnvironment(text: string): Record<string, string> {
 }
 
 /** Splits on spaces, keeping "quoted values" together. */
-function parseArguments(text: string): string[] {
+export function parseArguments(text: string): string[] {
   return [...text.matchAll(/"([^"]*)"|(\S+)/g)].map((match) => match[1] ?? match[2] ?? "");
 }
 
-function argumentsText(values: string[]): string {
+export function argumentsText(values: string[]): string {
   return values.map((value) => (value.includes(" ") ? `"${value}"` : value)).join(" ");
 }
 
