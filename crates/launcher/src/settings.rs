@@ -100,6 +100,8 @@ pub enum GamepadDriver {
 pub struct Settings {
     pub language: Language,
     pub is_onboarded: bool,
+    /// Home no longer offers to set up accounts.
+    pub is_account_setup_hidden: bool,
     pub start_with_os: bool,
     pub close_to_tray: bool,
     pub auto_scan: bool,
@@ -229,6 +231,7 @@ impl Default for Settings {
         Self {
             language: Language::System,
             is_onboarded: false,
+            is_account_setup_hidden: false,
             start_with_os: true,
             close_to_tray: true,
             auto_scan: true,

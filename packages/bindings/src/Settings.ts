@@ -11,7 +11,11 @@ import type { ThemeBase } from "./ThemeBase";
 import type { UpdateChannel } from "./UpdateChannel";
 import type { ViewingDistance } from "./ViewingDistance";
 
-export type Settings = { language: Language, is_onboarded: boolean, start_with_os: boolean, close_to_tray: boolean, auto_scan: boolean, auto_scan_minutes: number, grid_density: GridDensity, theme: ThemeBase, accent: Accent, 
+export type Settings = { language: Language, is_onboarded: boolean, 
+/**
+ * Home no longer offers to set up accounts.
+ */
+is_account_setup_hidden: boolean, start_with_os: boolean, close_to_tray: boolean, auto_scan: boolean, auto_scan_minutes: number, grid_density: GridDensity, theme: ThemeBase, accent: Accent, 
 /**
  * An imported theme over the base, by id.
  */

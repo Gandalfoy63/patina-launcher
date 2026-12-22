@@ -5,7 +5,7 @@ import type { Milestone } from "./Milestone";
 
 export type AchievementsOverview = { milestones: Array<Milestone>, list: AchievementList | null, 
 /**
- * The keys to save before a list can be fetched: `steam` or
+ * The account or key a list needs before it can be fetched: `steam` or
  * `retroachievements`.
  */
 needs_key: string | null, 

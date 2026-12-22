@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
+import { AccountSettings } from "../../components/AccountSetup";
 import { describeError, QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
 import { api } from "../../lib/ipc";
@@ -34,6 +35,8 @@ export function Metadata({ settings }: { settings: Settings }) {
   const { t } = useI18n();
   const update = useUpdateSettings();
   const status = useQuery({ queryKey: keys.secrets, queryFn: api.getSecretStatus });
+  const accounts = useQuery({ queryKey: keys.accounts, queryFn: api.getAccounts });
+  const depot = accounts.data?.depot;
   const refresh = useMutation({ mutationFn: api.refreshMetadata });
 
   return (
@@ -48,6 +51,11 @@ export function Metadata({ settings }: { settings: Settings }) {
       />
       <PriceCountry settings={settings} />
       <ErrorLine error={update.error} />
+      <AccountSettings />
+      <div>
+        <h3 className="font-semibold text-fg">{t("metadata-keys-title")}</h3>
+        <p className="text-fg-muted text-sm">{t("metadata-keys-help")}</p>
+      </div>
       {status.isPending && KEY_CARD_SKELETONS.map((key) => <Skeleton key={key} className="h-40" />)}
       {status.isError && <QueryError error={status.error} onRetry={() => void status.refetch()} />}
       {status.data && !status.data.is_keyring_available && (
@@ -63,6 +71,7 @@ export function Metadata({ settings }: { settings: Settings }) {
             description={t("metadata-steamgriddb-help")}
             link={STEAMGRIDDB_KEY_PAGE}
             isSaved={status.data.has_steamgriddb}
+            isOnDepot={depot?.steamgriddb ?? false}
             fields={[{ secret: "steam_grid_db_key", label: t("metadata-api-key") }]}
           />
           <KeyCard
@@ -70,23 +79,23 @@ export function Metadata({ settings }: { settings: Settings }) {
             description={t("metadata-steam-help")}
             link={STEAM_KEY_PAGE}
             isSaved={status.data.has_steam_web_api}
+            isOnDepot={depot?.steam ?? false}
             fields={[{ secret: "steam_web_api_key", label: t("metadata-api-key") }]}
           />
           <KeyCard
             title="RetroAchievements"
             description={t("metadata-retroachievements-help")}
             link={RETROACHIEVEMENTS_SETTINGS_PAGE}
-            isSaved={status.data.has_retroachievements}
-            fields={[
-              { secret: "retro_achievements_user", label: t("metadata-username") },
-              { secret: "retro_achievements_key", label: t("metadata-api-key") },
-            ]}
+            isSaved={status.data.has_retroachievements_key}
+            isOnDepot={depot?.retroachievements ?? false}
+            fields={[{ secret: "retro_achievements_key", label: t("metadata-api-key") }]}
           />
           <KeyCard
             title="mod.io"
             description={t("metadata-modio-help")}
             link={MODIO_KEY_PAGE}
             isSaved={status.data.has_modio}
+            isOnDepot={depot?.modio ?? false}
             fields={[{ secret: "modio_api_key", label: t("metadata-api-key") }]}
           />
           <KeyCard
@@ -94,6 +103,7 @@ export function Metadata({ settings }: { settings: Settings }) {
             description={t("metadata-igdb-help")}
             link={IGDB_ACCOUNT_PAGE}
             isSaved={status.data.has_igdb}
+            isOnDepot={depot?.igdb ?? false}
             fields={[
               { secret: "igdb_client_id", label: t("metadata-client-id") },
               { secret: "igdb_client_secret", label: t("metadata-client-secret") },
@@ -174,19 +184,25 @@ function KeyCard({
   description,
   link,
   isSaved,
+  isOnDepot,
   fields,
 }: {
   title: string;
   description: string;
   link: string;
   isSaved: boolean;
+  /** The linked Depot has this key: nothing to fill in here. */
+  isOnDepot: boolean;
   fields: KeyField[];
 }) {
   const { t } = useI18n();
   const client = useQueryClient();
   const [isEditing, setIsEditing] = useState(false);
   const [values, setValues] = useState<Partial<Record<Secret, string>>>({});
-  const setStatus = (status: SecretStatus) => client.setQueryData(keys.secrets, status);
+  const setStatus = (status: SecretStatus) => {
+    client.setQueryData(keys.secrets, status);
+    void client.invalidateQueries({ queryKey: keys.accounts });
+  };
   const save = useMutation({
     mutationFn: async () => {
       let status: SecretStatus | undefined;
@@ -217,8 +233,12 @@ function KeyCard({
       <div className="flex items-center gap-3">
         <KeyRound aria-hidden size={18} className="text-fg-muted" />
         <h3 className="flex-1 font-semibold text-fg">{title}</h3>
-        <Swap id={isSaved ? "saved" : "none"}>
-          {isSaved ? (
+        <Swap id={isOnDepot ? "depot" : isSaved ? "saved" : "none"}>
+          {isOnDepot ? (
+            <Badge tone="success" icon={CircleCheck}>
+              {t("metadata-key-depot")}
+            </Badge>
+          ) : isSaved ? (
             <Badge tone="success" icon={CircleCheck}>
               {t("metadata-key-saved")}
             </Badge>
@@ -228,7 +248,7 @@ function KeyCard({
         </Swap>
       </div>
       <p className="text-fg-muted text-sm">{description}</p>
-      <Reveal when={isEditing || !isSaved} className="flex flex-col gap-3">
+      <Reveal when={isEditing || !(isSaved || isOnDepot)} className="flex flex-col gap-3">
         {fields.map((field) => (
           <Field key={field.secret} label={field.label}>
             {(id) => (
@@ -247,7 +267,7 @@ function KeyCard({
         ))}
       </Reveal>
       <div className="flex flex-wrap items-center gap-2">
-        {isEditing || !isSaved ? (
+        {isEditing || !(isSaved || isOnDepot) ? (
           <>
             <Button
               size="sm"
@@ -274,17 +294,19 @@ function KeyCard({
         ) : (
           <>
             <Button size="sm" variant="secondary" onClick={() => setIsEditing(true)}>
-              {t("action-replace")}
+              {isSaved ? t("action-replace") : t("metadata-use-own-key")}
             </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={Trash2}
-              isLoading={remove.isPending}
-              onClick={() => remove.mutate()}
-            >
-              {t("action-remove")}
-            </Button>
+            {isSaved && (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={Trash2}
+                isLoading={remove.isPending}
+                onClick={() => remove.mutate()}
+              >
+                {t("action-remove")}
+              </Button>
+            )}
           </>
         )}
         <Button

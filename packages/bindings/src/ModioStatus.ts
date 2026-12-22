@@ -4,7 +4,11 @@ import type { ModioGame } from "./ModioGame";
 /**
  * What the mod.io panel of a game shows first.
  */
-export type ModioStatus = { has_key: boolean, 
+export type ModioStatus = { 
+/**
+ * The Depot or this computer has a mod.io key.
+ */
+has_key: boolean, 
 /**
  * The game on mod.io this game's mods come from.
  */

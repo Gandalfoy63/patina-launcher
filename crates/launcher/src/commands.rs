@@ -959,6 +959,54 @@ pub async fn remove_dat(state: State<'_, AppState>, id: i64) -> CommandResult<Ve
 }
 
 #[tauri::command]
+pub async fn get_accounts(state: State<'_, AppState>) -> CommandResult<crate::accounts::Accounts> {
+    crate::accounts::overview(&state).await
+}
+
+/// Signs in on Steam's page in the browser; the library then gains the
+/// account's games.
+#[tauri::command]
+pub async fn steam_sign_in(app: AppHandle) -> CommandResult<crate::accounts::Accounts> {
+    crate::profiles::ensure_not_child(&app.state::<AppState>()).await?;
+    crate::accounts::steam_sign_in(&app).await?;
+    let importing = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) = import::import_all(&importing).await {
+            tracing::warn!(?error, "could not import after the Steam sign-in");
+        }
+    });
+    crate::accounts::overview(&app.state::<AppState>()).await
+}
+
+#[tauri::command]
+pub async fn steam_sign_out(
+    state: State<'_, AppState>,
+) -> CommandResult<crate::accounts::Accounts> {
+    crate::profiles::ensure_not_child(&state).await?;
+    crate::accounts::steam_sign_out(&state).await?;
+    crate::accounts::overview(&state).await
+}
+
+#[tauri::command]
+pub async fn set_retroachievements_user(
+    state: State<'_, AppState>,
+    user: String,
+) -> CommandResult<crate::accounts::Accounts> {
+    crate::profiles::ensure_not_child(&state).await?;
+    crate::accounts::set_retro_user(&state, &user).await?;
+    crate::accounts::overview(&state).await
+}
+
+#[tauri::command]
+pub async fn remove_retroachievements_user(
+    state: State<'_, AppState>,
+) -> CommandResult<crate::accounts::Accounts> {
+    crate::profiles::ensure_not_child(&state).await?;
+    crate::accounts::remove_retro_user().await?;
+    crate::accounts::overview(&state).await
+}
+
+#[tauri::command]
 pub async fn get_secret_status() -> CommandResult<SecretStatus> {
     Ok(tokio::task::spawn_blocking(secrets::status).await?)
 }
@@ -987,6 +1035,7 @@ pub async fn remove_secret(secret: Secret) -> CommandResult<SecretStatus> {
 
 #[tauri::command]
 pub async fn refresh_metadata(app: AppHandle) -> CommandResult<()> {
+    crate::sources::forget_depots();
     reset_metadata_checks(&app).await?;
     import::start_background_pass(&app);
     Ok(())

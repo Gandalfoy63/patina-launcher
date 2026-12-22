@@ -4,9 +4,10 @@
 
 use serde::Deserialize;
 
-use crate::{MetadataError, Result, check_status};
+use patina_core::sources::SourceRequest;
 
-const URL: &str = "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/";
+use crate::source::Source;
+use crate::{MetadataError, Result};
 
 /// One owned game.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,32 +21,44 @@ pub struct OwnedGame {
 
 /// Every game the account owns, free games it played included. A private
 /// profile answers with an empty list, which Steam does not tell apart.
-pub async fn owned_games(
-    http: &reqwest::Client,
-    key: &str,
-    steam_id: &str,
-) -> Result<Vec<OwnedGame>> {
-    let response = http
-        .get(URL)
-        .query(&[
-            ("key", key),
-            ("steamid", steam_id),
-            ("include_appinfo", "1"),
-            ("include_played_free_games", "1"),
-            ("format", "json"),
-        ])
-        .send()
-        .await
-        .map_err(|error| MetadataError::Network(error.without_url()))?;
-    let response = check_status(response).map_err(|error| match error {
-        MetadataError::Network(error) => MetadataError::Network(error.without_url()),
-        other => other,
-    })?;
-    let body = response
-        .text()
-        .await
-        .map_err(|error| MetadataError::Network(error.without_url()))?;
-    parse_owned(&body)
+pub async fn owned_games(source: &impl Source, steam_id: &str) -> Result<Vec<OwnedGame>> {
+    let request = SourceRequest::SteamOwned {
+        steam_id: steam_id.to_owned(),
+    };
+    parse_owned(&source.ask(&request).await?)
+}
+
+/// The account's public name.
+pub async fn player_name(source: &impl Source, steam_id: &str) -> Result<Option<String>> {
+    let request = SourceRequest::SteamPlayer {
+        steam_id: steam_id.to_owned(),
+    };
+    parse_player_name(&source.ask(&request).await?)
+}
+
+pub fn parse_player_name(body: &str) -> Result<Option<String>> {
+    #[derive(Deserialize)]
+    struct Body {
+        response: Players,
+    }
+    #[derive(Deserialize)]
+    struct Players {
+        #[serde(default)]
+        players: Vec<Player>,
+    }
+    #[derive(Deserialize)]
+    struct Player {
+        #[serde(default)]
+        personaname: String,
+    }
+    let body: Body =
+        serde_json::from_str(body).map_err(|error| MetadataError::Format(error.to_string()))?;
+    Ok(body
+        .response
+        .players
+        .into_iter()
+        .map(|player| player.personaname.trim().to_owned())
+        .find(|name| !name.is_empty()))
 }
 
 pub fn parse_owned(body: &str) -> Result<Vec<OwnedGame>> {
@@ -93,6 +106,16 @@ pub fn parse_owned(body: &str) -> Result<Vec<OwnedGame>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_a_player_name() {
+        let body = r#"{"response":{"players":[{"steamid":"1","personaname":"Robin"}]}}"#;
+        assert_eq!(parse_player_name(body).unwrap().as_deref(), Some("Robin"));
+        assert_eq!(
+            parse_player_name(r#"{"response":{"players":[]}}"#).unwrap(),
+            None
+        );
+    }
 
     #[test]
     fn reads_owned_games_and_skips_nameless_ones() {

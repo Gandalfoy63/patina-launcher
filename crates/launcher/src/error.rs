@@ -132,9 +132,12 @@ impl From<patina_metadata::MetadataError> for CommandError {
         use patina_metadata::MetadataError as Metadata;
         let code = match &error {
             Metadata::Unauthorized => ErrorCode::Unauthorized,
-            Metadata::Network(_) | Metadata::RateLimited | Metadata::Format(_) => {
-                ErrorCode::Network
-            }
+            Metadata::NotFound => ErrorCode::NotFound,
+            Metadata::Private => ErrorCode::InvalidInput,
+            Metadata::Network(_)
+            | Metadata::RateLimited
+            | Metadata::Depot(_)
+            | Metadata::Format(_) => ErrorCode::Network,
         };
         Self::new(code, error.to_string())
     }

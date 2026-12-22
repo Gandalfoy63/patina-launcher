@@ -1,12 +1,12 @@
-//! SteamGridDB artwork (covers, heroes, logos, icons), with the user's own API key
-//! from steamgriddb.com/profile/preferences/api.
-//! API: `https://www.steamgriddb.com/api/v2`, bearer key.
+//! SteamGridDB artwork (covers, heroes, logos, icons), from its API
+//! (`https://www.steamgriddb.com/api/v2`).
 
 use serde::Deserialize;
 
-use crate::{ArtworkUrls, MetadataError, Result, check_status};
+use patina_core::sources::{ArtGame, ArtKind, MAX_TEXT_CHARS, SourceRequest};
 
-const API: &str = "https://www.steamgriddb.com/api/v2";
+use crate::source::Source;
+use crate::{ArtworkUrls, MetadataError, Result};
 
 #[derive(Debug, Deserialize)]
 struct Envelope<T> {
@@ -52,81 +52,48 @@ pub fn first_image(body: &str) -> Result<Option<String>> {
         .map(|image| image.url))
 }
 
-async fn get(http: &reqwest::Client, key: &str, url: &str) -> Result<String> {
-    let response = check_status(http.get(url).bearer_auth(key).send().await?)?;
-    Ok(response.text().await?)
-}
-
 /// Which game the artwork is for.
 pub enum GameRef<'a> {
     Steam(&'a str),
     Title(&'a str),
 }
 
-pub async fn find_artwork(
-    http: &reqwest::Client,
-    key: &str,
-    game: GameRef<'_>,
-) -> Result<ArtworkUrls> {
-    let (route, id) = match game {
-        GameRef::Steam(app_id) => ("platform/steam", app_id.to_owned()),
-        GameRef::Title(title) => {
-            let url = format!("{API}/search/autocomplete/{}", encode_segment(title));
-            let Some(id) = pick_game(&get(http, key, &url).await?, title)? else {
-                return Ok(ArtworkUrls::default());
-            };
-            ("game", id.to_string())
-        }
-    };
-    let filters = "nsfw=false&humor=false";
-    let cover = first_image(
-        &get(
-            http,
-            key,
-            &format!("{API}/grids/{route}/{id}?dimensions=600x900&{filters}"),
-        )
-        .await?,
-    )?;
-    let hero =
-        first_image(&get(http, key, &format!("{API}/heroes/{route}/{id}?{filters}")).await?)?;
-    let logo = first_image(&get(http, key, &format!("{API}/logos/{route}/{id}?{filters}")).await?)?;
-    let header = first_image(
-        &get(
-            http,
-            key,
-            &format!("{API}/grids/{route}/{id}?dimensions=460x215,920x430&{filters}"),
-        )
-        .await?,
-    )?;
-    // PNG only: Windows .ico files do not show in the webview everywhere.
-    let icon = first_image(
-        &get(
-            http,
-            key,
-            &format!("{API}/icons/{route}/{id}?mimes=image/png&{filters}"),
-        )
-        .await?,
-    )?;
-    Ok(ArtworkUrls {
-        cover,
-        hero,
-        logo,
-        header,
-        icon,
-    })
+/// The first image of one kind; a game SteamGridDB does not know has none.
+async fn image(source: &impl Source, art: ArtKind, game: ArtGame) -> Result<Option<String>> {
+    match source
+        .ask(&SourceRequest::SteamGridImages { art, game })
+        .await
+    {
+        Ok(body) => first_image(&body),
+        Err(MetadataError::NotFound) => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
-/// Percent-encodes one path segment.
-pub fn encode_segment(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for byte in text.bytes() {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
-            out.push(byte as char);
-        } else {
-            out.push_str(&format!("%{byte:02X}"));
+pub async fn find_artwork(source: &impl Source, game: GameRef<'_>) -> Result<ArtworkUrls> {
+    let game = match game {
+        GameRef::Steam(app_id) => ArtGame::SteamApp(
+            app_id
+                .parse()
+                .map_err(|_| MetadataError::Format("not a Steam app id".to_owned()))?,
+        ),
+        GameRef::Title(title) => {
+            let request = SourceRequest::SteamGridSearch {
+                title: title.chars().take(MAX_TEXT_CHARS).collect(),
+            };
+            let Some(id) = pick_game(&source.ask(&request).await?, title)? else {
+                return Ok(ArtworkUrls::default());
+            };
+            ArtGame::Grid(id)
         }
-    }
-    out
+    };
+    Ok(ArtworkUrls {
+        cover: image(source, ArtKind::Cover, game).await?,
+        hero: image(source, ArtKind::Hero, game).await?,
+        logo: image(source, ArtKind::Logo, game).await?,
+        header: image(source, ArtKind::Header, game).await?,
+        icon: image(source, ArtKind::Icon, game).await?,
+    })
 }
 
 #[cfg(test)]
@@ -154,14 +121,6 @@ mod tests {
         assert_eq!(
             first_image(r#"{"success":false,"errors":["Game not found"]}"#).unwrap(),
             None
-        );
-    }
-
-    #[test]
-    fn encodes_titles() {
-        assert_eq!(
-            encode_segment("Tom & Jerry: The Game"),
-            "Tom%20%26%20Jerry%3A%20The%20Game"
         );
     }
 }

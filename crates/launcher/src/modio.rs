@@ -1,19 +1,19 @@
 //! mod.io (https://docs.mod.io): finding a game's mods and installing them,
-//! with the person's own read-only API key from the system keyring. The
+//! through the linked Depot's key or the person's own read-only one. The
 //! game on mod.io is matched by name once, and the person confirms it when
 //! the name is not an exact match.
 
+use patina_core::sources::{Service, SourceRequest};
+use patina_metadata::source::Source;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::error::{CommandError, CommandResult, ErrorCode};
 use crate::mods::{ExpectedFile, ModOrigin, archive_extension};
-use crate::secrets::{self, Secret};
+use crate::sources::Sources;
 use crate::state::AppState;
 
-const API: &str = "https://api.mod.io/v1";
 const SOURCE: &str = "modio";
-const RESULTS_PER_PAGE: u32 = 20;
 const MAX_QUERY_LENGTH: usize = 100;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -67,16 +67,6 @@ struct Download {
     binary_url: String,
 }
 
-#[derive(Debug, Deserialize)]
-struct ErrorBody {
-    error: ErrorDetail,
-}
-
-#[derive(Debug, Deserialize)]
-struct ErrorDetail {
-    message: String,
-}
-
 /// A game on mod.io.
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
@@ -90,6 +80,7 @@ pub struct ModioGame {
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
 pub struct ModioStatus {
+    /// The Depot or this computer has a mod.io key.
     pub has_key: bool,
     /// The game on mod.io this game's mods come from.
     pub game: Option<ModioGame>,
@@ -115,48 +106,29 @@ pub struct ModioMod {
     pub has_update: bool,
 }
 
-async fn api_key() -> CommandResult<String> {
-    tokio::task::spawn_blocking(|| secrets::get(Secret::ModioApiKey))
-        .await??
-        .ok_or_else(|| {
-            CommandError::new(
-                ErrorCode::Unauthorized,
-                "add your mod.io API key in Settings",
-            )
-        })
+async fn sources(state: &AppState) -> CommandResult<Sources> {
+    let sources = Sources::load(state).await?;
+    if !sources.has(Service::Modio) {
+        return Err(CommandError::new(
+            ErrorCode::Unauthorized,
+            "add your mod.io API key in Settings",
+        ));
+    }
+    Ok(sources)
 }
 
 async fn get<T: serde::de::DeserializeOwned>(
-    state: &AppState,
-    key: &str,
-    path: &str,
-    query: &[(&str, String)],
+    sources: &Sources,
+    request: &SourceRequest,
 ) -> CommandResult<T> {
-    let response = state
-        .http
-        .get(format!("{API}{path}"))
-        .query(&[("api_key", key)])
-        .query(query)
-        .send()
-        .await
-        .map_err(|error| error.without_url())?;
-    let status = response.status();
-    if status.is_success() {
-        return response.json().await.map_err(|error| {
-            CommandError::new(ErrorCode::Network, error.without_url().to_string())
-        });
-    }
-    let message = response
-        .json::<ErrorBody>()
-        .await
-        .map(|body| body.error.message)
-        .unwrap_or_else(|_| status.to_string());
-    let code = match status.as_u16() {
-        401 | 403 => ErrorCode::Unauthorized,
-        404 => ErrorCode::NotFound,
-        _ => ErrorCode::Network,
-    };
-    Err(CommandError::new(code, format!("mod.io: {message}")))
+    let body = sources.ask(request).await?;
+    serde_json::from_str(&body)
+        .map_err(|error| CommandError::new(ErrorCode::Network, format!("mod.io: {error}")))
+}
+
+/// mod.io's ids as requests carry them.
+fn id(id: i64) -> CommandResult<u64> {
+    u64::try_from(id).map_err(|_| CommandError::new(ErrorCode::InvalidInput, "not a mod.io id"))
 }
 
 async fn game_title(state: &AppState, game_id: &str) -> CommandResult<String> {
@@ -212,7 +184,7 @@ fn exact_match<'a>(title: &str, candidates: &'a [ModioGame]) -> Option<&'a Modio
 }
 
 pub async fn status(state: &AppState, game_id: &str) -> CommandResult<ModioStatus> {
-    let Ok(key) = api_key().await else {
+    let Ok(sources) = sources(state).await else {
         return Ok(ModioStatus {
             has_key: false,
             game: None,
@@ -228,13 +200,7 @@ pub async fn status(state: &AppState, game_id: &str) -> CommandResult<ModioStatu
     }
     let title = game_title(state, game_id).await?;
     let query: String = title.chars().take(MAX_QUERY_LENGTH).collect();
-    let page: Page<Game> = get(
-        state,
-        &key,
-        "/games",
-        &[("_q", query), ("_limit", RESULTS_PER_PAGE.to_string())],
-    )
-    .await?;
+    let page: Page<Game> = get(&sources, &SourceRequest::ModioGames { query }).await?;
     let candidates: Vec<ModioGame> = page
         .data
         .into_iter()
@@ -260,8 +226,10 @@ pub async fn status(state: &AppState, game_id: &str) -> CommandResult<ModioStatu
 
 /// Links the game to the mod.io game the person picked.
 pub async fn link(state: &AppState, game_id: &str, modio_game_id: i64) -> CommandResult<()> {
-    let key = api_key().await?;
-    let game: Game = get(state, &key, &format!("/games/{modio_game_id}"), &[]).await?;
+    let request = SourceRequest::ModioGame {
+        game_id: id(modio_game_id)?,
+    };
+    let game: Game = get(&sources(state).await?, &request).await?;
     save_link(
         state,
         game_id,
@@ -281,23 +249,14 @@ async fn require_link(state: &AppState, game_id: &str) -> CommandResult<ModioGam
 
 /// The game's most downloaded mods, or those matching `query`.
 pub async fn search(state: &AppState, game_id: &str, query: &str) -> CommandResult<Vec<ModioMod>> {
-    let key = api_key().await?;
+    let sources = sources(state).await?;
     let game = require_link(state, game_id).await?;
-    let mut parameters = vec![
-        ("_sort", "-downloads_total".to_owned()),
-        ("_limit", RESULTS_PER_PAGE.to_string()),
-    ];
-    let query = query.trim();
-    if !query.is_empty() {
-        parameters.push(("_q", query.chars().take(MAX_QUERY_LENGTH).collect()));
-    }
-    let page: Page<Mod> = get(
-        state,
-        &key,
-        &format!("/games/{}/mods", game.id),
-        &parameters,
-    )
-    .await?;
+    let query: String = query.trim().chars().take(MAX_QUERY_LENGTH).collect();
+    let request = SourceRequest::ModioMods {
+        game_id: id(game.id)?,
+        query: (!query.is_empty()).then_some(query),
+    };
+    let page: Page<Mod> = get(&sources, &request).await?;
     let installed = sqlx::query!(
         "SELECT source_mod_id, source_file_id FROM mods WHERE game_id = ? AND source = ?",
         game_id,
@@ -344,11 +303,22 @@ pub(crate) async fn install_from(
     modio_mod_id: i64,
     file_id: Option<i64>,
 ) -> CommandResult<i64> {
-    let key = api_key().await?;
-    let base = format!("/games/{modio_game_id}/mods/{modio_mod_id}");
-    let found: Mod = get(state, &key, &base, &[]).await?;
+    let sources = sources(state).await?;
+    let (parent, wanted) = (id(modio_game_id)?, id(modio_mod_id)?);
+    let request = SourceRequest::ModioMod {
+        game_id: parent,
+        mod_id: wanted,
+    };
+    let found: Mod = get(&sources, &request).await?;
     let file = match file_id {
-        Some(file_id) => get(state, &key, &format!("{base}/files/{file_id}"), &[]).await?,
+        Some(file_id) => {
+            let request = SourceRequest::ModioFile {
+                game_id: parent,
+                mod_id: wanted,
+                file_id: id(file_id)?,
+            };
+            get(&sources, &request).await?
+        }
         None => found.modfile.clone().ok_or_else(|| {
             CommandError::new(ErrorCode::NotFound, "this mod has no file to download")
         })?,

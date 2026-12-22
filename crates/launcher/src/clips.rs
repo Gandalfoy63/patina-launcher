@@ -507,22 +507,16 @@ async fn steam_unlock_count(state: &AppState, game_id: &str) -> CommandResult<Op
     let Some(app_id) = app_id else {
         return Ok(None);
     };
-    let key =
-        tokio::task::spawn_blocking(|| crate::secrets::get(crate::secrets::Secret::SteamWebApiKey))
-            .await??;
-    let Some(key) = key else {
+    let sources = crate::sources::Sources::load(state).await?;
+    if !sources.has(patina_core::sources::Service::Steam) {
         return Ok(None);
-    };
-    let account = tokio::task::spawn_blocking(|| {
-        patina_importers::steam::SteamSource::detect().and_then(|steam| steam.most_recent_account())
-    })
-    .await?;
-    let Some(account) = account else {
+    }
+    let Some(account) = crate::accounts::steam_id(state).await? else {
         return Ok(None);
     };
     let unlocks = tokio::time::timeout(
         STEAM_TIMEOUT,
-        patina_metadata::steam_achievements::player_unlocks(&state.http, &key, &account, &app_id),
+        patina_metadata::steam_achievements::player_unlocks(&sources, &account, &app_id),
     )
     .await
     .map_err(|_| CommandError::new(ErrorCode::Network, "Steam did not answer in time"))?

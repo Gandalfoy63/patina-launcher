@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use patina_core::game::Store;
 use patina_core::manifest::{COVER_FILE, HERO_FILE, LOGO_FILE};
+use patina_core::sources::Service;
 use patina_importers::library_folder::LibraryFolderSource;
 use patina_importers::rom_folder::RomFolderSource;
 use patina_importers::steam::SteamSource;
@@ -16,7 +17,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::error::CommandResult;
 use crate::library::{self, MergeOutcome};
 use crate::model::{ImportReport, SourceReport};
-use crate::secrets::{self, Secret};
+use crate::sources::Sources;
 use crate::state::{AppPaths, AppState};
 
 pub const LIBRARY_CHANGED_EVENT: &str = "library-changed";
@@ -127,27 +128,30 @@ pub async fn import_all(app: &AppHandle) -> CommandResult<ImportReport> {
     Ok(report)
 }
 
-/// Steam's local files list only installed games. With the user's Steam
-/// Web API key, the account's other games join as not installed, with
+/// Steam's local files list only installed games. With a Steam key
+/// (the Depot's or the user's own), the account's other games join as not installed, with
 /// their playtime, so Steam's Install button is one click away.
 async fn add_owned_steam_games(
     state: &AppState,
     installed: Vec<ImportedGame>,
     account: &str,
 ) -> Vec<ImportedGame> {
-    let key = match tokio::task::spawn_blocking(|| secrets::get(Secret::SteamWebApiKey)).await {
-        Ok(Ok(Some(key))) => key,
-        Ok(Ok(None)) => return installed,
-        Ok(Err(error)) => {
-            tracing::warn!(?error, "could not read the Steam Web API key");
-            return installed;
-        }
+    let sources = match Sources::load(state).await {
+        Ok(sources) if sources.has(Service::Steam) => sources,
+        Ok(_) => return installed,
         Err(error) => {
-            tracing::warn!(?error, "could not read the Steam Web API key");
+            tracing::warn!(?error, "could not load the Steam key");
             return installed;
         }
     };
-    let owned = match patina_metadata::steam_owned::owned_games(&state.http, &key, account).await {
+    let account = match crate::accounts::steam_id(state).await {
+        Ok(signed_in) => signed_in.unwrap_or_else(|| account.to_owned()),
+        Err(error) => {
+            tracing::warn!(?error, "could not read the Steam account");
+            return installed;
+        }
+    };
+    let owned = match patina_metadata::steam_owned::owned_games(&sources, &account).await {
         Ok(owned) => owned,
         Err(error) => {
             tracing::warn!(%error, "could not list the Steam account's games");

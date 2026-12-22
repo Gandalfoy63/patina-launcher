@@ -1320,6 +1320,22 @@ impl DepotClient {
         .map(|_| ())
     }
 
+    /// The services the Depot's owner set keys for.
+    pub async fn sources(&self) -> CommandResult<patina_core::sources::DepotSources> {
+        self.get_json("/sources").await
+    }
+
+    /// Asks an outside service through the Depot, with its owner's key.
+    pub async fn lookup(
+        &self,
+        request: &patina_core::sources::SourceRequest,
+    ) -> CommandResult<patina_core::sources::SourceAnswer> {
+        let response = self
+            .send(reqwest::Method::POST, "/sources/lookup", Some(request))
+            .await?;
+        Ok(response.json().await?)
+    }
+
     /// Price history from the Depot's IsThereAnyDeal key.
     pub async fn prices(
         &self,

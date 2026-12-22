@@ -40,7 +40,7 @@ pub fn thumbnail_name(game_name: &str) -> String {
 
 pub fn boxart_url(platform: Platform, game_name: &str) -> Option<String> {
     let repository = system_name(platform)?.replace(' ', "_");
-    let file = crate::steamgriddb::encode_segment(&format!("{}.png", thumbnail_name(game_name)));
+    let file = patina_core::sources::encode_segment(&format!("{}.png", thumbnail_name(game_name)));
     Some(format!("{BASE}/{repository}/master/Named_Boxarts/{file}"))
 }
 

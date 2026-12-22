@@ -1,10 +1,11 @@
 //! Achievements on the game page: Patina milestones for every game, and the
-//! Steam list when the user saved a Steam Web API key. A Steam copy shows
+//! Steam list when the Depot or the user has a Steam key. A Steam copy shows
 //! what the Steam account unlocked; any other copy shows the same list to
 //! tick by hand, labelled self-reported.
 
 use std::time::Duration;
 
+use patina_core::sources::Service;
 use patina_metadata::steam_achievements as steam;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
@@ -12,8 +13,8 @@ use ts_rs::TS;
 
 use crate::db::now_seconds;
 use crate::error::{CommandError, CommandResult, ErrorCode};
-use crate::secrets::{self, Secret};
 use crate::settings::Language;
+use crate::sources::Sources;
 use crate::state::AppState;
 
 const STEAM_SOURCE: &str = "steam";
@@ -95,7 +96,7 @@ pub struct AchievementList {
 pub struct AchievementsOverview {
     pub milestones: Vec<Milestone>,
     pub list: Option<AchievementList>,
-    /// The keys to save before a list can be fetched: `steam` or
+    /// The account or key a list needs before it can be fetched: `steam` or
     /// `retroachievements`.
     pub needs_key: Option<String>,
     /// The last fetch failed: the list shown is older, or missing.
@@ -217,8 +218,7 @@ async fn steam_app(state: &AppState, game_id: &str) -> CommandResult<Option<(Str
     }
     let found = tokio::time::timeout(STEAM_TIMEOUT, steam::search(&state.http, &game.title))
         .await
-        .map_err(|_| timed_out())?
-        .map_err(metadata_error)?;
+        .map_err(|_| timed_out())??;
     let platform = patina_core::platform::Platform::Pc;
     Ok(found
         .into_iter()
@@ -230,20 +230,10 @@ fn timed_out() -> CommandError {
     CommandError::new(ErrorCode::Network, "Steam did not answer in time")
 }
 
-fn metadata_error(error: patina_metadata::MetadataError) -> CommandError {
-    use patina_metadata::MetadataError;
-    let code = match error {
-        MetadataError::Unauthorized => ErrorCode::Unauthorized,
-        MetadataError::Network(_) | MetadataError::RateLimited => ErrorCode::Network,
-        MetadataError::Format(_) => ErrorCode::InvalidInput,
-    };
-    CommandError::new(code, error.to_string())
-}
-
 /// Fetches the Steam list, with the account's unlocks for a Steam copy.
 async fn fetch_steam(
     state: &AppState,
-    key: &str,
+    sources: &Sources,
     app_id: &str,
     is_owned: bool,
 ) -> CommandResult<Vec<Achievement>> {
@@ -255,30 +245,23 @@ async fn fetch_steam(
         _ => "en",
     };
     let request = async {
-        let schema = steam::schema(&state.http, key, app_id, language).await?;
+        let schema = steam::schema(sources, app_id, language).await?;
         let percentages = steam::global_percentages(&state.http, app_id)
             .await
             .unwrap_or_default();
         let unlocks = if is_owned {
-            let account = tokio::task::spawn_blocking(|| {
-                patina_importers::steam::SteamSource::detect()
-                    .and_then(|steam| steam.most_recent_account())
-            })
-            .await
-            .map_err(|error| patina_metadata::MetadataError::Format(error.to_string()))?;
-            match account {
-                Some(account) => steam::player_unlocks(&state.http, key, &account, app_id).await?,
+            match crate::accounts::steam_id(state).await? {
+                Some(account) => steam::player_unlocks(sources, &account, app_id).await?,
                 None => Vec::new(),
             }
         } else {
             Vec::new()
         };
-        Ok::<_, patina_metadata::MetadataError>((schema, percentages, unlocks))
+        Ok::<_, CommandError>((schema, percentages, unlocks))
     };
     let (schema, percentages, unlocks) = tokio::time::timeout(STEAM_TIMEOUT * 3, request)
         .await
-        .map_err(|_| timed_out())?
-        .map_err(metadata_error)?;
+        .map_err(|_| timed_out())??;
     Ok(schema
         .into_iter()
         .map(|entry| {
@@ -525,7 +508,11 @@ async fn retro_rom(state: &AppState, game_id: &str) -> CommandResult<Option<Retr
 
 /// The RetroAchievements game a ROM is, from its hash and the console's
 /// game list, kept on disk for a week.
-async fn retro_game_id(state: &AppState, key: &str, rom: &RetroRom) -> CommandResult<Option<u64>> {
+async fn retro_game_id(
+    state: &AppState,
+    sources: &Sources,
+    rom: &RetroRom,
+) -> CommandResult<Option<u64>> {
     let Some(console_id) = patina_importers::retro_hash::console_id(rom.platform) else {
         return Ok(None);
     };
@@ -551,11 +538,10 @@ async fn retro_game_id(state: &AppState, key: &str, rom: &RetroRom) -> CommandRe
     if is_stale {
         let body = tokio::time::timeout(
             STEAM_TIMEOUT * 3,
-            patina_metadata::retroachievements::console_hashes(&state.http, key, console_id),
+            patina_metadata::retroachievements::console_hashes(sources, console_id),
         )
         .await
-        .map_err(|_| timed_out())?
-        .map_err(metadata_error)?;
+        .map_err(|_| timed_out())??;
         if let Some(folder) = list_path.parent() {
             tokio::fs::create_dir_all(folder).await?;
         }
@@ -563,8 +549,7 @@ async fn retro_game_id(state: &AppState, key: &str, rom: &RetroRom) -> CommandRe
     }
     let found = tokio::task::spawn_blocking(move || -> CommandResult<Option<u64>> {
         let body = std::fs::read_to_string(list_path)?;
-        let hashes = patina_metadata::retroachievements::parse_console_hashes(&body)
-            .map_err(metadata_error)?;
+        let hashes = patina_metadata::retroachievements::parse_console_hashes(&body)?;
         Ok(hashes.get(&hash).copied())
     })
     .await??;
@@ -573,25 +558,24 @@ async fn retro_game_id(state: &AppState, key: &str, rom: &RetroRom) -> CommandRe
 
 async fn fetch_retro(
     state: &AppState,
+    sources: &Sources,
     user: &str,
-    key: &str,
     rom: &RetroRom,
     known_id: Option<&str>,
 ) -> CommandResult<Option<(String, Vec<Achievement>)>> {
     let retro_id = match known_id.and_then(|id| id.parse().ok()) {
         Some(id) => id,
-        None => match retro_game_id(state, key, rom).await? {
+        None => match retro_game_id(state, sources, rom).await? {
             Some(id) => id,
             None => return Ok(None),
         },
     };
     let found = tokio::time::timeout(
         STEAM_TIMEOUT,
-        patina_metadata::retroachievements::game_progress(&state.http, key, user, retro_id),
+        patina_metadata::retroachievements::game_progress(sources, user, retro_id),
     )
     .await
-    .map_err(|_| timed_out())?
-    .map_err(metadata_error)?;
+    .map_err(|_| timed_out())??;
     let achievements = found
         .into_iter()
         .map(|entry| Achievement {
@@ -647,18 +631,18 @@ async fn retro_overview(
     milestones: Vec<Milestone>,
     rom: &RetroRom,
 ) -> CommandResult<AchievementsOverview> {
-    let credentials = tokio::task::spawn_blocking(|| -> CommandResult<Option<(String, String)>> {
-        Ok(secrets::get(Secret::RetroAchievementsUser)?
-            .zip(secrets::get(Secret::RetroAchievementsKey)?))
-    })
-    .await??;
+    let sources = Sources::load(state).await?;
+    let user = match sources.has(Service::RetroAchievements) {
+        true => crate::accounts::retro_user().await?,
+        false => None,
+    };
     let cache = cached(state, game_id, RETRO_SOURCE).await?;
     let mut fetch_error = None;
-    if let Some((user, key)) = &credentials
+    if let Some(user) = &user
         && (is_refresh || !is_fresh(cache.as_ref()))
     {
         let known_id = cache.as_ref().map(|cache| cache.external_id.as_str());
-        match fetch_retro(state, user, key, rom, known_id).await {
+        match fetch_retro(state, &sources, user, rom, known_id).await {
             Ok(Some((retro_id, mut achievements))) if !achievements.is_empty() => {
                 cache_icons(state, "ra", &retro_id, &mut achievements).await;
                 save_list(state, game_id, RETRO_SOURCE, &retro_id, &achievements).await?;
@@ -672,7 +656,7 @@ async fn retro_overview(
         .map(|cache| read_list(cache, RETRO_SOURCE, true));
     Ok(AchievementsOverview {
         milestones,
-        needs_key: (credentials.is_none() && list.is_none()).then(|| RETRO_SOURCE.to_owned()),
+        needs_key: (user.is_none() && list.is_none()).then(|| RETRO_SOURCE.to_owned()),
         list,
         fetch_error,
     })
@@ -684,15 +668,14 @@ async fn steam_overview(
     is_refresh: bool,
     milestones: Vec<Milestone>,
 ) -> CommandResult<AchievementsOverview> {
-    let key = tokio::task::spawn_blocking(|| secrets::get(Secret::SteamWebApiKey)).await??;
+    let sources = Sources::load(state).await?;
+    let has_key = sources.has(Service::Steam);
     let cache = cached(state, game_id, STEAM_SOURCE).await?;
     let mut fetch_error = None;
-    if let Some(key) = &key
-        && (is_refresh || !is_fresh(cache.as_ref()))
-    {
+    if has_key && (is_refresh || !is_fresh(cache.as_ref())) {
         match steam_app(state, game_id).await {
             Ok(Some((app_id, is_owned))) => {
-                match fetch_steam(state, key, &app_id, is_owned).await {
+                match fetch_steam(state, &sources, &app_id, is_owned).await {
                     Ok(achievements) if achievements.is_empty() => {}
                     Ok(mut achievements) => {
                         cache_icons(state, STEAM_SOURCE, &app_id, &mut achievements).await;
@@ -727,7 +710,7 @@ async fn steam_overview(
         .is_some_and(|platform| platform == patina_core::platform::Platform::Pc.info().folder);
     Ok(AchievementsOverview {
         milestones,
-        needs_key: (is_pc && key.is_none() && list.is_none()).then(|| STEAM_SOURCE.to_owned()),
+        needs_key: (is_pc && !has_key && list.is_none()).then(|| STEAM_SOURCE.to_owned()),
         list,
         fetch_error,
     })

@@ -7,6 +7,9 @@ use std::collections::HashMap;
 
 use serde::Deserialize;
 
+use patina_core::sources::{SourceRequest, SteamLanguage};
+
+use crate::source::Source;
 use crate::{MetadataError, Result, check_status};
 
 const API: &str = "https://api.steampowered.com/ISteamUserStats";
@@ -32,11 +35,11 @@ pub struct PlayerUnlock {
 }
 
 /// Steam's language names for the UI languages.
-pub fn api_language(language: &str) -> &'static str {
+fn api_language(language: &str) -> SteamLanguage {
     if language.starts_with("fr") {
-        "french"
+        SteamLanguage::French
     } else {
-        "english"
+        SteamLanguage::English
     }
 }
 
@@ -87,24 +90,22 @@ pub fn parse_search(body: &str) -> Result<Vec<(String, String)>> {
         .collect())
 }
 
+fn app(app_id: &str) -> Result<u32> {
+    app_id
+        .parse()
+        .map_err(|_| MetadataError::Format("not a Steam app id".to_owned()))
+}
+
 pub async fn schema(
-    http: &reqwest::Client,
-    key: &str,
+    source: &impl Source,
     app_id: &str,
     language: &str,
 ) -> Result<Vec<SchemaAchievement>> {
-    let url = format!("{API}/GetSchemaForGame/v2/");
-    let body = get(
-        http,
-        &url,
-        &[
-            ("key", key),
-            ("appid", app_id),
-            ("l", api_language(language)),
-        ],
-    )
-    .await?;
-    parse_schema(&body)
+    let request = SourceRequest::SteamSchema {
+        app_id: app(app_id)?,
+        language: api_language(language),
+    };
+    parse_schema(&source.ask(&request).await?)
 }
 
 pub fn parse_schema(body: &str) -> Result<Vec<SchemaAchievement>> {
@@ -204,29 +205,15 @@ pub fn parse_percentages(body: &str) -> Result<HashMap<String, f32>> {
 /// What the player has unlocked. Steam refuses when the profile's game
 /// details are private.
 pub async fn player_unlocks(
-    http: &reqwest::Client,
-    key: &str,
+    source: &impl Source,
     steam_id: &str,
     app_id: &str,
 ) -> Result<Vec<PlayerUnlock>> {
-    let url = format!("{API}/GetPlayerAchievements/v1/");
-    let response = http
-        .get(url)
-        .query(&[("key", key), ("steamid", steam_id), ("appid", app_id)])
-        .send()
-        .await
-        .map_err(strip_url)?;
-    // A private profile answers 403 with a JSON body that says so.
-    if response.status() == reqwest::StatusCode::FORBIDDEN {
-        return Err(MetadataError::Format(
-            "the Steam profile's game details are private".to_owned(),
-        ));
-    }
-    let response = check_status(response).map_err(|error| match error {
-        MetadataError::Network(error) => strip_url(error),
-        other => other,
-    })?;
-    parse_player(&response.text().await.map_err(strip_url)?)
+    let request = SourceRequest::SteamUnlocks {
+        steam_id: steam_id.to_owned(),
+        app_id: app(app_id)?,
+    };
+    parse_player(&source.ask(&request).await?)
 }
 
 pub fn parse_player(body: &str) -> Result<Vec<PlayerUnlock>> {

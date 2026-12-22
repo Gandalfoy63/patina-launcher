@@ -19,6 +19,7 @@ export const keys = {
   emulators: ["emulators"] as const,
   dats: ["dats"] as const,
   secrets: ["secrets"] as const,
+  accounts: ["accounts"] as const,
   reorganizePlan: ["reorganize-plan"] as const,
   reorganizeUndo: ["reorganize-undo"] as const,
   discover: (filters: object) => ["discover", filters] as const,

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { Link } from "react-router";
+import { HomeAccountSetup } from "../components/AccountSetup";
 import { QueryError } from "../components/ErrorMessage";
 import { headline } from "../components/Feed";
 import { GameRow, GameRowSkeleton } from "../components/GameRow";
@@ -135,6 +136,7 @@ export function Home() {
         <AchievementsPanel />
         <CommunityPanel />
       </div>
+      <HomeAccountSetup />
       {rows.recentlyPlayed.length > 0 && (
         <GameRow
           title={t("home-recently-played")}

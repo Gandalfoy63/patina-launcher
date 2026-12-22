@@ -9,6 +9,7 @@ pub mod epic;
 pub mod igdb;
 pub mod libretro;
 pub mod retroachievements;
+pub mod source;
 pub mod steam_achievements;
 pub mod steam_news;
 pub mod steam_owned;
@@ -58,6 +59,12 @@ pub enum MetadataError {
     Network(#[from] reqwest::Error),
     #[error("the service refused the key")]
     Unauthorized,
+    #[error("the service does not know it")]
+    NotFound,
+    #[error("the Steam profile's game details are private")]
+    Private,
+    #[error("the Depot could not look it up: {0}")]
+    Depot(String),
     #[error("the service is busy, try again later")]
     RateLimited,
     #[error("unexpected answer from the service: {0}")]
@@ -72,6 +79,7 @@ pub(crate) fn check_status(response: reqwest::Response) -> Result<reqwest::Respo
         reqwest::StatusCode::UNAUTHORIZED | reqwest::StatusCode::FORBIDDEN => {
             Err(MetadataError::Unauthorized)
         }
+        reqwest::StatusCode::NOT_FOUND => Err(MetadataError::NotFound),
         reqwest::StatusCode::TOO_MANY_REQUESTS => Err(MetadataError::RateLimited),
         _ => Ok(response.error_for_status()?),
     }

@@ -1,14 +1,14 @@
-//! RetroAchievements Web API, with the user's own username and key. The key
-//! travels in the query string (`y`), as the API requires, so request
-//! errors are reported without their URL.
+//! RetroAchievements: which game a ROM is, and a player's progress in it.
 
 use std::collections::HashMap;
 
 use serde::Deserialize;
 
-use crate::{MetadataError, Result, check_status};
+use patina_core::sources::SourceRequest;
 
-const API: &str = "https://retroachievements.org/API";
+use crate::source::Source;
+use crate::{MetadataError, Result};
+
 const BADGES: &str = "https://media.retroachievements.org/Badge";
 
 #[derive(Debug, Clone, PartialEq)]
@@ -26,30 +26,20 @@ pub struct RetroAchievement {
     pub display_order: i64,
 }
 
-fn strip_url(error: reqwest::Error) -> MetadataError {
-    MetadataError::Network(error.without_url())
-}
-
-async fn get(http: &reqwest::Client, endpoint: &str, query: &[(&str, &str)]) -> Result<String> {
-    let url = format!("{API}/{endpoint}");
-    let response = http.get(url).query(query).send().await.map_err(strip_url)?;
-    let response = check_status(response).map_err(|error| match error {
-        MetadataError::Network(error) => strip_url(error),
-        other => other,
-    })?;
-    response.text().await.map_err(strip_url)
-}
-
 /// Every supported ROM hash of a console, mapped to its game id. The list
 /// is large: the caller keeps it.
-pub async fn console_hashes(http: &reqwest::Client, key: &str, console_id: u32) -> Result<String> {
-    let console = console_id.to_string();
-    get(
-        http,
-        "API_GetGameList.php",
-        &[("y", key), ("i", &console), ("h", "1"), ("f", "1")],
-    )
-    .await
+pub async fn console_hashes(source: &impl Source, console_id: u32) -> Result<String> {
+    source.ask(&SourceRequest::RetroHashes { console_id }).await
+}
+
+/// Whether an answer about a username describes a player.
+pub fn is_profile(body: &str) -> bool {
+    #[derive(Deserialize)]
+    struct Profile {
+        #[serde(rename = "User")]
+        user: String,
+    }
+    serde_json::from_str::<Profile>(body).is_ok_and(|profile| !profile.user.is_empty())
 }
 
 pub fn parse_console_hashes(body: &str) -> Result<HashMap<String, u64>> {
@@ -74,19 +64,15 @@ pub fn parse_console_hashes(body: &str) -> Result<HashMap<String, u64>> {
 }
 
 pub async fn game_progress(
-    http: &reqwest::Client,
-    key: &str,
+    source: &impl Source,
     user: &str,
     game_id: u64,
 ) -> Result<Vec<RetroAchievement>> {
-    let game = game_id.to_string();
-    let body = get(
-        http,
-        "API_GetGameInfoAndUserProgress.php",
-        &[("y", key), ("u", user), ("g", &game)],
-    )
-    .await?;
-    parse_game_progress(&body)
+    let request = SourceRequest::RetroProgress {
+        user: user.to_owned(),
+        game_id,
+    };
+    parse_game_progress(&source.ask(&request).await?)
 }
 
 pub fn parse_game_progress(body: &str) -> Result<Vec<RetroAchievement>> {
@@ -217,6 +203,13 @@ mod tests {
             achievements[1].badge_locked_url.as_deref(),
             Some("https://media.retroachievements.org/Badge/85541_lock.png")
         );
+    }
+
+    #[test]
+    fn a_profile_names_its_player() {
+        assert!(is_profile(r#"{"User":"MaxMilyin","ID":16446}"#));
+        assert!(!is_profile("[]"));
+        assert!(!is_profile(r#"{"message":"Not Found"}"#));
     }
 
     #[test]

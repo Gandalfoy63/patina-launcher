@@ -1,99 +1,30 @@
-//! IGDB metadata with the user's own Twitch client id and secret (IGDB's
-//! sign-up). The client secret buys a token that lasts about two months.
+//! IGDB metadata: details and artwork of a game, and the games of a series.
 
 use patina_core::platform::{PLATFORMS, Platform};
 use serde::Deserialize;
 
 use patina_core::multiplayer::{MAX_RELATED, MAX_SERIES, Multiplayer, RelatedGame, RelatedKind};
 
-use crate::{ArtworkUrls, FoundMetadata, MetadataError, Result, check_status};
+use patina_core::sources::{MAX_SERIES_GAMES, MAX_TEXT_CHARS, SourceRequest, igdb_platform_id};
 
-const TOKEN_URL: &str = "https://id.twitch.tv/oauth2/token";
-const GAMES_URL: &str = "https://api.igdb.com/v4/games";
+use crate::source::Source;
+use crate::{ArtworkUrls, FoundMetadata, MetadataError, Result};
+
 const IMAGE_URL: &str = "https://images.igdb.com/igdb/image/upload";
 /// IGDB's theme id for erotic games, used by the content filter.
 const EROTIC_THEME: u64 = 42;
 
-#[derive(Debug, Clone, Deserialize)]
-pub struct Token {
-    pub access_token: String,
-    /// Seconds.
-    pub expires_in: u64,
-}
-
-pub async fn fetch_token(
-    http: &reqwest::Client,
-    client_id: &str,
-    client_secret: &str,
-) -> Result<Token> {
-    let encode = crate::steamgriddb::encode_segment;
-    let body = format!(
-        "client_id={}&client_secret={}&grant_type=client_credentials",
-        encode(client_id),
-        encode(client_secret)
-    );
-    let response = http
-        .post(TOKEN_URL)
-        .header(
-            reqwest::header::CONTENT_TYPE,
-            "application/x-www-form-urlencoded",
-        )
-        .body(body)
-        .send()
-        .await?;
-    // Twitch answers 400 for a wrong id and 403 for a wrong secret.
-    if response.status() == reqwest::StatusCode::BAD_REQUEST {
-        return Err(MetadataError::Unauthorized);
-    }
-    let body = check_status(response)?.text().await?;
-    serde_json::from_str(&body).map_err(|error| MetadataError::Format(error.to_string()))
-}
-
-/// IGDB's platform ids.
-pub fn platform_id(platform: Platform) -> Option<u32> {
-    Some(match platform {
-        Platform::Pc => 6,
-        Platform::Switch => 130,
-        Platform::N3ds => 37,
-        Platform::WiiU => 41,
-        Platform::GameCube => 21,
-        Platform::Wii => 5,
-        Platform::Nds => 20,
-        Platform::N64 => 4,
-        Platform::Nes => 18,
-        Platform::Snes => 19,
-        Platform::Gb => 33,
-        Platform::Gbc => 22,
-        Platform::Gba => 24,
-        Platform::Ps1 => 7,
-        Platform::Ps2 => 8,
-        Platform::Ps3 => 9,
-        Platform::Ps4 => 48,
-        Platform::Ps5 => 167,
-        Platform::Psp => 38,
-        Platform::Xbox360 => 12,
-        Platform::XboxSeries => 169,
-        Platform::Genesis => 29,
-        Platform::Saturn => 32,
-        Platform::Dreamcast => 23,
-    })
-}
-
-/// The Apicalypse query for `title` on `platform`.
-pub fn search_query(title: &str, platform: Platform) -> String {
-    let escaped = title.replace('\\', "\\\\").replace('"', "\\\"");
-    let filter = platform_id(platform)
-        .map(|id| format!(" where platforms = ({id});"))
-        .unwrap_or_default();
-    format!(
-        "search \"{escaped}\"; fields name,summary,first_release_date,genres.name,themes.id,themes.name,\
-         involved_companies.developer,involved_companies.publisher,involved_companies.company.name,\
-         cover.image_id,artworks.image_id,screenshots.image_id,game_modes.name,\
-         multiplayer_modes.offlinecoop,multiplayer_modes.offlinecoopmax,multiplayer_modes.offlinemax,\
-         multiplayer_modes.onlinecoop,multiplayer_modes.onlinemax,multiplayer_modes.lancoop,\
-         multiplayer_modes.splitscreen,collections.name,franchise.name,franchises.name,\
-         remakes.name,remasters.name,ports.name;{filter} limit 5;"
-    )
+/// The game that matches `title` best, with its artwork.
+pub async fn find(
+    source: &impl Source,
+    title: &str,
+    platform: Platform,
+) -> Result<Option<(FoundMetadata, ArtworkUrls)>> {
+    let request = SourceRequest::IgdbGame {
+        title: title.chars().take(MAX_TEXT_CHARS).collect(),
+        platform,
+    };
+    parse_games(&source.ask(&request).await?, title)
 }
 
 #[derive(Debug, Deserialize)]
@@ -326,9 +257,6 @@ fn year_of_timestamp(seconds: i64) -> i32 {
     year as i32
 }
 
-/// The most games a series page lists from IGDB.
-pub const MAX_SERIES_GAMES: usize = 100;
-
 /// One game of a series as IGDB lists it, for the series page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SeriesEntry {
@@ -338,18 +266,6 @@ pub struct SeriesEntry {
     pub platforms: Vec<Platform>,
     /// IGDB's page for it, when its slug is a plain one.
     pub page_url: Option<String>,
-}
-
-/// Every game in the collection or franchise named `name`: the names the
-/// launcher keeps come from those two fields of IGDB's own answers.
-/// Filters on an expanded field use a dot (api-docs.igdb.com, Filters).
-pub fn series_query(name: &str) -> String {
-    let escaped = name.replace('\\', "\\\\").replace('"', "\\\"");
-    format!(
-        "fields name,slug,first_release_date,platforms,version_parent,themes; \
-         where collections.name = \"{escaped}\" | franchises.name = \"{escaped}\"; \
-         sort first_release_date asc; limit {MAX_SERIES_GAMES};"
-    )
 }
 
 const GAME_PAGE_URL: &str = "https://www.igdb.com/games";
@@ -367,7 +283,7 @@ fn platform_of(igdb_id: u32) -> Option<Platform> {
     PLATFORMS
         .iter()
         .map(|info| info.platform)
-        .find(|platform| platform_id(*platform) == Some(igdb_id))
+        .find(|platform| igdb_platform_id(*platform) == Some(igdb_id))
 }
 
 #[derive(Debug, Deserialize)]
@@ -405,34 +321,17 @@ pub fn parse_series(body: &str) -> Result<Vec<SeriesEntry>> {
         .collect())
 }
 
-pub async fn search(
-    http: &reqwest::Client,
-    client_id: &str,
-    token: &str,
-    query: &str,
-) -> Result<String> {
-    let response = http
-        .post(GAMES_URL)
-        .header("Client-ID", client_id)
-        .bearer_auth(token)
-        .body(query.to_owned())
-        .send()
-        .await?;
-    Ok(check_status(response)?.text().await?)
+/// Every game in the collection or franchise named `name`.
+pub async fn series(source: &impl Source, name: &str) -> Result<Vec<SeriesEntry>> {
+    let request = SourceRequest::IgdbSeries {
+        name: name.to_owned(),
+    };
+    parse_series(&source.ask(&request).await?)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_series_query_asks_for_its_collection_or_franchise() {
-        let query = series_query("The \"Legend\"");
-        assert!(
-            query.contains("where collections.name = \"The \\\"Legend\\\"\" | franchises.name = ")
-        );
-        assert!(query.ends_with("limit 100;"));
-    }
 
     #[test]
     fn a_series_leaves_out_editions_and_erotic_games() {
@@ -458,13 +357,6 @@ mod tests {
             games[1].page_url, None,
             "a slug that is not plain makes no link"
         );
-    }
-
-    #[test]
-    fn builds_a_query_for_the_platform() {
-        let query = search_query("Say \"Hi\"", Platform::Ps2);
-        assert!(query.starts_with("search \"Say \\\"Hi\\\"\";"));
-        assert!(query.contains("where platforms = (8);"));
     }
 
     #[test]

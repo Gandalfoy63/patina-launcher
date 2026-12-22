@@ -49,3 +49,4 @@ mods-default-profile = Par défaut
 nexus-signed-in-page = Vous êtes connecté à Nexus Mods. Vous pouvez fermer cet onglet et revenir à Patina.
 nexus-installed = { $name } est installé. Activez-le dans les mods du jeu.
 nexus-install-failed = Impossible d'installer le mod depuis Nexus Mods : { $reason }
+steam-signed-in-page = Vous êtes connecté à Steam. Vous pouvez fermer cet onglet et revenir à Patina.

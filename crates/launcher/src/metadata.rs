@@ -1,5 +1,5 @@
 //! Fills in missing details and artwork in the background, from the Steam
-//! store (Steam games), IGDB and SteamGridDB (with the user's keys) and the
+//! store (Steam games), IGDB and SteamGridDB (through the Depot or with the user's keys) and the
 //! libretro thumbnails (verified ROMs). Each game is asked about at most once
 //! a month, one game at a time, so the services are never hammered.
 
@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use patina_core::manifest::{COVER_FILE, HERO_FILE, LOGO_FILE};
 use patina_core::platform::Platform;
+use patina_core::sources::Service;
 use patina_metadata::{ArtworkUrls, FoundMetadata, igdb, libretro, steam_store, steamgriddb};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -14,7 +15,7 @@ use crate::db::now_seconds;
 use crate::error::CommandResult;
 use crate::import::LIBRARY_CHANGED_EVENT;
 use crate::library;
-use crate::secrets::{self, MetadataKeys};
+use crate::sources::Sources;
 use crate::state::AppState;
 
 const RECHECK_AFTER_SECONDS: i64 = 30 * 24 * 60 * 60;
@@ -65,12 +66,11 @@ pub async fn refresh_all(app: &AppHandle) -> CommandResult<()> {
         return Ok(());
     }
 
-    let keys = tokio::task::spawn_blocking(secrets::metadata_keys).await?;
-    let mut igdb_token: Option<String> = None;
+    let sources = Sources::load(&state).await?;
     let providers =
         crate::plugins::load(&state, patina_plugins::PluginKind::MetadataProvider).await?;
     for (index, game) in games.iter().enumerate() {
-        if let Err(error) = refresh_game(&state, &keys, &providers, &mut igdb_token, game).await {
+        if let Err(error) = refresh_game(&state, &sources, &providers, game).await {
             tracing::debug!(?error, "metadata refresh failed for one game");
         }
         if (index + 1) % NOTIFY_EVERY == 0 {
@@ -85,9 +85,8 @@ pub async fn refresh_all(app: &AppHandle) -> CommandResult<()> {
 
 async fn refresh_game(
     state: &AppState,
-    keys: &MetadataKeys,
+    sources: &Sources,
     providers: &[crate::plugins::Loaded],
-    igdb_token: &mut Option<String>,
     game: &GameRow,
 ) -> CommandResult<()> {
     let platform = Platform::from_folder(&game.platform).unwrap_or(Platform::Pc);
@@ -105,26 +104,11 @@ async fn refresh_game(
         if let Some(store) = steam_details(state, app_id).await? {
             found = store;
         }
-    } else if let Some((client_id, client_secret)) = &keys.igdb {
-        if igdb_token.is_none() {
-            *igdb_token = Some(
-                igdb::fetch_token(&state.http, client_id, client_secret)
-                    .await?
-                    .access_token,
-            );
-        }
-        let token = igdb_token.as_deref().unwrap_or_default();
-        let body = igdb::search(
-            &state.http,
-            client_id,
-            token,
-            &igdb::search_query(&search_title, platform),
-        )
-        .await?;
-        if let Some((metadata, urls)) = igdb::parse_games(&body, &search_title)? {
-            found = metadata;
-            artwork = urls;
-        }
+    } else if sources.has(Service::Igdb)
+        && let Some((metadata, urls)) = igdb::find(sources, &search_title, platform).await?
+    {
+        found = metadata;
+        artwork = urls;
     }
 
     // Plugins fill in what Patina's own sources did not find.
@@ -148,12 +132,12 @@ async fn refresh_game(
         || game.hero_path.is_none()
         || game.logo_path.is_none()
         || game.icon_path.is_none();
-    if needs_art && let Some(key) = &keys.steamgriddb {
+    if needs_art && sources.has(Service::SteamGridDb) {
         let reference = match &game.steam_app_id {
             Some(app_id) => steamgriddb::GameRef::Steam(app_id),
             None => steamgriddb::GameRef::Title(&search_title),
         };
-        let grid = steamgriddb::find_artwork(&state.http, key, reference).await?;
+        let grid = steamgriddb::find_artwork(sources, reference).await?;
         // SteamGridDB art is made for launchers: prefer it over IGDB's.
         artwork = ArtworkUrls {
             cover: grid.cover.or(artwork.cover),

@@ -1,3 +1,4 @@
+import type { Accounts } from "@patina/bindings/Accounts";
 import type { AchievementsOverview } from "@patina/bindings/AchievementsOverview";
 import type { Activity } from "@patina/bindings/Activity";
 import type { AppliedSettings } from "@patina/bindings/AppliedSettings";
@@ -608,6 +609,12 @@ export const api = {
   listDats: () => call<DatFile[]>("list_dats"),
   importDat: (path: string) => call<DatFile[]>("import_dat", { path }),
   removeDat: (id: number) => call<DatFile[]>("remove_dat", { id }),
+  getAccounts: () => call<Accounts>("get_accounts"),
+  steamSignIn: () => call<Accounts>("steam_sign_in"),
+  steamSignOut: () => call<Accounts>("steam_sign_out"),
+  setRetroAchievementsUser: (user: string) =>
+    call<Accounts>("set_retroachievements_user", { user }),
+  removeRetroAchievementsUser: () => call<Accounts>("remove_retroachievements_user"),
   getSecretStatus: () => call<SecretStatus>("get_secret_status"),
   setSecret: (secret: Secret, value: string) => call<SecretStatus>("set_secret", { secret, value }),
   removeSecret: (secret: Secret) => call<SecretStatus>("remove_secret", { secret }),

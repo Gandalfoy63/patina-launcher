@@ -1,5 +1,6 @@
 //! Patina launcher backend.
 
+pub mod accounts;
 pub mod achievements;
 pub mod anticheat;
 pub mod archives;
@@ -87,6 +88,7 @@ pub mod shared_states;
 pub mod shortcuts;
 pub mod social;
 pub mod soundtrack;
+pub mod sources;
 pub mod speedrun;
 pub mod state;
 pub mod stats;
@@ -286,6 +288,11 @@ pub fn run() -> anyhow::Result<()> {
             commands::list_dats,
             commands::import_dat,
             commands::remove_dat,
+            commands::get_accounts,
+            commands::steam_sign_in,
+            commands::steam_sign_out,
+            commands::set_retroachievements_user,
+            commands::remove_retroachievements_user,
             commands::get_secret_status,
             commands::set_secret,
             commands::remove_secret,

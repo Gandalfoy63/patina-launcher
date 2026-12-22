@@ -55,7 +55,9 @@ pub struct SecretStatus {
     pub has_steamgriddb: bool,
     pub has_igdb: bool,
     pub has_steam_web_api: bool,
+    /// The username and the key.
     pub has_retroachievements: bool,
+    pub has_retroachievements_key: bool,
     pub has_modio: bool,
     pub has_obs_password: bool,
     /// False when the keyring cannot be reached; keys cannot be saved then.
@@ -131,6 +133,7 @@ pub fn status() -> SecretStatus {
             Ok(obs),
         ) => SecretStatus {
             has_retroachievements: retro_user && retro_key,
+            has_retroachievements_key: retro_key,
             has_steamgriddb: steamgriddb,
             has_igdb: client_id && client_secret,
             has_steam_web_api: steam,
@@ -142,18 +145,16 @@ pub fn status() -> SecretStatus {
     }
 }
 
-/// Every stored key, for the metadata job. Missing or unreachable keys are `None`.
-pub struct MetadataKeys {
-    pub steamgriddb: Option<String>,
-    pub igdb: Option<(String, String)>,
-}
-
-/// Blocking: call from `spawn_blocking`.
-pub fn metadata_keys() -> MetadataKeys {
+/// The person's own keys for outside lookups. Missing or unreachable keys
+/// are `None`. Blocking: call from `spawn_blocking`.
+pub fn source_keys() -> patina_metadata::source::Keys {
     let read = |secret| get(secret).ok().flatten();
-    MetadataKeys {
-        steamgriddb: read(Secret::SteamGridDbKey),
+    patina_metadata::source::Keys {
         igdb: read(Secret::IgdbClientId).zip(read(Secret::IgdbClientSecret)),
+        steamgriddb: read(Secret::SteamGridDbKey),
+        steam: read(Secret::SteamWebApiKey),
+        retroachievements: read(Secret::RetroAchievementsKey),
+        modio: read(Secret::ModioApiKey),
     }
 }
 
