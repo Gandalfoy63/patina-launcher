@@ -12,6 +12,7 @@ patina-core.workspace = true
 patina-importers.workspace = true
 
 crc32fast.workspace = true
+oxidelta.workspace = true
 
 serde.workspace = true
 serde_json.workspace = true

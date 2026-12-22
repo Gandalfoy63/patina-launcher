@@ -64,6 +64,7 @@ export const keys = {
   modioStatus: (gameId: string) => ["mods", gameId, "modio"] as const,
   modpacks: (gameKey: string) => ["modpacks", gameKey] as const,
   progression: ["progression"] as const,
+  romPatches: (gameId: string) => ["game", gameId, "rom-patches"] as const,
   quickResume: (gameId: string) => ["game", gameId, "quick-resume"] as const,
   depotBuilds: (depotGameId: string) => ["depot", "builds", depotGameId] as const,
   remapStatus: ["remap", "status"] as const,

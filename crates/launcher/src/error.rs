@@ -46,6 +46,8 @@ pub enum ErrorCode {
     /// Not enough free space in the library folder.
     DiskFull,
     ChecksumMismatch,
+    /// A ROM patch was made for another version of the game.
+    WrongBaseRom,
     Storage,
     Internal,
 }

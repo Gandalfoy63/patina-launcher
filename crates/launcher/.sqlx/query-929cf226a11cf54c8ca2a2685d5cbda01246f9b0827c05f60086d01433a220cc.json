@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\", format, patch_blake3, base_crc32, base_size, base_modified\n           FROM rom_patches WHERE game_id = ? AND is_active = 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "rom_patches",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "format",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "rom_patches",
+            "name": "format"
+          }
+        }
+      },
+      {
+        "name": "patch_blake3",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "rom_patches",
+            "name": "patch_blake3"
+          }
+        }
+      },
+      {
+        "name": "base_crc32",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "rom_patches",
+            "name": "base_crc32"
+          }
+        }
+      },
+      {
+        "name": "base_size",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "rom_patches",
+            "name": "base_size"
+          }
+        }
+      },
+      {
+        "name": "base_modified",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "rom_patches",
+            "name": "base_modified"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "929cf226a11cf54c8ca2a2685d5cbda01246f9b0827c05f60086d01433a220cc"
+}

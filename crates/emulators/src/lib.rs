@@ -16,6 +16,7 @@ pub mod registry;
 pub mod release;
 pub mod requirements;
 pub mod retroarch;
+pub mod rom_patch;
 pub mod shader_cache;
 pub mod system_files;
 

@@ -205,10 +205,12 @@ pub async fn launch_with(
         }
         "rom" => {
             combos = crate::combos::for_game(&state.pool, game_id).await?;
+            let rom =
+                crate::rom_patches::prepare_launch(&state, game_id, Path::new(&target)).await?;
             let emulator = build_emulator_command(
                 &state,
                 game_id,
-                Path::new(&target),
+                &rom,
                 &options,
                 netplay.as_ref(),
                 &combos,

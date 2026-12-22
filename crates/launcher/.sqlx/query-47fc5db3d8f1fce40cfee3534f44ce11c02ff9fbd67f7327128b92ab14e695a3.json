@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE rom_patches SET is_active = 0 WHERE game_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "47fc5db3d8f1fce40cfee3534f44ce11c02ff9fbd67f7327128b92ab14e695a3"
+}

@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM rom_patches WHERE id = ? AND game_id = ? RETURNING patch_blake3, format",
+  "describe": {
+    "columns": [
+      {
+        "name": "patch_blake3",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "rom_patches",
+            "name": "patch_blake3"
+          }
+        }
+      },
+      {
+        "name": "format",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "rom_patches",
+            "name": "format"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "f7e8e9e025dcb0e92b0fff1ecf6cf34fb1af92bcecf562a62b538392220c1da7"
+}

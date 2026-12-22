@@ -2945,3 +2945,39 @@ pub async fn get_quick_resume(
 pub async fn delete_quick_resume(state: State<'_, AppState>, game_id: String) -> CommandResult<()> {
     crate::quick_resume::delete(&state, &game_id).await
 }
+
+#[tauri::command]
+pub async fn list_rom_patches(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<Vec<crate::rom_patches::RomPatch>> {
+    crate::rom_patches::list(&state, &game_id).await
+}
+
+/// Attaches a patch file the user picked, after checking it fits the ROM.
+#[tauri::command]
+pub async fn add_rom_patch(
+    state: State<'_, AppState>,
+    game_id: String,
+    path: String,
+) -> CommandResult<Vec<crate::rom_patches::RomPatch>> {
+    crate::rom_patches::add(&state, &game_id, std::path::Path::new(&path)).await
+}
+
+#[tauri::command]
+pub async fn set_active_rom_patch(
+    state: State<'_, AppState>,
+    game_id: String,
+    patch_id: Option<i64>,
+) -> CommandResult<Vec<crate::rom_patches::RomPatch>> {
+    crate::rom_patches::set_active(&state, &game_id, patch_id).await
+}
+
+#[tauri::command]
+pub async fn delete_rom_patch(
+    state: State<'_, AppState>,
+    game_id: String,
+    patch_id: i64,
+) -> CommandResult<Vec<crate::rom_patches::RomPatch>> {
+    crate::rom_patches::delete(&state, &game_id, patch_id).await
+}

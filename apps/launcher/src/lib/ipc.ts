@@ -119,6 +119,7 @@ import type { RemapStatus } from "@patina/bindings/RemapStatus";
 import type { ReorganizePlan } from "@patina/bindings/ReorganizePlan";
 import type { ReorganizeReport } from "@patina/bindings/ReorganizeReport";
 import type { ReviewUpdate } from "@patina/bindings/ReviewUpdate";
+import type { RomPatch } from "@patina/bindings/RomPatch";
 import type { Rsvp } from "@patina/bindings/Rsvp";
 import type { RunCheck } from "@patina/bindings/RunCheck";
 import type { RunnerInfo } from "@patina/bindings/RunnerInfo";
@@ -321,6 +322,13 @@ export const api = {
   nexusSignOut: () => call<void>("nexus_sign_out"),
   linkNexusGame: (gameId: string, domain: string) =>
     call<void>("link_nexus_game", { gameId, domain }),
+  listRomPatches: (gameId: string) => call<RomPatch[]>("list_rom_patches", { gameId }),
+  addRomPatch: (gameId: string, path: string) =>
+    call<RomPatch[]>("add_rom_patch", { gameId, path }),
+  setActiveRomPatch: (gameId: string, patchId: number | null) =>
+    call<RomPatch[]>("set_active_rom_patch", { gameId, patchId }),
+  deleteRomPatch: (gameId: string, patchId: number) =>
+    call<RomPatch[]>("delete_rom_patch", { gameId, patchId }),
   resumeGame: (gameId: string) => call<void>("resume_game", { gameId }),
   getQuickResume: (gameId: string) => call<QuickResumeStatus>("get_quick_resume", { gameId }),
   deleteQuickResume: (gameId: string) => call<void>("delete_quick_resume", { gameId }),

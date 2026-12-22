@@ -1943,3 +1943,15 @@ filter-short-sessions = Sessions de { $minutes } min ou moins
 action-resume = Reprendre
 quick-resume-saved = Enregistré { $when }
 quick-resume-delete = Supprimer l'état de reprise rapide
+
+## Patchs de ROM
+section-rom-patches = Patchs
+rom-patches-description = Traductions de fans et romhacks en IPS, BPS, UPS ou xdelta. Patina lance une copie patchée et ne modifie jamais votre fichier de jeu.
+rom-patches-empty = Aucun patch ajouté
+rom-patches-play = Version à lancer
+rom-patches-original = Le jeu original
+rom-patches-add = Ajouter un patch
+rom-patches-filter = Patchs de ROM
+rom-patches-added = Ajouté le { $date }
+rom-patches-delete = Retirer { $name }
+error-wrong_base_rom = Ce patch est fait pour une autre version du jeu. Trouvez le patch de votre copie, ou la copie que le patch demande.

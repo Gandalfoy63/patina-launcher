@@ -66,6 +66,8 @@ async fn state_file(state: &AppState, game_id: &str) -> CommandResult<Option<Opt
     let Some(rom) = source.launch_target.map(PathBuf::from) else {
         return Ok(None);
     };
+    // A patched game keeps its own states, under the patched copy's name.
+    let rom = crate::rom_patches::launch_path(state, game_id, &rom).await?;
     let Ok((emulator, installation)) = crate::launch::game_emulator(state, game_id, &options).await
     else {
         return Ok(None);

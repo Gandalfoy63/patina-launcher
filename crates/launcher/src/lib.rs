@@ -62,6 +62,7 @@ pub mod recap;
 pub mod remap;
 pub mod remote;
 pub mod reorganize;
+pub mod rom_patches;
 pub mod run_check;
 pub mod runners;
 pub mod saves;
@@ -405,6 +406,10 @@ pub fn run() -> anyhow::Result<()> {
             commands::list_depot_builds,
             commands::install_depot_version,
             commands::pick_games,
+            commands::list_rom_patches,
+            commands::add_rom_patch,
+            commands::set_active_rom_patch,
+            commands::delete_rom_patch,
             commands::resume_game,
             commands::get_quick_resume,
             commands::delete_quick_resume,

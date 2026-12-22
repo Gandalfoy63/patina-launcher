@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS (SELECT 1 FROM rom_patches WHERE patch_blake3 = ?) AS \"is_shared!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "is_shared!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "92107245708166dcbaf9d1ce6f52734c7e515db2fb5345bdd0114521a81ad77f"
+}

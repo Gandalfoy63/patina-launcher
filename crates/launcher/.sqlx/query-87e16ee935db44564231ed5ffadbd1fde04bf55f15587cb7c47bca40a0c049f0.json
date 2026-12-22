@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO rom_patches (game_id, name, format, patch_blake3, base_crc32, base_size, base_modified, added_at)\n         VALUES (?, ?, ?, ?, ?, ?, ?, ?)\n         ON CONFLICT (game_id, patch_blake3) DO UPDATE SET\n             base_crc32 = excluded.base_crc32, base_size = excluded.base_size,\n             base_modified = excluded.base_modified",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 8
+    },
+    "nullable": []
+  },
+  "hash": "87e16ee935db44564231ed5ffadbd1fde04bf55f15587cb7c47bca40a0c049f0"
+}
