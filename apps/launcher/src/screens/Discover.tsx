@@ -10,8 +10,16 @@ import { Link, useSearchParams } from "react-router";
 import { PlatformIcon } from "../components/BrandIcon";
 import { CardRow, CardRowSkeleton } from "../components/CardRow";
 import { DiscoverCard } from "../components/DiscoverCard";
+import {
+  FreeNow,
+  RankedColumns,
+  SPOTLIGHT_ROW_KINDS,
+  SPOTLIGHT_SIZE,
+  Spotlight,
+} from "../components/DiscoverSpotlight";
 import { QueryError } from "../components/ErrorMessage";
 import { type Translate, useI18n } from "../i18n/I18nProvider";
+import { useBigPicture } from "../lib/bigPicture";
 import { formatPrice } from "../lib/format";
 import { api } from "../lib/ipc";
 import { platformLabel } from "../lib/labels";
@@ -102,8 +110,42 @@ type ForYouProps = {
   update: (changes: Record<string, string | null>) => void;
 };
 
+/**
+ * Discover on a PC, laid out like the Steam and Epic Games Store front
+ * pages: a spotlight with picks beside it, ranked columns, giveaways, then
+ * the rest of the rows.
+ */
+function StoreFront({ rows }: { rows: DiscoverRow[] }) {
+  const { t } = useI18n();
+  const recommended = rows.find((row) => row.kind === "recommended")?.items ?? [];
+  const freeNow = rows.find((row) => row.kind === "free_now")?.items ?? [];
+  const rest = rows.flatMap((row) => {
+    if (SPOTLIGHT_ROW_KINDS.has(row.kind)) return [];
+    if (row.kind !== "recommended") return [row];
+    const left = row.items.slice(SPOTLIGHT_SIZE);
+    return left.length > 0 ? [{ ...row, items: left }] : [];
+  });
+  return (
+    <>
+      <Spotlight items={recommended} />
+      <RankedColumns rows={rows} />
+      <FreeNow items={freeNow} />
+      {rest.map((row) => (
+        <CardRow
+          key={`${row.kind}-${row.subject ?? ""}`}
+          title={rowTitle(t, row)}
+          items={row.items}
+          getKey={(item) => item.key}
+          renderItem={(item) => <DiscoverCard item={item} />}
+        />
+      ))}
+    </>
+  );
+}
+
 function ForYou({ filters, hasFilters, update }: ForYouProps) {
   const { t } = useI18n();
+  const isBigPicture = useBigPicture().data?.is_on ?? false;
   const feed = useQuery({
     queryKey: keys.discover(filters),
     queryFn: () => api.getDiscover(filters),
@@ -192,7 +234,7 @@ function ForYou({ filters, hasFilters, update }: ForYouProps) {
             ) : undefined
           }
         />
-      ) : (
+      ) : isBigPicture ? (
         feed.data.rows.map((row) => (
           <CardRow
             key={`${row.kind}-${row.subject ?? ""}`}
@@ -202,6 +244,8 @@ function ForYou({ filters, hasFilters, update }: ForYouProps) {
             renderItem={(item) => <DiscoverCard item={item} />}
           />
         ))
+      ) : (
+        <StoreFront rows={feed.data.rows} />
       )}
     </div>
   );
