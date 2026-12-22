@@ -2,6 +2,7 @@ import type { GameMods as GameModsData } from "@patina/bindings/GameMods";
 import type { InstalledMod } from "@patina/bindings/InstalledMod";
 import type { ModSupport } from "@patina/bindings/ModSupport";
 import {
+  Badge,
   Button,
   Dialog,
   EmptyState,
@@ -106,7 +107,13 @@ function ReadyMods({ gameId, data }: { gameId: string; data: GameModsData }) {
         onChange={(run) => change.mutate(run)}
         isBusy={change.isPending}
       />
-      <p className="text-fg-muted">{t("mods-hint")}</p>
+      <p className="text-fg-muted">{t(data.is_emulated ? "mods-hint-emulated" : "mods-hint")}</p>
+      {data.mods.some((mod) => mod.is_cheat) && (
+        <p className="flex items-start gap-2 text-fg-muted">
+          <Info aria-hidden size={16} className="mt-0.5 shrink-0" />
+          {t("mods-cheats-hint")}
+        </p>
+      )}
 
       {data.mods.length === 0 ? (
         <EmptyState
@@ -114,7 +121,10 @@ function ReadyMods({ gameId, data }: { gameId: string; data: GameModsData }) {
           title={t("mods-empty")}
           description={t("mods-empty-hint")}
           action={
-            <AddButtons onAdd={() => setIsAdding(true)} onBrowse={() => setIsBrowsing(true)} />
+            <AddButtons
+              onAdd={() => setIsAdding(true)}
+              onBrowse={data.is_emulated ? undefined : () => setIsBrowsing(true)}
+            />
           }
         />
       ) : (
@@ -136,7 +146,10 @@ function ReadyMods({ gameId, data }: { gameId: string; data: GameModsData }) {
               />
             ))}
           </ol>
-          <AddButtons onAdd={() => setIsAdding(true)} onBrowse={() => setIsBrowsing(true)} />
+          <AddButtons
+            onAdd={() => setIsAdding(true)}
+            onBrowse={data.is_emulated ? undefined : () => setIsBrowsing(true)}
+          />
         </>
       )}
 
@@ -147,10 +160,11 @@ function ReadyMods({ gameId, data }: { gameId: string; data: GameModsData }) {
       )}
       {data.conflicts.length > 0 && <Conflicts data={data} />}
       {data.steam_launch_option && <SteamLaunchOption option={data.steam_launch_option} />}
-      <NexusPanel gameId={gameId} />
+      {!data.is_emulated && <NexusPanel gameId={gameId} />}
       <ModioBrowser gameId={gameId} isOpen={isBrowsing} onClose={() => setIsBrowsing(false)} />
       <AddModDialog
         gameId={gameId}
+        isEmulated={data.is_emulated}
         isOpen={isAdding}
         onClose={() => setIsAdding(false)}
         onAdded={refresh}
@@ -159,14 +173,16 @@ function ReadyMods({ gameId, data }: { gameId: string; data: GameModsData }) {
   );
 }
 
-function AddButtons({ onAdd, onBrowse }: { onAdd: () => void; onBrowse: () => void }) {
+function AddButtons({ onAdd, onBrowse }: { onAdd: () => void; onBrowse?: () => void }) {
   const { t } = useI18n();
   return (
     <div className="flex flex-wrap gap-2">
-      <Button icon={PackageSearch} onClick={onBrowse}>
-        {t("mods-browse-modio")}
-      </Button>
-      <Button variant="ghost" icon={FilePlus} onClick={onAdd}>
+      {onBrowse && (
+        <Button icon={PackageSearch} onClick={onBrowse}>
+          {t("mods-browse-modio")}
+        </Button>
+      )}
+      <Button variant={onBrowse ? "ghost" : "secondary"} icon={FilePlus} onClick={onAdd}>
         {t("mods-add")}
       </Button>
     </div>
@@ -211,6 +227,11 @@ function ModRow({
           disabled={isBusy}
           onChange={onToggle}
         />
+        {mod.is_cheat && (
+          <Badge tone="warning" icon={TriangleAlert} className="mt-1">
+            {t("mods-cheat")}
+          </Badge>
+        )}
         {mod.is_enabled && (wins > 0 || loses > 0) && (
           <p className="mt-1 flex items-center gap-2 text-fg-muted text-sm">
             <TriangleAlert aria-hidden size={14} className="shrink-0 text-warning" />
@@ -376,11 +397,13 @@ function ProfileNameDialog({
 
 function AddModDialog({
   gameId,
+  isEmulated,
   isOpen,
   onClose,
   onAdded,
 }: {
   gameId: string;
+  isEmulated: boolean;
   isOpen: boolean;
   onClose: () => void;
   onAdded: () => void;
@@ -422,16 +445,20 @@ function AddModDialog({
         </Button>
       }
     >
-      <Field label={t("mods-subfolder")} description={t("mods-subfolder-hint")}>
-        {(id) => (
-          <Input
-            id={id}
-            value={subfolder}
-            placeholder="Data"
-            onChange={(event) => setSubfolder(event.target.value)}
-          />
-        )}
-      </Field>
+      {isEmulated ? (
+        <p className="text-fg-muted">{t("mods-add-emulated-hint")}</p>
+      ) : (
+        <Field label={t("mods-subfolder")} description={t("mods-subfolder-hint")}>
+          {(id) => (
+            <Input
+              id={id}
+              value={subfolder}
+              placeholder="Data"
+              onChange={(event) => setSubfolder(event.target.value)}
+            />
+          )}
+        </Field>
+      )}
       {install.isError && (
         <p role="alert" className="mt-3 text-danger">
           {describeError(t, install.error)}

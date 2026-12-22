@@ -77,6 +77,26 @@ pub fn configure(data_dir: &Path, bios_file: Option<&str>) -> Result<()> {
     std::fs::write(&path, ini.render()).map_err(io_error(&path))
 }
 
+/// The folder PCSX2 loads a game's replacement textures from.
+pub fn texture_replacements_dir(data_dir: &Path, serial: &str) -> std::path::PathBuf {
+    data_dir.join("textures").join(serial).join("replacements")
+}
+
+/// Turns on texture replacements, which PCSX2 leaves off by default.
+pub fn enable_texture_replacements(data_dir: &Path) -> Result<()> {
+    let path = data_dir.join("inis").join("PCSX2.ini");
+    let existing = std::fs::read_to_string(&path).unwrap_or_default();
+    let mut ini = Ini::parse(&existing);
+    if ini.get("EmuCore/GS", "LoadTextureReplacements") == Some("true") {
+        return Ok(());
+    }
+    ini.set("EmuCore/GS", "LoadTextureReplacements", "true");
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(io_error(parent))?;
+    }
+    std::fs::write(&path, ini.render()).map_err(io_error(&path))
+}
+
 /// A small INI document that keeps section and key order.
 #[derive(Debug, Default)]
 struct Ini {
@@ -164,6 +184,19 @@ mod tests {
 
     fn read(dir: &Path) -> Ini {
         Ini::parse(&std::fs::read_to_string(dir.join("inis/PCSX2.ini")).unwrap())
+    }
+
+    #[test]
+    fn texture_packs_turn_on_replacements() {
+        let dir = tempfile::tempdir().unwrap();
+        configure(dir.path(), None).unwrap();
+        enable_texture_replacements(dir.path()).unwrap();
+        let ini = read(dir.path());
+        assert_eq!(
+            ini.get("EmuCore/GS", "LoadTextureReplacements"),
+            Some("true")
+        );
+        assert_eq!(ini.get("UI", "SetupWizardIncomplete"), Some("false"));
     }
 
     #[test]

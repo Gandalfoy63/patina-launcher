@@ -11,6 +11,7 @@ use md5::{Digest, Md5};
 use tokio::io::AsyncWriteExt;
 
 use patina_core::game::Store;
+use patina_core::platform::Platform;
 use patina_mods::plan::Plan;
 use serde::Serialize;
 use ts_rs::TS;
@@ -73,6 +74,8 @@ pub struct InstalledMod {
     pub size_bytes: i64,
     pub file_count: usize,
     pub is_enabled: bool,
+    /// Holds Switch cheats: off by default, never used in netplay.
+    pub is_cheat: bool,
 }
 
 /// A file several enabled mods provide; the winner's copy is used.
@@ -94,6 +97,8 @@ pub struct GameMods {
     /// The active profile's mods, in load order: later ones win.
     pub mods: Vec<InstalledMod>,
     pub conflicts: Vec<ModConflict>,
+    /// Mods go through the emulator's mod folder.
+    pub is_emulated: bool,
     /// For Steam games: the launch option that applies the mods when Steam
     /// starts the game.
     pub steam_launch_option: Option<String>,
@@ -103,6 +108,55 @@ struct GameFolder {
     path: PathBuf,
     store: String,
     launch_kind: String,
+    /// A Switch title id or a disc serial, for emulated games.
+    serial: Option<String>,
+}
+
+impl GameFolder {
+    fn is_emulated(&self) -> bool {
+        self.launch_kind == "rom"
+    }
+}
+
+/// Where an emulator loads a game's mods from, below its data folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EmulatorLayout {
+    /// Eden and Citron: `load/<TITLE ID>/<mod>/`.
+    SwitchLoad,
+    /// Ryubing: `mods/contents/<title id>/<mod>/`, cheats on through
+    /// `cheats/enabled.txt` there.
+    SwitchContents,
+    /// PCSX2: `textures/<serial>/replacements/`.
+    Pcsx2Textures,
+}
+
+fn emulator_layout(emulator_id: &str) -> Option<EmulatorLayout> {
+    match emulator_id {
+        "eden" | "citron" => Some(EmulatorLayout::SwitchLoad),
+        "ryubing" => Some(EmulatorLayout::SwitchContents),
+        "pcsx2" => Some(EmulatorLayout::Pcsx2Textures),
+        _ => None,
+    }
+}
+
+/// The single mod folder Patina fills, as the emulator lists it.
+const EMULATOR_MOD_FOLDER: &str = "Patina";
+
+/// A Switch title id: 16 hex digits.
+fn is_title_id(serial: &str) -> bool {
+    serial.len() == 16
+        && serial
+            .chars()
+            .all(|character| character.is_ascii_hexdigit())
+}
+
+/// A disc serial such as SLUS-20312, safe as a folder name.
+fn is_disc_serial(serial: &str) -> bool {
+    !serial.is_empty()
+        && serial.len() <= 16
+        && serial
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || character == '-')
 }
 
 fn game_dir(state: &AppState, game_id: &str) -> PathBuf {
@@ -120,7 +174,7 @@ pub fn plan_path(state: &AppState, game_id: &str) -> PathBuf {
 /// The installed copy mods apply to: the first one with a folder.
 async fn game_folder(state: &AppState, game_id: &str) -> CommandResult<Option<GameFolder>> {
     let rows = sqlx::query!(
-        r#"SELECT store, install_path AS "install_path!", launch_kind FROM game_sources
+        r#"SELECT store, install_path AS "install_path!", launch_kind, serial FROM game_sources
            WHERE game_id = ? AND is_installed = 1 AND install_path IS NOT NULL
            ORDER BY store"#,
         game_id
@@ -133,6 +187,7 @@ async fn game_folder(state: &AppState, game_id: &str) -> CommandResult<Option<Ga
             path: PathBuf::from(row.install_path),
             store: row.store,
             launch_kind: row.launch_kind.unwrap_or_default(),
+            serial: row.serial,
         })
         .find(|folder| folder.path.is_dir()))
 }
@@ -171,11 +226,12 @@ async fn support_for(
     let Some(folder) = folder else {
         return Ok(ModSupport::NotInstalled);
     };
+    if folder.is_emulated() {
+        return emulated_support(state, game_id, folder).await;
+    }
     let is_steam = folder.store == Store::Steam.id();
-    match folder.launch_kind.as_str() {
-        "rom" => return Ok(ModSupport::Emulated),
-        "uri" if !is_steam => return Ok(ModSupport::StoreClient),
-        _ => {}
+    if folder.launch_kind == "uri" && !is_steam {
+        return Ok(ModSupport::StoreClient);
     }
     if crate::overlay::anti_cheat_for(state, game_id)
         .await?
@@ -189,6 +245,27 @@ async fn support_for(
         ModSupport::Ready
     } else {
         ModSupport::Unsupported
+    })
+}
+
+/// Emulated Switch games with a title id and PS2 games with a serial get
+/// mods through their emulator's mod folder.
+async fn emulated_support(
+    state: &AppState,
+    game_id: &str,
+    folder: &GameFolder,
+) -> CommandResult<ModSupport> {
+    let platform = crate::launch::game_platform(state, game_id).await?;
+    let serial = folder.serial.as_deref().unwrap_or_default();
+    let is_supported = match platform {
+        Platform::Switch => is_title_id(serial),
+        Platform::Ps2 => is_disc_serial(serial),
+        _ => false,
+    };
+    Ok(if is_supported {
+        ModSupport::Ready
+    } else {
+        ModSupport::Emulated
     })
 }
 
@@ -313,6 +390,9 @@ pub async fn list(state: &AppState, game_id: &str) -> CommandResult<GameMods> {
             size_bytes: entry.size_bytes,
             file_count: files_of(entry).len(),
             is_enabled: entry.is_enabled,
+            is_cheat: files_of(entry)
+                .iter()
+                .any(|file| patina_mods::cheats::is_cheat(file)),
         })
         .collect();
     let is_steam = folder
@@ -328,13 +408,17 @@ pub async fn list(state: &AppState, game_id: &str) -> CommandResult<GameMods> {
         profiles,
         mods,
         conflicts,
+        is_emulated: folder.as_ref().is_some_and(GameFolder::is_emulated),
         steam_launch_option,
     })
 }
 
 /// The overlay for the active profile, or `None` when no mod is enabled.
 pub async fn current_plan(state: &AppState, game_id: &str) -> CommandResult<Option<Plan>> {
-    let Some(folder) = game_folder(state, game_id).await? else {
+    let Some(folder) = game_folder(state, game_id)
+        .await?
+        .filter(|folder| !folder.is_emulated())
+    else {
         return Ok(None);
     };
     let Some(profile_id) = sqlx::query_scalar!(
@@ -542,6 +626,11 @@ pub(crate) async fn install_archive(
         }
     };
 
+    // Cheats are off until the person turns them on.
+    let is_cheat = staged
+        .files
+        .iter()
+        .any(|file| patina_mods::cheats::is_cheat(file));
     let files = serde_json::to_string(&staged.files)
         .map_err(|error| CommandError::new(ErrorCode::Internal, error.to_string()))?;
     let size_bytes = i64::try_from(staged.size_bytes).unwrap_or(i64::MAX);
@@ -565,10 +654,11 @@ pub(crate) async fn install_archive(
             "INSERT INTO mod_profile_entries (profile_id, mod_id, position, is_enabled)
              SELECT profiles.id, ?,
                     COALESCE((SELECT MAX(position) + 1 FROM mod_profile_entries WHERE profile_id = profiles.id), 0),
-                    profiles.id = ?
+                    profiles.id = ? AND ? = 0
              FROM mod_profiles profiles WHERE profiles.game_id = ?",
             mod_id,
             active_id,
+            is_cheat,
             game_id
         )
         .execute(&mut *transaction)
@@ -926,6 +1016,180 @@ pub async fn delete_profile(state: &AppState, game_id: &str, profile_id: i64) ->
     Ok(())
 }
 
+/// Files of the active profile's enabled mods, lowest priority first.
+async fn enabled_layers(
+    state: &AppState,
+    game_id: &str,
+) -> CommandResult<Vec<patina_mods::deploy::Layer>> {
+    let Some(profile_id) = sqlx::query_scalar!(
+        "SELECT id FROM mod_profiles WHERE game_id = ? AND is_active = 1",
+        game_id
+    )
+    .fetch_optional(&state.pool)
+    .await?
+    else {
+        return Ok(Vec::new());
+    };
+    let staged = staged_dir(state, game_id);
+    Ok(profile_entries(state, profile_id)
+        .await?
+        .into_iter()
+        .filter(|entry| entry.is_enabled)
+        .map(|entry| patina_mods::deploy::Layer {
+            folder: staged.join(entry.id.to_string()),
+            files: files_of(&entry),
+        })
+        .collect())
+}
+
+/// Where `layout` loads mods for `serial` from, below the emulator's data folder.
+fn emulator_target(layout: EmulatorLayout, data_dir: &Path, serial: &str) -> PathBuf {
+    match layout {
+        EmulatorLayout::SwitchLoad => data_dir
+            .join("load")
+            .join(serial.to_ascii_uppercase())
+            .join(EMULATOR_MOD_FOLDER),
+        EmulatorLayout::SwitchContents => data_dir
+            .join("mods")
+            .join("contents")
+            .join(serial.to_ascii_lowercase())
+            .join(EMULATOR_MOD_FOLDER),
+        EmulatorLayout::Pcsx2Textures => {
+            patina_emulators::pcsx2::texture_replacements_dir(data_dir, serial)
+        }
+    }
+}
+
+/// Where a staged file goes below the emulator's mod folder, or `None` to
+/// leave it out: cheats only when allowed, and only texture files for PCSX2.
+fn emulator_place(layout: EmulatorLayout, file: &str, are_cheats_allowed: bool) -> Option<String> {
+    match layout {
+        EmulatorLayout::SwitchLoad | EmulatorLayout::SwitchContents => {
+            (are_cheats_allowed || !patina_mods::cheats::is_cheat(file)).then(|| file.to_owned())
+        }
+        EmulatorLayout::Pcsx2Textures => {
+            let lower = file.to_ascii_lowercase();
+            let relative = if lower.starts_with("replacements/") {
+                &file["replacements/".len()..]
+            } else {
+                file
+            };
+            (!relative.is_empty()).then(|| relative.to_owned())
+        }
+    }
+}
+
+/// Ryubing runs only the cheats listed in `cheats/enabled.txt` next to the
+/// game's mods. Patina adds the lines for the cheats it placed and removes
+/// the ones it added before; the person's own lines stay. Blocking.
+fn sync_ryubing_cheats(
+    contents_dir: &Path,
+    deployed_dir: &Path,
+    placed: &[String],
+    record: &Path,
+) -> std::io::Result<()> {
+    let enabled_path = contents_dir.join("cheats").join("enabled.txt");
+    let previous: Vec<String> = std::fs::read_to_string(record)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+    let mut ours = Vec::new();
+    for relative in placed {
+        let Some(build_id) = patina_mods::cheats::build_id(relative) else {
+            continue;
+        };
+        let text = std::fs::read_to_string(deployed_dir.join(relative)).unwrap_or_default();
+        for name in patina_mods::cheats::names(&text) {
+            ours.push(patina_mods::cheats::ryubing_enabled_line(&build_id, &name));
+        }
+    }
+    let existing = match std::fs::read_to_string(&enabled_path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(error) => return Err(error),
+    };
+    let mut lines: Vec<String> = existing
+        .lines()
+        .filter(|line| !line.trim().is_empty() && !previous.iter().any(|previous| previous == line))
+        .map(str::to_owned)
+        .collect();
+    lines.extend(ours.iter().cloned());
+    if let Some(parent) = enabled_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(&enabled_path, lines.join("\n"))?;
+    std::fs::write(
+        record,
+        serde_json::to_vec(&ours).map_err(std::io::Error::other)?,
+    )
+}
+
+/// Fills the emulator's mod folder for this game with the enabled mods
+/// before it starts. Cheats stay out of netplay sessions. Only copies
+/// Patina installed: a system copy keeps its own folders.
+pub async fn deploy_for_emulator(
+    state: &AppState,
+    game_id: &str,
+    emulator: &patina_emulators::registry::EmulatorInfo,
+    installation: &patina_emulators::launch::Installation,
+    is_netplay: bool,
+) -> CommandResult<()> {
+    let Some(layout) = emulator_layout(emulator.id) else {
+        return Ok(());
+    };
+    let patina_emulators::launch::Installation::Managed { data_dir, .. } = installation else {
+        return Ok(());
+    };
+    let Some(serial) = game_folder(state, game_id)
+        .await?
+        .filter(GameFolder::is_emulated)
+        .and_then(|folder| folder.serial)
+    else {
+        return Ok(());
+    };
+    let is_valid = match layout {
+        EmulatorLayout::SwitchLoad | EmulatorLayout::SwitchContents => is_title_id(&serial),
+        EmulatorLayout::Pcsx2Textures => is_disc_serial(&serial),
+    };
+    if !is_valid {
+        return Ok(());
+    }
+    // Switch games earn no achievements here and PCSX2 gets no cheats from
+    // Patina, so netplay is what keeps cheats out.
+    let are_cheats_allowed = !is_netplay;
+    let layers = enabled_layers(state, game_id).await?;
+    let target = emulator_target(layout, data_dir, &serial);
+    let root = game_dir(state, game_id);
+    let manifest = root.join(format!("deployed-{}.json", emulator.id));
+    let cheat_record = root.join(format!("cheats-{}.json", emulator.id));
+    let data_dir = data_dir.clone();
+    tokio::task::spawn_blocking(move || -> CommandResult<()> {
+        let deployed = patina_mods::deploy::deploy(&target, &manifest, &layers, |file| {
+            emulator_place(layout, file, are_cheats_allowed)
+        })
+        .map_err(|error| CommandError::new(ErrorCode::LaunchFailed, error.to_string()))?;
+        if !deployed.skipped.is_empty() {
+            tracing::warn!(
+                count = deployed.skipped.len(),
+                "mod files left out: other files are already there"
+            );
+        }
+        match layout {
+            EmulatorLayout::SwitchContents => {
+                let contents_dir = target.parent().unwrap_or(&target).to_path_buf();
+                sync_ryubing_cheats(&contents_dir, &target, &deployed.placed, &cheat_record)?;
+            }
+            EmulatorLayout::Pcsx2Textures if !deployed.placed.is_empty() => {
+                patina_emulators::pcsx2::enable_texture_replacements(&data_dir)?;
+            }
+            _ => {}
+        }
+        Ok(())
+    })
+    .await??;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -935,6 +1199,82 @@ mod tests {
         assert_eq!(mod_name(Path::new("/downloads/SkyUI 5.2.7z")), "SkyUI 5.2");
         let long = PathBuf::from(format!("/downloads/{}.zip", "x".repeat(300)));
         assert_eq!(mod_name(&long).chars().count(), MAX_MOD_NAME_LENGTH);
+    }
+
+    #[test]
+    fn emulators_get_mods_where_they_load_them() {
+        let data = Path::new("/data");
+        assert_eq!(
+            emulator_target(EmulatorLayout::SwitchLoad, data, "0100abcd00000000"),
+            Path::new("/data/load/0100ABCD00000000/Patina")
+        );
+        assert_eq!(
+            emulator_target(EmulatorLayout::SwitchContents, data, "0100ABCD00000000"),
+            Path::new("/data/mods/contents/0100abcd00000000/Patina")
+        );
+        assert_eq!(
+            emulator_target(EmulatorLayout::Pcsx2Textures, data, "SLUS-20312"),
+            Path::new("/data/textures/SLUS-20312/replacements")
+        );
+        let place =
+            |layout, file, are_cheats_allowed| emulator_place(layout, file, are_cheats_allowed);
+        assert_eq!(
+            place(
+                EmulatorLayout::SwitchLoad,
+                "cheats/0123456789ABCDEF.txt",
+                false
+            ),
+            None
+        );
+        assert_eq!(
+            place(
+                EmulatorLayout::SwitchLoad,
+                "cheats/0123456789ABCDEF.txt",
+                true
+            )
+            .as_deref(),
+            Some("cheats/0123456789ABCDEF.txt")
+        );
+        assert_eq!(
+            place(EmulatorLayout::Pcsx2Textures, "replacements/abc.png", false).as_deref(),
+            Some("abc.png")
+        );
+        assert!(is_title_id("0100ABCD00000000"));
+        assert!(!is_title_id("0100ABCD"));
+        assert!(is_disc_serial("SLUS-20312"));
+        assert!(!is_disc_serial("../x"));
+    }
+
+    #[test]
+    fn ryubing_cheat_lines_keep_the_persons_own() {
+        let temp = tempfile::tempdir().unwrap();
+        let contents = temp.path().join("mods/contents/0100abcd00000000");
+        let deployed = contents.join("Patina");
+        std::fs::create_dir_all(deployed.join("cheats")).unwrap();
+        std::fs::create_dir_all(contents.join("cheats")).unwrap();
+        std::fs::write(
+            deployed.join("cheats/0123456789ABCDEF.txt"),
+            "[Max money]\n04000000 0 0\n",
+        )
+        .unwrap();
+        std::fs::write(
+            contents.join("cheats/enabled.txt"),
+            "FEDCBA9876543210-<Own Cheat>",
+        )
+        .unwrap();
+        let record = temp.path().join("record.json");
+        let placed = ["cheats/0123456789ABCDEF.txt".to_owned()];
+
+        sync_ryubing_cheats(&contents, &deployed, &placed, &record).unwrap();
+        let enabled = std::fs::read_to_string(contents.join("cheats/enabled.txt")).unwrap();
+        assert_eq!(
+            enabled,
+            "FEDCBA9876543210-<Own Cheat>\n0123456789ABCDEF-<Max money Cheat>"
+        );
+
+        sync_ryubing_cheats(&contents, &deployed, &[], &record).unwrap();
+        let enabled = std::fs::read_to_string(contents.join("cheats/enabled.txt")).unwrap();
+        assert_eq!(enabled, "FEDCBA9876543210-<Own Cheat>");
     }
 
     #[test]

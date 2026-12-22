@@ -2,7 +2,9 @@
 //! conflicts between mods, and the overlay plan that shows the enabled mods
 //! to a game without touching its folder (`docs/decisions.md`).
 
+pub mod cheats;
 pub mod conflicts;
+pub mod deploy;
 #[cfg(target_os = "linux")]
 pub mod linux;
 pub mod plan;

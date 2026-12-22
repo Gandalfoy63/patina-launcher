@@ -288,7 +288,7 @@ function GameView({ game }: { game: GameDetail }) {
             </section>
           )}
 
-          {summary.platform === "pc" && installedSource && (
+          {(summary.platform === "pc" || isEmulated) && installedSource && (
             <section aria-labelledby="mods-heading">
               <h2 id="mods-heading" className="mb-4 font-semibold text-fg text-lg">
                 {t("section-mods")}

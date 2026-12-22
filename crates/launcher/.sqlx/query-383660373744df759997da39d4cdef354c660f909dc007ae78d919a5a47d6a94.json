@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT store, install_path AS \"install_path!\", launch_kind FROM game_sources\n           WHERE game_id = ? AND is_installed = 1 AND install_path IS NOT NULL\n           ORDER BY store",
+  "query": "SELECT store, install_path AS \"install_path!\", launch_kind, serial FROM game_sources\n           WHERE game_id = ? AND is_installed = 1 AND install_path IS NOT NULL\n           ORDER BY store",
   "describe": {
     "columns": [
       {
@@ -35,6 +35,17 @@
             "name": "launch_kind"
           }
         }
+      },
+      {
+        "name": "serial",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "serial"
+          }
+        }
       }
     ],
     "parameters": {
@@ -43,8 +54,9 @@
     "nullable": [
       false,
       true,
+      true,
       true
     ]
   },
-  "hash": "3bee980c8a2a3656166ac04efc7c1dcbf2612fae806e06ba6718238748549f8c"
+  "hash": "383660373744df759997da39d4cdef354c660f909dc007ae78d919a5a47d6a94"
 }

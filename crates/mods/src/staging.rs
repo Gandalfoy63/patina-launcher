@@ -7,8 +7,20 @@ use crate::{ModError, Result, io_error};
 
 /// Mods larger than this unpacked are refused: it stops archive bombs.
 pub const MAX_UNPACKED_BYTES: u64 = 64 * 1024 * 1024 * 1024;
-/// Wrapper folders stripped from the top of an archive (`ModName/ModName/...`).
-const MAX_WRAPPER_DEPTH: usize = 3;
+/// Wrapper folders stripped from the top of an archive, such as
+/// `ModName/atmosphere/contents/<title id>/romfs`.
+const MAX_WRAPPER_DEPTH: usize = 5;
+/// Folders that are part of the layout a game or emulator reads: never
+/// stripped as wrappers.
+const LAYOUT_FOLDERS: [&str; 7] = [
+    "romfs",
+    "exefs",
+    "cheats",
+    "exefs_patches",
+    "data",
+    "replacements",
+    "textures",
+];
 
 /// A mod unpacked into the staging root.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,7 +55,10 @@ fn content_root(unpacked: &Path) -> Result<PathBuf> {
         let [only] = entries.as_slice() else {
             break;
         };
-        if !only.file_type().map_err(io_error(only.path()))?.is_dir() {
+        let is_layout_folder = LAYOUT_FOLDERS
+            .iter()
+            .any(|name| only.file_name().eq_ignore_ascii_case(name));
+        if is_layout_folder || !only.file_type().map_err(io_error(only.path()))?.is_dir() {
             break;
         }
         root = only.path();
@@ -174,6 +189,26 @@ mod tests {
         assert_eq!(staged.files, ["readme.txt", "textures/rock.dds"]);
         assert_eq!(staged.size_bytes, 6);
         assert!(!staging.join(".partial-7").exists());
+    }
+
+    #[test]
+    fn keeps_folders_games_and_emulators_read() {
+        let temp = tempfile::tempdir().unwrap();
+        let archive = temp.path().join("mod.zip");
+        zip_with(
+            &archive,
+            &[(
+                "HD Mod/atmosphere/contents/0100ABCD00000000/romfs/a.bin",
+                b"a",
+            )],
+        );
+        let staged = stage(&archive, &temp.path().join("staging"), "1", None).unwrap();
+        assert_eq!(staged.files, ["romfs/a.bin"]);
+
+        let archive = temp.path().join("skyrim.zip");
+        zip_with(&archive, &[("Data/plugin.esp", b"esp")]);
+        let staged = stage(&archive, &temp.path().join("staging"), "2", None).unwrap();
+        assert_eq!(staged.files, ["Data/plugin.esp"]);
     }
 
     #[test]

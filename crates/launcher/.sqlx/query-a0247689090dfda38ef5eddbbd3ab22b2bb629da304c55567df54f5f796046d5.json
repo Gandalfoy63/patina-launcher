@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO mod_profile_entries (profile_id, mod_id, position, is_enabled)\n             SELECT profiles.id, ?,\n                    COALESCE((SELECT MAX(position) + 1 FROM mod_profile_entries WHERE profile_id = profiles.id), 0),\n                    profiles.id = ? AND ? = 0\n             FROM mod_profiles profiles WHERE profiles.game_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "a0247689090dfda38ef5eddbbd3ab22b2bb629da304c55567df54f5f796046d5"
+}

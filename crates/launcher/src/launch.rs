@@ -328,6 +328,8 @@ async fn build_emulator_command(
             names.join(","),
         ));
     }
+    crate::mods::deploy_for_emulator(state, game_id, emulator, &installation, netplay.is_some())
+        .await?;
     let built = patina_emulators::launch::game_command(
         emulator,
         &installation,
