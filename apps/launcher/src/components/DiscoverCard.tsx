@@ -3,7 +3,7 @@ import type { Feedback } from "@patina/bindings/Feedback";
 import { cx } from "@patina/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { EyeOff, Heart, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Bot, EyeOff, Heart, ThumbsDown, ThumbsUp } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { type Translate, useI18n } from "../i18n/I18nProvider";
@@ -35,6 +35,37 @@ export function itemCaption(item: DiscoverItem, locale: string, t: Translate): s
 }
 
 /** "You played Hades 40 h, likes roguelike and action", for hover and the store page. */
+/** Where a store game's points came from, for its tooltip. */
+export function pointsExplanation(item: DiscoverItem, t: Translate): string | null {
+  const points = item.points;
+  if (!points) return null;
+  const parts = [
+    t("points-reviews", { points: points.reviews }),
+    t("points-fame", { points: points.fame }),
+    t("points-players", { points: points.players }),
+    t("points-taste", { points: points.taste }),
+  ];
+  if (points.wishlist > 0) parts.push(t("points-wishlist", { points: points.wishlist }));
+  if (points.deal > 0) parts.push(t("points-deal", { points: points.deal }));
+  if (points.ai_penalty > 0) parts.push(t("points-ai", { points: points.ai_penalty }));
+  return t("points-summary", { total: points.total, parts: parts.join(", ") });
+}
+
+/** Matches `MIN_REVIEWS_TO_JUDGE` in `patina_recommend::quality`. */
+const MIN_REVIEWS_TO_JUDGE = 30;
+
+/** The reviews line: share of positive reviews and how many, or how few. */
+export function reviewsLabel(item: DiscoverItem, locale: string, t: Translate): string | null {
+  const count = item.review_count;
+  if (count === null) return null;
+  if (count === 0) return t("reviews-none");
+  const formatted = new Intl.NumberFormat(locale, { notation: "compact" }).format(count);
+  if (item.percent_positive === null || count < MIN_REVIEWS_TO_JUDGE) {
+    return t("reviews-few", { count, formatted });
+  }
+  return t("reviews-positive", { percent: item.percent_positive, formatted });
+}
+
 export function matchExplanation(item: DiscoverItem, t: Translate): string | null {
   if (!item.match) return null;
   const reasons = item.match.reasons
@@ -117,7 +148,11 @@ export function DiscoverCard({ item }: { item: DiscoverItem }) {
   const [hasFailed, setHasFailed] = useState(false);
   const source = hasFailed ? null : fileUrl(item.cover_path);
   const href = itemHref(item);
-  const explanation = matchExplanation(item, t);
+  const explanation =
+    [matchExplanation(item, t), pointsExplanation(item, t)]
+      .filter((part) => part !== null)
+      .join("\n") || null;
+  const reviews = reviewsLabel(item, locale, t);
   const discount = item.price?.discount_percent ?? 0;
 
   const cover = (
@@ -138,10 +173,16 @@ export function DiscoverCard({ item }: { item: DiscoverItem }) {
         </div>
       )}
       <div className="absolute top-2 left-2 flex flex-col items-start gap-1">
-        {item.match && (
+        {item.points ? (
           <span className="rounded-sm bg-canvas/85 px-1.5 py-0.5 font-semibold text-accent text-xs tabular-nums">
-            {t("match-percent", { percent: item.match.percent })}
+            {t("points-percent", { percent: item.points.total })}
           </span>
+        ) : (
+          item.match && (
+            <span className="rounded-sm bg-canvas/85 px-1.5 py-0.5 font-semibold text-accent text-xs tabular-nums">
+              {t("match-percent", { percent: item.match.percent })}
+            </span>
+          )
         )}
         {discount > 0 && (
           <span className="rounded-sm bg-success px-1.5 py-0.5 font-semibold text-canvas text-xs tabular-nums">
@@ -149,6 +190,12 @@ export function DiscoverCard({ item }: { item: DiscoverItem }) {
           </span>
         )}
       </div>
+      {item.has_ai_content && (
+        <span className="absolute right-2 bottom-2 flex items-center gap-1 rounded-sm bg-canvas/85 px-1.5 py-0.5 text-fg-muted text-xs">
+          <Bot aria-hidden size={12} />
+          {t("points-ai-badge")}
+        </span>
+      )}
       {item.is_wishlisted && (
         <Heart
           aria-label={t("discover-wishlisted")}
@@ -167,6 +214,12 @@ export function DiscoverCard({ item }: { item: DiscoverItem }) {
         <p className="truncate text-fg-subtle text-xs tabular-nums">
           {itemCaption(item, locale, t)}
         </p>
+        {reviews && (
+          <p className="flex items-center gap-1 truncate text-fg-subtle text-xs tabular-nums">
+            <ThumbsUp aria-hidden size={12} />
+            {reviews}
+          </p>
+        )}
       </div>
     </>
   );
@@ -196,7 +249,10 @@ export function DiscoverCard({ item }: { item: DiscoverItem }) {
       <FeedbackButtons
         itemKey={item.key}
         current={item.feedback}
-        className="absolute right-2 bottom-14 opacity-0 transition-opacity duration-(--duration-fast) ease-standard focus-within:opacity-100 group-hover/card:opacity-100"
+        className={cx(
+          "absolute right-2 opacity-0 transition-opacity duration-(--duration-fast) ease-standard focus-within:opacity-100 group-hover/card:opacity-100",
+          reviews ? "bottom-18" : "bottom-14",
+        )}
       />
     </div>
   );

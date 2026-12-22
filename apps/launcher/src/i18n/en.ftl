@@ -455,6 +455,24 @@ discover-free = Free
 discover-free-until = Free until { $date }
 discover-coming-soon = Coming soon
 discover-wishlisted = On your wishlist
+points-percent = { $percent }%
+points-summary = Score { $total } out of 100: { $parts }
+points-reviews = reviews +{ $points }
+points-fame = fame +{ $points }
+points-players = players now +{ $points }
+points-taste = your taste +{ $points }
+points-wishlist = wishlisted +{ $points }
+points-deal = on sale +{ $points }
+points-ai = AI-generated content -{ $points }
+points-ai-badge = AI content
+reviews-none = No reviews yet
+reviews-few = { $count ->
+    [one] One review
+   *[other] { $formatted } reviews
+}
+reviews-positive = { $percent }% positive of { $formatted }
+discover-show-more = More ({ $count })
+discover-show-less = Show less
 match-percent = { $percent }% match
 match-played = You played { $title } { $hours } h
 match-likes = likes { $reasons }

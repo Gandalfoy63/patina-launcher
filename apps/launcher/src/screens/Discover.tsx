@@ -4,8 +4,16 @@ import type { Ownership } from "@patina/bindings/Ownership";
 import type { Platform } from "@patina/bindings/Platform";
 import { Button, EmptyState, Select, Tabs } from "@patina/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Compass, FilterX, Fingerprint, RefreshCw, ShieldCheck } from "lucide-react";
-import { useMemo } from "react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Compass,
+  FilterX,
+  Fingerprint,
+  RefreshCw,
+  ShieldCheck,
+} from "lucide-react";
+import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { PlatformIcon } from "../components/BrandIcon";
 import { CardRow, CardRowSkeleton } from "../components/CardRow";
@@ -111,12 +119,44 @@ type ForYouProps = {
 };
 
 /**
+ * A Discover row. Poorly reviewed games and those with too few points
+ * wait behind More, which adds them at the end of the row.
+ */
+function DiscoverRowView({ row }: { row: DiscoverRow }) {
+  const { t } = useI18n();
+  const [isShowingMore, setShowingMore] = useState(false);
+  const items = isShowingMore ? [...row.items, ...row.more] : row.items;
+  return (
+    <CardRow
+      title={rowTitle(t, row)}
+      items={items}
+      getKey={(item) => item.key}
+      renderItem={(item) => <DiscoverCard item={item} />}
+      action={
+        row.more.length > 0 ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={isShowingMore ? ChevronUp : ChevronDown}
+            aria-expanded={isShowingMore}
+            onClick={() => setShowingMore(!isShowingMore)}
+          >
+            {isShowingMore
+              ? t("discover-show-less")
+              : t("discover-show-more", { count: row.more.length })}
+          </Button>
+        ) : undefined
+      }
+    />
+  );
+}
+
+/**
  * Discover on a PC, laid out like the Steam and Epic Games Store front
  * pages: a spotlight with picks beside it, ranked columns, giveaways, then
  * the rest of the rows.
  */
 function StoreFront({ rows }: { rows: DiscoverRow[] }) {
-  const { t } = useI18n();
   const recommended = rows.find((row) => row.kind === "recommended")?.items ?? [];
   const freeNow = rows.find((row) => row.kind === "free_now")?.items ?? [];
   const rest = rows.flatMap((row) => {
@@ -131,13 +171,7 @@ function StoreFront({ rows }: { rows: DiscoverRow[] }) {
       <RankedColumns rows={rows} />
       <FreeNow items={freeNow} />
       {rest.map((row) => (
-        <CardRow
-          key={`${row.kind}-${row.subject ?? ""}`}
-          title={rowTitle(t, row)}
-          items={row.items}
-          getKey={(item) => item.key}
-          renderItem={(item) => <DiscoverCard item={item} />}
-        />
+        <DiscoverRowView key={`${row.kind}-${row.subject ?? ""}`} row={row} />
       ))}
     </>
   );
@@ -236,13 +270,7 @@ function ForYou({ filters, hasFilters, update }: ForYouProps) {
         />
       ) : isBigPicture ? (
         feed.data.rows.map((row) => (
-          <CardRow
-            key={`${row.kind}-${row.subject ?? ""}`}
-            title={rowTitle(t, row)}
-            items={row.items}
-            getKey={(item) => item.key}
-            renderItem={(item) => <DiscoverCard item={item} />}
-          />
+          <DiscoverRowView key={`${row.kind}-${row.subject ?? ""}`} row={row} />
         ))
       ) : (
         <StoreFront rows={feed.data.rows} />

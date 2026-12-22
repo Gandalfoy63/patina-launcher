@@ -452,6 +452,24 @@ discover-free = Gratuit
 discover-free-until = Gratuit jusqu'au { $date }
 discover-coming-soon = Bientôt disponible
 discover-wishlisted = Dans votre liste de souhaits
+points-percent = { $percent } %
+points-summary = Score de { $total } sur 100 : { $parts }
+points-reviews = avis +{ $points }
+points-fame = notoriété +{ $points }
+points-players = joueurs en ce moment +{ $points }
+points-taste = vos goûts +{ $points }
+points-wishlist = dans la liste de souhaits +{ $points }
+points-deal = en promotion +{ $points }
+points-ai = contenu généré par IA -{ $points }
+points-ai-badge = Contenu IA
+reviews-none = Pas encore d'avis
+reviews-few = { $count ->
+    [one] Un avis
+   *[other] { $formatted } avis
+}
+reviews-positive = { $percent } % positifs sur { $formatted }
+discover-show-more = Plus ({ $count })
+discover-show-less = Afficher moins
 match-percent = { $percent } % de correspondance
 match-played = Vous avez joué { $hours } h à { $title }
 match-likes = aime { $reasons }

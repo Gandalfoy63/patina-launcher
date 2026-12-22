@@ -12,16 +12,27 @@ type CardRowProps<T> = {
   getKey: (item: T) => string;
   renderItem: (item: T) => ReactNode;
   seeAllHref?: string;
+  /** Shown beside the title, before See all. */
+  action?: ReactNode;
 };
 
 /** A titled horizontal row of 2:3 cards, scrolled by wheel, keyboard and controller. */
-export function CardRow<T>({ title, items, getKey, renderItem, seeAllHref }: CardRowProps<T>) {
+export function CardRow<T>({
+  title,
+  items,
+  getKey,
+  renderItem,
+  seeAllHref,
+  action,
+}: CardRowProps<T>) {
   const t = useT();
   if (items.length === 0) return null;
   return (
     <section aria-label={title} className="min-w-0">
       <div className="mb-3 flex items-baseline justify-between gap-4">
         <h2 className="font-semibold text-fg text-lg">{title}</h2>
+        <span className="ml-auto" />
+        {action}
         {seeAllHref && (
           <Link
             to={seeAllHref}
