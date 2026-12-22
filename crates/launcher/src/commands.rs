@@ -119,6 +119,7 @@ pub async fn update_settings(
         || previous.clips_enabled != settings.clips_enabled
         || previous.overlay_hotkey != settings.overlay_hotkey
         || previous.overlay_enabled != settings.overlay_enabled
+        || previous.split_hotkey != settings.split_hotkey
     {
         crate::hotkeys::apply(&app, &settings);
     }
@@ -3338,4 +3339,41 @@ pub async fn get_soundtrack(
     game_id: String,
 ) -> CommandResult<Vec<crate::soundtrack::Track>> {
     crate::soundtrack::for_game(&app, &game_id).await
+}
+
+#[tauri::command]
+pub async fn get_speedrun(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<crate::speedrun::SpeedrunView> {
+    crate::speedrun::view(&state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn create_splits(
+    state: State<'_, AppState>,
+    game_id: String,
+    category: String,
+    names: Vec<String>,
+) -> CommandResult<crate::speedrun::SpeedrunView> {
+    crate::speedrun::create(&state, &game_id, &category, &names).await
+}
+
+/// Imports a LiveSplit `.lss` or another timer's splits file.
+#[tauri::command]
+pub async fn import_splits(
+    state: State<'_, AppState>,
+    game_id: String,
+    path: String,
+) -> CommandResult<crate::speedrun::SpeedrunView> {
+    crate::speedrun::import(&state, &game_id, PathBuf::from(path)).await
+}
+
+#[tauri::command]
+pub async fn speedrun_action(
+    app: AppHandle,
+    game_id: String,
+    action: crate::speedrun::TimerAction,
+) -> CommandResult<crate::speedrun::SpeedrunView> {
+    crate::speedrun::act(&app, &game_id, action).await
 }

@@ -83,6 +83,7 @@ pub mod shared_states;
 pub mod shortcuts;
 pub mod social;
 pub mod soundtrack;
+pub mod speedrun;
 pub mod state;
 pub mod stats;
 pub mod storage;
@@ -426,6 +427,10 @@ pub fn run() -> anyhow::Result<()> {
             commands::get_game_archive,
             commands::get_system_capabilities,
             commands::get_soundtrack,
+            commands::get_speedrun,
+            commands::create_splits,
+            commands::import_splits,
+            commands::speedrun_action,
             commands::send_quick_state,
             commands::set_quick_power,
             commands::get_game_system_settings,

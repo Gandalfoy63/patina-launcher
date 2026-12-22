@@ -147,6 +147,7 @@ import type { ShaderPackStatus } from "@patina/bindings/ShaderPackStatus";
 import type { SharedLayout } from "@patina/bindings/SharedLayout";
 import type { SharedSaveState } from "@patina/bindings/SharedSaveState";
 import type { SmartFilter } from "@patina/bindings/SmartFilter";
+import type { SpeedrunView } from "@patina/bindings/SpeedrunView";
 import type { SunshineStatus } from "@patina/bindings/SunshineStatus";
 import type { SystemCapabilities } from "@patina/bindings/SystemCapabilities";
 import type { SystemFileKind } from "@patina/bindings/SystemFileKind";
@@ -154,6 +155,7 @@ import type { SystemInfo } from "@patina/bindings/SystemInfo";
 import type { SystemScan } from "@patina/bindings/SystemScan";
 import type { TasteView } from "@patina/bindings/TasteView";
 import type { Theme } from "@patina/bindings/Theme";
+import type { TimerAction } from "@patina/bindings/TimerAction";
 import type { Track } from "@patina/bindings/Track";
 import type { TransferMode } from "@patina/bindings/TransferMode";
 import type { UndoSummary } from "@patina/bindings/UndoSummary";
@@ -359,6 +361,13 @@ export const api = {
   inspectDriveGame: (folder: string) => call<DriveGame>("inspect_drive_game", { folder }),
   installFromDrive: (folder: string, libraryFolderId: number) =>
     call<void>("install_from_drive", { folder, libraryFolderId }),
+  getSpeedrun: (gameId: string) => call<SpeedrunView>("get_speedrun", { gameId }),
+  createSplits: (gameId: string, category: string, names: string[]) =>
+    call<SpeedrunView>("create_splits", { gameId, category, names }),
+  importSplits: (gameId: string, path: string) =>
+    call<SpeedrunView>("import_splits", { gameId, path }),
+  speedrunAction: (gameId: string, action: TimerAction) =>
+    call<SpeedrunView>("speedrun_action", { gameId, action }),
   getSoundtrack: (gameId: string) => call<Track[]>("get_soundtrack", { gameId }),
   sendQuickState: (gameId: string, isSave: boolean) =>
     call<void>("send_quick_state", { gameId, isSave }),

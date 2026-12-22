@@ -191,6 +191,8 @@ pub struct Settings {
     pub obs_idle_scene: String,
     /// Write the current game's name to `now-playing.txt` for overlays.
     pub now_playing_file: bool,
+    /// Starts or splits the speedrun timer; empty is off.
+    pub split_hotkey: String,
     /// Record the game's sound with the clip, where the recorder can.
     pub clip_audio: bool,
     /// The in-game overlay opens on its shortcut or the Home button.
@@ -263,6 +265,7 @@ impl Default for Settings {
             obs_game_scene: String::new(),
             obs_idle_scene: String::new(),
             now_playing_file: false,
+            split_hotkey: String::new(),
             clip_audio: true,
             overlay_enabled: true,
             overlay_hotkey: DEFAULT_OVERLAY_HOTKEY.to_owned(),

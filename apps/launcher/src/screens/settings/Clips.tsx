@@ -16,6 +16,7 @@ export function ClipsSettings({ settings }: { settings: Settings }) {
   return (
     <div className="flex max-w-2xl flex-col gap-10">
       <OverlaySettings settings={settings} />
+      <SplitHotkeySettings settings={settings} />
       <PerformanceSettings settings={settings} />
       <ClipSettings settings={settings} />
     </div>
@@ -48,6 +49,46 @@ function OverlaySettings({ settings }: { settings: Settings }) {
         <Field label={t("overlay-hotkey")} description={t("overlay-hotkey-hint")}>
           {(id) => (
             <Input id={id} value={hotkey} onChange={(event) => setHotkey(event.target.value)} />
+          )}
+        </Field>
+        <Button type="submit" variant="secondary" className="self-start">
+          {t("action-save")}
+        </Button>
+      </form>
+      {update.isError && (
+        <p role="alert" className="text-danger">
+          {describeError(t, update.error)}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** The speedrun timer's start-or-split shortcut, off until set. */
+function SplitHotkeySettings({ settings }: { settings: Settings }) {
+  const { t } = useI18n();
+  const update = useUpdateSettings();
+  const [hotkey, setHotkey] = useState(settings.split_hotkey);
+  return (
+    <section aria-labelledby="split-hotkey-settings" className="flex flex-col gap-4">
+      <h2 id="split-hotkey-settings" className="font-semibold text-fg text-lg">
+        {t("speedrun-settings")}
+      </h2>
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          update.mutate({ ...settings, split_hotkey: hotkey.trim() });
+        }}
+      >
+        <Field label={t("speedrun-hotkey")} description={t("speedrun-hotkey-hint")}>
+          {(id) => (
+            <Input
+              id={id}
+              value={hotkey}
+              placeholder="Alt+F8"
+              onChange={(event) => setHotkey(event.target.value)}
+            />
           )}
         </Field>
         <Button type="submit" variant="secondary" className="self-start">

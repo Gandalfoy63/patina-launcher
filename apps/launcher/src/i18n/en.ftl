@@ -2153,3 +2153,30 @@ soundtrack-previous = Previous track
 soundtrack-next = Next track
 soundtrack-progress = Track progress
 soundtrack-cannot-play = This track cannot play here. Try another one.
+section-speedrun = Speedrun timer
+speedrun-settings = Speedrun timer
+speedrun-hotkey = Start or split shortcut
+speedrun-hotkey-hint = Works while you play, for the game whose timer is open or the game running. Leave it empty to turn it off.
+speedrun-empty = Make splits for this game, or import a LiveSplit splits file.
+speedrun-category = Category
+speedrun-split-names = Splits
+speedrun-split-names-hint = One split per line, in order.
+speedrun-create = Make splits
+speedrun-import = Import splits file
+speedrun-splits-files = Splits files
+speedrun-time = Timer
+speedrun-attempts = { $category }, { $count ->
+    [one] one attempt
+   *[other] { $count } attempts
+}
+speedrun-start = Start
+speedrun-split = Split
+speedrun-pause = Pause
+speedrun-resume = Resume
+speedrun-undo = Undo split
+speedrun-skip = Skip split
+speedrun-reset = Reset
+speedrun-split-column = Split
+speedrun-delta-column = Against best
+speedrun-best-column = Time
+speedrun-replace = Replace splits

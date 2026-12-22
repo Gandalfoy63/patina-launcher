@@ -1,4 +1,4 @@
-//! Global shortcuts: save a clip, open the overlay. Global shortcuts do not
+//! Global shortcuts: save a clip, open the overlay, split the speedrun timer. Global shortcuts do not
 //! reach apps on Wayland: there, desktop shortcuts start Patina with
 //! `--save-clip` or `--overlay`.
 
@@ -15,12 +15,14 @@ use crate::settings::Settings;
 struct Registered {
     clip: Option<Shortcut>,
     overlay: Option<Shortcut>,
+    split: Option<Shortcut>,
 }
 
 /// What each registered shortcut does; the plugin hands back only the shortcut.
 static REGISTERED: Mutex<Registered> = Mutex::new(Registered {
     clip: None,
     overlay: None,
+    split: None,
 });
 
 fn parse(hotkey: &str) -> CommandResult<Option<Shortcut>> {
@@ -37,10 +39,16 @@ fn parse(hotkey: &str) -> CommandResult<Option<Shortcut>> {
 pub fn check(settings: &Settings) -> CommandResult<()> {
     let clip = parse(&settings.clip_hotkey)?;
     let overlay = parse(&settings.overlay_hotkey)?;
-    if clip.is_some() && clip == overlay {
+    let split = parse(&settings.split_hotkey)?;
+    let set: Vec<Shortcut> = [clip, overlay, split].into_iter().flatten().collect();
+    let has_duplicate = set
+        .iter()
+        .enumerate()
+        .any(|(index, shortcut)| set[index + 1..].contains(shortcut));
+    if has_duplicate {
         return Err(CommandError::new(
             ErrorCode::InvalidInput,
-            "the clip and overlay shortcuts are the same",
+            "two shortcuts are the same",
         ));
     }
     Ok(())
@@ -61,8 +69,12 @@ pub fn apply(app: &AppHandle, settings: &Settings) {
             .overlay_enabled
             .then(|| parse(&settings.overlay_hotkey).ok().flatten())
             .flatten(),
+        split: parse(&settings.split_hotkey).ok().flatten(),
     };
-    for shortcut in [wanted.clip, wanted.overlay].into_iter().flatten() {
+    for shortcut in [wanted.clip, wanted.overlay, wanted.split]
+        .into_iter()
+        .flatten()
+    {
         if let Err(error) = shortcuts.register(shortcut) {
             tracing::warn!(%error, "could not register a global shortcut");
         }
@@ -82,6 +94,8 @@ pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
                 crate::clips::request_save(app, ClipTrigger::Hotkey);
             } else if registered.overlay.as_ref() == Some(shortcut) {
                 crate::overlay::toggle(app);
+            } else if registered.split.as_ref() == Some(shortcut) {
+                crate::speedrun::hotkey_split(app);
             }
         })
         .build()
@@ -104,6 +118,19 @@ mod tests {
         settings.overlay_hotkey = "Banana+Q".to_owned();
         assert!(check(&settings).is_err());
         settings.overlay_hotkey = "Alt+F10".to_owned();
+        assert!(check(&settings).is_err());
+    }
+
+    #[test]
+    fn the_split_shortcut_cannot_reuse_another() {
+        let mut settings = Settings {
+            clip_hotkey: "Alt+F10".to_owned(),
+            overlay_hotkey: "Alt+F9".to_owned(),
+            split_hotkey: "Alt+F8".to_owned(),
+            ..Settings::default()
+        };
+        assert!(check(&settings).is_ok());
+        settings.split_hotkey = "Alt+F9".to_owned();
         assert!(check(&settings).is_err());
     }
 }

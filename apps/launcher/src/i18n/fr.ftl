@@ -2150,3 +2150,30 @@ soundtrack-previous = Piste précédente
 soundtrack-next = Piste suivante
 soundtrack-progress = Progression de la piste
 soundtrack-cannot-play = Cette piste ne peut pas être lue ici. Essayez-en une autre.
+section-speedrun = Chronomètre de speedrun
+speedrun-settings = Chronomètre de speedrun
+speedrun-hotkey = Raccourci démarrer ou découper
+speedrun-hotkey-hint = Fonctionne pendant le jeu, pour le jeu dont le chronomètre est ouvert ou le jeu en cours. Laissez vide pour le désactiver.
+speedrun-empty = Créez des segments pour ce jeu, ou importez un fichier de segments LiveSplit.
+speedrun-category = Catégorie
+speedrun-split-names = Segments
+speedrun-split-names-hint = Un segment par ligne, dans l'ordre.
+speedrun-create = Créer les segments
+speedrun-import = Importer un fichier de segments
+speedrun-splits-files = Fichiers de segments
+speedrun-time = Chronomètre
+speedrun-attempts = { $category }, { $count ->
+    [one] une tentative
+   *[other] { $count } tentatives
+}
+speedrun-start = Démarrer
+speedrun-split = Découper
+speedrun-pause = Pause
+speedrun-resume = Reprendre
+speedrun-undo = Annuler le segment
+speedrun-skip = Passer le segment
+speedrun-reset = Réinitialiser
+speedrun-split-column = Segment
+speedrun-delta-column = Écart au record
+speedrun-best-column = Temps
+speedrun-replace = Remplacer les segments

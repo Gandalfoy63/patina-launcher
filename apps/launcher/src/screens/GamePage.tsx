@@ -40,6 +40,7 @@ import { GameMods } from "../components/GameMods";
 import { GamePerformance } from "../components/GamePerformance";
 import { GameScans } from "../components/GameScans";
 import { GameSoundtrack } from "../components/GameSoundtrack";
+import { GameSpeedrun } from "../components/GameSpeedrun";
 import { GameStorage } from "../components/GameStorage";
 import { GameSystemSettings } from "../components/GameSystemSettings";
 import { GameVersions } from "../components/GameVersions";
@@ -348,6 +349,15 @@ function GameView({ game }: { game: GameDetail }) {
                 {t("section-save-states")}
               </h2>
               <SharedSaveStates gameId={game.summary.id} />
+            </section>
+          )}
+
+          {summary.is_installed && (
+            <section aria-labelledby="speedrun-heading">
+              <h2 id="speedrun-heading" className="mb-4 font-semibold text-fg text-lg">
+                {t("section-speedrun")}
+              </h2>
+              <GameSpeedrun gameId={summary.id} />
             </section>
           )}
 
