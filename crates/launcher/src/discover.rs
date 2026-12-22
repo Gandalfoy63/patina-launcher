@@ -298,7 +298,7 @@ async fn load_catalog(pool: &SqlitePool, filter: &ContentFilter) -> CommandResul
         .collect())
 }
 
-fn parse_completion(status: &str) -> Option<Completion> {
+pub(crate) fn parse_completion(status: &str) -> Option<Completion> {
     match status {
         "backlog" => Some(Completion::Backlog),
         "playing" => Some(Completion::Playing),

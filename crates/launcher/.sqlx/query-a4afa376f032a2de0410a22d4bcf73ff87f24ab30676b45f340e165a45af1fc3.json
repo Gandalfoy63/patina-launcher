@@ -1,0 +1,69 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT g.id AS \"id!\", g.genres, g.tags,\n                  (SELECT c.status FROM completion c WHERE c.game_id = g.id AND c.profile_id = ?1) AS status,\n                  EXISTS (SELECT 1 FROM picker_skips k\n                          WHERE k.game_id = g.id AND k.profile_id = ?1 AND k.until > ?2) AS \"is_skipped!: bool\"\n           FROM games g",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "genres",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "genres"
+          }
+        }
+      },
+      {
+        "name": "tags",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "tags"
+          }
+        }
+      },
+      {
+        "name": "status",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "completion",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "name": "is_skipped!: bool",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "a4afa376f032a2de0410a22d4bcf73ff87f24ab30676b45f340e165a45af1fc3"
+}

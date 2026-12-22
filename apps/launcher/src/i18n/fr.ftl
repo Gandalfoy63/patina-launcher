@@ -1899,3 +1899,42 @@ versions-depot-empty = Le Depot ne garde aucun build plus ancien de ce jeu.
 versions-unnamed = Build sans nom
 versions-install = Installer cette version
 versions-queued = Ajouté aux téléchargements. Elle s'installe à côté de la copie principale et n'est jamais mise à jour.
+
+## Que jouer
+picker-open = À quoi jouer ?
+picker-title = À quoi jouer ?
+picker-mood = Envie
+picker-mood-relaxed = Détente
+picker-mood-intense = Intense
+picker-mood-story = Histoire
+picker-mood-competitive = Compétition
+picker-time = Temps disponible
+picker-time-any = Sans limite
+picker-time-minutes = { $minutes ->
+    [120] 2 heures
+   *[other] { $minutes } minutes
+}
+picker-players = Joueurs
+picker-players-any = Peu importe
+picker-players-solo = Seul
+picker-players-together = À plusieurs
+picker-suggest = Proposer des jeux
+picker-reroll = Relancer
+picker-not-tonight = Pas ce soir
+picker-empty-title = Rien ne correspond
+picker-empty-description = Essayez une autre envie ou plus de temps. Les jeux terminés ou abandonnés sont exclus.
+picker-reason-fits_mood = Correspond à l'envie
+picker-reason-fits_time = Environ { $minutes } min par session
+picker-reason-playing = En cours
+picker-reason-backlog = À jouer
+picker-reason-installed = Installé
+roulette-open = Roulette des jeux à jouer
+roulette-title = Roulette des jeux à jouer
+roulette-description = Un jeu au hasard parmi vos jeux à jouer : ceux marqués à jouer, sinon ceux à peine lancés.
+roulette-spin = Lancer
+roulette-spin-again = Relancer
+roulette-empty-title = Aucun jeu à jouer
+roulette-empty-description = Chaque jeu a été joué ou terminé. Marquez des jeux à jouer depuis leur page.
+home-short-sessions = J'ai { $minutes } minutes
+home-quick = Sessions courtes, { $minutes } minutes ou moins
+filter-short-sessions = Sessions de { $minutes } min ou moins

@@ -1902,3 +1902,42 @@ versions-depot-empty = The Depot keeps no older build of this game.
 versions-unnamed = Unnamed build
 versions-install = Install this version
 versions-queued = Added to downloads. It installs beside the main copy and is never updated.
+
+## What to play
+picker-open = What should I play?
+picker-title = What should I play?
+picker-mood = Mood
+picker-mood-relaxed = Relaxed
+picker-mood-intense = Intense
+picker-mood-story = Story
+picker-mood-competitive = Competitive
+picker-time = Time available
+picker-time-any = No limit
+picker-time-minutes = { $minutes ->
+    [120] 2 hours
+   *[other] { $minutes } minutes
+}
+picker-players = Players
+picker-players-any = Anyone
+picker-players-solo = Solo
+picker-players-together = Together
+picker-suggest = Suggest games
+picker-reroll = Reroll
+picker-not-tonight = Not tonight
+picker-empty-title = Nothing fits
+picker-empty-description = Try another mood or more time. Beaten and abandoned games are left out.
+picker-reason-fits_mood = Fits the mood
+picker-reason-fits_time = About { $minutes } min a session
+picker-reason-playing = Playing
+picker-reason-backlog = In your backlog
+picker-reason-installed = Installed
+roulette-open = Backlog roulette
+roulette-title = Backlog roulette
+roulette-description = A random game from your backlog: games marked backlog, else games you have barely played.
+roulette-spin = Spin
+roulette-spin-again = Spin again
+roulette-empty-title = The backlog is empty
+roulette-empty-description = Every game has been played or finished. Mark games as backlog on their page.
+home-short-sessions = I have { $minutes } minutes
+home-quick = Quick sessions, { $minutes } minutes or less
+filter-short-sessions = Sessions of { $minutes } min or less

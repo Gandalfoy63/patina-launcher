@@ -369,6 +369,7 @@ mod tests {
             size_bytes: None,
             genres: genres.iter().map(|genre| (*genre).to_owned()).collect(),
             release_year: None,
+            average_session_minutes: None,
         }
     }
 

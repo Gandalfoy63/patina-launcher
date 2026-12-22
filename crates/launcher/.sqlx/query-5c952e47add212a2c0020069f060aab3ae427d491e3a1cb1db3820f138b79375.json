@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO picker_skips (profile_id, game_id, until) VALUES (?, ?, ?)\n         ON CONFLICT (profile_id, game_id) DO UPDATE SET until = excluded.until",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "5c952e47add212a2c0020069f060aab3ae427d491e3a1cb1db3820f138b79375"
+}

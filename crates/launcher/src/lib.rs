@@ -50,8 +50,9 @@ pub mod nexus;
 pub mod notifications;
 pub mod overlay;
 pub mod performance;
+pub mod picker;
 pub mod platform_folders;
-pub mod plugins;
+mod plugins;
 pub mod profiles;
 pub mod progress;
 pub mod progression;
@@ -402,6 +403,9 @@ pub fn run() -> anyhow::Result<()> {
             commands::delete_shared_layout,
             commands::list_depot_builds,
             commands::install_depot_version,
+            commands::pick_games,
+            commands::spin_backlog_roulette,
+            commands::skip_game_tonight,
             commands::get_modpack_comments,
             commands::add_modpack_comment,
             commands::delete_modpack_comment,

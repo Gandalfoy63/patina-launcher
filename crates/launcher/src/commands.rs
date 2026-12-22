@@ -2898,3 +2898,30 @@ pub async fn rate_shared_layout(
 pub async fn delete_shared_layout(state: State<'_, AppState>, layout_id: i64) -> CommandResult<()> {
     crate::remap::delete_shared(&state, layout_id).await
 }
+
+/// "What should I play?": up to three games for the mood, time and players.
+#[tauri::command]
+pub async fn pick_games(
+    state: State<'_, AppState>,
+    request: crate::picker::PickRequest,
+) -> CommandResult<Vec<crate::picker::PickedGame>> {
+    let candidates = crate::picker::candidates(&state.pool, &state.profile_id()).await?;
+    Ok(crate::picker::pick(&candidates, &request))
+}
+
+/// Backlog roulette: one random untouched game.
+#[tauri::command]
+pub async fn spin_backlog_roulette(
+    state: State<'_, AppState>,
+    seen: Vec<String>,
+    seed: u32,
+) -> CommandResult<Option<crate::picker::PickedGame>> {
+    let candidates = crate::picker::candidates(&state.pool, &state.profile_id()).await?;
+    Ok(crate::picker::roulette(&candidates, &seen, seed))
+}
+
+/// "Not tonight": hides a game from the picker and the roulette for the evening.
+#[tauri::command]
+pub async fn skip_game_tonight(state: State<'_, AppState>, game_id: String) -> CommandResult<()> {
+    crate::picker::skip_tonight(&state.pool, &state.profile_id(), &game_id).await
+}

@@ -35,6 +35,8 @@ pub struct GameSummary {
     pub size_bytes: Option<i64>,
     pub genres: Vec<String>,
     pub release_year: Option<i32>,
+    /// From the user's own sessions, once there are a few of them.
+    pub average_session_minutes: Option<i32>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]

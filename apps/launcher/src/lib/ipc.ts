@@ -94,6 +94,8 @@ import type { PerformanceReport } from "@patina/bindings/PerformanceReport";
 import type { PerformanceTools } from "@patina/bindings/PerformanceTools";
 import type { PersonalRecap } from "@patina/bindings/PersonalRecap";
 import type { PersonProfile } from "@patina/bindings/PersonProfile";
+import type { PickedGame } from "@patina/bindings/PickedGame";
+import type { PickRequest } from "@patina/bindings/PickRequest";
 import type { Platform } from "@patina/bindings/Platform";
 import type { PlatformEmulators } from "@patina/bindings/PlatformEmulators";
 import type { PlatformFolderPreset } from "@patina/bindings/PlatformFolderPreset";
@@ -318,6 +320,10 @@ export const api = {
   nexusSignOut: () => call<void>("nexus_sign_out"),
   linkNexusGame: (gameId: string, domain: string) =>
     call<void>("link_nexus_game", { gameId, domain }),
+  pickGames: (request: PickRequest) => call<PickedGame[]>("pick_games", { request }),
+  spinBacklogRoulette: (seen: string[], seed: number) =>
+    call<PickedGame | null>("spin_backlog_roulette", { seen, seed }),
+  skipGameTonight: (gameId: string) => call<void>("skip_game_tonight", { gameId }),
   listDepotBuilds: (depotGameId: string) =>
     call<DepotBuild[]>("list_depot_builds", { depotGameId }),
   installDepotVersion: (depotGameId: string, buildId: string) =>

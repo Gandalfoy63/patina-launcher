@@ -5,7 +5,7 @@ import type { SmartFilter } from "@patina/bindings/SmartFilter";
 import type { Store } from "@patina/bindings/Store";
 import { Button, cx, EmptyState, IconButton, Select, Skeleton } from "@patina/ui";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { FilterX, FolderOpen, Gamepad2, LayoutGrid, List, X } from "lucide-react";
+import { FilterX, FolderOpen, Gamepad2, LayoutGrid, List, Timer, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { PlatformIcon, StoreIcon } from "../components/BrandIcon";
@@ -17,6 +17,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes, formatPlaytime, formatRelativeTime } from "../lib/format";
 import { platformLabel, storeLabel } from "../lib/labels";
 import { useBootstrap, useCollections, useGames, useSearch } from "../lib/queries";
+import { SHORT_SESSION_MINUTES } from "../lib/sessions";
 
 type Sort = "title" | "recent" | "playtime" | "added";
 type InstalledFilter = "all" | "yes" | "no";
@@ -70,6 +71,7 @@ function useLibraryParams() {
     view: params.get("view") === "list" ? ("list" as const) : ("grid" as const),
     query: params.get("q")?.trim() ?? "",
     collection: params.get("collection"),
+    isShort: params.get("short") === "yes",
   };
   const update = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -136,6 +138,9 @@ export function Library() {
         (filters.installed === "all" || game.is_installed === (filters.installed === "yes")) &&
         (filters.store === null || game.stores.includes(filters.store)) &&
         (filters.platform === null || game.platform === filters.platform) &&
+        (!filters.isShort ||
+          (game.average_session_minutes !== null &&
+            game.average_session_minutes <= SHORT_SESSION_MINUTES)) &&
         (members === null || members.has(game.id)),
     );
     return filters.query ? filtered : sortGames(filtered, filters.sort);
@@ -146,6 +151,7 @@ export function Library() {
     filters.installed,
     filters.store,
     filters.platform,
+    filters.isShort,
     filters.sort,
     members,
   ]);
@@ -163,6 +169,7 @@ export function Library() {
     filters.installed !== "all" ||
     filters.store !== null ||
     filters.platform !== null ||
+    filters.isShort ||
     members !== null;
 
   return (
@@ -243,6 +250,15 @@ export function Library() {
               })),
             ]}
           />
+          <Button
+            variant={filters.isShort ? "secondary" : "ghost"}
+            icon={Timer}
+            aria-pressed={filters.isShort}
+            className={cx(filters.isShort && "ring-1 ring-accent")}
+            onClick={() => filters.update({ short: filters.isShort ? null : "yes" })}
+          >
+            {t("filter-short-sessions", { minutes: SHORT_SESSION_MINUTES })}
+          </Button>
           <LibraryCollections
             collections={collections.data ?? []}
             selected={selectedCollection}
@@ -299,6 +315,7 @@ export function Library() {
                     installed: null,
                     store: null,
                     platform: null,
+                    short: null,
                     collection: null,
                   })
                 }

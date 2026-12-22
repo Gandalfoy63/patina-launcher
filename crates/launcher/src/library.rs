@@ -404,11 +404,13 @@ pub async fn list_summaries(
     .fetch_all(pool)
     .await?;
     let filter = ContentFilter::for_profile(pool, profile_id).await?;
+    let averages = crate::picker::average_session_minutes(pool, profile_id).await?;
 
     Ok(rows
         .into_iter()
         .filter(|row| filter.allows_owned(row.is_adult, row.age_rating))
         .map(|row| GameSummary {
+            average_session_minutes: averages.get(&row.id).copied(),
             game_key: row.merge_key,
             playtime_minutes: combined_minutes(row.store_minutes, row.session_seconds),
             last_played: row.store_last_played.max(row.session_last_played),
