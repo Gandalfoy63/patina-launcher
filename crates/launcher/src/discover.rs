@@ -103,6 +103,9 @@ pub struct DiscoverFilters {
     pub max_price_cents: Option<i64>,
     #[serde(default)]
     pub ownership: Ownership,
+    /// A way to play together; games no source describes are left out.
+    #[serde(default)]
+    pub players: Option<patina_core::multiplayer::PlayMode>,
 }
 
 /// A game in a Discover row: a store game, an owned game, or both.
@@ -241,6 +244,7 @@ struct OwnedGame {
     platform: Platform,
     record: PlayRecord,
     steam_app_id: Option<String>,
+    multiplayer: Option<patina_core::multiplayer::Multiplayer>,
 }
 
 fn json_list(text: &str) -> Vec<String> {
@@ -357,6 +361,7 @@ async fn load_owned(pool: &SqlitePool, profile_id: &str) -> CommandResult<Vec<Ow
                 title: summary.title,
                 cover_path: summary.cover_path,
                 header_path: summary.header_path,
+                multiplayer: summary.multiplayer,
                 platform: summary.platform,
                 steam_app_id: row.steam_app_id,
             })
@@ -458,6 +463,15 @@ impl DiscoverFilters {
         {
             return false;
         }
+        if let Some(mode) = self.players {
+            // The store's play mode categories are kept in the tags.
+            let modes = patina_core::multiplayer::Multiplayer::from_steam_categories(
+                row.tags.iter().map(String::as_str),
+            );
+            if !mode.matches(&modes) {
+                return false;
+            }
+        }
         if let Some(max) = self.max_price_cents {
             let price = if row.is_free {
                 Some(0)
@@ -496,6 +510,11 @@ impl DiscoverFilters {
         }
         if let Some(era) = &self.era
             && features.release_year.map(patina_recommend::era_of).as_ref() != Some(era)
+        {
+            return false;
+        }
+        if let Some(mode) = self.players
+            && !game.multiplayer.as_ref().is_some_and(|modes| mode.matches(modes))
         {
             return false;
         }
@@ -782,6 +801,7 @@ async fn free_now(pool: &SqlitePool, context: &Context) -> CommandResult<Vec<Dis
     // filters leaves them out.
     let shows_giveaways = filters.genre.is_none()
         && filters.era.is_none()
+        && filters.players.is_none()
         && filters
             .platform
             .is_none_or(|platform| platform == Platform::Pc)

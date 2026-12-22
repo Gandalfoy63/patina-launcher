@@ -28,6 +28,7 @@ const NO_FILTERS: DiscoverFilters = {
   era: null,
   max_price_cents: null,
   ownership: "all",
+  players: null,
 };
 
 type Focused = { kind: "game"; game: GameSummary } | { kind: "item"; item: DiscoverItem };

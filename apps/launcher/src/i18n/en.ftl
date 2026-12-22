@@ -2250,3 +2250,5 @@ prices-cut = -{ $cut }%
 prices-source = Prices from IsThereAnyDeal
 setting-price-country = Price country
 setting-price-country-help = The two-letter country code for price history, such as US or FR. Your Depot fetches prices with its own IsThereAnyDeal key.
+play-mode-local_four = Four or more on one PC
+play-mode-crossplay = Crossplay

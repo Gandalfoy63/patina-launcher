@@ -15,6 +15,7 @@ import { type Translate, useI18n } from "../i18n/I18nProvider";
 import { formatPrice } from "../lib/format";
 import { api } from "../lib/ipc";
 import { platformLabel } from "../lib/labels";
+import { isPlayMode, PLAY_MODES } from "../lib/multiplayer";
 import { keys, useGames } from "../lib/queries";
 import { Calendar } from "./discover/Calendar";
 import { TasteProfile } from "./discover/TasteProfile";
@@ -41,6 +42,7 @@ function useDiscoverParams() {
     : "for-you";
   const priceParam = params.get("price");
   const ownedParam = params.get("owned");
+  const playersParam = params.get("players");
   const filters: DiscoverFilters = {
     platform: (params.get("platform") as Platform | null) ?? null,
     genre: params.get("genre"),
@@ -50,6 +52,7 @@ function useDiscoverParams() {
     ownership: (OWNERSHIPS as string[]).includes(ownedParam ?? "")
       ? (ownedParam as Ownership)
       : "all",
+    players: isPlayMode(playersParam) ? playersParam : null,
   };
   const update = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -64,6 +67,7 @@ function useDiscoverParams() {
     filters.genre !== null ||
     filters.era !== null ||
     filters.max_price_cents !== null ||
+    filters.players !== null ||
     filters.ownership !== "all";
   return { tab, filters, hasFilters, update };
 }
@@ -107,7 +111,7 @@ function ForYou({ filters, hasFilters, update }: ForYouProps) {
   });
   const refresh = useMutation({ mutationFn: api.refreshCatalog });
   const clearFilters = () =>
-    update({ platform: null, genre: null, era: null, price: null, owned: null });
+    update({ platform: null, genre: null, era: null, price: null, owned: null, players: null });
 
   if (feed.isPending) {
     return (
@@ -250,6 +254,15 @@ function DiscoverFilterBar({ filters, genres, eras, update }: FilterBarProps) {
         options={[
           { value: "", label: t("filter-all-eras") },
           ...eras.map((era) => ({ value: era, label: era })),
+        ]}
+      />
+      <Select
+        aria-label={t("filter-players-label")}
+        value={filters.players ?? ""}
+        onChange={(value) => update({ players: value || null })}
+        options={[
+          { value: "", label: t("filter-any-players") },
+          ...PLAY_MODES.map((mode) => ({ value: mode, label: t(`play-mode-${mode}`) })),
         ]}
       />
       <Select

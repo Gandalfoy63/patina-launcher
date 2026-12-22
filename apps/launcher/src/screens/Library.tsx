@@ -16,7 +16,7 @@ import { isSameFilter, LibraryCollections } from "../components/LibraryCollectio
 import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes, formatPlaytime, formatRelativeTime } from "../lib/format";
 import { platformLabel, storeLabel } from "../lib/labels";
-import { hasPlayMode, isPlayMode, PLAY_MODES, type PlayMode } from "../lib/multiplayer";
+import { hasPlayMode, isPlayMode, PLAY_MODES } from "../lib/multiplayer";
 import { useBootstrap, useCollections, useGames, useSearch } from "../lib/queries";
 import { SHORT_SESSION_MINUTES } from "../lib/sessions";
 
@@ -46,6 +46,10 @@ function sortGames(games: GameSummary[], sort: Sort): GameSummary[] {
   }
 }
 
+function playersOf(value: string | null) {
+  return isPlayMode(value) ? value : null;
+}
+
 /** Filters, sort and view live in the URL, so Back and links restore them. */
 function useLibraryParams() {
   const [params, setParams] = useSearchParams();
@@ -73,7 +77,7 @@ function useLibraryParams() {
     query: params.get("q")?.trim() ?? "",
     collection: params.get("collection"),
     isShort: params.get("short") === "yes",
-    players: isPlayMode(params.get("players")) ? (params.get("players") as PlayMode) : null,
+    players: playersOf(params.get("players")),
     series: params.get("series"),
   };
   const update = (changes: Record<string, string | null>) => {
