@@ -51,8 +51,10 @@ struct CachedToken {
 }
 
 static TOKEN: LazyLock<Mutex<Option<CachedToken>>> = LazyLock::new(|| Mutex::new(None));
-static CACHE: LazyLock<Mutex<HashMap<String, (Instant, Vec<SeriesStoreGame>)>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
+/// When each series was fetched, and its games.
+type SeriesCache = HashMap<String, (Instant, Vec<SeriesStoreGame>)>;
+
+static CACHE: LazyLock<Mutex<SeriesCache>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 fn cached(name: &str) -> Option<Vec<SeriesStoreGame>> {
     let cache = CACHE.lock().expect("series cache lock is never poisoned");
