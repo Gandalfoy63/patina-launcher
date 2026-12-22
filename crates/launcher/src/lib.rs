@@ -253,6 +253,7 @@ pub fn run() -> anyhow::Result<()> {
             commands::refresh_catalog,
             commands::get_catalog_game,
             commands::get_store_media,
+            commands::get_recent_unlocks,
             commands::set_wishlisted,
             commands::get_wishlist,
             commands::get_calendar,

@@ -1059,6 +1059,16 @@ pub async fn get_catalog_game(
     discover::catalog_game(&state.pool, &state.profile_id(), &catalog_id).await
 }
 
+/// Home shows this many.
+const RECENT_UNLOCKS: usize = 6;
+
+#[tauri::command]
+pub async fn get_recent_unlocks(
+    state: State<'_, AppState>,
+) -> CommandResult<Vec<crate::achievements::RecentUnlock>> {
+    crate::achievements::recent_unlocks(&state, RECENT_UNLOCKS).await
+}
+
 #[tauri::command]
 pub async fn get_store_media(
     state: State<'_, AppState>,

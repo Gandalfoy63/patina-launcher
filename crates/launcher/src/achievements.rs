@@ -376,6 +376,61 @@ struct CachedList {
     list: String,
 }
 
+/// An unlock for Home's recent achievements.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct RecentUnlock {
+    pub game_id: String,
+    pub game_title: String,
+    pub achievement: Achievement,
+}
+
+/// The newest store-tracked unlocks across every game, newest first, from
+/// the lists saved on this computer: no store call. Hand ticks are left
+/// out, as on leaderboards.
+pub async fn recent_unlocks(state: &AppState, limit: usize) -> CommandResult<Vec<RecentUnlock>> {
+    let lists = sqlx::query!(
+        r#"SELECT a.game_id AS "game_id!", g.title AS "title!", a.list AS "list!"
+           FROM achievement_lists a JOIN games g ON g.id = a.game_id"#
+    )
+    .fetch_all(&state.pool)
+    .await?;
+    let rows: Vec<(String, String, String)> = lists
+        .into_iter()
+        .map(|row| (row.game_id, row.title, row.list))
+        .collect();
+    // Many lists of a few hundred entries each: parse off the runtime.
+    let unlocks = tokio::task::spawn_blocking(move || newest_unlocks(rows, limit)).await?;
+    Ok(unlocks)
+}
+
+fn newest_unlocks(rows: Vec<(String, String, String)>, limit: usize) -> Vec<RecentUnlock> {
+    let mut unlocks: Vec<RecentUnlock> = rows
+        .into_iter()
+        .flat_map(|(game_id, game_title, list)| {
+            let achievements: Vec<Achievement> =
+                serde_json::from_str(&list).unwrap_or_else(|error| {
+                    tracing::debug!(%error, "skipped an unreadable achievement list");
+                    Vec::new()
+                });
+            achievements
+                .into_iter()
+                .filter(|achievement| {
+                    achievement.unlocked_at.is_some() && !achievement.is_self_reported
+                })
+                .map(move |achievement| RecentUnlock {
+                    game_id: game_id.clone(),
+                    game_title: game_title.clone(),
+                    achievement,
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    unlocks.sort_by_key(|unlock| std::cmp::Reverse(unlock.achievement.unlocked_at));
+    unlocks.truncate(limit);
+    unlocks
+}
+
 async fn cached(
     state: &AppState,
     game_id: &str,
@@ -738,6 +793,42 @@ pub async fn set_self_reported(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn newest_unlocks_come_first_across_games() {
+        let list = |entries: &[(&str, Option<i64>)]| {
+            let achievements: Vec<serde_json::Value> = entries
+                .iter()
+                .map(|(name, at)| {
+                    serde_json::json!({
+                        "api_name": name, "title": name, "description": null, "icon_url": null,
+                        "icon_locked_url": null, "icon_path": null, "icon_locked_path": null,
+                        "is_hidden": false, "percent": null, "unlocked_at": at,
+                        "is_self_reported": false
+                    })
+                })
+                .collect();
+            serde_json::to_string(&achievements).unwrap()
+        };
+        let rows = vec![
+            (
+                "a".to_owned(),
+                "Game A".to_owned(),
+                list(&[("old", Some(10)), ("locked", None)]),
+            ),
+            (
+                "b".to_owned(),
+                "Game B".to_owned(),
+                list(&[("new", Some(30)), ("mid", Some(20))]),
+            ),
+            ("c".to_owned(), "Broken".to_owned(), "not json".to_owned()),
+        ];
+        let names: Vec<String> = newest_unlocks(rows, 2)
+            .into_iter()
+            .map(|unlock| unlock.achievement.api_name)
+            .collect();
+        assert_eq!(names, ["new", "mid"]);
+    }
 
     fn session(started_at: i64, minutes: i64) -> SessionRow {
         SessionRow {
