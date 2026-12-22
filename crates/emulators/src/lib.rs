@@ -18,6 +18,7 @@ pub mod requirements;
 pub mod retroarch;
 pub mod rom_patch;
 pub mod shader_cache;
+pub mod shaders;
 pub mod system_files;
 
 pub use registry::{EMULATORS, EmulatorInfo};

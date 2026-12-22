@@ -30,6 +30,7 @@ import { MonthlyChart } from "../components/Charts";
 import { GameControllerCombos } from "../components/ControllerCombos";
 import { ControllerLayoutSection } from "../components/ControllerLayout";
 import { FeedbackButtons } from "../components/DiscoverCard";
+import { GameDisplayFilter } from "../components/DisplayFilters";
 import { EditGameDialog } from "../components/EditGameDialog";
 import { EmulatorData } from "../components/EmulatorData";
 import { describeError, QueryError } from "../components/ErrorMessage";
@@ -313,7 +314,10 @@ function GameView({ game }: { game: GameDetail }) {
               <h2 id="rom-patches-heading" className="mb-4 font-semibold text-fg text-lg">
                 {t("section-rom-patches")}
               </h2>
-              <RomPatches gameId={game.summary.id} />
+              <div className="flex flex-col gap-6">
+                <GameDisplayFilter gameId={game.summary.id} />
+                <RomPatches gameId={game.summary.id} />
+              </div>
             </section>
           )}
 

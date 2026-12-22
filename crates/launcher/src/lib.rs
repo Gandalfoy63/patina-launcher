@@ -20,6 +20,7 @@ pub mod depot_system;
 pub mod discord;
 pub mod discord_login;
 pub mod discover;
+pub mod display;
 pub mod downloads;
 pub mod emulator_data;
 pub mod emulators;
@@ -406,6 +407,10 @@ pub fn run() -> anyhow::Result<()> {
             commands::list_depot_builds,
             commands::install_depot_version,
             commands::pick_games,
+            commands::get_shader_pack_status,
+            commands::install_shader_pack,
+            commands::get_game_display_filter,
+            commands::set_game_display_filter,
             commands::list_rom_patches,
             commands::add_rom_patch,
             commands::set_active_rom_patch,

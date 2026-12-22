@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT is_enabled AS \"is_enabled: bool\" FROM game_display_filters WHERE game_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "is_enabled: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "game_display_filters",
+            "name": "is_enabled"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "32403680b9c8858fde088e9b2133af3c9872ac510cfeb44eb1b16c5ba7c414b9"
+}

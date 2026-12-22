@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO game_display_filters (game_id, is_enabled) VALUES (?, ?)\n         ON CONFLICT (game_id) DO UPDATE SET is_enabled = excluded.is_enabled",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "93d26805de2c03f6dd5a5e388483759c23a89ddc8b97987564b52caa115ee2ff"
+}

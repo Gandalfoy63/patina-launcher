@@ -25,6 +25,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { PlatformIcon } from "../../components/BrandIcon";
 import { ComboEditor, isComplete } from "../../components/ControllerCombos";
+import { DisplayFilterSettings } from "../../components/DisplayFilters";
 import { describeError, QueryError } from "../../components/ErrorMessage";
 import { useI18n } from "../../i18n/I18nProvider";
 import { formatBytes } from "../../lib/format";
@@ -81,6 +82,7 @@ export function Emulators({ settings }: { settings: Settings }) {
       ))}
       <GlobalCombos settings={settings} />
       <GamepadDriverSetting settings={settings} />
+      <DisplayFilterSettings settings={settings} />
     </div>
   );
 }

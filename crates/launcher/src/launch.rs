@@ -445,9 +445,15 @@ async fn build_emulator_command(
         }
         if emulator.data_layout == patina_emulators::registry::DataLayout::RetroArchConfig {
             takes_commands = true;
+            let shader =
+                crate::display::shader_for_launch(state, game_id, platform, data_dir).await?;
+            let config = patina_emulators::retroarch::LaunchConfig {
+                resume: mode,
+                shader,
+            };
             let data_dir = data_dir.clone();
             tokio::task::spawn_blocking(move || {
-                quick_resume::write_retroarch_config(&data_dir, mode)
+                patina_emulators::retroarch::write_launch_config(&data_dir, &config)
             })
             .await??;
         }

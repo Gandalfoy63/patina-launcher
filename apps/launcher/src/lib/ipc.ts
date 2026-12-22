@@ -44,6 +44,7 @@ import type { Friendship } from "@patina/bindings/Friendship";
 import type { GameCombos } from "@patina/bindings/GameCombos";
 import type { GameCommunity } from "@patina/bindings/GameCommunity";
 import type { GameDetail } from "@patina/bindings/GameDetail";
+import type { GameDisplayFilter } from "@patina/bindings/GameDisplayFilter";
 import type { GameInvite } from "@patina/bindings/GameInvite";
 import type { GameLayout } from "@patina/bindings/GameLayout";
 import type { GameMods } from "@patina/bindings/GameMods";
@@ -132,6 +133,7 @@ import type { SessionStatus } from "@patina/bindings/SessionStatus";
 import type { Settings } from "@patina/bindings/Settings";
 import type { SetupPlan } from "@patina/bindings/SetupPlan";
 import type { ShaderCache } from "@patina/bindings/ShaderCache";
+import type { ShaderPackStatus } from "@patina/bindings/ShaderPackStatus";
 import type { SharedLayout } from "@patina/bindings/SharedLayout";
 import type { SmartFilter } from "@patina/bindings/SmartFilter";
 import type { SystemFileKind } from "@patina/bindings/SystemFileKind";
@@ -322,6 +324,12 @@ export const api = {
   nexusSignOut: () => call<void>("nexus_sign_out"),
   linkNexusGame: (gameId: string, domain: string) =>
     call<void>("link_nexus_game", { gameId, domain }),
+  getShaderPackStatus: () => call<ShaderPackStatus>("get_shader_pack_status"),
+  installShaderPack: () => call<ShaderPackStatus>("install_shader_pack"),
+  getGameDisplayFilter: (gameId: string) =>
+    call<GameDisplayFilter>("get_game_display_filter", { gameId }),
+  setGameDisplayFilter: (gameId: string, isEnabled: boolean) =>
+    call<GameDisplayFilter>("set_game_display_filter", { gameId, isEnabled }),
   listRomPatches: (gameId: string) => call<RomPatch[]>("list_rom_patches", { gameId }),
   addRomPatch: (gameId: string, path: string) =>
     call<RomPatch[]>("add_rom_patch", { gameId, path }),

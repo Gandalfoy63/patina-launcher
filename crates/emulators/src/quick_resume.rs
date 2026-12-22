@@ -4,8 +4,9 @@
 //!
 //! - RetroArch: `savestate_auto_save` writes the automatic state when the
 //!   content closes; `savestate_auto_load` loads it at start. Patina writes
-//!   both into `patina-resume.cfg` before each launch and finds the state as
-//!   the `.auto` file named after the game in the states folder.
+//!   both into the launch config (`retroarch::write_launch_config`) and
+//!   finds the state as the `.auto` file named after the game in the states
+//!   folder.
 //! - PCSX2: `SaveStateOnShutdown` in `[EmuCore]` writes
 //!   `<serial> (<CRC>).resume.p2s` in the save state folder when the game
 //!   shuts down; `-statefile` boots it.
@@ -16,7 +17,6 @@ use std::path::{Path, PathBuf};
 use crate::ini::Ini;
 use crate::{Result, io_error};
 
-pub const RETROARCH_RESUME_CONFIG_FILE: &str = "patina-resume.cfg";
 const RETROARCH_STATES_DIR: &str = "states";
 const RETROARCH_AUTO_SUFFIX: &str = ".auto";
 /// RetroArch may sort states into a folder per core or per content.
@@ -33,23 +33,6 @@ pub enum ResumeMode {
     SaveOnQuit,
     /// Resume: load the slot, save again on quit.
     LoadAndSave,
-}
-
-/// Writes RetroArch's quick-resume settings for this launch. Loaded last,
-/// so they win over the user's own settings.
-pub fn write_retroarch_config(data_dir: &Path, mode: ResumeMode) -> Result<()> {
-    let (save, load) = match mode {
-        ResumeMode::Off => (false, false),
-        ResumeMode::SaveOnQuit => (true, false),
-        ResumeMode::LoadAndSave => (true, true),
-    };
-    let text = format!(
-        "savestate_auto_save = \"{save}\"\nsavestate_auto_load = \"{load}\"\n\
-         # Patina quits with one QUIT command, so the automatic state is written.\n\
-         quit_press_twice = \"false\"\n"
-    );
-    let path = data_dir.join(RETROARCH_RESUME_CONFIG_FILE);
-    std::fs::write(&path, text).map_err(io_error(&path))
 }
 
 /// RetroArch's automatic state for `game`, if one was saved.
@@ -128,21 +111,6 @@ pub fn pcsx2_arguments(state: &Path) -> Vec<OsString> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn retroarch_modes_set_both_switches() {
-        let folder = tempfile::tempdir().unwrap();
-        let read =
-            || std::fs::read_to_string(folder.path().join(RETROARCH_RESUME_CONFIG_FILE)).unwrap();
-        write_retroarch_config(folder.path(), ResumeMode::Off).unwrap();
-        assert!(
-            read().contains("savestate_auto_save = \"false\"\nsavestate_auto_load = \"false\"")
-        );
-        write_retroarch_config(folder.path(), ResumeMode::SaveOnQuit).unwrap();
-        assert!(read().contains("savestate_auto_save = \"true\"\nsavestate_auto_load = \"false\""));
-        write_retroarch_config(folder.path(), ResumeMode::LoadAndSave).unwrap();
-        assert!(read().contains("savestate_auto_save = \"true\"\nsavestate_auto_load = \"true\""));
-    }
 
     #[test]
     fn finds_the_automatic_state_beside_the_users_own() {

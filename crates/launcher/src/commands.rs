@@ -2981,3 +2981,33 @@ pub async fn delete_rom_patch(
 ) -> CommandResult<Vec<crate::rom_patches::RomPatch>> {
     crate::rom_patches::delete(&state, &game_id, patch_id).await
 }
+
+#[tauri::command]
+pub fn get_shader_pack_status(state: State<'_, AppState>) -> crate::display::ShaderPackStatus {
+    crate::display::pack_status(&state)
+}
+
+/// Downloads RetroArch's shader pack for display filters.
+#[tauri::command]
+pub async fn install_shader_pack(
+    state: State<'_, AppState>,
+) -> CommandResult<crate::display::ShaderPackStatus> {
+    crate::display::install_pack(&state).await
+}
+
+#[tauri::command]
+pub async fn get_game_display_filter(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> CommandResult<crate::display::GameDisplayFilter> {
+    crate::display::for_game(&state, &game_id).await
+}
+
+#[tauri::command]
+pub async fn set_game_display_filter(
+    state: State<'_, AppState>,
+    game_id: String,
+    is_enabled: bool,
+) -> CommandResult<crate::display::GameDisplayFilter> {
+    crate::display::set_for_game(&state, &game_id, is_enabled).await
+}

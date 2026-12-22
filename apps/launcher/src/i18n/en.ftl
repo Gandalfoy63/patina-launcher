@@ -1958,3 +1958,18 @@ rom-patches-filter = ROM patches
 rom-patches-added = Added { $date }
 rom-patches-delete = Remove { $name }
 error-wrong_base_rom = This patch is for a different version of the game. Find the patch for your copy, or the copy the patch needs.
+
+## Display filters
+display-filters = Display filters
+display-filters-description = A look for each platform's games in RetroArch: sharp pixels, a CRT television or a handheld screen, with an optional frame around the picture. Each game can turn it off.
+display-filters-needs-retroarch = Install RetroArch from Patina to use display filters.
+display-filters-pack-installed = Shaders installed
+display-filters-pack-install = Download the shaders, about 55 MB
+display-filters-preset-for = Display filter for { $platform }
+display-filters-frame = Frame
+display-preset-none = None
+display-preset-sharp = Sharp
+display-preset-crt = CRT
+display-preset-handheld_lcd = Handheld LCD
+display-filter-game = { $preset } filter
+display-filter-game-hint = Set for every { $platform } game in Emulators settings.

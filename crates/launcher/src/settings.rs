@@ -173,6 +173,8 @@ pub struct Settings {
     pub controller_combos: patina_core::controller::HotkeyCombos,
     /// Windows: the virtual gamepad driver remapping uses; none turns it off.
     pub windows_gamepad_driver: GamepadDriver,
+    /// The display filter (shader and frame) of each emulated platform.
+    pub display_filters: Vec<patina_core::display::PlatformDisplayFilter>,
     /// Record the game's sound with the clip, where the recorder can.
     pub clip_audio: bool,
     /// The in-game overlay opens on its shortcut or the Home button.
@@ -238,6 +240,7 @@ impl Default for Settings {
             clip_hotkey: DEFAULT_CLIP_HOTKEY.to_owned(),
             controller_combos: patina_core::controller::HotkeyCombos::default(),
             windows_gamepad_driver: GamepadDriver::None,
+            display_filters: Vec::new(),
             clip_audio: true,
             overlay_enabled: true,
             overlay_hotkey: DEFAULT_OVERLAY_HOTKEY.to_owned(),

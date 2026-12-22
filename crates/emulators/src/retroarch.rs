@@ -19,6 +19,8 @@ use crate::{EmulatorError, Os, Result, io_error};
 
 pub const CONFIG_FILE: &str = "retroarch.cfg";
 pub const PATINA_CONFIG_FILE: &str = "patina.cfg";
+/// Settings for one launch: quick resume and the display filter.
+pub const LAUNCH_CONFIG_FILE: &str = "patina-launch.cfg";
 pub const CORES_DIR: &str = "cores";
 const BUILDBOT: &str = "https://buildbot.libretro.com/nightly";
 const UNPACK_DIR: &str = "core.unpacking";
@@ -165,6 +167,50 @@ pub fn stdin_command(action: patina_core::controller::ComboAction) -> Option<&'s
     }
 }
 
+/// What a launch does with RetroArch's shader.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ShaderChoice {
+    /// The user's own RetroArch setting stays.
+    Keep,
+    /// No shader for this game.
+    Off,
+    /// This preset.
+    Preset(PathBuf),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LaunchConfig {
+    pub resume: crate::quick_resume::ResumeMode,
+    pub shader: ShaderChoice,
+}
+
+/// Writes this launch's settings, appended last so they win over the user's
+/// own settings.
+pub fn write_launch_config(data_dir: &Path, config: &LaunchConfig) -> Result<()> {
+    use crate::quick_resume::ResumeMode;
+    let (save, load) = match config.resume {
+        ResumeMode::Off => (false, false),
+        ResumeMode::SaveOnQuit => (true, false),
+        ResumeMode::LoadAndSave => (true, true),
+    };
+    let mut lines = vec![
+        format!("savestate_auto_save = \"{save}\""),
+        format!("savestate_auto_load = \"{load}\""),
+        // Patina quits with one QUIT command, so the automatic state is written.
+        "quit_press_twice = \"false\"".to_owned(),
+    ];
+    match &config.shader {
+        ShaderChoice::Keep => {}
+        ShaderChoice::Off => lines.push("video_shader_enable = \"false\"".to_owned()),
+        ShaderChoice::Preset(preset) => {
+            lines.push("video_shader_enable = \"true\"".to_owned());
+            lines.push(format!("video_shader = \"{}\"", config_value(preset)?));
+        }
+    }
+    let path = data_dir.join(LAUNCH_CONFIG_FILE);
+    std::fs::write(&path, lines.join("\n") + "\n").map_err(io_error(&path))
+}
+
 /// `--host` or `--connect <address>`, with the port and nickname.
 pub fn netplay_arguments(session: &NetplaySession) -> Vec<OsString> {
     let mut arguments: Vec<OsString> = match &session.role {
@@ -247,6 +293,34 @@ mod tests {
         assert!(text.contains("libretro_directory = \""));
         assert!(text.contains("savefile_directory = \""));
         assert!(folder.path().join("states").is_dir());
+    }
+
+    #[test]
+    fn launch_config_sets_resume_and_the_shader() {
+        use crate::quick_resume::ResumeMode;
+        let folder = tempfile::tempdir().unwrap();
+        let read = || std::fs::read_to_string(folder.path().join(LAUNCH_CONFIG_FILE)).unwrap();
+        let write = |resume, shader| {
+            write_launch_config(folder.path(), &LaunchConfig { resume, shader }).unwrap();
+        };
+        write(ResumeMode::Off, ShaderChoice::Keep);
+        assert!(
+            read().contains("savestate_auto_save = \"false\"\nsavestate_auto_load = \"false\"")
+        );
+        assert!(!read().contains("video_shader"));
+        write(ResumeMode::SaveOnQuit, ShaderChoice::Off);
+        assert!(read().contains("savestate_auto_save = \"true\"\nsavestate_auto_load = \"false\""));
+        assert!(read().contains("video_shader_enable = \"false\""));
+        write(
+            ResumeMode::LoadAndSave,
+            ShaderChoice::Preset(PathBuf::from(
+                "/d/shaders/shaders_slang/crt/crt-geom.slangp",
+            )),
+        );
+        assert!(read().contains("savestate_auto_load = \"true\""));
+        assert!(read().contains(
+            "video_shader_enable = \"true\"\nvideo_shader = \"/d/shaders/shaders_slang/crt/crt-geom.slangp\""
+        ));
     }
 
     #[test]

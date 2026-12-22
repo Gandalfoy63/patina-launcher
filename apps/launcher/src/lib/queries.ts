@@ -64,6 +64,8 @@ export const keys = {
   modioStatus: (gameId: string) => ["mods", gameId, "modio"] as const,
   modpacks: (gameKey: string) => ["modpacks", gameKey] as const,
   progression: ["progression"] as const,
+  shaderPack: ["emulators", "shader-pack"] as const,
+  gameDisplayFilter: (gameId: string) => ["game", gameId, "display-filter"] as const,
   romPatches: (gameId: string) => ["game", gameId, "rom-patches"] as const,
   quickResume: (gameId: string) => ["game", gameId, "quick-resume"] as const,
   depotBuilds: (depotGameId: string) => ["depot", "builds", depotGameId] as const,

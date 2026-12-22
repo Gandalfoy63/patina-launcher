@@ -29,7 +29,7 @@ impl Installation {
     }
 }
 
-/// Patina's folders, the game's own settings, then quick resume: RetroArch
+/// Patina's folders, the game's own settings, then this launch's: RetroArch
 /// loads the files given to `--appendconfig` in order, separated by `|`.
 fn append_configs(data_dir: &Path) -> OsString {
     let patina = data_dir.join(retroarch::PATINA_CONFIG_FILE);
@@ -40,7 +40,7 @@ fn append_configs(data_dir: &Path) -> OsString {
     let mut list = patina.into_os_string();
     for file in [
         crate::game_settings::RETROARCH_GAME_CONFIG_FILE,
-        crate::quick_resume::RETROARCH_RESUME_CONFIG_FILE,
+        retroarch::LAUNCH_CONFIG_FILE,
     ] {
         list.push("|");
         list.push(data_dir.join(file));
@@ -223,7 +223,7 @@ mod tests {
             "{}|{}|{}",
             data.join("patina.cfg").display(),
             data.join("patina-game.cfg").display(),
-            data.join("patina-resume.cfg").display()
+            data.join("patina-launch.cfg").display()
         );
         assert_eq!(
             strings(&command),
