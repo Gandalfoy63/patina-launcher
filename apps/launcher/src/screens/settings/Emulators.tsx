@@ -12,12 +12,16 @@ import { open } from "@tauri-apps/plugin-dialog";
 import {
   CircleAlert,
   CircleCheck,
+  CircuitBoard,
   Cpu,
   Download,
   FileUp,
   Gamepad,
   Gamepad2,
   Inbox,
+  KeyRound,
+  type LucideIcon,
+  MemoryStick,
   Send,
   Server,
   ThumbsUp,
@@ -26,7 +30,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { PlatformIcon } from "../../components/BrandIcon";
+import { EmulatorLogo, PlatformIcon } from "../../components/BrandIcon";
 import { ComboEditor, isComplete } from "../../components/ControllerCombos";
 import { DisplayFilterSettings } from "../../components/DisplayFilters";
 import { describeError, QueryError } from "../../components/ErrorMessage";
@@ -221,6 +225,7 @@ function PlatformCard({
             onChange={choose}
             options={platform.emulators.map((emulator) => ({
               value: emulator.id,
+              icon: <EmulatorLogo emulatorId={emulator.id} size={16} />,
               label: !emulator.is_installable
                 ? t("emulator-name-unavailable", { name: emulator.name })
                 : emulator.id === recommendedId
@@ -288,6 +293,10 @@ function EmulatorDetails({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
+        <span className="flex items-center gap-2 font-semibold text-fg">
+          <EmulatorLogo emulatorId={emulator.id} size={28} className="shrink-0 rounded-sm" />
+          {emulator.name}
+        </span>
         <InstallState emulator={emulator} />
         {isRecommended && (
           <span title={t("emulator-recommended-help")}>
@@ -375,6 +384,17 @@ function InstallState({ emulator }: { emulator: EmulatorStatus }) {
   return <Badge icon={CircleAlert}>{t("emulator-not-installed")}</Badge>;
 }
 
+const SYSTEM_FILE_ICONS: Record<SystemFileKind, LucideIcon> = {
+  switch_keys: KeyRound,
+  switch_firmware: CircuitBoard,
+  ps2_bios: MemoryStick,
+};
+
+function SystemFileIcon({ kind }: { kind: SystemFileKind }) {
+  const Icon = SYSTEM_FILE_ICONS[kind];
+  return <Icon aria-hidden size={18} className="shrink-0 text-fg-muted" />;
+}
+
 function SystemFiles({
   platform,
   emulator,
@@ -436,6 +456,7 @@ function SystemFiles({
             key={file.kind}
             className="flex items-center gap-3 rounded-md border border-border bg-surface-raised p-3"
           >
+            <SystemFileIcon kind={file.kind} />
             <span className="flex-1 text-fg">{t(`system-file-${file.kind}`)}</span>
             {file.is_present ? (
               <Badge tone="success" icon={CircleCheck}>

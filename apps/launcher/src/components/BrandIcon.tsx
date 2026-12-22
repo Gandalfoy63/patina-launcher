@@ -1,6 +1,7 @@
 import type { Platform } from "@patina/bindings/Platform";
 import type { Store } from "@patina/bindings/Store";
 import {
+  Cpu,
   FolderOpen,
   Gamepad2,
   type LucideIcon,
@@ -18,11 +19,15 @@ import {
   siItchdotio,
   siPlaystation,
   siProtondb,
+  siRetroarch,
   siSega,
   siSteam,
   siUbisoft,
   siWine,
 } from "simple-icons";
+import edenLogo from "../assets/emulators/eden.svg";
+import pcsx2Logo from "../assets/emulators/pcsx2.png";
+import ryubingLogo from "../assets/emulators/ryubing.png";
 
 // Brand marks from Simple Icons (CC0). Brands that asked Simple Icons to remove
 // their logo (Nintendo, Microsoft Xbox, Amazon) get a plain icon instead.
@@ -84,6 +89,43 @@ export function BrandMark({ mark, size = 16, className }: MarkProps) {
       <path d={mark.path} />
     </svg>
   );
+}
+
+// Each project's own icon, from its source repository: PCSX2
+// (pcsx2-qt/resources/icons/AppIcon64.png), Eden (dist/eden.icon/Assets),
+// Ryubing (its website's favicon, shrunk to 64 px). RetroArch is in Simple
+// Icons. Citron's site could not be reached, so it gets a plain icon.
+const EMULATOR_PICTURES: Record<string, string> = {
+  pcsx2: pcsx2Logo,
+  eden: edenLogo,
+  ryubing: ryubingLogo,
+};
+
+/** An emulator's logo, in full colour; RetroArch's mark follows the text colour. */
+export function EmulatorLogo({
+  emulatorId,
+  size = 20,
+  className,
+}: {
+  emulatorId: string;
+  size?: number;
+  className?: string;
+}) {
+  const picture = EMULATOR_PICTURES[emulatorId];
+  if (picture) {
+    return (
+      <img
+        src={picture}
+        alt=""
+        width={size}
+        height={size}
+        className={className}
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+  const mark = emulatorId === "retroarch" ? siRetroarch : Cpu;
+  return <BrandMark mark={mark} size={size} className={className} />;
 }
 
 export function StoreIcon({
