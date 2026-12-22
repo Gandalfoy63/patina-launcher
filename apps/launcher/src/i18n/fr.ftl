@@ -2075,3 +2075,7 @@ obs-game-scene = Scène pendant le jeu
 obs-idle-scene = Scène après le jeu
 now-playing-file = Écrire le jeu en cours dans un fichier
 now-playing-file-hint = Faites lire ce fichier à une source texte OBS, avec Lire depuis un fichier, pour afficher ce que vous jouez. Il est vide quand aucun jeu ne tourne.
+
+downloads-space-heading = Espace après la file
+downloads-space-after = { $queued } à écrire, { $free } libres ensuite
+downloads-space-short = Il manque { $missing } : libérez de l'espace ou placez un téléchargement sur un autre disque

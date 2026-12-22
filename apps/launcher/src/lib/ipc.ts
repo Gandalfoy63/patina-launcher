@@ -30,6 +30,7 @@ import type { DiscoverFeed } from "@patina/bindings/DiscoverFeed";
 import type { DiscoverFilters } from "@patina/bindings/DiscoverFilters";
 import type { DiscoverItem } from "@patina/bindings/DiscoverItem";
 import type { DownloadItem } from "@patina/bindings/DownloadItem";
+import type { DriveForecast } from "@patina/bindings/DriveForecast";
 import type { EditedField } from "@patina/bindings/EditedField";
 import type { EmulatorCompatibility } from "@patina/bindings/EmulatorCompatibility";
 import type { EmulatorConfig } from "@patina/bindings/EmulatorConfig";
@@ -347,6 +348,7 @@ export const api = {
   resumeGame: (gameId: string) => call<void>("resume_game", { gameId }),
   getQuickResume: (gameId: string) => call<QuickResumeStatus>("get_quick_resume", { gameId }),
   deleteQuickResume: (gameId: string) => call<void>("delete_quick_resume", { gameId }),
+  getSpaceForecast: () => call<DriveForecast[]>("get_space_forecast"),
   getObsScenes: () => call<string[]>("get_obs_scenes"),
   getNowPlayingPath: () => call<string>("get_now_playing_path"),
   listMyDevices: () => call<Device[]>("list_my_devices"),

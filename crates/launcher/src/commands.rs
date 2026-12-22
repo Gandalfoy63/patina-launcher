@@ -3162,3 +3162,11 @@ pub fn get_now_playing_path(state: State<'_, AppState>) -> String {
         .to_string_lossy()
         .into_owned()
 }
+
+/// Free space per drive once the download queue finishes.
+#[tauri::command]
+pub async fn get_space_forecast(
+    state: State<'_, AppState>,
+) -> CommandResult<Vec<crate::storage::DriveForecast>> {
+    crate::storage::forecast(&state).await
+}

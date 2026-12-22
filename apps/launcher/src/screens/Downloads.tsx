@@ -11,6 +11,7 @@ import {
   CircleCheck,
   Clock,
   Download,
+  HardDrive,
   Pause,
   Play,
   RotateCcw,
@@ -91,6 +92,65 @@ function QuotaLine() {
   );
 }
 
+/** Free space per drive once the queue finishes, so a queue that will not fit shows before it fails. */
+function SpaceForecast() {
+  const { locale, t } = useI18n();
+  const forecast = useQuery({
+    queryKey: keys.spaceForecast,
+    queryFn: api.getSpaceForecast,
+    refetchInterval: QUOTA_REFRESH_MS,
+  });
+  if (forecast.isPending) return <Skeleton className="h-10" />;
+  if (forecast.isError) {
+    return (
+      <p role="alert" className="text-danger">
+        {describeError(t, forecast.error)}
+      </p>
+    );
+  }
+  const drives = forecast.data.filter((drive) => drive.queued_bytes > 0);
+  if (drives.length === 0) return null;
+  return (
+    <section aria-labelledby="space-forecast-heading" className="flex flex-col gap-2">
+      <h2 id="space-forecast-heading" className="font-semibold text-fg">
+        {t("downloads-space-heading")}
+      </h2>
+      <ul className="flex flex-col gap-1">
+        {drives.map((drive) => {
+          const doesNotFit = drive.free_after_bytes < 0;
+          return (
+            <li
+              key={drive.mount_point}
+              className={
+                doesNotFit
+                  ? "flex items-center gap-2 text-warning"
+                  : "flex items-center gap-2 text-fg-muted"
+              }
+            >
+              {doesNotFit ? (
+                <CircleAlert aria-hidden size={16} />
+              ) : (
+                <HardDrive aria-hidden size={16} />
+              )}
+              <span className="font-mono">{drive.mount_point}</span>
+              <span className="tabular-nums">
+                {doesNotFit
+                  ? t("downloads-space-short", {
+                      missing: formatBytes(locale, -drive.free_after_bytes),
+                    })
+                  : t("downloads-space-after", {
+                      queued: formatBytes(locale, drive.queued_bytes),
+                      free: formatBytes(locale, drive.free_after_bytes),
+                    })}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 export function Downloads() {
   const { t } = useI18n();
   const downloads = useDownloads();
@@ -155,6 +215,7 @@ export function Downloads() {
       </div>
 
       {depot.data?.is_linked && <QuotaLine />}
+      {(current || queue.length > 0) && <SpaceForecast />}
 
       {downloads.isPending && (
         <div className="flex flex-col gap-4">

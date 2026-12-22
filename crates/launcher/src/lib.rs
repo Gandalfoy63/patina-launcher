@@ -82,6 +82,7 @@ pub mod shortcuts;
 pub mod social;
 pub mod state;
 pub mod stats;
+pub mod storage;
 pub mod sunshine;
 pub mod system;
 pub mod themes;
@@ -413,6 +414,7 @@ pub fn run() -> anyhow::Result<()> {
             commands::list_depot_builds,
             commands::install_depot_version,
             commands::pick_games,
+            commands::get_space_forecast,
             commands::get_obs_scenes,
             commands::get_now_playing_path,
             commands::list_my_devices,

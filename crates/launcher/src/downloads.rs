@@ -394,9 +394,10 @@ async fn queue(
             .map(|file| u64::try_from(file.size_bytes).unwrap_or(0))
             .sum(),
     };
-    let folder = library_folder.clone();
-    let free = tokio::task::spawn_blocking(move || free_bytes(&folder)).await?;
-    if free.is_some_and(|free| free < total.saturating_add(FREE_SPACE_MARGIN)) {
+    // The rest of the queue on the same drive counts too.
+    let free = crate::storage::free_after_queue(state, &library_folder).await?;
+    let needed = i64::try_from(total.saturating_add(FREE_SPACE_MARGIN)).unwrap_or(i64::MAX);
+    if free.is_some_and(|free| free < needed) {
         return Err(CommandError::new(
             ErrorCode::DiskFull,
             "not enough free space",

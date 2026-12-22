@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT target_folder, total_bytes, downloaded_bytes FROM downloads\n         WHERE status IN ('queued', 'downloading', 'paused', 'verifying', 'installing')",
+  "describe": {
+    "columns": [
+      {
+        "name": "target_folder",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "downloads",
+            "name": "target_folder"
+          }
+        }
+      },
+      {
+        "name": "total_bytes",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "downloads",
+            "name": "total_bytes"
+          }
+        }
+      },
+      {
+        "name": "downloaded_bytes",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "downloads",
+            "name": "downloaded_bytes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "ba6f9a2ecd6c38e3e213ca0d4e3ae92e39167d07f5892b44310e1ecf92973424"
+}

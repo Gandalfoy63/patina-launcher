@@ -2078,3 +2078,7 @@ obs-game-scene = Scene while playing
 obs-idle-scene = Scene after playing
 now-playing-file = Write the current game to a file
 now-playing-file-hint = Point an OBS text source at this file, with Read from file, to show what you play. It is empty when no game runs.
+
+downloads-space-heading = Space after the queue
+downloads-space-after = { $queued } to write, { $free } free afterwards
+downloads-space-short = Short by { $missing }: free up space or move a download to another drive
