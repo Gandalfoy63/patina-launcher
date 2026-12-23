@@ -151,7 +151,10 @@ export function Settings() {
   const paneRef = useRef<HTMLElement>(null);
   const selectedId = selected?.id;
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new section opens at its top
-  useLayoutEffect(() => paneRef.current?.scrollTo({ top: 0, behavior: "instant" }), [selectedId]);
+  useLayoutEffect(() => {
+    // In braces: Chromium returns a promise here, which React would call as a cleanup.
+    paneRef.current?.scrollTo({ top: 0, behavior: "instant" });
+  }, [selectedId]);
   useEntranceOnce(paneRef, `settings:${selectedId}`, { isInner: true });
   if (!selected) return null;
 
