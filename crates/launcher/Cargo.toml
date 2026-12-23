@@ -84,6 +84,7 @@ uuid.workspace = true
 url.workspace = true
 walkdir.workspace = true
 zip.workspace = true
+base64 = "0.23.1"
 
 [target.'cfg(windows)'.dependencies]
 # Reads the display adapter for shader caches and settings presets.

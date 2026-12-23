@@ -1,7 +1,7 @@
 import type { Activity } from "@patina/bindings/Activity";
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import type { RecentUnlock } from "@patina/bindings/RecentUnlock";
-import { Button, buttonClasses, cx, EmptyState, Skeleton } from "@patina/ui";
+import { Button, buttonClasses, EmptyState, Skeleton } from "@patina/ui";
 import { useQuery } from "@tanstack/react-query";
 import {
   ChartColumn,
@@ -19,7 +19,6 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { HomeAccountSetup } from "../components/AccountSetup";
 import { QueryError } from "../components/ErrorMessage";
-import { headline } from "../components/Feed";
 import { GameRow, GameRowSkeleton } from "../components/GameRow";
 import { BacklogRouletteDialog, PlayPickerDialog } from "../components/PlayPicker";
 import { useI18n, useT } from "../i18n/I18nProvider";
@@ -413,7 +412,7 @@ function CommunityPanel() {
     enabled: isLinked,
   });
   return (
-    <Panel title={t("home-community")} icon={Users} href={isLinked ? "/friends" : null}>
+    <Panel title={t("home-community")} icon={Users} href={isLinked ? "/feed" : null}>
       {(depot.isPending || (isLinked && feed.isPending)) && <PanelSkeleton />}
       {depot.isLoadingError && (
         <QueryError error={depot.error} onRetry={() => void depot.refetch()} />
@@ -446,15 +445,12 @@ function CommunityPanel() {
 
 function ActivityRow({ activity }: { activity: Activity }) {
   const { t, locale } = useI18n();
-  const kind = activity.kind;
+  if (activity.kind.kind !== "new_game") return null;
   return (
     <li className="flex flex-col gap-0.5 rounded-sm p-1.5">
-      <span className={cx("text-fg text-sm", kind.kind !== "post" && "line-clamp-2")}>
-        {headline(t, locale, activity)}
+      <span className="line-clamp-2 text-fg text-sm">
+        {t("feed-new-game", { title: activity.kind.title })}
       </span>
-      {kind.kind === "post" && (
-        <span className="line-clamp-2 text-fg-muted text-sm">{kind.body}</span>
-      )}
       <span className="text-fg-subtle text-xs">
         {formatRelativeTime(locale, activity.created_at)}
       </span>

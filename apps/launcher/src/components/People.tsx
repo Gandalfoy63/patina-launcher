@@ -129,26 +129,3 @@ export function FriendActions({ person }: { person: Person }) {
     </div>
   );
 }
-
-export function PersonRow({ person }: { person: Person }) {
-  const { t } = useI18n();
-  const status = `${presenceText(t, person.presence)}${person.status_message && ` · ${person.status_message}`}`;
-  const statusRef = useChangeMotion<HTMLParagraphElement>(status, "fade");
-  return (
-    <li className="flex items-center gap-4 rounded-md px-3 py-3 hover:bg-surface-hover">
-      <PresenceDot presence={person.presence} />
-      <div className="min-w-0 flex-1">
-        <Link
-          to={`/people/${person.id}`}
-          className="rounded-sm font-semibold text-fg outline-none hover:underline focus-visible:ring-2 focus-visible:ring-focus"
-        >
-          {person.display_name}
-        </Link>
-        <p ref={statusRef} className="truncate text-fg-muted text-sm">
-          {status}
-        </p>
-      </div>
-      <FriendActions person={person} />
-    </li>
-  );
-}

@@ -124,16 +124,15 @@ export const keys = {
   compatibility: (gameId: string) => ["compatibility", gameId] as const,
   // Under "chat", so one event refreshes the list, the thread and the count.
   chatStatus: ["chat", "status"] as const,
+  /** A changed picture has another key, so one is only ever read once. */
+  avatar: (userId: number, changedAt: number) => ["avatar", userId, changedAt] as const,
+  depotCover: (depotGameId: string) => ["depot-cover", depotGameId] as const,
+  depotTools: ["depot", "tools"] as const,
+  // Under "social", so a change of profile or privacy refreshes it.
+  retroProfile: (userId: number) => ["social", "retro", userId] as const,
   conversations: ["chat", "conversations"] as const,
   conversation: (userId: number) => ["chat", "conversation", userId] as const,
-  // Under "groups", so one event refreshes the list, a group and its messages.
-  groups: ["groups", "list"] as const,
-  group: (groupId: number) => ["groups", "detail", groupId] as const,
-  groupMessages: (groupId: number) => ["groups", "messages", groupId] as const,
-  groupEvents: (groupId: number) => ["groups", "events", groupId] as const,
-  upcomingEvents: ["groups", "upcoming-events"] as const,
-  groupLeaderboard: (groupId: number) => ["groups", "leaderboard", groupId] as const,
-  challenges: ["groups", "challenges"] as const,
+  challenges: ["challenges"] as const,
   gameLeaderboard: (gameId: string) => ["leaderboard", gameId] as const,
 };
 
@@ -203,7 +202,6 @@ const REQUESTS_CHANGED_EVENT = "depot-requests-changed";
 const SOCIAL_CHANGED_EVENT = "social-changed";
 const FEED_CHANGED_EVENT = "feed-changed";
 const CHAT_CHANGED_EVENT = "chat-changed";
-const GROUPS_CHANGED_EVENT = "groups-changed";
 const SAVE_STATES_CHANGED_EVENT = "save-states-changed";
 const CLIPS_CHANGED_EVENT = "clips-changed";
 const PERFORMANCE_REPORT_EVENT = "performance-report";
@@ -418,9 +416,6 @@ export function useBackendEvents() {
     const chatChanged = listen(CHAT_CHANGED_EVENT, () => {
       void client.invalidateQueries({ queryKey: ["chat"] });
     });
-    const groupsChanged = listen(GROUPS_CHANGED_EVENT, () => {
-      void client.invalidateQueries({ queryKey: ["groups"] });
-    });
     const saveStatesChanged = listen(SAVE_STATES_CHANGED_EVENT, () => {
       void client.invalidateQueries({
         predicate: (query) => query.queryKey[0] === "game" && query.queryKey[2] === "save-states",
@@ -458,7 +453,6 @@ export function useBackendEvents() {
       void socialChanged.then((unlisten) => unlisten());
       void feedChanged.then((unlisten) => unlisten());
       void chatChanged.then((unlisten) => unlisten());
-      void groupsChanged.then((unlisten) => unlisten());
       void challengesChanged.then((unlisten) => unlisten());
       void saveStatesChanged.then((unlisten) => unlisten());
       void requestsChanged.then((unlisten) => unlisten());
@@ -470,8 +464,9 @@ export function useBackendEvents() {
   }, [client]);
 }
 
-export const useGroups = (isLinked: boolean) =>
-  useQuery({ queryKey: keys.groups, queryFn: api.getGroups, enabled: isLinked });
+export const usePeople = () => useQuery({ queryKey: keys.people, queryFn: api.getPeople });
+export const useMySocial = (isLinked = true) =>
+  useQuery({ queryKey: keys.mySocial, queryFn: api.getMySocialProfile, enabled: isLinked });
 export const useChatStatus = (isLinked: boolean) =>
   useQuery({ queryKey: keys.chatStatus, queryFn: api.getChatStatus, enabled: isLinked });
 export const useDepotStatus = () => useQuery({ queryKey: keys.depot, queryFn: api.depotStatus });

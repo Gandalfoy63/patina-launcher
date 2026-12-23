@@ -62,31 +62,6 @@ pub enum NotificationBody {
         user_id: i64,
         display_name: String,
     },
-    /// Unread messages in a group; one entry until the group is read.
-    GroupMessage {
-        #[ts(type = "number")]
-        group_id: i64,
-        name: String,
-    },
-    /// A group event this person answered is close (`is_starting` false) or starting.
-    EventReminder {
-        #[ts(type = "number")]
-        event_id: i64,
-        #[ts(type = "number")]
-        group_id: i64,
-        title: String,
-        /// The event's game, when it is in this person's library.
-        game_id: Option<String>,
-        is_starting: bool,
-        /// This person created the event: the start offers to host.
-        is_host: bool,
-    },
-    /// Someone invited this person to a group.
-    GroupInvite {
-        #[ts(type = "number")]
-        group_id: i64,
-        name: String,
-    },
     /// A friend sent this person a save state.
     SaveStateReceived {
         #[ts(type = "number")]
@@ -197,31 +172,6 @@ pub fn desktop_text(settings: &Settings, body: &NotificationBody) -> Option<(Str
             (
                 text("notify-chat-title", &[]),
                 text("notify-chat-message", &[("name", display_name)]),
-            )
-        }),
-        NotificationBody::GroupMessage { name, .. } => settings.notify_chat.then(|| {
-            (
-                text("notify-group-title", &[]),
-                text("notify-group-message", &[("name", name)]),
-            )
-        }),
-        NotificationBody::EventReminder {
-            title, is_starting, ..
-        } => settings.notify_friends.then(|| {
-            let id = if *is_starting {
-                "notify-event-starting"
-            } else {
-                "notify-event-soon"
-            };
-            (
-                text("notify-event-title", &[]),
-                text(id, &[("title", title)]),
-            )
-        }),
-        NotificationBody::GroupInvite { name, .. } => settings.notify_friends.then(|| {
-            (
-                text("notify-group-title", &[]),
-                text("notify-group-invite", &[("name", name)]),
             )
         }),
         NotificationBody::SaveStateReceived {
@@ -340,46 +290,6 @@ pub async fn mark_chat_read(
         now,
         profile_id,
         user_id
-    )
-    .execute(pool)
-    .await?;
-    Ok(())
-}
-
-/// Whether an unread notification of this kind names this group.
-pub async fn has_unread_group(
-    pool: &SqlitePool,
-    profile_id: &str,
-    kind: &str,
-    group_id: i64,
-) -> CommandResult<bool> {
-    Ok(sqlx::query_scalar!(
-        r#"SELECT EXISTS (SELECT 1 FROM notifications
-             WHERE profile_id = ? AND read_at IS NULL
-               AND json_extract(payload, '$.kind') = ?
-               AND json_extract(payload, '$.group_id') = ?) AS "exists!: bool""#,
-        profile_id,
-        kind,
-        group_id
-    )
-    .fetch_one(pool)
-    .await?)
-}
-
-/// Marks a group's notifications read, once its messages are.
-pub async fn mark_group_read(
-    pool: &SqlitePool,
-    profile_id: &str,
-    group_id: i64,
-) -> CommandResult<()> {
-    let now = now_seconds();
-    sqlx::query!(
-        "UPDATE notifications SET read_at = ? WHERE profile_id = ? AND read_at IS NULL
-           AND json_extract(payload, '$.kind') IN ('group_message', 'group_invite')
-           AND json_extract(payload, '$.group_id') = ?",
-        now,
-        profile_id,
-        group_id
     )
     .execute(pool)
     .await?;

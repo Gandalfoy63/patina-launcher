@@ -1,7 +1,9 @@
 import type { ChatMessage } from "@patina/bindings/ChatMessage";
 import type { ChatPage } from "@patina/bindings/ChatPage";
 import type { Conversation } from "@patina/bindings/Conversation";
+import type { GameSummary } from "@patina/bindings/GameSummary";
 import type { NewChatMessage } from "@patina/bindings/NewChatMessage";
+import type { PresenceGame } from "@patina/bindings/PresenceGame";
 import {
   arriveList,
   Button,
@@ -24,8 +26,8 @@ import {
 import { Ban, Flag, MessageSquare, Send, ShieldCheck, Trash2 } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Link, NavLink, useParams } from "react-router";
+import { PersonAvatar } from "../components/Avatar";
 import { describeError, QueryError } from "../components/ErrorMessage";
-import { toPresenceGame, useRecentGames } from "../components/Feed";
 import { useChangeMotion } from "../components/useChangeMotion";
 import { useThreadMotion } from "../components/useThreadMotion";
 import { useI18n } from "../i18n/I18nProvider";
@@ -36,6 +38,22 @@ import "../components/social.css";
 
 const SKELETON_ROWS = 5;
 const MAX_MESSAGE_CHARACTERS = 2000;
+
+/** Games offered as a message's tag: the most recently played. */
+const TAGGABLE_GAMES = 30;
+
+function toPresenceGame(game: GameSummary): PresenceGame {
+  return { game_key: game.game_key, title: game.title, platform: game.platform };
+}
+
+/** The most recently played games, to tag a message with. */
+function useRecentGames(): GameSummary[] {
+  const games = useGames();
+  return (games.data ?? [])
+    .filter((game) => game.last_played !== null)
+    .sort((first, second) => (second.last_played ?? 0) - (first.last_played ?? 0))
+    .slice(0, TAGGABLE_GAMES);
+}
 
 /** Direct messages with friends: conversations on the left, the open one on the right. */
 export function Chat() {
@@ -142,6 +160,10 @@ function ConversationLink({ conversation }: { conversation: Conversation }) {
         {({ isActive }) => (
           <>
             {isActive && <SelectionMark />}
+            <PersonAvatar
+              personId={conversation.person.id}
+              name={conversation.person.display_name}
+            />
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-2">
                 <span className="truncate font-semibold text-fg">
@@ -165,8 +187,8 @@ function ConversationLink({ conversation }: { conversation: Conversation }) {
   );
 }
 
-/** How many messages wait, in a conversation's or a group's row. */
-export function UnreadCount({ count }: { count: number }) {
+/** How many messages wait, in a conversation's row. */
+function UnreadCount({ count }: { count: number }) {
   const { t } = useI18n();
   return (
     <CountBadge
@@ -261,7 +283,7 @@ function Message({ message, isMine }: { message: ChatMessage; isMine: boolean })
 }
 
 /** Bubbles where the last messages will be, so the thread arrives in place. */
-export function ThreadSkeleton() {
+function ThreadSkeleton() {
   return (
     <div className="mt-auto flex flex-col gap-3" aria-busy="true">
       <Skeleton className="h-10 w-1/2" />
@@ -389,7 +411,7 @@ function Thread({ conversation }: { conversation: Conversation }) {
 }
 
 /** The message box of a conversation or a group; `onSend` posts and refreshes. */
-export function Composer({ onSend }: { onSend: (message: NewChatMessage) => Promise<void> }) {
+function Composer({ onSend }: { onSend: (message: NewChatMessage) => Promise<void> }) {
   const { t } = useI18n();
   const bodyId = useId();
   const recent = useRecentGames();

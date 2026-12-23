@@ -5,12 +5,12 @@ import type { RecapPerson } from "@patina/bindings/RecapPerson";
 import type { TopGame } from "@patina/bindings/TopGame";
 import type { YearInReview as Review } from "@patina/bindings/YearInReview";
 import { Button, cx, EmptyState, IconButton, Select, Skeleton } from "@patina/ui";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarRange, ChevronLeft, ChevronRight, CircleCheck, Send, X } from "lucide-react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { CalendarRange, ChevronLeft, ChevronRight, CircleCheck, Copy, X } from "lucide-react";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useParams } from "react-router";
-import { describeError, QueryError } from "../components/ErrorMessage";
+import { QueryError } from "../components/ErrorMessage";
 import { GoalList } from "../components/Progression";
 import { type Translate, useI18n } from "../i18n/I18nProvider";
 import { formatPlaytime } from "../lib/format";
@@ -569,10 +569,9 @@ function DepotYear({ recap }: { recap: DepotRecap }) {
   );
 }
 
-/** Posting is the person's choice: nothing goes to the feed unless they press the button. */
+/** A line about the year, to paste wherever the person likes. */
 function Share({ review }: { review: Review }) {
   const { locale, t } = useI18n();
-  const client = useQueryClient();
   const top = review.top_games[0];
   const body = top
     ? t("recap-post-top", {
@@ -584,17 +583,14 @@ function Share({ review }: { review: Review }) {
         year: review.year,
         playtime: formatPlaytime(locale, review.total_minutes),
       });
-  const post = useMutation({
-    mutationFn: () => api.createPost({ body, game: null, visibility: "friends" }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["social"] }),
-  });
+  const copy = useMutation({ mutationFn: () => navigator.clipboard.writeText(body) });
   return (
     <Section title={t("recap-share")}>
       <p className="text-fg-muted">{t("recap-share-hint")}</p>
       <blockquote className="rounded-md border border-border bg-surface p-4 text-fg">
         {body}
       </blockquote>
-      {post.isSuccess ? (
+      {copy.isSuccess ? (
         <p role="status" className="reveal-in flex min-h-10 items-center gap-2 text-success">
           <CircleCheck aria-hidden size={16} className="land-in" />
           {t("recap-shared")}
@@ -602,17 +598,17 @@ function Share({ review }: { review: Review }) {
       ) : (
         <Button
           variant="secondary"
-          icon={Send}
+          icon={Copy}
           className="self-start"
-          isLoading={post.isPending}
-          onClick={() => post.mutate()}
+          isLoading={copy.isPending}
+          onClick={() => copy.mutate()}
         >
-          {t("action-post-to-feed")}
+          {t("action-copy-text")}
         </Button>
       )}
-      {post.isError && (
+      {copy.isError && (
         <p role="alert" className="reveal-in text-danger">
-          {describeError(t, post.error)}
+          {t("recap-copy-failed")}
         </p>
       )}
     </Section>

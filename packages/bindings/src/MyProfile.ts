@@ -5,4 +5,8 @@ import type { PrivacySettings } from "./PrivacySettings";
 /**
  * The viewer's own profile and settings.
  */
-export type MyProfile = { profile: PersonProfile, privacy: PrivacySettings, hidden_games: Array<string>, };
+export type MyProfile = { 
+/**
+ * The RetroAchievements username this person gave.
+ */
+retro_user: string | null, profile: PersonProfile, privacy: PrivacySettings, hidden_games: Array<string>, };

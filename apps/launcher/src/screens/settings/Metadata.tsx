@@ -28,7 +28,7 @@ const IGDB_ACCOUNT_PAGE = "https://api-docs.igdb.com/#account-creation";
 const MODIO_KEY_PAGE = "https://mod.io/me/access";
 
 /** One per key card below, so the button under them stays put. */
-const KEY_CARD_SKELETONS = ["steamgriddb", "steam", "retroachievements", "modio", "igdb"];
+const KEY_CARD_SKELETONS = ["steamgriddb", "steam", "modio", "igdb"];
 
 /** Outside sources for details and artwork. Keys live in the system keyring. */
 export function Metadata({ settings }: { settings: Settings }) {
@@ -84,14 +84,16 @@ export function Metadata({ settings }: { settings: Settings }) {
             isOnDepot={depot?.steam ?? false}
             fields={[{ secret: "steam_web_api_key", label: t("metadata-api-key") }]}
           />
-          <KeyCard
-            title="RetroAchievements"
-            description={t("metadata-retroachievements-help")}
-            link={RETROACHIEVEMENTS_SETTINGS_PAGE}
-            isSaved={status.data.has_retroachievements_key}
-            isOnDepot={depot?.retroachievements ?? false}
-            fields={[{ secret: "retro_achievements_key", label: t("metadata-api-key") }]}
-          />
+          {status.data.has_retroachievements_key && (
+            <KeyCard
+              title="RetroAchievements"
+              description={t("metadata-retroachievements-help")}
+              link={RETROACHIEVEMENTS_SETTINGS_PAGE}
+              isSaved={status.data.has_retroachievements_key}
+              isOnDepot={depot?.retroachievements ?? false}
+              fields={[{ secret: "retro_achievements_key", label: t("metadata-api-key") }]}
+            />
+          )}
           <KeyCard
             title="mod.io"
             description={t("metadata-modio-help")}

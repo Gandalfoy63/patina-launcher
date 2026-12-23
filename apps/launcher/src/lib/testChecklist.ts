@@ -15,6 +15,9 @@ export const TEST_ITEMS = [
   { id: "app-update" },
   { id: "steam-sign-in" },
   { id: "depot-link" },
+  { id: "profile-picture" },
+  { id: "retro-username" },
+  { id: "depot-tools" },
   { id: "move-game" },
   { id: "windows-install", platform: "windows" },
 ] as const satisfies readonly { id: string; platform?: string }[];

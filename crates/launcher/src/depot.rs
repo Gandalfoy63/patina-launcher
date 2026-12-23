@@ -1,6 +1,7 @@
 //! The linked Depot: link URLs, the pinned HTTPS client, API calls, and the
 //! Depot's games in the library.
 
+use base64::Engine as _;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -12,15 +13,8 @@ use patina_core::api::{
 use patina_core::chat::{
     BlockUpdate, ChatMessage, ChatPage, ChatStatus, Conversation, NewChatMessage,
 };
-use patina_core::feed::{
-    Activity, Comment, FeedCursor, FeedPage, GameReviews, NewComment, NewPost, ReactionUpdate,
-    ReviewUpdate,
-};
+use patina_core::feed::{Comment, FeedCursor, FeedPage, GameReviews, NewComment, ReviewUpdate};
 use patina_core::game::Store;
-use patina_core::groups::{
-    GroupDetail, GroupEvent, GroupGameUpdate, GroupMessage, GroupMessagePage, GroupRole,
-    GroupRoleUpdate, GroupSummary, GroupUpdate, NewGroupEvent, Rsvp, RsvpUpdate,
-};
 use patina_core::lan::{LanPeer, LanRegistration, LanTicketCheck, LanTicketGrant};
 use patina_core::manifest::SetupManifest;
 use patina_core::modpacks::{Modpack, ModpackSummary, NewModpack};
@@ -31,8 +25,8 @@ use patina_core::remote::{
 use patina_core::requests::{CreateRequest, DepotRequest, OpenRequest};
 use patina_core::saves::{SAVE_CHECKSUM_HEADER, SaveSnapshot, UploadSaveQuery};
 use patina_core::social::{
-    Friendship, HiddenGameUpdate, MyProfile, People, PersonProfile, PresenceReport,
-    PrivacySettings, ProfileUpdate,
+    Friendship, HiddenGameUpdate, MAX_AVATAR_BYTES, MyProfile, People, PersonProfile,
+    PresenceReport, PrivacySettings, ProfileUpdate,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -43,6 +37,8 @@ use crate::db::now_seconds;
 use crate::error::{CommandError, CommandResult, ErrorCode};
 use crate::state::AppState;
 
+/// Largest cover taken from a Depot.
+const MAX_COVER_BYTES: usize = 12 * 1024 * 1024;
 const API_PREFIX: &str = "/api/v1";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -220,6 +216,105 @@ impl DepotClient {
         self.get_json(&format!("/social/people/{user_id}")).await
     }
 
+    pub async fn avatar(&self, user_id: i64) -> CommandResult<Option<String>> {
+        let path = format!("/social/people/{user_id}/avatar");
+        self.picture(&path, MAX_AVATAR_BYTES).await
+    }
+
+    pub async fn game_cover(&self, game_id: &str) -> CommandResult<Option<String>> {
+        let path = format!("/games/{}/art/cover", percent_encode(game_id));
+        self.picture(&path, MAX_COVER_BYTES).await
+    }
+
+    /// A picture as a `data:` address, or nothing when the Depot has none.
+    async fn picture(&self, path: &str, limit: usize) -> CommandResult<Option<String>> {
+        let request = self.api.get(format!("{}{path}", self.base));
+        let response = request.bearer_auth(&self.key).send().await?;
+        if response.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        let mut response = Self::check(response).await?;
+        let mut image = Vec::new();
+        while let Some(chunk) = response.chunk().await? {
+            image.extend_from_slice(&chunk);
+            if image.len() > limit {
+                return Err(CommandError::new(
+                    ErrorCode::InvalidInput,
+                    "the Depot sent a picture that is too large",
+                ));
+            }
+        }
+        let kind = match image.as_slice() {
+            [0xFF, 0xD8, 0xFF, ..] => "jpeg",
+            [0x89, b'P', b'N', b'G', ..] => "png",
+            [b'R', b'I', b'F', b'F', ..] => "webp",
+            _ => return Ok(None),
+        };
+        let encoded = base64::engine::general_purpose::STANDARD.encode(&image);
+        Ok(Some(format!("data:image/{kind};base64,{encoded}")))
+    }
+
+    pub async fn set_avatar(&self, image: &str) -> CommandResult<()> {
+        let image = base64::engine::general_purpose::STANDARD
+            .decode(image)
+            .map_err(|_| CommandError::new(ErrorCode::InvalidInput, "not a picture"))?;
+        let request = self
+            .api
+            .put(format!("{}/social/me/avatar", self.base))
+            .bearer_auth(&self.key)
+            .body(image);
+        Self::check(request.send().await?).await.map(|_| ())
+    }
+
+    pub async fn remove_avatar(&self) -> CommandResult<()> {
+        self.send::<()>(reqwest::Method::DELETE, "/social/me/avatar", None)
+            .await
+            .map(|_| ())
+    }
+
+    pub async fn set_retro_user(&self, user: Option<String>) -> CommandResult<()> {
+        let update = patina_core::social::RetroUserUpdate { user };
+        self.send(
+            reqwest::Method::PUT,
+            "/social/me/retroachievements",
+            Some(&update),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn retro_profile(
+        &self,
+        user_id: i64,
+    ) -> CommandResult<Option<patina_core::social::RetroProfile>> {
+        self.get_json(&format!("/social/people/{user_id}/retroachievements"))
+            .await
+    }
+
+    pub async fn tools(&self) -> CommandResult<Vec<patina_core::api::DepotTool>> {
+        self.get_json("/tools").await
+    }
+
+    pub async fn tool(&self, tool_id: &str) -> CommandResult<patina_core::api::DepotToolDetail> {
+        if !is_canonical_key(tool_id) {
+            return Err(CommandError::not_found("Depot tool"));
+        }
+        self.get_json(&format!("/tools/{tool_id}")).await
+    }
+
+    pub async fn tool_data(&self, tool_id: &str, path: &str) -> CommandResult<reqwest::Response> {
+        if !is_canonical_key(tool_id) {
+            return Err(CommandError::not_found("Depot tool"));
+        }
+        let url = format!(
+            "{}/tools/{tool_id}/file?path={}",
+            self.base,
+            percent_encode(path)
+        );
+        let request = self.downloads.get(url).bearer_auth(&self.key);
+        Self::check(request.send().await?).await
+    }
+
     pub async fn add_friend(&self, user_id: i64) -> CommandResult<Friendship> {
         let response = self
             .send::<()>(
@@ -244,64 +339,12 @@ impl DepotClient {
     pub async fn feed(&self, before: Option<FeedCursor>) -> CommandResult<FeedPage> {
         let path = match before {
             Some(cursor) => format!(
-                "/social/feed?before_time={}&before_id={}",
+                "/social/feed?kind=new_game&before_time={}&before_id={}",
                 cursor.created_at, cursor.id
             ),
-            None => "/social/feed".to_owned(),
+            None => "/social/feed?kind=new_game".to_owned(),
         };
         self.get_json(&path).await
-    }
-
-    pub async fn create_post(&self, post: &NewPost) -> CommandResult<Activity> {
-        let response = self
-            .send(reqwest::Method::POST, "/social/posts", Some(post))
-            .await?;
-        Ok(response.json().await?)
-    }
-
-    pub async fn remove_activity(&self, activity_id: i64) -> CommandResult<()> {
-        self.send::<()>(
-            reqwest::Method::DELETE,
-            &format!("/social/activity/{activity_id}"),
-            None,
-        )
-        .await
-        .map(|_| ())
-    }
-
-    pub async fn react(&self, activity_id: i64, update: &ReactionUpdate) -> CommandResult<()> {
-        self.send(
-            reqwest::Method::PUT,
-            &format!("/social/activity/{activity_id}/reactions"),
-            Some(update),
-        )
-        .await
-        .map(|_| ())
-    }
-
-    pub async fn comments(&self, activity_id: i64) -> CommandResult<Vec<Comment>> {
-        self.get_json(&format!("/social/activity/{activity_id}/comments"))
-            .await
-    }
-
-    pub async fn add_comment(&self, activity_id: i64, comment: &NewComment) -> CommandResult<()> {
-        self.send(
-            reqwest::Method::POST,
-            &format!("/social/activity/{activity_id}/comments"),
-            Some(comment),
-        )
-        .await
-        .map(|_| ())
-    }
-
-    pub async fn delete_comment(&self, comment_id: i64) -> CommandResult<()> {
-        self.send::<()>(
-            reqwest::Method::DELETE,
-            &format!("/social/comments/{comment_id}"),
-            None,
-        )
-        .await
-        .map(|_| ())
     }
 
     pub async fn reviews(&self, game_key: &str) -> CommandResult<GameReviews> {
@@ -591,141 +634,6 @@ impl DepotClient {
         .map(|_| ())
     }
 
-    pub async fn groups(&self) -> CommandResult<Vec<GroupSummary>> {
-        self.get_json("/social/groups").await
-    }
-
-    pub async fn group(&self, group_id: i64) -> CommandResult<GroupDetail> {
-        self.get_json(&format!("/social/groups/{group_id}")).await
-    }
-
-    pub async fn create_group(&self, update: &GroupUpdate) -> CommandResult<GroupSummary> {
-        let response = self
-            .send(reqwest::Method::POST, "/social/groups", Some(update))
-            .await?;
-        Ok(response.json().await?)
-    }
-
-    pub async fn update_group(&self, group_id: i64, update: &GroupUpdate) -> CommandResult<()> {
-        self.send(
-            reqwest::Method::PUT,
-            &format!("/social/groups/{group_id}"),
-            Some(update),
-        )
-        .await
-        .map(|_| ())
-    }
-
-    /// A bodiless call on a group path: delete, join, invite, leave.
-    async fn group_call(&self, method: reqwest::Method, path: &str) -> CommandResult<()> {
-        self.send::<()>(method, &format!("/social/groups/{path}"), None)
-            .await
-            .map(|_| ())
-    }
-
-    pub async fn delete_group(&self, group_id: i64) -> CommandResult<()> {
-        self.group_call(reqwest::Method::DELETE, &group_id.to_string())
-            .await
-    }
-
-    pub async fn join_group(&self, group_id: i64) -> CommandResult<()> {
-        self.group_call(reqwest::Method::POST, &format!("{group_id}/join"))
-            .await
-    }
-
-    pub async fn invite_to_group(&self, group_id: i64, user_id: i64) -> CommandResult<()> {
-        self.group_call(
-            reqwest::Method::POST,
-            &format!("{group_id}/invites/{user_id}"),
-        )
-        .await
-    }
-
-    pub async fn cancel_group_invite(&self, group_id: i64, user_id: i64) -> CommandResult<()> {
-        self.group_call(
-            reqwest::Method::DELETE,
-            &format!("{group_id}/invites/{user_id}"),
-        )
-        .await
-    }
-
-    pub async fn remove_group_member(&self, group_id: i64, user_id: i64) -> CommandResult<()> {
-        self.group_call(
-            reqwest::Method::DELETE,
-            &format!("{group_id}/members/{user_id}"),
-        )
-        .await
-    }
-
-    pub async fn set_group_role(
-        &self,
-        group_id: i64,
-        user_id: i64,
-        role: GroupRole,
-    ) -> CommandResult<()> {
-        self.send(
-            reqwest::Method::PUT,
-            &format!("/social/groups/{group_id}/members/{user_id}/role"),
-            Some(&GroupRoleUpdate { role }),
-        )
-        .await
-        .map(|_| ())
-    }
-
-    pub async fn update_group_game(
-        &self,
-        group_id: i64,
-        update: &GroupGameUpdate,
-    ) -> CommandResult<()> {
-        self.send(
-            reqwest::Method::PUT,
-            &format!("/social/groups/{group_id}/games"),
-            Some(update),
-        )
-        .await
-        .map(|_| ())
-    }
-
-    pub async fn group_messages(
-        &self,
-        group_id: i64,
-        before_id: Option<i64>,
-    ) -> CommandResult<GroupMessagePage> {
-        let path = match before_id {
-            Some(before_id) => format!("/social/groups/{group_id}/messages?before_id={before_id}"),
-            None => format!("/social/groups/{group_id}/messages"),
-        };
-        self.get_json(&path).await
-    }
-
-    pub async fn send_group_message(
-        &self,
-        group_id: i64,
-        message: &NewChatMessage,
-    ) -> CommandResult<GroupMessage> {
-        let response = self
-            .send(
-                reqwest::Method::POST,
-                &format!("/social/groups/{group_id}/messages"),
-                Some(message),
-            )
-            .await?;
-        Ok(response.json().await?)
-    }
-
-    pub async fn mark_group_read(&self, group_id: i64) -> CommandResult<()> {
-        self.group_call(reqwest::Method::PUT, &format!("{group_id}/read"))
-            .await
-    }
-
-    pub async fn delete_group_message(&self, group_id: i64, message_id: i64) -> CommandResult<()> {
-        self.group_call(
-            reqwest::Method::DELETE,
-            &format!("{group_id}/messages/{message_id}"),
-        )
-        .await
-    }
-
     pub async fn report_progress(
         &self,
         report: &patina_core::progress::ProgressReport,
@@ -733,20 +641,6 @@ impl DepotClient {
         self.send(reqwest::Method::PUT, "/social/progress", Some(report))
             .await
             .map(|_| ())
-    }
-
-    pub async fn group_leaderboard(
-        &self,
-        group_id: i64,
-        metric: patina_core::progress::LeaderboardMetric,
-        period: patina_core::progress::LeaderboardPeriod,
-    ) -> CommandResult<patina_core::progress::Leaderboard> {
-        self.get_json(&format!(
-            "/social/groups/{group_id}/leaderboard?metric={}&period={}",
-            metric_name(metric),
-            period_name(period)
-        ))
-        .await
     }
 
     pub async fn game_leaderboard(
@@ -766,30 +660,6 @@ impl DepotClient {
 
     pub async fn challenges(&self) -> CommandResult<Vec<patina_core::challenges::Challenge>> {
         self.get_json("/social/challenges").await
-    }
-
-    pub async fn create_challenge(
-        &self,
-        group_id: i64,
-        challenge: &patina_core::challenges::NewChallenge,
-    ) -> CommandResult<()> {
-        self.send(
-            reqwest::Method::POST,
-            &format!("/social/groups/{group_id}/challenges"),
-            Some(challenge),
-        )
-        .await
-        .map(|_| ())
-    }
-
-    pub async fn delete_challenge(&self, challenge_id: i64) -> CommandResult<()> {
-        self.send::<()>(
-            reqwest::Method::DELETE,
-            &format!("/social/challenges/{challenge_id}"),
-            None,
-        )
-        .await
-        .map(|_| ())
     }
 
     pub async fn personal_recap(
@@ -822,55 +692,6 @@ impl DepotClient {
         self.send::<()>(reqwest::Method::DELETE, "/social/public-link", None)
             .await
             .map(|_| ())
-    }
-
-    pub async fn upcoming_events(&self) -> CommandResult<Vec<GroupEvent>> {
-        self.get_json("/social/events").await
-    }
-
-    pub async fn group_events(&self, group_id: i64) -> CommandResult<Vec<GroupEvent>> {
-        self.get_json(&format!("/social/groups/{group_id}/events"))
-            .await
-    }
-
-    pub async fn create_event(&self, group_id: i64, event: &NewGroupEvent) -> CommandResult<()> {
-        self.send(
-            reqwest::Method::POST,
-            &format!("/social/groups/{group_id}/events"),
-            Some(event),
-        )
-        .await
-        .map(|_| ())
-    }
-
-    pub async fn update_event(&self, event_id: i64, event: &NewGroupEvent) -> CommandResult<()> {
-        self.send(
-            reqwest::Method::PUT,
-            &format!("/social/events/{event_id}"),
-            Some(event),
-        )
-        .await
-        .map(|_| ())
-    }
-
-    pub async fn delete_event(&self, event_id: i64) -> CommandResult<()> {
-        self.send::<()>(
-            reqwest::Method::DELETE,
-            &format!("/social/events/{event_id}"),
-            None,
-        )
-        .await
-        .map(|_| ())
-    }
-
-    pub async fn answer_event(&self, event_id: i64, rsvp: Option<Rsvp>) -> CommandResult<()> {
-        self.send(
-            reqwest::Method::PUT,
-            &format!("/social/events/{event_id}/rsvp"),
-            Some(&RsvpUpdate { rsvp }),
-        )
-        .await
-        .map(|_| ())
     }
 
     pub async fn invites(&self) -> CommandResult<Vec<GameInvite>> {

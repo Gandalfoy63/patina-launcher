@@ -913,6 +913,25 @@ pub async fn uninstall_emulator(
     emulators::uninstall(&state.paths, emulator).await
 }
 
+/// The tools the linked Depot offers.
+#[tauri::command]
+pub async fn get_depot_tools(
+    state: State<'_, AppState>,
+) -> CommandResult<Vec<patina_core::api::DepotTool>> {
+    crate::depot_tools::list(&state).await
+}
+
+/// Saves a tool in the Downloads folder and gives its path.
+#[tauri::command]
+pub async fn download_depot_tool(
+    state: State<'_, AppState>,
+    tool_id: String,
+) -> CommandResult<String> {
+    let _work = state.restart_gate.enter()?;
+    crate::profiles::ensure_not_child(&state).await?;
+    crate::depot_tools::download(&state, &tool_id).await
+}
+
 #[tauri::command]
 pub async fn depot_system_files(
     state: State<'_, AppState>,
@@ -1012,7 +1031,7 @@ pub async fn remove_retroachievements_user(
     state: State<'_, AppState>,
 ) -> CommandResult<crate::accounts::Accounts> {
     crate::profiles::ensure_not_child(&state).await?;
-    crate::accounts::remove_retro_user().await?;
+    crate::accounts::remove_retro_user(&state).await?;
     crate::accounts::overview(&state).await
 }
 
@@ -1363,6 +1382,47 @@ pub async fn get_person(
     crate::depot::client(&state).await?.profile(user_id).await
 }
 
+/// Someone's picture as a `data:` address, or nothing without one.
+#[tauri::command]
+pub async fn get_avatar(state: State<'_, AppState>, user_id: i64) -> CommandResult<Option<String>> {
+    crate::depot::client(&state).await?.avatar(user_id).await
+}
+
+/// A Depot game's cover as a `data:` address, or nothing without one.
+#[tauri::command]
+pub async fn get_depot_cover(
+    state: State<'_, AppState>,
+    depot_game_id: String,
+) -> CommandResult<Option<String>> {
+    crate::depot::client(&state)
+        .await?
+        .game_cover(&depot_game_id)
+        .await
+}
+
+/// Replaces this person's picture; `image` is base64.
+#[tauri::command]
+pub async fn set_avatar(state: State<'_, AppState>, image: String) -> CommandResult<()> {
+    crate::depot::client(&state).await?.set_avatar(&image).await
+}
+
+#[tauri::command]
+pub async fn remove_avatar(state: State<'_, AppState>) -> CommandResult<()> {
+    crate::depot::client(&state).await?.remove_avatar().await
+}
+
+/// Someone's RetroAchievements, as the Depot read them.
+#[tauri::command]
+pub async fn get_retro_profile(
+    state: State<'_, AppState>,
+    user_id: i64,
+) -> CommandResult<Option<patina_core::social::RetroProfile>> {
+    crate::depot::client(&state)
+        .await?
+        .retro_profile(user_id)
+        .await
+}
+
 #[tauri::command]
 pub async fn get_my_social_profile(
     state: State<'_, AppState>,
@@ -1449,65 +1509,6 @@ pub async fn get_feed(
     before: Option<patina_core::feed::FeedCursor>,
 ) -> CommandResult<patina_core::feed::FeedPage> {
     crate::depot::client(&state).await?.feed(before).await
-}
-
-#[tauri::command]
-pub async fn create_post(
-    state: State<'_, AppState>,
-    post: patina_core::feed::NewPost,
-) -> CommandResult<patina_core::feed::Activity> {
-    crate::depot::client(&state).await?.create_post(&post).await
-}
-
-#[tauri::command]
-pub async fn remove_activity(state: State<'_, AppState>, activity_id: i64) -> CommandResult<()> {
-    crate::depot::client(&state)
-        .await?
-        .remove_activity(activity_id)
-        .await
-}
-
-#[tauri::command]
-pub async fn react_to_activity(
-    state: State<'_, AppState>,
-    activity_id: i64,
-    update: patina_core::feed::ReactionUpdate,
-) -> CommandResult<()> {
-    crate::depot::client(&state)
-        .await?
-        .react(activity_id, &update)
-        .await
-}
-
-#[tauri::command]
-pub async fn get_comments(
-    state: State<'_, AppState>,
-    activity_id: i64,
-) -> CommandResult<Vec<patina_core::feed::Comment>> {
-    crate::depot::client(&state)
-        .await?
-        .comments(activity_id)
-        .await
-}
-
-#[tauri::command]
-pub async fn add_comment(
-    state: State<'_, AppState>,
-    activity_id: i64,
-    body: String,
-) -> CommandResult<()> {
-    crate::depot::client(&state)
-        .await?
-        .add_comment(activity_id, &patina_core::feed::NewComment { body })
-        .await
-}
-
-#[tauri::command]
-pub async fn delete_comment(state: State<'_, AppState>, comment_id: i64) -> CommandResult<()> {
-    crate::depot::client(&state)
-        .await?
-        .delete_comment(comment_id)
-        .await
 }
 
 #[tauri::command]
@@ -2005,250 +2006,6 @@ pub async fn import_backup(
     crate::backup::import(&state, PathBuf::from(path)).await
 }
 
-#[tauri::command]
-pub async fn get_groups(
-    state: State<'_, AppState>,
-) -> CommandResult<Vec<patina_core::groups::GroupSummary>> {
-    crate::depot::client(&state).await?.groups().await
-}
-
-#[tauri::command]
-pub async fn get_group(
-    state: State<'_, AppState>,
-    group_id: i64,
-) -> CommandResult<patina_core::groups::GroupDetail> {
-    crate::depot::client(&state).await?.group(group_id).await
-}
-
-#[tauri::command]
-pub async fn create_group(
-    state: State<'_, AppState>,
-    update: patina_core::groups::GroupUpdate,
-) -> CommandResult<patina_core::groups::GroupSummary> {
-    crate::depot::client(&state)
-        .await?
-        .create_group(&update)
-        .await
-}
-
-#[tauri::command]
-pub async fn update_group(
-    state: State<'_, AppState>,
-    group_id: i64,
-    update: patina_core::groups::GroupUpdate,
-) -> CommandResult<()> {
-    crate::depot::client(&state)
-        .await?
-        .update_group(group_id, &update)
-        .await
-}
-
-#[tauri::command]
-pub async fn delete_group(state: State<'_, AppState>, group_id: i64) -> CommandResult<()> {
-    crate::depot::client(&state)
-        .await?
-        .delete_group(group_id)
-        .await?;
-    let profile_id = state.profile_id();
-    crate::notifications::mark_group_read(&state.pool, &profile_id, group_id).await
-}
-
-#[tauri::command]
-pub async fn join_group(state: State<'_, AppState>, group_id: i64) -> CommandResult<()> {
-    crate::depot::client(&state)
-        .await?
-        .join_group(group_id)
-        .await
-}
-
-#[tauri::command]
-pub async fn invite_to_group(
-    state: State<'_, AppState>,
-    group_id: i64,
-    user_id: i64,
-) -> CommandResult<()> {
-    crate::depot::client(&state)
-        .await?
-        .invite_to_group(group_id, user_id)
-        .await
-}
-
-/// Takes an invite back, or declines one when `user_id` is this person.
-#[tauri::command]
-pub async fn cancel_group_invite(
-    state: State<'_, AppState>,
-    group_id: i64,
-    user_id: i64,
-) -> CommandResult<()> {
-    let client = crate::depot::client(&state).await?;
-    client.cancel_group_invite(group_id, user_id).await?;
-    let profile_id = state.profile_id();
-    crate::notifications::mark_group_read(&state.pool, &profile_id, group_id).await
-}
-
-/// Removes a member, or leaves when `user_id` is this person.
-#[tauri::command]
-pub async fn remove_group_member(
-    state: State<'_, AppState>,
-    group_id: i64,
-    user_id: i64,
-) -> CommandResult<()> {
-    crate::depot::client(&state)
-        .await?
-        .remove_group_member(group_id, user_id)
-        .await
-}
-
-#[tauri::command]
-pub async fn set_group_role(
-    state: State<'_, AppState>,
-    group_id: i64,
-    user_id: i64,
-    role: patina_core::groups::GroupRole,
-) -> CommandResult<()> {
-    crate::depot::client(&state)
-        .await?
-        .set_group_role(group_id, user_id, role)
-        .await
-}
-
-/// Adds or removes a library game from the group's list.
-#[tauri::command]
-pub async fn set_group_game(
-    state: State<'_, AppState>,
-    group_id: i64,
-    game: patina_core::social::PresenceGame,
-    is_added: bool,
-) -> CommandResult<()> {
-    let update = patina_core::groups::GroupGameUpdate { game, is_added };
-    crate::depot::client(&state)
-        .await?
-        .update_group_game(group_id, &update)
-        .await
-}
-
-#[tauri::command]
-pub async fn get_group_messages(
-    state: State<'_, AppState>,
-    group_id: i64,
-    before_id: Option<i64>,
-) -> CommandResult<patina_core::groups::GroupMessagePage> {
-    crate::depot::client(&state)
-        .await?
-        .group_messages(group_id, before_id)
-        .await
-}
-
-#[tauri::command]
-pub async fn send_group_message(
-    state: State<'_, AppState>,
-    group_id: i64,
-    message: patina_core::chat::NewChatMessage,
-) -> CommandResult<patina_core::groups::GroupMessage> {
-    crate::depot::client(&state)
-        .await?
-        .send_group_message(group_id, &message)
-        .await
-}
-
-/// Marks the group read on the Depot and its notification here.
-#[tauri::command]
-pub async fn mark_group_read(state: State<'_, AppState>, group_id: i64) -> CommandResult<()> {
-    crate::depot::client(&state)
-        .await?
-        .mark_group_read(group_id)
-        .await?;
-    let profile_id = state.profile_id();
-    crate::notifications::mark_group_read(&state.pool, &profile_id, group_id).await
-}
-
-#[tauri::command]
-pub async fn delete_group_message(
-    state: State<'_, AppState>,
-    group_id: i64,
-    message_id: i64,
-) -> CommandResult<()> {
-    crate::depot::client(&state)
-        .await?
-        .delete_group_message(group_id, message_id)
-        .await
-}
-
-#[tauri::command]
-pub async fn get_group_events(
-    state: State<'_, AppState>,
-    group_id: i64,
-) -> CommandResult<Vec<patina_core::groups::GroupEvent>> {
-    crate::depot::client(&state)
-        .await?
-        .group_events(group_id)
-        .await
-}
-
-#[tauri::command]
-pub async fn get_upcoming_events(
-    state: State<'_, AppState>,
-) -> CommandResult<Vec<patina_core::groups::GroupEvent>> {
-    crate::depot::client(&state).await?.upcoming_events().await
-}
-
-#[tauri::command]
-pub async fn create_group_event(
-    state: State<'_, AppState>,
-    group_id: i64,
-    event: patina_core::groups::NewGroupEvent,
-) -> CommandResult<()> {
-    crate::depot::client(&state)
-        .await?
-        .create_event(group_id, &event)
-        .await
-}
-
-#[tauri::command]
-pub async fn update_group_event(
-    state: State<'_, AppState>,
-    event_id: i64,
-    event: patina_core::groups::NewGroupEvent,
-) -> CommandResult<()> {
-    crate::depot::client(&state)
-        .await?
-        .update_event(event_id, &event)
-        .await
-}
-
-#[tauri::command]
-pub async fn delete_group_event(state: State<'_, AppState>, event_id: i64) -> CommandResult<()> {
-    crate::depot::client(&state)
-        .await?
-        .delete_event(event_id)
-        .await
-}
-
-#[tauri::command]
-pub async fn answer_group_event(
-    state: State<'_, AppState>,
-    event_id: i64,
-    rsvp: Option<patina_core::groups::Rsvp>,
-) -> CommandResult<()> {
-    crate::depot::client(&state)
-        .await?
-        .answer_event(event_id, rsvp)
-        .await
-}
-
-#[tauri::command]
-pub async fn get_group_leaderboard(
-    state: State<'_, AppState>,
-    group_id: i64,
-    metric: patina_core::progress::LeaderboardMetric,
-    period: patina_core::progress::LeaderboardPeriod,
-) -> CommandResult<patina_core::progress::Leaderboard> {
-    crate::depot::client(&state)
-        .await?
-        .group_leaderboard(group_id, metric, period)
-        .await
-}
-
 /// One library game's board across the Depot.
 #[tauri::command]
 pub async fn get_game_leaderboard(
@@ -2272,26 +2029,6 @@ pub async fn get_challenges(
     state: State<'_, AppState>,
 ) -> CommandResult<Vec<patina_core::challenges::Challenge>> {
     crate::depot::client(&state).await?.challenges().await
-}
-
-#[tauri::command]
-pub async fn create_challenge(
-    state: State<'_, AppState>,
-    group_id: i64,
-    challenge: patina_core::challenges::NewChallenge,
-) -> CommandResult<()> {
-    crate::depot::client(&state)
-        .await?
-        .create_challenge(group_id, &challenge)
-        .await
-}
-
-#[tauri::command]
-pub async fn delete_challenge(state: State<'_, AppState>, challenge_id: i64) -> CommandResult<()> {
-    crate::depot::client(&state)
-        .await?
-        .delete_challenge(challenge_id)
-        .await
 }
 
 #[tauri::command]

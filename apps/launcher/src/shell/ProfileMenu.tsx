@@ -2,9 +2,10 @@ import { cx } from "@patina/ui";
 import { BarChart3, Check, ChevronUp, Fingerprint, UserRound, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { Avatar } from "../components/Avatar";
 import { useProfileSwitch } from "../components/ProfileSwitch";
 import { useT } from "../i18n/I18nProvider";
-import { useBootstrap } from "../lib/queries";
+import { useBootstrap, useDepotStatus, useMySocial } from "../lib/queries";
 
 const ITEM =
   "flex w-full items-center gap-3 rounded-md px-3 text-left text-fg-muted outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus";
@@ -21,6 +22,8 @@ export function ProfileMenu({ opens = "up" }: { opens?: "up" | "down" }) {
   const iconSize = isDown ? "1.375rem" : 16;
   const t = useT();
   const bootstrap = useBootstrap();
+  const isLinked = useDepotStatus().data?.is_linked ?? false;
+  const me = useMySocial(isLinked).data?.profile.person;
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -73,6 +76,12 @@ export function ProfileMenu({ opens = "up" }: { opens?: "up" | "down" }) {
               : "[--motion-pop-y:4px] right-2 bottom-full left-2 mb-1 origin-bottom",
           )}
         >
+          {me && (
+            <Link to={`/people/${me.id}`} className={item} onClick={close}>
+              <UserRound aria-hidden size={iconSize} />
+              {t("nav-my-profile")}
+            </Link>
+          )}
           <Link to="/stats" className={item} onClick={close}>
             <BarChart3 aria-hidden size={iconSize} />
             {t("nav-stats")}
@@ -123,7 +132,11 @@ export function ProfileMenu({ opens = "up" }: { opens?: "up" | "down" }) {
             : "h-10 px-3 text-fg-muted",
         )}
       >
-        <UserRound aria-hidden size={isDown ? "1.625rem" : 18} className="shrink-0" />
+        {me ? (
+          <Avatar person={me} size="sm" className={isDown ? "size-9 text-base" : undefined} />
+        ) : (
+          <UserRound aria-hidden size={isDown ? "1.625rem" : 18} className="shrink-0" />
+        )}
         <span
           key={active.id}
           className="fade-in hidden min-w-0 flex-1 truncate text-left lg:inline"

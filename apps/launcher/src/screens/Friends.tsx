@@ -1,68 +1,59 @@
 import type { MyProfile } from "@patina/bindings/MyProfile";
 import type { Person } from "@patina/bindings/Person";
 import {
-  Badge,
   Button,
+  buttonClasses,
+  cx,
   EmptyState,
   Field,
   glideList,
   glideSections,
   Input,
   Skeleton,
-  Tabs,
 } from "@patina/ui";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Inbox, Save, Users } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { MessageSquare, Pencil, Save, Users } from "lucide-react";
 import { useState } from "react";
-import { useSearchParams } from "react-router";
-import { ChallengeList } from "../components/Challenges";
+import { Link } from "react-router";
+import { Avatar } from "../components/Avatar";
 import { describeError, QueryError } from "../components/ErrorMessage";
-import { ActivityFeed } from "../components/Feed";
-import { PersonRow } from "../components/People";
+import { Invites } from "../components/Invites";
+import { FriendActions, PresenceDot, presenceText } from "../components/People";
 import { useChangeMotion } from "../components/useChangeMotion";
 import { useI18n } from "../i18n/I18nProvider";
 import { api } from "../lib/ipc";
-import { keys } from "../lib/queries";
+import { useMySocial, usePeople } from "../lib/queries";
 import "../components/social.css";
 
-const TABS = ["activity", "friends", "requests", "community", "challenges"] as const;
-type Tab = (typeof TABS)[number];
-const SKELETON_ROWS = 4;
+const SKELETON_ROWS = 6;
+/** Fewer friends than this need no search. */
+const SEARCH_FROM = 8;
 
-/** Friends on the Depot, friend requests, and everyone else in the community. */
+/** The friends list, in game first, then online, then offline. */
 export function Friends() {
   const { t } = useI18n();
-  const [params, setParams] = useSearchParams();
-  const requested = params.get("tab");
-  const tab: Tab = (TABS as readonly string[]).includes(requested ?? "")
-    ? (requested as Tab)
-    : "activity";
-  const people = useQuery({ queryKey: keys.people, queryFn: api.getPeople });
-  const me = useQuery({ queryKey: keys.mySocial, queryFn: api.getMySocialProfile });
-  const requestCount = people.data?.incoming.length ?? 0;
-  const countRef = useChangeMotion<HTMLSpanElement>(requestCount, "fade");
+  const people = usePeople();
+  const me = useMySocial();
+  const [search, setSearch] = useState("");
+  const data = people.data;
+  const wanted = search.trim().toLocaleLowerCase();
+  const shown = (data?.friends ?? []).filter((person) =>
+    person.display_name.toLocaleLowerCase().includes(wanted),
+  );
+  const groups = {
+    playing: shown.filter((person) => person.presence?.state === "playing"),
+    online: shown.filter((person) => person.presence && person.presence.state !== "playing"),
+    offline: shown.filter((person) => !person.presence),
+  };
 
   return (
-    <div ref={glideSections} className="mx-auto flex max-w-4xl flex-col gap-8 p-8">
+    <div ref={glideSections} className="mx-auto flex max-w-3xl flex-col gap-6 p-8">
       <h1 className="font-semibold text-2xl text-fg">{t("friends-title")}</h1>
-      {me.isPending && <Skeleton className="h-34" />}
+      {me.isPending && <Skeleton className="h-20" />}
       {me.isLoadingError && <QueryError error={me.error} onRetry={() => void me.refetch()} />}
       {me.data && <MyStatus me={me.data} />}
-      <div className="flex items-center gap-3">
-        <Tabs
-          label={t("friends-title")}
-          tabs={TABS.map((id) => ({ id, label: t(`friends-tab-${id}`) }))}
-          selected={tab}
-          onSelect={(id) => setParams({ tab: id }, { replace: true })}
-        />
-        {requestCount > 0 && (
-          <Badge tone="accent" className="land-in">
-            <span ref={countRef}>{t("friends-waiting", { count: requestCount })}</span>
-          </Badge>
-        )}
-      </div>
-      {tab === "challenges" && <ChallengeList />}
-      {tab !== "activity" && tab !== "challenges" && people.isPending && (
+      <Invites />
+      {people.isPending && (
         <div className="flex flex-col gap-2" aria-busy="true">
           {Array.from({ length: SKELETON_ROWS }, (_, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size skeleton list
@@ -70,115 +61,186 @@ export function Friends() {
           ))}
         </div>
       )}
-      {tab !== "activity" && tab !== "challenges" && people.isLoadingError && (
+      {people.isLoadingError && (
         <QueryError error={people.error} onRetry={() => void people.refetch()} />
       )}
-      {tab === "activity" && <ActivityFeed />}
-      {people.data && tab === "friends" && (
-        <PersonList
-          people={people.data.friends}
-          emptyTitle={t("friends-empty-title")}
-          emptyDescription={t("friends-empty-description")}
+      {data && data.incoming.length > 0 && (
+        <Section title={t("friends-incoming")} people={data.incoming} />
+      )}
+      {data && data.friends.length === 0 && (
+        <EmptyState
+          icon={Users}
+          title={t("friends-empty-title")}
+          description={t("friends-empty-description")}
+          action={
+            <Link
+              to="/feed"
+              className={cx(
+                buttonClasses("secondary", "md"),
+                "outline-none focus-visible:ring-2 focus-visible:ring-focus",
+              )}
+            >
+              {t("friends-find")}
+            </Link>
+          }
         />
       )}
-      {people.data && tab === "requests" && (
-        <div ref={glideSections} className="flex flex-col gap-8">
-          <PersonList
-            title={t("friends-incoming")}
-            people={people.data.incoming}
-            emptyTitle={t("friends-no-requests")}
-          />
-          {people.data.outgoing.length > 0 && (
-            <PersonList title={t("friends-outgoing")} people={people.data.outgoing} />
-          )}
-        </div>
-      )}
-      {people.data && tab === "community" && (
-        <PersonList
-          people={people.data.community}
-          emptyTitle={t("friends-community-empty")}
-          emptyDescription={t("friends-community-empty-description")}
+      {data && data.friends.length >= SEARCH_FROM && (
+        <Input
+          type="search"
+          aria-label={t("friends-search")}
+          placeholder={t("friends-search")}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
         />
+      )}
+      {data && data.friends.length > 0 && shown.length === 0 && (
+        <p className="fade-in text-fg-muted">{t("friends-search-none")}</p>
+      )}
+      {(["playing", "online", "offline"] as const).map(
+        (group) =>
+          groups[group].length > 0 && (
+            <Section key={group} title={t(`friends-group-${group}`)} people={groups[group]} />
+          ),
       )}
     </div>
   );
 }
 
-function PersonList({
-  title,
-  people,
-  emptyTitle,
-  emptyDescription,
-}: {
-  title?: string;
-  people: Person[];
-  emptyTitle?: string;
-  emptyDescription?: string;
-}) {
-  if (people.length === 0) {
-    if (!emptyTitle) return null;
-    return (
-      <EmptyState icon={title ? Inbox : Users} title={emptyTitle} description={emptyDescription} />
-    );
-  }
+function Section({ title, people }: { title: string; people: Person[] }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-2">
-      {title && <h2 className="font-semibold text-fg">{title}</h2>}
+    <section aria-label={title} className="flex flex-col gap-1">
+      <h2 className="flex items-baseline gap-2 border-border border-b px-2 pb-1 font-semibold text-fg-muted text-sm">
+        {title}
+        <span className="text-fg-subtle tabular-nums">{people.length}</span>
+      </h2>
       <ul ref={glideList} className="flex flex-col">
         {people.map((person) => (
-          <PersonRow key={person.id} person={person} />
+          <FriendRow key={person.id} person={person} />
         ))}
       </ul>
     </section>
   );
 }
 
-/** The viewer's status message, which friends see beside their name. */
+function FriendRow({ person }: { person: Person }) {
+  const { t } = useI18n();
+  const status = [presenceText(t, person.presence), person.status_message]
+    .filter(Boolean)
+    .join(" · ");
+  const statusRef = useChangeMotion<HTMLSpanElement>(status, "fade");
+  const isPlaying = person.presence?.state === "playing";
+  return (
+    <li className="flex items-center gap-2 rounded-md hover:bg-surface-hover">
+      <Link
+        to={`/people/${person.id}`}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-2 outline-none focus-visible:ring-2 focus-visible:ring-focus"
+      >
+        <Avatar person={person} className={cx(!person.presence && "opacity-60")} />
+        <span className="min-w-0 flex-1">
+          <span
+            className={cx(
+              "block truncate font-semibold",
+              isPlaying ? "text-success" : person.presence ? "text-fg" : "text-fg-muted",
+            )}
+          >
+            {person.display_name}
+          </span>
+          <span className="flex items-center gap-2 text-fg-muted text-sm">
+            <PresenceDot presence={person.presence} />
+            <span ref={statusRef} className="truncate">
+              {status}
+            </span>
+          </span>
+        </span>
+      </Link>
+      <div className="shrink-0 pr-2">
+        {person.friendship === "friends" ? (
+          <Link
+            to={`/chat/${person.id}`}
+            className={cx(
+              buttonClasses("ghost", "sm"),
+              "outline-none focus-visible:ring-2 focus-visible:ring-focus",
+            )}
+          >
+            <MessageSquare aria-hidden size={14} />
+            {t("friends-message")}
+          </Link>
+        ) : (
+          <FriendActions person={person} />
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** The viewer: their picture, and the status message friends see beside their name. */
 function MyStatus({ me }: { me: MyProfile }) {
   const { t } = useI18n();
   const client = useQueryClient();
-  const [status, setStatus] = useState(me.profile.person.status_message);
+  const person = me.profile.person;
+  const [isEditing, setIsEditing] = useState(false);
+  const [status, setStatus] = useState(person.status_message);
   const save = useMutation({
     mutationFn: () => api.updateSocialProfile({ status_message: status, bio: me.profile.bio }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["social"] }),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ["social"] });
+      setIsEditing(false);
+    },
   });
-  const isChanged = status.trim() !== me.profile.person.status_message;
   return (
     <section
       aria-label={t("friends-you")}
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
+      className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4"
     >
-      <p className="font-semibold text-fg">{me.profile.person.display_name}</p>
-      <form
-        className="flex items-end gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          save.mutate();
-        }}
-      >
-        <div className="flex-1">
-          <Field label={t("friends-status")}>
-            {(id) => (
-              <Input
-                id={id}
-                value={status}
-                maxLength={120}
-                placeholder={t("friends-status-placeholder")}
-                onChange={(event) => setStatus(event.target.value)}
-              />
-            )}
-          </Field>
-        </div>
-        <Button
-          type="submit"
-          variant="secondary"
-          icon={Save}
-          isLoading={save.isPending}
-          disabled={!isChanged}
+      <div className="flex items-center gap-4">
+        <Link
+          to={`/people/${person.id}`}
+          className="flex min-w-0 flex-1 items-center gap-4 rounded-md outline-none hover:underline focus-visible:ring-2 focus-visible:ring-focus"
         >
-          {t("action-save")}
-        </Button>
-      </form>
+          <Avatar person={person} className="size-12" />
+          <span className="min-w-0">
+            <span className="block truncate font-semibold text-fg text-lg">
+              {person.display_name}
+            </span>
+            <span className="block truncate text-fg-muted text-sm">
+              {person.status_message || t("friends-see-profile")}
+            </span>
+          </span>
+        </Link>
+        {!isEditing && (
+          <Button variant="ghost" size="sm" icon={Pencil} onClick={() => setIsEditing(true)}>
+            {t("friends-edit-status")}
+          </Button>
+        )}
+      </div>
+      {isEditing && (
+        <form
+          className="reveal-in flex items-end gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save.mutate();
+          }}
+        >
+          <div className="flex-1">
+            <Field label={t("friends-status")}>
+              {(id) => (
+                <Input
+                  id={id}
+                  autoFocus
+                  value={status}
+                  maxLength={120}
+                  placeholder={t("friends-status-placeholder")}
+                  onChange={(event) => setStatus(event.target.value)}
+                />
+              )}
+            </Field>
+          </div>
+          <Button type="submit" variant="secondary" icon={Save} isLoading={save.isPending}>
+            {t("action-save")}
+          </Button>
+        </form>
+      )}
       {save.isError && (
         <p role="alert" className="reveal-in text-danger">
           {describeError(t, save.error)}

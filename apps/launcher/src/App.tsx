@@ -42,8 +42,8 @@ const screens = {
   discover: () => import("./screens/Discover").then(({ Discover }) => ({ Component: Discover })),
   downloads: () =>
     import("./screens/Downloads").then(({ Downloads }) => ({ Component: Downloads })),
+  feed: () => import("./screens/Feed").then(({ Feed }) => ({ Component: Feed })),
   friends: () => import("./screens/Friends").then(({ Friends }) => ({ Component: Friends })),
-  groups: () => import("./screens/Groups").then(({ Groups }) => ({ Component: Groups })),
   person: () =>
     import("./screens/PersonPage").then(({ PersonPage }) => ({ Component: PersonPage })),
   requests: () => import("./screens/Requests").then(({ Requests }) => ({ Component: Requests })),
@@ -145,12 +145,11 @@ const router = createHashRouter([
       },
       { path: "downloads", lazy: screens.downloads },
       { path: "requests", lazy: screens.requests },
+      { path: "feed", lazy: screens.feed },
       { path: "friends", lazy: screens.friends },
       { path: "people/:userId", lazy: screens.person },
       { path: "chat", lazy: screens.chat },
       { path: "chat/:userId", lazy: screens.chat },
-      { path: "groups", lazy: screens.groups },
-      { path: "groups/:groupId", lazy: screens.groups },
       { path: "settings", lazy: screens.settings },
     ],
   },

@@ -16,6 +16,7 @@ use crate::state::AppState;
 /// Tells the Friends screen and profiles to refetch.
 pub const SOCIAL_CHANGED_EVENT: &str = "social-changed";
 pub const FEED_CHANGED_EVENT: &str = "feed-changed";
+pub const CHALLENGES_CHANGED_EVENT: &str = "challenges-changed";
 pub const CHAT_CHANGED_EVENT: &str = "chat-changed";
 /// No input in Patina for this long, and no game: away.
 const AWAY_AFTER_SECONDS: i64 = 10 * 60;
@@ -25,6 +26,8 @@ const REPORT_INTERVAL: Duration = Duration::from_secs(PRESENCE_REPORT_SECONDS);
 pub struct SocialControl {
     /// A game started or stopped, or the person came back.
     pub wake: tokio::sync::Notify,
+    /// The profile and RetroAchievements username the Depot was last given.
+    pub shared_retro_user: std::sync::Mutex<Option<(String, Option<String>)>>,
     /// Unix seconds of the last input the UI reported.
     last_activity: AtomicI64,
 }
@@ -97,6 +100,9 @@ pub async fn run(app: AppHandle) {
         if let Err(error) = report_once(&state).await {
             tracing::debug!(?error, "could not report presence");
         }
+        if let Err(error) = crate::accounts::share_retro_user(&state).await {
+            tracing::debug!(?error, "could not share the RetroAchievements username");
+        }
         if let Err(error) = crate::discord::update(&state).await {
             tracing::debug!(?error, "could not update Discord presence");
         }
@@ -119,6 +125,12 @@ async fn report_once(state: &AppState) -> CommandResult<()> {
         .await?
         .report_presence(&report)
         .await
+}
+
+pub fn challenges_changed(app: &AppHandle) {
+    if let Err(error) = app.emit(CHALLENGES_CHANGED_EVENT, ()) {
+        tracing::warn!(%error, "could not tell the window challenges changed");
+    }
 }
 
 /// The feed or reviews changed on the Depot.

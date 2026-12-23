@@ -16,7 +16,6 @@ import {
   useBootstrap,
   useChatStatus,
   useDepotStatus,
-  useGroups,
   useThemes,
 } from "../lib/queries";
 import { useScrollMemory } from "../lib/scrollMemory";
@@ -35,8 +34,8 @@ import {
   ChatIcon,
   DiscoverIcon,
   DownloadsIcon,
+  FeedIcon,
   FriendsIcon,
-  GroupsIcon,
   HomeIcon,
   LibraryIcon,
   RequestsIcon,
@@ -96,10 +95,6 @@ export function Shell() {
   useAppearance(settings, useThemes().data);
 
   const unreadChat = useChatStatus(depot.data?.is_linked ?? false).data?.unread ?? 0;
-  const unreadGroups = (useGroups(depot.data?.is_linked ?? false).data ?? []).reduce(
-    (total, group) => total + group.unread + (group.my_role ? 0 : 1),
-    0,
-  );
   const items: NavItem[] = [
     { to: "/", label: t("nav-home"), icon: HomeIcon },
     { to: "/discover", label: t("nav-discover"), icon: DiscoverIcon },
@@ -109,9 +104,9 @@ export function Shell() {
     ...(depot.data?.is_linked
       ? [
           { to: "/requests", label: t("nav-requests"), icon: RequestsIcon },
+          { to: "/feed", label: t("nav-feed"), icon: FeedIcon },
           { to: "/friends", label: t("nav-friends"), icon: FriendsIcon },
           { to: "/chat", label: t("nav-chat"), icon: ChatIcon, count: unreadChat },
-          { to: "/groups", label: t("nav-groups"), icon: GroupsIcon, count: unreadGroups },
         ]
       : []),
     { to: "/settings", label: t("nav-settings"), icon: SettingsIcon },

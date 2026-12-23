@@ -286,11 +286,41 @@ pub async fn set_retro_user(state: &AppState, user: &str) -> CommandResult<()> {
             Err(error) => return Err(error.into()),
         }
     }
-    tokio::task::spawn_blocking(move || secrets::set(Secret::RetroAchievementsUser, &user)).await?
+    tokio::task::spawn_blocking(move || secrets::set(Secret::RetroAchievementsUser, &user))
+        .await??;
+    state.social.wake.notify_one();
+    Ok(())
 }
 
-pub async fn remove_retro_user() -> CommandResult<()> {
-    tokio::task::spawn_blocking(|| secrets::delete(Secret::RetroAchievementsUser)).await?
+pub async fn remove_retro_user(state: &AppState) -> CommandResult<()> {
+    tokio::task::spawn_blocking(|| secrets::delete(Secret::RetroAchievementsUser)).await??;
+    state.social.wake.notify_one();
+    Ok(())
+}
+
+/// Gives the linked Depot this person's username, once per change: it reads
+/// their public unlocks for the people allowed to see them.
+pub async fn share_retro_user(state: &AppState) -> CommandResult<()> {
+    let profile_id = state.profile_id();
+    if !crate::depot::status(&state.pool, &profile_id)
+        .await?
+        .is_linked
+    {
+        return Ok(());
+    }
+    let current = Some((profile_id, retro_user().await?));
+    let shared = &state.social.shared_retro_user;
+    if *shared.lock().expect("never poisoned") == current {
+        return Ok(());
+    }
+    let client = crate::depot::client(state).await?;
+    let user = current.as_ref().and_then(|(_, user)| user.clone());
+    // A new link, or the first look since the start: only send a difference.
+    if client.my_profile().await?.retro_user != user {
+        client.set_retro_user(user).await?;
+    }
+    *shared.lock().expect("never poisoned") = current;
+    Ok(())
 }
 
 #[cfg(test)]

@@ -5,7 +5,12 @@ import type { Presence } from "./Presence";
 /**
  * Someone on the Depot, in a list.
  */
-export type Person = { id: number, username: string, display_name: string, friendship: Friendship, presence: Presence | null, 
+export type Person = { id: number, username: string, display_name: string, 
+/**
+ * Changes with the picture `GET /social/people/{id}/avatar` serves;
+ * empty without one.
+ */
+avatar_changed_at: number | null, friendship: Friendship, presence: Presence | null, 
 /**
  * Empty when the profile section is hidden from the viewer.
  */

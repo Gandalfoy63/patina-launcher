@@ -22,6 +22,7 @@ pub mod db;
 pub mod delta;
 pub mod depot;
 pub mod depot_system;
+pub mod depot_tools;
 pub mod discord;
 pub mod discord_login;
 pub mod discover;
@@ -32,7 +33,6 @@ pub mod emulators;
 pub mod encoding;
 pub mod error;
 pub mod frame_log;
-pub mod groups;
 pub mod hardware;
 pub mod host;
 pub mod hotkeys;
@@ -358,6 +358,13 @@ pub fn run() -> anyhow::Result<()> {
             commands::get_people,
             commands::get_person,
             commands::get_my_social_profile,
+            commands::get_avatar,
+            commands::get_depot_cover,
+            commands::set_avatar,
+            commands::remove_avatar,
+            commands::get_retro_profile,
+            commands::get_depot_tools,
+            commands::download_depot_tool,
             commands::update_social_profile,
             commands::update_privacy,
             commands::set_game_hidden,
@@ -365,12 +372,6 @@ pub fn run() -> anyhow::Result<()> {
             commands::remove_friend,
             commands::report_activity,
             commands::get_feed,
-            commands::create_post,
-            commands::remove_activity,
-            commands::react_to_activity,
-            commands::get_comments,
-            commands::add_comment,
-            commands::delete_comment,
             commands::get_reviews,
             commands::save_review,
             commands::delete_review,
@@ -392,32 +393,8 @@ pub fn run() -> anyhow::Result<()> {
             commands::start_discord_login,
             commands::get_depot_quota,
             commands::check_app_update,
-            commands::get_groups,
-            commands::get_group,
-            commands::create_group,
-            commands::update_group,
-            commands::delete_group,
-            commands::join_group,
-            commands::invite_to_group,
-            commands::cancel_group_invite,
-            commands::remove_group_member,
-            commands::set_group_role,
-            commands::set_group_game,
-            commands::get_group_messages,
-            commands::send_group_message,
-            commands::mark_group_read,
-            commands::delete_group_message,
-            commands::get_group_events,
-            commands::get_upcoming_events,
-            commands::create_group_event,
-            commands::update_group_event,
-            commands::delete_group_event,
-            commands::answer_group_event,
-            commands::get_group_leaderboard,
             commands::get_game_leaderboard,
             commands::get_challenges,
-            commands::create_challenge,
-            commands::delete_challenge,
             commands::get_clips,
             commands::delete_clip,
             commands::save_clip,

@@ -124,14 +124,12 @@ async fn download_and_install(
         }
         let destination = folder.join(&file.path);
         let expected = u64::try_from(file.size_bytes).unwrap_or(0);
-        download_one(client, &offered.id, &file.path, &destination, expected).await?;
+        let response = client.system_file_data(&offered.id, &file.path).await?;
+        save_response(response, &destination, expected).await?;
         let path = destination.clone();
         let actual = tokio::task::spawn_blocking(move || blake3_file(&path)).await??;
         if actual != file.blake3.to_ascii_lowercase() {
-            return Err(CommandError::new(
-                ErrorCode::ChecksumMismatch,
-                "a system file from the Depot is damaged",
-            ));
+            return Err(damaged("a system file from the Depot is damaged"));
         }
         downloaded.push(destination);
     }
@@ -187,17 +185,19 @@ pub fn sources_for(kind: SystemFileKind, folder: &Path, files: &[PathBuf]) -> Ve
     }
 }
 
-async fn download_one(
-    client: &DepotClient,
-    system_file_id: &str,
-    path: &str,
+pub(crate) fn damaged(message: &str) -> CommandError {
+    CommandError::new(ErrorCode::ChecksumMismatch, message)
+}
+
+/// Writes a download to `destination`, which must be `expected` bytes long.
+pub(crate) async fn save_response(
+    response: reqwest::Response,
     destination: &Path,
     expected: u64,
 ) -> CommandResult<()> {
     if let Some(parent) = destination.parent() {
         tokio::fs::create_dir_all(parent).await?;
     }
-    let response = client.system_file_data(system_file_id, path).await?;
     let mut output = tokio::fs::File::create(destination).await?;
     let mut received: u64 = 0;
     let mut stream = response.bytes_stream();
@@ -205,10 +205,7 @@ async fn download_one(
         let chunk = chunk?;
         received += chunk.len() as u64;
         if received > expected {
-            return Err(CommandError::new(
-                ErrorCode::ChecksumMismatch,
-                "the Depot sent more than the file size",
-            ));
+            return Err(damaged("the Depot sent more than the file size"));
         }
         output.write_all(&chunk).await?;
     }

@@ -19,6 +19,7 @@ export {
   Images as MetadataIcon,
   Info as AboutIcon,
   Joystick as EmulatorsIcon,
+  Newspaper as FeedIcon,
   PaintBrush as AppearanceIcon,
   PuzzlePiece as PluginsIcon,
   ShieldCheck as PrivacyIcon,
@@ -27,5 +28,4 @@ export {
   Tray as RequestsIcon,
   UserCircle as ProfilesIcon,
   Users as FriendsIcon,
-  UsersThree as GroupsIcon,
 } from "@phosphor-icons/react";

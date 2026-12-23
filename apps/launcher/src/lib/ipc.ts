@@ -1,6 +1,5 @@
 import type { Accounts } from "@patina/bindings/Accounts";
 import type { AchievementsOverview } from "@patina/bindings/AchievementsOverview";
-import type { Activity } from "@patina/bindings/Activity";
 import type { AppliedSettings } from "@patina/bindings/AppliedSettings";
 import type { AppUpdateStatus } from "@patina/bindings/AppUpdateStatus";
 import type { AutoSplitterView } from "@patina/bindings/AutoSplitterView";
@@ -27,6 +26,7 @@ import type { DepotRecap } from "@patina/bindings/DepotRecap";
 import type { DepotRequest } from "@patina/bindings/DepotRequest";
 import type { DepotStatus } from "@patina/bindings/DepotStatus";
 import type { DepotSystemFiles } from "@patina/bindings/DepotSystemFiles";
+import type { DepotTool } from "@patina/bindings/DepotTool";
 import type { Device } from "@patina/bindings/Device";
 import type { DiscoverFeed } from "@patina/bindings/DiscoverFeed";
 import type { DiscoverFilters } from "@patina/bindings/DiscoverFilters";
@@ -60,13 +60,6 @@ import type { GameReviews } from "@patina/bindings/GameReviews";
 import type { GameSaveStates } from "@patina/bindings/GameSaveStates";
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import type { GameSystemSettings } from "@patina/bindings/GameSystemSettings";
-import type { GroupDetail } from "@patina/bindings/GroupDetail";
-import type { GroupEvent } from "@patina/bindings/GroupEvent";
-import type { GroupMessage } from "@patina/bindings/GroupMessage";
-import type { GroupMessagePage } from "@patina/bindings/GroupMessagePage";
-import type { GroupRole } from "@patina/bindings/GroupRole";
-import type { GroupSummary } from "@patina/bindings/GroupSummary";
-import type { GroupUpdate } from "@patina/bindings/GroupUpdate";
 import type { HardwareInfo } from "@patina/bindings/HardwareInfo";
 import type { HotkeyCombos } from "@patina/bindings/HotkeyCombos";
 import type { HudPreset } from "@patina/bindings/HudPreset";
@@ -91,11 +84,8 @@ import type { MoveSuggestion } from "@patina/bindings/MoveSuggestion";
 import type { MyProfile } from "@patina/bindings/MyProfile";
 import type { NetplayHost } from "@patina/bindings/NetplayHost";
 import type { NetplayInfo } from "@patina/bindings/NetplayInfo";
-import type { NewChallenge } from "@patina/bindings/NewChallenge";
 import type { NewChatMessage } from "@patina/bindings/NewChatMessage";
 import type { NewGoal } from "@patina/bindings/NewGoal";
-import type { NewGroupEvent } from "@patina/bindings/NewGroupEvent";
-import type { NewPost } from "@patina/bindings/NewPost";
 import type { NexusAccount } from "@patina/bindings/NexusAccount";
 import type { NexusStatus } from "@patina/bindings/NexusStatus";
 import type { Notification } from "@patina/bindings/Notification";
@@ -115,7 +105,6 @@ import type { PlatformFolderPreset } from "@patina/bindings/PlatformFolderPreset
 import type { PlatformFoldersReport } from "@patina/bindings/PlatformFoldersReport";
 import type { PluginInfo } from "@patina/bindings/PluginInfo";
 import type { PowerAction } from "@patina/bindings/PowerAction";
-import type { PresenceGame } from "@patina/bindings/PresenceGame";
 import type { PriceHistory } from "@patina/bindings/PriceHistory";
 import type { PrivacySettings } from "@patina/bindings/PrivacySettings";
 import type { Profile } from "@patina/bindings/Profile";
@@ -127,15 +116,14 @@ import type { PublicLinkStatus } from "@patina/bindings/PublicLinkStatus";
 import type { PublishModpack } from "@patina/bindings/PublishModpack";
 import type { QuickResumeStatus } from "@patina/bindings/QuickResumeStatus";
 import type { QuotaUsage } from "@patina/bindings/QuotaUsage";
-import type { ReactionUpdate } from "@patina/bindings/ReactionUpdate";
 import type { RecentUnlock } from "@patina/bindings/RecentUnlock";
 import type { RecorderStatus } from "@patina/bindings/RecorderStatus";
 import type { RemapStatus } from "@patina/bindings/RemapStatus";
 import type { ReorganizePlan } from "@patina/bindings/ReorganizePlan";
 import type { ReorganizeReport } from "@patina/bindings/ReorganizeReport";
+import type { RetroProfile } from "@patina/bindings/RetroProfile";
 import type { ReviewUpdate } from "@patina/bindings/ReviewUpdate";
 import type { RomPatch } from "@patina/bindings/RomPatch";
-import type { Rsvp } from "@patina/bindings/Rsvp";
 import type { RunCheck } from "@patina/bindings/RunCheck";
 import type { RunnerInfo } from "@patina/bindings/RunnerInfo";
 import type { SaveEntry } from "@patina/bindings/SaveEntry";
@@ -220,35 +208,22 @@ export const api = {
   removeFriend: (userId: number) => call<void>("remove_friend", { userId }),
   reportActivity: () => call<void>("report_activity"),
   getFeed: (before: FeedCursor | null) => call<FeedPage>("get_feed", { before }),
-  createPost: (post: NewPost) => call<Activity>("create_post", { post }),
-  removeActivity: (activityId: number) => call<void>("remove_activity", { activityId }),
-  reactToActivity: (activityId: number, update: ReactionUpdate) =>
-    call<void>("react_to_activity", { activityId, update }),
-  getComments: (activityId: number) => call<Comment[]>("get_comments", { activityId }),
-  addComment: (activityId: number, body: string) => call<void>("add_comment", { activityId, body }),
-  deleteComment: (commentId: number) => call<void>("delete_comment", { commentId }),
   getReviews: (gameKey: string) => call<GameReviews>("get_reviews", { gameKey }),
   saveReview: (review: ReviewUpdate) => call<void>("save_review", { review }),
   deleteReview: (gameKey: string) => call<void>("delete_review", { gameKey }),
+  /** A `data:` address, or null without a picture. */
+  getAvatar: (userId: number) => call<string | null>("get_avatar", { userId }),
+  setAvatar: (image: string) => call<void>("set_avatar", { image }),
+  removeAvatar: () => call<void>("remove_avatar"),
+  getRetroProfile: (userId: number) => call<RetroProfile | null>("get_retro_profile", { userId }),
+  getDepotCover: (depotGameId: string) => call<string | null>("get_depot_cover", { depotGameId }),
+  getDepotTools: () => call<DepotTool[]>("get_depot_tools"),
+  downloadDepotTool: (toolId: string) => call<string>("download_depot_tool", { toolId }),
   getChatStatus: () => call<ChatStatus>("get_chat_status"),
   getConversations: () => call<Conversation[]>("get_conversations"),
-  getGroupEvents: (groupId: number) => call<GroupEvent[]>("get_group_events", { groupId }),
-  getUpcomingEvents: () => call<GroupEvent[]>("get_upcoming_events"),
-  createGroupEvent: (groupId: number, event: NewGroupEvent) =>
-    call<void>("create_group_event", { groupId, event }),
-  updateGroupEvent: (eventId: number, event: NewGroupEvent) =>
-    call<void>("update_group_event", { eventId, event }),
-  deleteGroupEvent: (eventId: number) => call<void>("delete_group_event", { eventId }),
-  answerGroupEvent: (eventId: number, rsvp: Rsvp | null) =>
-    call<void>("answer_group_event", { eventId, rsvp }),
-  getGroupLeaderboard: (groupId: number, metric: LeaderboardMetric, period: LeaderboardPeriod) =>
-    call<Leaderboard>("get_group_leaderboard", { groupId, metric, period }),
   getGameLeaderboard: (gameId: string, metric: LeaderboardMetric, period: LeaderboardPeriod) =>
     call<Leaderboard>("get_game_leaderboard", { gameId, metric, period }),
   getChallenges: () => call<Challenge[]>("get_challenges"),
-  createChallenge: (groupId: number, challenge: NewChallenge) =>
-    call<void>("create_challenge", { groupId, challenge }),
-  deleteChallenge: (challengeId: number) => call<void>("delete_challenge", { challengeId }),
   getReviewYears: () =>
     call<number[]>("get_review_years", { utcOffsetMinutes: utcOffsetMinutes() }),
   getYearInReview: (year: number) =>
@@ -258,30 +233,6 @@ export const api = {
   getPublicLink: () => call<PublicLinkStatus>("get_public_link"),
   createPublicLink: () => call<string>("create_public_link"),
   deletePublicLink: () => call<void>("delete_public_link"),
-  getGroups: () => call<GroupSummary[]>("get_groups"),
-  getGroup: (groupId: number) => call<GroupDetail>("get_group", { groupId }),
-  createGroup: (update: GroupUpdate) => call<GroupSummary>("create_group", { update }),
-  updateGroup: (groupId: number, update: GroupUpdate) =>
-    call<void>("update_group", { groupId, update }),
-  deleteGroup: (groupId: number) => call<void>("delete_group", { groupId }),
-  joinGroup: (groupId: number) => call<void>("join_group", { groupId }),
-  inviteToGroup: (groupId: number, userId: number) =>
-    call<void>("invite_to_group", { groupId, userId }),
-  cancelGroupInvite: (groupId: number, userId: number) =>
-    call<void>("cancel_group_invite", { groupId, userId }),
-  removeGroupMember: (groupId: number, userId: number) =>
-    call<void>("remove_group_member", { groupId, userId }),
-  setGroupRole: (groupId: number, userId: number, role: GroupRole) =>
-    call<void>("set_group_role", { groupId, userId, role }),
-  setGroupGame: (groupId: number, game: PresenceGame, isAdded: boolean) =>
-    call<void>("set_group_game", { groupId, game, isAdded }),
-  getGroupMessages: (groupId: number, beforeId: number | null) =>
-    call<GroupMessagePage>("get_group_messages", { groupId, beforeId }),
-  sendGroupMessage: (groupId: number, message: NewChatMessage) =>
-    call<GroupMessage>("send_group_message", { groupId, message }),
-  markGroupRead: (groupId: number) => call<void>("mark_group_read", { groupId }),
-  deleteGroupMessage: (groupId: number, messageId: number) =>
-    call<void>("delete_group_message", { groupId, messageId }),
   getConversation: (userId: number, beforeId: number | null) =>
     call<ChatPage>("get_conversation", { userId, beforeId }),
   sendChatMessage: (userId: number, message: NewChatMessage) =>

@@ -31,6 +31,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { BandwidthGraph } from "../components/BandwidthGraph";
 import { PlatformIcon } from "../components/BrandIcon";
+import { DepotTools } from "../components/DepotTools";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { useChangeMotion } from "../components/useChangeMotion";
 import { useI18n } from "../i18n/I18nProvider";
@@ -303,6 +304,7 @@ export function Downloads() {
           </ul>
         </section>
       )}
+      {depot.data?.is_linked && <DepotTools />}
     </div>
   );
 }

@@ -2,7 +2,6 @@ import type { DepotStatus } from "@patina/bindings/DepotStatus";
 import { Badge, Button, cx, Skeleton, waitForMotion } from "@patina/ui";
 import {
   ArrowLeft,
-  CalendarDays,
   CircleCheck,
   HardDriveDownload,
   type LucideIcon,
@@ -62,12 +61,6 @@ const FEATURES: Record<Side, Feature[]> = {
       title: "onboarding-depot-friends-title",
       body: "onboarding-depot-friends-body",
       drift: { periodMs: 4800, offsetMs: 2300, distancePx: 6 },
-    },
-    {
-      icon: CalendarDays,
-      title: "onboarding-depot-groups-title",
-      body: "onboarding-depot-groups-body",
-      drift: { periodMs: 5500, offsetMs: 4100, distancePx: 4 },
     },
     {
       icon: Network,

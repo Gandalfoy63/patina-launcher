@@ -4,7 +4,6 @@ import { Button, CountBadge, cx, glideList, LEAVE_MS, Skeleton, waitForMotion } 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
-  CalendarClock,
   CalendarRange,
   CheckCheck,
   CircleAlert,
@@ -15,7 +14,6 @@ import {
   Save,
   Trash2,
   UserPlus,
-  UsersRound,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -47,20 +45,10 @@ function describe(t: Translate, body: NotificationBody): string {
       return t("notification-invite", { name: body.display_name, title: body.title });
     case "app_update":
       return t("notification-app-update", { version: body.version });
-    case "group_message":
-      return t("notification-group-message", { name: body.name });
-    case "group_invite":
-      return t("notification-group-invite", { name: body.name });
     case "year_in_review":
       return t("notification-year-in-review", { year: body.year });
     case "save_state_received":
       return t("notification-save-state", { name: body.display_name, title: body.title });
-    case "event_reminder":
-      return body.is_starting
-        ? t(body.is_host ? "notification-event-host" : "notification-event-starting", {
-            title: body.title,
-          })
-        : t("notification-event-soon", { title: body.title });
   }
 }
 
@@ -73,25 +61,17 @@ function target(body: NotificationBody): string | null {
     case "depot_alert":
       return null;
     case "friend_request":
-      return "/friends?tab=requests";
+      return "/friends";
     case "chat_message":
       return `/chat/${body.user_id}`;
     case "game_invite":
-      return "/friends?tab=activity";
+      return "/friends";
     case "app_update":
       return "/settings?tab=about";
-    case "group_message":
-    case "group_invite":
-      return `/groups/${body.group_id}`;
     case "year_in_review":
       return `/recap/${body.year}`;
     case "save_state_received":
       return body.game_id ? `/game/${body.game_id}` : null;
-    case "event_reminder":
-      if (!body.game_id) return `/groups/${body.group_id}?tab=events`;
-      return body.is_starting && body.is_host
-        ? `/game/${body.game_id}?together=1`
-        : `/game/${body.game_id}`;
   }
 }
 
@@ -107,12 +87,6 @@ function NotificationIcon({ body }: { body: NotificationBody }) {
   }
   if (body.kind === "chat_message") {
     return <MessageSquare aria-hidden size={16} className="shrink-0 text-accent" />;
-  }
-  if (body.kind === "event_reminder") {
-    return <CalendarClock aria-hidden size={16} className="shrink-0 text-accent" />;
-  }
-  if (body.kind === "group_message" || body.kind === "group_invite") {
-    return <UsersRound aria-hidden size={16} className="shrink-0 text-accent" />;
   }
   if (body.kind === "year_in_review") {
     return <CalendarRange aria-hidden size={16} className="shrink-0 text-accent" />;
