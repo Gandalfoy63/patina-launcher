@@ -24,6 +24,13 @@ function onVisibilityChange(listener: () => void) {
   return () => document.removeEventListener("visibilitychange", listener);
 }
 
+/** The launch scene on demand, for the developer options. */
+export function LaunchPreview({ onDone }: { onDone: () => void }) {
+  const games = useQuery({ queryKey: keys.games, queryFn: api.listGames });
+  const covers = useMemo(() => pickCovers(games.data ?? []), [games.data]);
+  return <LaunchScene mode="launch" covers={covers} onDone={onDone} />;
+}
+
 /** Plays the launch scene over the app: once at start, and each time Big Picture opens. */
 export function LaunchOverlay({ trigger }: { trigger: LaunchTrigger }) {
   const [isPlaying, setIsPlaying] = useState(() => shouldPlay(trigger));

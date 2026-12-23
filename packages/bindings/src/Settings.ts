@@ -220,4 +220,8 @@ check_app_updates: boolean,
  * Turn off the onboarding scenes, the launch scene and other motion,
  * on top of the system's own reduced motion setting.
  */
-reduce_motion: boolean, };
+reduce_motion: boolean, 
+/**
+ * Settings shows the developer options. Unlocked by pressing the logo in About.
+ */
+developer_options: boolean, };

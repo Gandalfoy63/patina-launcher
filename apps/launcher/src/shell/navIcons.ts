@@ -10,6 +10,7 @@ export {
   Cube as DepotIcon,
   DownloadSimple as DownloadsIcon,
   FilmSlate as ClipsIcon,
+  Flask as DeveloperIcon,
   GameController as BigPictureIcon,
   GearSix as SettingsIcon,
   HardDrives as StorageIcon,

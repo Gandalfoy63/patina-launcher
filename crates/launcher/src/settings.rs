@@ -226,6 +226,8 @@ pub struct Settings {
     /// Turn off the onboarding scenes, the launch scene and other motion,
     /// on top of the system's own reduced motion setting.
     pub reduce_motion: bool,
+    /// Settings shows the developer options. Unlocked by pressing the logo in About.
+    pub developer_options: bool,
 }
 
 impl Default for Settings {
@@ -301,6 +303,7 @@ impl Default for Settings {
             update_channel: UpdateChannel::Stable,
             check_app_updates: true,
             reduce_motion: false,
+            developer_options: false,
         }
     }
 }

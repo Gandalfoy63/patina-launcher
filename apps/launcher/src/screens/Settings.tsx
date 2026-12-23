@@ -27,7 +27,6 @@ import {
   Layers,
   PanelBottomClose,
   Power,
-  RotateCcw,
   Save,
   ScanSearch,
   Timer,
@@ -56,6 +55,7 @@ import {
   ClipsIcon,
   CompatibilityIcon,
   DepotIcon,
+  DeveloperIcon,
   EmulatorsIcon,
   GeneralIcon,
   MetadataIcon,
@@ -73,6 +73,7 @@ import { BigPictureSettings } from "./settings/BigPicture";
 import { ClipsSettings } from "./settings/Clips";
 import { DatFiles } from "./settings/DatFiles";
 import { Depot } from "./settings/Depot";
+import { Developer } from "./settings/Developer";
 import { Emulators } from "./settings/Emulators";
 import { Metadata } from "./settings/Metadata";
 import { ErrorLine, MotionList, Reveal } from "./settings/motion";
@@ -96,7 +97,8 @@ type Tab =
   | "backup"
   | "clips"
   | "streaming"
-  | "plugins";
+  | "plugins"
+  | "developer";
 
 const SCAN_INTERVALS = [5, 15, 30, 60];
 const PROTON_PROGRESS_EVENT = "proton-install-progress";
@@ -140,6 +142,9 @@ export function Settings() {
           { id: "backup" as const, label: t("settings-backup"), icon: BackupIcon },
         ]),
     { id: "about", label: t("settings-about"), icon: AboutIcon },
+    ...(!isChild && bootstrap.data?.settings.developer_options
+      ? [{ id: "developer" as const, label: t("settings-developer"), icon: DeveloperIcon }]
+      : []),
   ];
   const requested = params.get("tab");
   const selected = sections.find((section) => section.id === requested) ?? sections[0];
@@ -255,9 +260,16 @@ export function Settings() {
             {bootstrap.data && selected.id === "profiles" && (
               <Profiles bootstrap={bootstrap.data} />
             )}
+            {bootstrap.data && selected.id === "developer" && (
+              <Developer bootstrap={bootstrap.data} />
+            )}
             {bootstrap.data && selected.id === "about" && (
               <div className="flex flex-col gap-10">
-                <About version={bootstrap.data.version} />
+                <About
+                  version={bootstrap.data.version}
+                  settings={bootstrap.data.settings}
+                  canUnlock={!isChild}
+                />
                 {bootstrap.data.can_self_update && (
                   <AppUpdates settings={bootstrap.data.settings} />
                 )}
@@ -273,20 +285,74 @@ export function Settings() {
 
 const STUDIO_URL = "https://gandasdev.duckdns.org";
 
-function About({ version }: { version: string }) {
+/** Presses of the logo that unlock the developer options, each soon after the last. */
+const UNLOCK_PRESSES = 5;
+const UNLOCK_PAUSE_MS = 2000;
+/** The first presses only replay the logo's intro. */
+const FIRST_HINT = 3;
+
+/** Counts presses of the logo, and turns the developer options on at the last one. */
+function useUnlock(settings: SettingsValue, canUnlock: boolean) {
   const { t } = useI18n();
+  const update = useUpdateSettings();
+  const [presses, setPresses] = useState(0);
+  const isUnlocked = settings.developer_options;
+  useEffect(() => {
+    if (presses === 0) return;
+    const timer = window.setTimeout(() => setPresses(0), UNLOCK_PAUSE_MS);
+    return () => window.clearTimeout(timer);
+  }, [presses]);
+  const press = () => {
+    if (!canUnlock) return;
+    const next = presses + 1;
+    setPresses(next);
+    if (!isUnlocked && next === UNLOCK_PRESSES)
+      update.mutate({ ...settings, developer_options: true });
+  };
+  const isHinted = presses >= FIRST_HINT && presses < UNLOCK_PRESSES && !isUnlocked;
+  const hint = isHinted ? t("developer-unlock-hint", { count: UNLOCK_PRESSES - presses }) : null;
+  return { press, hint, isUnlocked: isUnlocked && canUnlock, error: update.error };
+}
+
+function About({
+  version,
+  settings,
+  canUnlock,
+}: {
+  version: string;
+  settings: SettingsValue;
+  canUnlock: boolean;
+}) {
+  const { t } = useI18n();
+  const unlock = useUnlock(settings, canUnlock);
   return (
     <div className="flex flex-col gap-8">
       <div className="flex items-center gap-6">
-        <Logo variant="mark" size={88} />
+        <button
+          type="button"
+          onClick={unlock.press}
+          className="shrink-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          <Logo variant="mark" size={88} />
+        </button>
         <div className="flex flex-col gap-1">
           <p className="font-semibold text-2xl text-fg">Patina</p>
           <p className="text-fg-muted text-lg tabular-nums">
             {t("about-version-number", { version })}
           </p>
           <p className="text-fg-muted">{t("about-licence")}</p>
+          <p role="status" className="min-h-6 text-fg-muted">
+            {unlock.isUnlocked ? (
+              <Link to="?tab=developer" replace className="fade-in text-accent hover:underline">
+                {t("developer-open")}
+              </Link>
+            ) : (
+              unlock.hint
+            )}
+          </p>
         </div>
       </div>
+      <ErrorLine error={unlock.error} />
       <section
         aria-labelledby="about-studio"
         className="flex flex-wrap items-center gap-6 rounded-lg border border-border bg-surface p-6"
@@ -374,20 +440,6 @@ function GeneralSettings({ settings }: { settings: SettingsValue }) {
           )}
         </Field>
       </Reveal>
-      {import.meta.env.DEV && (
-        // Development builds only: walk through first-run setup again.
-        <div className="flex flex-col items-start gap-2 border-border border-t pt-6">
-          <Button
-            variant="secondary"
-            icon={RotateCcw}
-            isLoading={update.isPending}
-            onClick={() => change({ is_onboarded: false })}
-          >
-            {t("settings-replay-onboarding")}
-          </Button>
-          <p className="text-fg-subtle text-sm">{t("settings-replay-onboarding-help")}</p>
-        </div>
-      )}
       <ErrorLine error={update.error} />
     </div>
   );

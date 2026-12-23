@@ -227,6 +227,51 @@ function Body({ state, areNotesOpen }: { state: AppUpdateState; areNotesOpen: bo
   }
 }
 
+const PREVIEW_BYTES = 90_000_000;
+const PREVIEW_DOWNLOAD_MS = 4000;
+const PREVIEW_STEP_MS = 1500;
+const PREVIEW_TICK_MS = 100;
+
+/** The update window going through its steps with made-up numbers. Nothing is downloaded. */
+export function UpdatePreview({ version, onDone }: { version: string; onDone: () => void }) {
+  const { t } = useI18n();
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(
+      () => setElapsed((before) => before + PREVIEW_TICK_MS),
+      PREVIEW_TICK_MS,
+    );
+    return () => window.clearInterval(timer);
+  }, []);
+  const later = Math.floor((elapsed - PREVIEW_DOWNLOAD_MS) / PREVIEW_STEP_MS);
+  const kind = (["checking", "installing", "restarting"] as const)[later];
+  const isOver = later >= STEPS.length - 1;
+  useEffect(() => {
+    if (isOver) onDone();
+  }, [isOver, onDone]);
+  const received = Math.min(elapsed / PREVIEW_DOWNLOAD_MS, 1) * PREVIEW_BYTES;
+  const state: StepState = kind
+    ? { kind, version }
+    : isOver
+      ? { kind: "restarting", version }
+      : { kind: "downloading", version, received, total: PREVIEW_BYTES };
+  return (
+    <Dialog
+      isOpen
+      title={t("developer-replay-update-title")}
+      closeLabel={t("action-close")}
+      onClose={onDone}
+      footer={
+        <Button variant="ghost" data-autofocus onClick={onDone}>
+          {t("action-close")}
+        </Button>
+      }
+    >
+      <UpdateProgress state={state} />
+    </Dialog>
+  );
+}
+
 /**
  * Asks to update Patina, then shows how it goes until Patina restarts. It
  * cannot be closed once the update runs, and tells what went wrong, or that an
