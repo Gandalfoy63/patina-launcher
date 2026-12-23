@@ -16,6 +16,7 @@ function PortRow({ gameId, port, ports }: { gameId: string; port: PortInfo; port
   const applied = (next: GamePorts) => {
     client.setQueryData(keys.gamePorts(gameId), next);
     void client.invalidateQueries({ queryKey: keys.game(gameId) });
+    void client.invalidateQueries({ queryKey: keys.games });
   };
   const install = useMutation({
     mutationFn: () => api.installNativePort(gameId, port.id),
@@ -106,7 +107,7 @@ export function NativePorts({ gameId }: { gameId: string }) {
     queryFn: () => api.getGamePorts(gameId),
   });
   if (ports.isPending) return <Skeleton className="h-16 max-w-xl" />;
-  if (ports.isError) {
+  if (ports.isLoadingError) {
     return <QueryError error={ports.error} onRetry={() => void ports.refetch()} />;
   }
   if (ports.data.ports.length === 0) return null;

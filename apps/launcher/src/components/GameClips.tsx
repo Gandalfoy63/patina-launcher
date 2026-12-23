@@ -29,7 +29,7 @@ export function GameClips({ gameId }: { gameId: string }) {
       </div>
     );
   }
-  if (clips.isError) {
+  if (clips.isLoadingError) {
     return <QueryError error={clips.error} onRetry={() => void clips.refetch()} />;
   }
   if (clips.data.length === 0) {

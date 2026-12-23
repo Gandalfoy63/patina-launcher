@@ -3,7 +3,7 @@ import type { Feedback } from "@patina/bindings/Feedback";
 import { cx } from "@patina/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bot, EyeOff, Heart, ThumbsDown, ThumbsUp } from "lucide-react";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Link } from "react-router";
 import { type Translate, useI18n } from "../i18n/I18nProvider";
 import { formatDate, formatPrice } from "../lib/format";
@@ -124,7 +124,7 @@ export function FeedbackButtons({
             {/* The chosen icon springs to a slightly larger size and stays there. */}
             <Icon
               aria-hidden
-              size={14}
+              size="0.875rem"
               className={cx(
                 "transition-[scale] duration-(--motion-pop) ease-(--ease-spring)",
                 isActive && "scale-[1.15]",
@@ -137,8 +137,12 @@ export function FeedbackButtons({
   );
 }
 
-export function DiscoverCard({ item }: { item: DiscoverItem }) {
+/** Memoized: a change of the feed renders the cards it touches, not every row. */
+export const DiscoverCard = memo(function DiscoverCard({ item }: { item: DiscoverItem }) {
   const { locale, t } = useI18n();
+  // The thumbs are only seen on the card in hand, so the others go without.
+  const [isHovered, setIsHovered] = useState(false);
+  const [hasFocus, setHasFocus] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
   const source = hasFailed ? null : fileUrl(item.cover_path);
   const href = itemHref(item);
@@ -146,7 +150,10 @@ export function DiscoverCard({ item }: { item: DiscoverItem }) {
   const discount = item.price?.discount_percent ?? 0;
 
   const cover = (
-    <div className="relative aspect-[2/3] overflow-hidden rounded-md border border-border bg-surface-raised transition-colors duration-(--duration-fast) ease-standard group-hover:border-border-strong">
+    <div
+      data-cursor-box
+      className="relative aspect-[2/3] overflow-hidden rounded-md border border-border bg-surface-raised transition-colors duration-(--duration-fast) ease-standard group-hover:border-border-strong"
+    >
       {source ? (
         <img
           src={source}
@@ -182,14 +189,14 @@ export function DiscoverCard({ item }: { item: DiscoverItem }) {
       </div>
       {item.has_ai_content && (
         <span className="absolute right-2 bottom-2 flex items-center gap-1 rounded-sm bg-canvas/85 px-1.5 py-0.5 text-fg-muted text-xs">
-          <Bot aria-hidden size={12} />
+          <Bot aria-hidden size="0.75rem" />
           {t("points-ai-badge")}
         </span>
       )}
       {item.is_wishlisted && (
         <Heart
           aria-label={t("discover-wishlisted")}
-          size={16}
+          size="1rem"
           className="absolute top-2 right-2 fill-accent text-accent"
         />
       )}
@@ -212,9 +219,9 @@ export function DiscoverCard({ item }: { item: DiscoverItem }) {
             )}
           >
             {reviews.tone === "negative" ? (
-              <ThumbsDown aria-hidden size={12} className="shrink-0" />
+              <ThumbsDown aria-hidden size="0.75rem" className="shrink-0" />
             ) : (
-              <ThumbsUp aria-hidden size={12} className="shrink-0" />
+              <ThumbsUp aria-hidden size="0.75rem" className="shrink-0" />
             )}
             <span className="truncate">{reviews.label}</span>
           </p>
@@ -228,7 +235,16 @@ export function DiscoverCard({ item }: { item: DiscoverItem }) {
 
   return (
     <StoreHoverCard item={item}>
-      <div className="group/card relative">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: only notes where the pointer and focus are */}
+      <div
+        className="group/card relative"
+        onPointerEnter={() => setIsHovered(true)}
+        onPointerLeave={() => setIsHovered(false)}
+        onFocus={() => setHasFocus(true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false);
+        }}
+      >
         {href ? (
           <Link to={href} className={linkClasses}>
             {body}
@@ -245,15 +261,17 @@ export function DiscoverCard({ item }: { item: DiscoverItem }) {
             {body}
           </a>
         )}
-        <FeedbackButtons
-          itemKey={item.key}
-          current={item.feedback}
-          className={cx(
-            "absolute right-2 opacity-0 transition-opacity duration-(--duration-fast) ease-standard focus-within:opacity-100 group-hover/card:opacity-100",
-            reviews ? "bottom-18" : "bottom-14",
-          )}
-        />
+        {(isHovered || hasFocus) && (
+          <FeedbackButtons
+            itemKey={item.key}
+            current={item.feedback}
+            className={cx(
+              "absolute right-2 opacity-0 transition-opacity duration-(--duration-fast) ease-standard focus-within:opacity-100 group-hover/card:opacity-100",
+              reviews ? "bottom-18" : "bottom-14",
+            )}
+          />
+        )}
       </div>
     </StoreHoverCard>
   );
-}
+});

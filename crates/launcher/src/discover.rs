@@ -122,6 +122,8 @@ pub struct DiscoverItem {
     pub game_id: Option<String>,
     pub title: String,
     pub cover_path: Option<String>,
+    /// Wide art for a large slot or a full screen.
+    pub hero_path: Option<String>,
     pub header_path: Option<String>,
     pub platforms: Vec<Platform>,
     pub genres: Vec<String>,
@@ -288,6 +290,7 @@ struct OwnedGame {
     id: String,
     title: String,
     cover_path: Option<String>,
+    hero_path: Option<String>,
     header_path: Option<String>,
     platform: Platform,
     record: PlayRecord,
@@ -300,12 +303,13 @@ fn json_list(text: &str) -> Vec<String> {
 }
 
 async fn load_catalog(pool: &SqlitePool, filter: &ContentFilter) -> CommandResult<Vec<CatalogRow>> {
+    let is_sharp = crate::db::load_settings(pool).await?.sharp_pictures;
     let rows = sqlx::query!(
         r#"SELECT id AS "id!", title, platforms, genres, tags, description, developer,
                   release_year AS "release_year: i32", release_date, is_coming_soon AS "is_coming_soon: bool",
                   is_adult AS "is_adult: bool", age_rating, score, review_count, store_url, currency,
                   price_cents, original_price_cents, discount_percent, is_free AS "is_free: bool",
-                  lists, steam_app_id, cover_path, hero_path, header_path,
+                  lists, steam_app_id, cover_path, sharp_cover_path, hero_path, header_path,
                   percent_positive, user_review_count, current_players, popular_rank,
                   has_ai_content AS "has_ai_content: bool"
            FROM catalog_games WHERE is_game = 1"#
@@ -350,7 +354,7 @@ async fn load_catalog(pool: &SqlitePool, filter: &ContentFilter) -> CommandResul
             store_url: row.store_url,
             is_free: row.is_free,
             steam_app_id: row.steam_app_id,
-            cover_path: row.cover_path,
+            cover_path: row.sharp_cover_path.filter(|_| is_sharp).or(row.cover_path),
             hero_path: row.hero_path,
             header_path: row.header_path,
         })
@@ -415,6 +419,7 @@ async fn load_owned(pool: &SqlitePool, profile_id: &str) -> CommandResult<Vec<Ow
                 id: summary.id,
                 title: summary.title,
                 cover_path: summary.cover_path,
+                hero_path: summary.large_hero_path.or(summary.hero_path),
                 header_path: summary.header_path,
                 multiplayer: summary.multiplayer,
                 platform: summary.platform,
@@ -713,6 +718,7 @@ impl Context {
             game_id: self.owned_id(row),
             title: row.title.clone(),
             cover_path: row.cover_path.clone(),
+            hero_path: row.hero_path.clone(),
             header_path: row.header_path.clone(),
             platforms: row.platforms.clone(),
             genres: row.genres.clone(),
@@ -737,6 +743,7 @@ impl Context {
             game_id: Some(game.id.clone()),
             title: game.title.clone(),
             cover_path: game.cover_path.clone(),
+            hero_path: game.hero_path.clone(),
             header_path: game.header_path.clone(),
             platforms: vec![game.platform],
             genres: game.record.features.genres.clone(),
@@ -919,6 +926,7 @@ async fn free_now(pool: &SqlitePool, context: &Context) -> CommandResult<Vec<Dis
             game_id: None,
             title: game.title,
             cover_path: game.cover_path,
+            hero_path: None,
             header_path: None,
             platforms: vec![Platform::Pc],
             genres: Vec::new(),

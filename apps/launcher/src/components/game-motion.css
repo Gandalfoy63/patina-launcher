@@ -1,51 +1,19 @@
 /*
  * The game page's motion, on top of the shared layer (shared/packages/ui/src/motion.css).
- * Outside any cascade layer, so it also beats the page rule there: the hero
- * and the columns bring their parts in themselves instead of rising as blocks.
+ * The page itself arrives with its region (lib/entrances.ts).
  */
 
-/* Arrival: the art settles, the logo follows, then the bar and the sections. */
-.game-page > .game-hero,
-.game-page > .game-body,
-.game-waiting > * {
-  animation: none;
-}
+/* The hero's art, once it can be drawn whole: over the surface, or over another game's art. */
 .game-hero-art {
-  animation: game-art-settle 400ms var(--ease-out-soft) backwards;
-}
-.game-hero-title {
-  animation: game-title-rise 380ms var(--ease-out-soft) var(--motion-stagger) backwards;
-}
-@keyframes game-art-settle {
-  from {
-    opacity: 0;
-    transform: scale(1.04);
-  }
-}
-@keyframes game-title-rise {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-}
-/* The page has up to 25 sections: only those near the first screen rise. */
-.game-sections > :nth-child(n + 6) {
-  animation: none;
-}
-/* What a section shows once loaded takes the skeleton's place without a snap. */
-.game-sections > section > :not(h2, .animate-pulse) {
   animation: motion-fade 200ms var(--ease-standard) backwards;
 }
 
-/*
- * Most answers come from this computer in a few milliseconds. A skeleton that
- * waits a moment before showing never blinks for those.
- */
-.game-page .animate-pulse,
-.game-waiting .animate-pulse {
-  animation:
-    motion-fade 200ms var(--ease-standard) calc(var(--motion-stagger) * 4) backwards,
-    pulse 2s cubic-bezier(0.4, 0, 0.6, 1) calc(var(--motion-stagger) * 10) infinite;
+/* Big Picture's region still moves its sections one by one: not these, which are too tall. */
+.game-page > .game-hero,
+.game-page > .game-body,
+.game-waiting > *,
+.game-sections > :nth-child(n + 6) {
+  animation: none;
 }
 
 /* Errors, confirmations and opened details, wherever they appear on the page, as .reveal-in does. */

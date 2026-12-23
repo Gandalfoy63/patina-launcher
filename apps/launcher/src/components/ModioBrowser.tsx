@@ -7,7 +7,7 @@ import { useNavigate } from "react-router";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes } from "../lib/format";
 import { api } from "../lib/ipc";
-import { keys } from "../lib/queries";
+import { keys, SHORT_LIVED_MS } from "../lib/queries";
 import { describeError, QueryError } from "./ErrorMessage";
 
 /** Finding and installing a game's mods from mod.io, with the person's own API key. */
@@ -47,7 +47,7 @@ function ModioPanel({ gameId, onClose }: { gameId: string; onClose: () => void }
     onSuccess: () => client.invalidateQueries({ queryKey: keys.modioStatus(gameId) }),
   });
   if (status.isPending) return <Skeleton className="h-40" />;
-  if (status.isError)
+  if (status.isLoadingError)
     return <QueryError error={status.error} onRetry={() => void status.refetch()} />;
   if (!status.data.has_key) {
     return (
@@ -113,6 +113,7 @@ function ModSearch({ gameId, gameName }: { gameId: string; gameName: string }) {
   const results = useQuery({
     queryKey: keys.modioMods(gameId, query),
     queryFn: () => api.searchModioMods(gameId, query),
+    gcTime: SHORT_LIVED_MS,
   });
   return (
     <div className="fade-in flex flex-col gap-4">
@@ -135,7 +136,7 @@ function ModSearch({ gameId, gameName }: { gameId: string; gameName: string }) {
         </Button>
       </form>
       {results.isPending && <Skeleton className="h-64" />}
-      {results.isError && (
+      {results.isLoadingError && (
         <QueryError error={results.error} onRetry={() => void results.refetch()} />
       )}
       {results.data?.length === 0 && (

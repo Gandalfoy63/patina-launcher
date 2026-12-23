@@ -29,7 +29,7 @@ function ScanImage({ media, label }: { media: ScanMedia; label: string }) {
     staleTime: Number.POSITIVE_INFINITY,
   });
   if (file.isPending) return <Skeleton className="h-[70vh] w-full" />;
-  if (file.isError) {
+  if (file.isLoadingError) {
     return <QueryError error={file.error} onRetry={() => void file.refetch()} />;
   }
   const source = fileUrl(file.data);
@@ -104,7 +104,7 @@ export function GameScans({ gameId }: { gameId: string }) {
   const [reading, setReading] = useState<ScanMedia | null>(null);
 
   if (scans.isPending) return <Skeleton className="h-24 max-w-xl" />;
-  if (scans.isError) {
+  if (scans.isLoadingError) {
     return <QueryError error={scans.error} onRetry={() => void scans.refetch()} />;
   }
   const lookup = scans.data;

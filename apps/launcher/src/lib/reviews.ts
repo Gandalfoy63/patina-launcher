@@ -1,3 +1,4 @@
+import { numberFormat } from "@patina/ui";
 import type { Translate } from "../i18n/I18nProvider";
 
 /**
@@ -15,7 +16,7 @@ export function reviewSummary(
 ): { label: string; tone: ReviewTone } | null {
   if (count === null) return null;
   if (count === 0) return { label: t("reviews-none"), tone: "none" };
-  const formatted = new Intl.NumberFormat(locale).format(count);
+  const formatted = numberFormat(locale).format(count);
   if (percent === null || count < 10) {
     return { label: t("reviews-few", { count, formatted }), tone: "none" };
   }

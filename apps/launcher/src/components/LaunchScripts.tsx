@@ -39,7 +39,7 @@ export function LaunchScripts({ gameId }: { gameId: string }) {
       </div>
       {scripts.isPending ? (
         <Skeleton className="h-40" />
-      ) : scripts.isError ? (
+      ) : scripts.isLoadingError ? (
         <QueryError error={scripts.error} onRetry={() => void scripts.refetch()} />
       ) : (
         <ScriptsForm gameId={gameId} scripts={scripts.data} />

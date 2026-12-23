@@ -86,7 +86,7 @@ function DepotPrivacy() {
     onSuccess: () => client.invalidateQueries({ queryKey: ["social"] }),
   });
   if (me.isPending) return <Skeleton className="h-64" />;
-  if (me.isError) return <QueryError error={me.error} onRetry={() => void me.refetch()} />;
+  if (me.isLoadingError) return <QueryError error={me.error} onRetry={() => void me.refetch()} />;
   const privacy = me.data.privacy;
   const change = (patch: Partial<PrivacySettings>) => save.mutate({ ...privacy, ...patch });
   const options = VISIBILITIES.map((value) => ({
@@ -170,7 +170,9 @@ function PublicPage() {
         <p className="max-w-prose text-fg-muted">{t("privacy-public-page-hint")}</p>
       </div>
       {status.isPending && <Skeleton className="h-10" />}
-      {status.isError && <QueryError error={status.error} onRetry={() => void status.refetch()} />}
+      {status.isLoadingError && (
+        <QueryError error={status.error} onRetry={() => void status.refetch()} />
+      )}
       {status.data && (
         <Switch
           icon={Globe}

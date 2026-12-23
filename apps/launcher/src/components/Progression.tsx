@@ -228,7 +228,7 @@ export function MyProgression() {
     onSuccess: () => client.invalidateQueries({ queryKey: keys.progression }),
   });
   if (progression.isPending) return <Skeleton className="h-48" />;
-  if (progression.isError) {
+  if (progression.isLoadingError) {
     return <QueryError error={progression.error} onRetry={() => void progression.refetch()} />;
   }
   const data = progression.data;

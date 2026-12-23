@@ -26,20 +26,23 @@ import {
   Timer,
   X,
 } from "lucide-react";
-import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { PlatformIcon, StoreIcon } from "../components/BrandIcon";
 import { Cover } from "../components/Cover";
 import { QueryError } from "../components/ErrorMessage";
-import { GameCard } from "../components/GameCard";
+import { GameCard, useCardLook } from "../components/GameCard";
 import { isSameFilter, LibraryCollections } from "../components/LibraryCollections";
 import { useI18n } from "../i18n/I18nProvider";
 import { hasArt } from "../lib/art";
 import { useBigPicture } from "../lib/bigPicture";
+import { useEntranceOnce } from "../lib/entrances";
 import { formatBytes, formatPlaytime, formatRelativeTime } from "../lib/format";
+import { useKeptFocus } from "../lib/keptFocus";
 import { platformLabel, storeLabel } from "../lib/labels";
 import { hasPlayMode, isPlayMode, PLAY_MODES } from "../lib/multiplayer";
-import { useBootstrap, useCollections, useGames, useSearch } from "../lib/queries";
+import { useBootstrap, useCollections, useGames, usePrefetchGame, useSearch } from "../lib/queries";
+import { useKeptScroll } from "../lib/scrollMemory";
 import { SHORT_SESSION_MINUTES } from "../lib/sessions";
 import "../components/library-motion.css";
 
@@ -52,10 +55,13 @@ const GRID_GAP = 16;
 /** Title and playtime under the cover. */
 const CARD_CAPTION_HEIGHT = 48;
 const LIST_ROW_HEIGHT = 56;
+const LIST_COLUMNS =
+  "grid grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-4";
 const SKELETON_CARDS = 18;
 const SKELETON_ROWS = 12;
 /** An answer to a press: under 250 ms, with the same curve as --ease-out-soft. */
 const RESULT_FADE = { duration: 220, easing: EASE_OUT_SOFT };
+const NO_GAMES: GameSummary[] = [];
 const REMEMBERED_FILTERS_KEY = "patina.library.filters";
 
 function sortGames(games: GameSummary[], sort: Sort): GameSummary[] {
@@ -166,7 +172,8 @@ export function Library() {
     });
   };
 
-  const allGames = games.data ?? [];
+  const allGames = games.data ?? NO_GAMES;
+  const hasGames = games.data !== undefined;
   const hidesMissingArt = bootstrap.data?.settings.hide_games_without_art ?? true;
   const missingArtCount = useMemo(
     () => allGames.filter((game) => !hasArt(game)).length,
@@ -228,12 +235,15 @@ export function Library() {
     filters.isMissingArt,
     filters.collection,
   ].join("|");
+  const pageRef = useRef<HTMLDivElement>(null);
+  // From a game back to the grid nothing arrives again, not even the count.
+  useEntranceOnce(pageRef, "library", { isInner: true });
   const settledRef = useRef<{ games: GameSummary[]; key: string } | null>(null);
   const shown = isResolving ? settledRef.current : { games: visible, key: resultKey };
   const shownCount = shown?.games.length ?? 0;
   useLayoutEffect(() => {
-    if (!isResolving && games.isSuccess) settledRef.current = { games: visible, key: resultKey };
-  }, [isResolving, games.isSuccess, visible, resultKey]);
+    if (!isResolving && hasGames) settledRef.current = { games: visible, key: resultKey };
+  }, [isResolving, hasGames, visible, resultKey]);
   const density = bootstrap.data?.settings.grid_density ?? "comfortable";
 
   const stores = useMemo(
@@ -363,7 +373,7 @@ export function Library() {
   ].filter(Boolean).length;
 
   return (
-    <div className="flex h-full flex-col">
+    <div ref={pageRef} className="flex h-full flex-col">
       <div className="flex flex-col gap-3 border-border border-b px-8 py-4">
         <div className="flex min-h-9 items-center gap-3">
           <h1 className="font-semibold text-fg text-xl">
@@ -449,13 +459,13 @@ export function Library() {
         )}
       </div>
 
-      {games.isPending || (games.isSuccess && !shown) ? (
+      {games.isPending || (hasGames && !shown) ? (
         filters.view === "list" ? (
           <ListSkeleton />
         ) : (
           <GridSkeleton density={density} hasCaption={!isBigPicture} />
         )
-      ) : games.isError ? (
+      ) : games.isLoadingError ? (
         <div className="p-8">
           <QueryError error={games.error} onRetry={() => void games.refetch()} />
         </div>
@@ -556,8 +566,8 @@ function GameGrid({
   const { ref: listRef, width } = useElementWidth<HTMLUListElement>();
   useResultFade(ref, resultKey);
   // Big Picture cards show their caption over the cover, not under it.
-  const isBigPicture = useBigPicture().data?.is_on ?? false;
-  const captionHeight = isBigPicture ? 0 : CARD_CAPTION_HEIGHT;
+  const look = useCardLook();
+  const captionHeight = look.isBigPicture ? 0 : CARD_CAPTION_HEIGHT;
   const columns = Math.max(
     1,
     Math.floor((width + GRID_GAP) / (CARD_MIN_WIDTH[density] + GRID_GAP)),
@@ -567,19 +577,28 @@ function GameGrid({
   const rowHeight = (cardWidth * 3) / 2 + captionHeight + GRID_GAP;
   // Nothing until the width is known: one frame of giant covers would show otherwise.
   const rowCount = width > 0 ? Math.ceil(games.length / columns) : 0;
+  const startOffset = useKeptScroll(ref, "library-grid", rowCount > 0);
+  useKeptFocus(ref, "library-grid");
 
   const virtualizer = useVirtualizer({
     count: rowCount,
     getScrollElement: () => ref.current,
     estimateSize: () => rowHeight,
     overscan: 3,
+    initialOffset: startOffset,
+    // Rows may follow the scroll by a frame; the overscan covers it.
+    useFlushSync: false,
   });
   // biome-ignore lint/correctness/useExhaustiveDependencies: cached row sizes are stale when the row height changes
   useLayoutEffect(() => virtualizer.measure(), [virtualizer, rowHeight]);
 
   return (
     // The scrollbar keeps its place, so short and long results share the same columns.
-    <div ref={ref} className="min-h-0 flex-1 overflow-y-auto px-8 py-6 [scrollbar-gutter:stable]">
+    <div
+      ref={ref}
+      data-still-images
+      className="min-h-0 flex-1 overflow-y-auto px-8 py-6 [scrollbar-gutter:stable]"
+    >
       <ul ref={listRef} className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
         {virtualizer.getVirtualItems().map((row) => (
           <li
@@ -592,7 +611,7 @@ function GameGrid({
             }}
           >
             {games.slice(row.index * columns, row.index * columns + columns).map((game) => (
-              <GameCard key={game.id} game={game} />
+              <GameCard key={game.id} game={game} look={look} isEager />
             ))}
           </li>
         ))}
@@ -601,25 +620,67 @@ function GameGrid({
   );
 }
 
-function GameList({ games, resultKey }: { games: GameSummary[]; resultKey: string }) {
+/** One game of the list view, rendered again only for its own changes. */
+const GameListRow = memo(function GameListRow({ game }: { game: GameSummary }) {
   const { locale, t } = useI18n();
+  const prefetch = usePrefetchGame();
+  const read = () => prefetch(game);
+  return (
+    <Link
+      to={`/game/${game.id}`}
+      onPointerEnter={read}
+      onFocus={read}
+      className={cx(
+        LIST_COLUMNS,
+        "h-full rounded-md px-2 outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus",
+      )}
+    >
+      <span className="flex min-w-0 items-center gap-3">
+        <Cover game={game} isThumbnail isEager className="w-7 shrink-0 rounded-sm" />
+        <span className="truncate text-fg">{game.title}</span>
+      </span>
+      <span className="flex min-w-0 items-center gap-2 text-fg-muted">
+        <PlatformIcon platform={game.platform} size={14} />
+        <span className="truncate">{platformLabel(t, game.platform)}</span>
+      </span>
+      <span className="text-fg-muted tabular-nums">
+        {formatPlaytime(locale, game.playtime_minutes)}
+      </span>
+      <span className="text-fg-muted">
+        {game.last_played ? formatRelativeTime(locale, game.last_played) : t("game-never-played")}
+      </span>
+      <span className="text-fg-muted tabular-nums">
+        {game.size_bytes ? formatBytes(locale, game.size_bytes) : ""}
+      </span>
+    </Link>
+  );
+});
+
+function GameList({ games, resultKey }: { games: GameSummary[]; resultKey: string }) {
+  const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   useResultFade(ref, resultKey);
+  const startOffset = useKeptScroll(ref, "library-list", games.length > 0);
+  useKeptFocus(ref, "library-list");
   const virtualizer = useVirtualizer({
     count: games.length,
     getScrollElement: () => ref.current,
     estimateSize: () => LIST_ROW_HEIGHT,
     overscan: 8,
+    initialOffset: startOffset,
+    useFlushSync: false,
   });
-  const columns =
-    "grid grid-cols-[minmax(0,3fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-4";
 
   return (
-    <div ref={ref} className="min-h-0 flex-1 overflow-y-auto px-8 py-4 [scrollbar-gutter:stable]">
+    <div
+      ref={ref}
+      data-still-images
+      className="min-h-0 flex-1 overflow-y-auto px-8 py-4 [scrollbar-gutter:stable]"
+    >
       <div>
         <div
           aria-hidden
-          className={cx(columns, "h-10 border-border border-b px-2 text-fg-subtle text-xs")}
+          className={cx(LIST_COLUMNS, "h-10 border-border border-b px-2 text-fg-subtle text-xs")}
         >
           <span>{t("column-title")}</span>
           <span>{t("column-platform")}</span>
@@ -637,33 +698,7 @@ function GameList({ games, resultKey }: { games: GameSummary[]; resultKey: strin
                 className="absolute right-0 left-0"
                 style={{ top: item.start, height: LIST_ROW_HEIGHT }}
               >
-                <Link
-                  to={`/game/${game.id}`}
-                  className={cx(
-                    columns,
-                    "h-full rounded-md px-2 outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-focus",
-                  )}
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <Cover game={game} isThumbnail className="w-7 shrink-0 rounded-sm" />
-                    <span className="truncate text-fg">{game.title}</span>
-                  </span>
-                  <span className="flex min-w-0 items-center gap-2 text-fg-muted">
-                    <PlatformIcon platform={game.platform} size={14} />
-                    <span className="truncate">{platformLabel(t, game.platform)}</span>
-                  </span>
-                  <span className="text-fg-muted tabular-nums">
-                    {formatPlaytime(locale, game.playtime_minutes)}
-                  </span>
-                  <span className="text-fg-muted">
-                    {game.last_played
-                      ? formatRelativeTime(locale, game.last_played)
-                      : t("game-never-played")}
-                  </span>
-                  <span className="text-fg-muted tabular-nums">
-                    {game.size_bytes ? formatBytes(locale, game.size_bytes) : ""}
-                  </span>
-                </Link>
+                <GameListRow game={game} />
               </li>
             );
           })}

@@ -53,7 +53,7 @@ export function EmulatorData({ gameId }: { gameId: string }) {
     queryFn: () => api.getEmulatorData(gameId),
   });
   if (status.isPending) return <Skeleton className="h-40" />;
-  if (status.isError) {
+  if (status.isLoadingError) {
     return <QueryError error={status.error} onRetry={() => void status.refetch()} />;
   }
   const data = status.data;
@@ -155,7 +155,7 @@ function ShaderCaches({ gameId, data }: { gameId: string; data: EmulatorDataStat
         <p className="text-fg-muted text-sm">{t("emulator-data-system-copy")}</p>
       )}
       {canBrowse && caches.isPending && <Skeleton className="h-16" />}
-      {canBrowse && caches.isError && (
+      {canBrowse && caches.isLoadingError && (
         <QueryError error={caches.error} onRetry={() => void caches.refetch()} />
       )}
       {canBrowse && caches.data?.length === 0 && (
@@ -308,7 +308,7 @@ function EmulatorSettings({ gameId, data }: { gameId: string; data: EmulatorData
         </p>
       )}
       {configs.isPending && configs.fetchStatus !== "idle" && <Skeleton className="h-16" />}
-      {configs.isError && (
+      {configs.isLoadingError && (
         <QueryError error={configs.error} onRetry={() => void configs.refetch()} />
       )}
       {configs.data?.length === 0 && (

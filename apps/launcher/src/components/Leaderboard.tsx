@@ -57,7 +57,9 @@ export function Leaderboard({
           ))}
         </div>
       )}
-      {board.isError && <QueryError error={board.error} onRetry={() => void board.refetch()} />}
+      {board.isLoadingError && (
+        <QueryError error={board.error} onRetry={() => void board.refetch()} />
+      )}
       {board.data && board.data.entries.length === 0 && (
         <p className="fade-in text-fg-muted">{t("leaderboard-empty")}</p>
       )}

@@ -54,7 +54,7 @@ export function Backdrop() {
     <div
       aria-hidden
       data-still-images
-      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden will-change-transform"
     >
       {layers.map((layer) => (
         <SoftArt
@@ -68,7 +68,7 @@ export function Backdrop() {
             show(layer);
           }}
           className={cx(
-            "absolute inset-0 h-full w-full scale-110 object-cover transition-opacity duration-400 ease-standard",
+            "absolute inset-0 h-full w-full scale-110 object-cover transition-opacity will-change-[opacity] duration-400 ease-standard",
             layer === shown ? "opacity-60" : "opacity-0",
           )}
         />

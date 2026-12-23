@@ -23,6 +23,9 @@ pub struct GameSummary {
     pub is_installed: bool,
     pub cover_path: Option<String>,
     pub hero_path: Option<String>,
+    /// The hero at twice the size, for a full screen. `None` when there is
+    /// none, or while Sharper pictures is off.
+    pub large_hero_path: Option<String>,
     /// Wide store capsule, used in search results.
     pub header_path: Option<String>,
     /// Small square icon for the game list.
@@ -154,6 +157,8 @@ pub struct Bootstrap {
     pub has_discord: bool,
     /// This build can update itself (release builds with an update address).
     pub can_self_update: bool,
+    /// A package manager installed Patina and updates it.
+    pub is_package_managed: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, TS)]

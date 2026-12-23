@@ -52,7 +52,7 @@ export function Requests() {
   const depot = useDepotStatus();
   const requests = useDepotRequests(depot.data?.is_linked === true);
   const pageRef = useRef<HTMLDivElement>(null);
-  usePageGlide(pageRef, depot.isSuccess && !depot.data.is_linked);
+  usePageGlide(pageRef, depot.data !== undefined && !depot.data.is_linked);
   // A withdrawn request leaves the list with its button: keep keyboard and
   // controller focus in the page.
   useEffect(() => {
@@ -64,7 +64,7 @@ export function Requests() {
       ?.focus();
   }, [requests.data]);
 
-  if (depot.isSuccess && !depot.data.is_linked) {
+  if (depot.data !== undefined && !depot.data.is_linked) {
     return (
       <EmptyState
         icon={Server}
@@ -100,10 +100,10 @@ export function Requests() {
           <Skeleton className="h-32" />
         </div>
       )}
-      {requests.isError && (
+      {requests.isLoadingError && (
         <QueryError error={requests.error} onRetry={() => void requests.refetch()} />
       )}
-      {requests.isSuccess && requests.data.length === 0 && (
+      {requests.data !== undefined && requests.data.length === 0 && (
         <EmptyState
           icon={Inbox}
           title={t("requests-empty")}

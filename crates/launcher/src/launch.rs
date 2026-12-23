@@ -2,6 +2,7 @@
 
 use patina_core::netplay::{NetplaySession, is_valid_session};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use patina_core::game::{Runner, Store};
@@ -13,6 +14,7 @@ use crate::emulators;
 use crate::error::{CommandError, CommandResult, ErrorCode};
 use crate::library;
 use crate::model::{LaunchOptions, SessionEvent};
+use crate::restart_gate::Work;
 use crate::runners::{self, WindowsLaunch};
 use crate::state::{AppState, RunningGame};
 
@@ -94,6 +96,8 @@ pub async fn launch_with(
     is_resume: bool,
 ) -> CommandResult<()> {
     let state = app.state::<AppState>();
+    // Until the game counts as running, which an update waits for by itself.
+    let _work = state.restart_gate.enter()?;
     if state.is_running(game_id) {
         return Err(CommandError::new(
             ErrorCode::AlreadyRunning,
@@ -310,7 +314,10 @@ async fn start(
             }
             Tracking::Folder(folder) => watch_folder_processes(folder).await,
         };
-        finish_session(&app, &game_id, played_from).await;
+        // Before the game stops counting as running: an update that waits for
+        // it must not restart Patina while the session is written down.
+        let work = Arc::new(app.state::<AppState>().restart_gate.enter_when_open().await);
+        finish_session(&app, &game_id, played_from, work.clone()).await;
         crate::launch_scripts::after_session(&app.state::<AppState>().pool, &game_id).await;
         if let Some(session) = performance {
             let state = app.state::<AppState>();
@@ -610,7 +617,7 @@ async fn watch_folder_processes(folder: PathBuf) -> Option<i64> {
     }
 }
 
-async fn finish_session(app: &AppHandle, game_id: &str, played_from: Option<i64>) {
+async fn finish_session(app: &AppHandle, game_id: &str, played_from: Option<i64>, work: Arc<Work>) {
     let state = app.state::<AppState>();
     let running = state
         .running
@@ -659,6 +666,8 @@ async fn finish_session(app: &AppHandle, game_id: &str, played_from: Option<i64>
     let backup_game = game_id.to_owned();
     tauri::async_runtime::spawn(async move {
         crate::saves::after_session(&backup_app, &backup_game).await;
+        drop(work);
+        backup_app.state::<AppState>().app_update.game_ended();
     });
     let _ = app.emit(
         SESSION_EVENT,

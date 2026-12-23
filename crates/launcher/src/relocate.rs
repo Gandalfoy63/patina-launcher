@@ -179,6 +179,29 @@ async fn rewrite_paths(
     )
     .execute(&mut *transaction)
     .await?;
+    // The larger pictures lie beside the first ones (sharp_art.rs).
+    let sharp = sqlx::query!(
+        "SELECT sharp_cover_path, sharp_hero_path, sharp_logo_path, sharp_icon_path FROM games WHERE id = ?",
+        game_id
+    )
+    .fetch_one(&mut *transaction)
+    .await?;
+    let (cover, hero, logo, icon) = (
+        swap(sharp.sharp_cover_path),
+        swap(sharp.sharp_hero_path),
+        swap(sharp.sharp_logo_path),
+        swap(sharp.sharp_icon_path),
+    );
+    sqlx::query!(
+        "UPDATE games SET sharp_cover_path = ?, sharp_hero_path = ?, sharp_logo_path = ?, sharp_icon_path = ? WHERE id = ?",
+        cover,
+        hero,
+        logo,
+        icon,
+        game_id
+    )
+    .execute(&mut *transaction)
+    .await?;
     transaction.commit().await?;
     Ok(())
 }

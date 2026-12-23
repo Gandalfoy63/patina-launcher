@@ -92,7 +92,11 @@ pub struct AppState {
     pub pin_attempts: Mutex<crate::profiles::PinAttempts>,
     /// Held while the Discover catalog refreshes.
     pub catalog_lock: tokio::sync::Mutex<()>,
+    /// The library as the UI last heard of it.
+    pub library_watch: crate::library_watch::LibraryWatch,
     pub downloads: crate::downloads::DownloadControl,
+    pub app_update: crate::self_update::UpdateControl,
+    pub restart_gate: crate::restart_gate::RestartGate,
     /// A Depot link opened before the UI was listening.
     pub pending_depot_link: Mutex<Option<String>>,
     /// A Discord sign-in this launcher started, waiting for the browser.

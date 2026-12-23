@@ -15,7 +15,7 @@ export function GameDependencies({ game }: { game: GameDetail }) {
   const { t } = useI18n();
   const emulators = useQuery({ queryKey: keys.emulators, queryFn: api.listEmulators });
   if (emulators.isPending) return <Skeleton className="h-24" />;
-  if (emulators.isError) {
+  if (emulators.isLoadingError) {
     return <QueryError error={emulators.error} onRetry={() => void emulators.refetch()} />;
   }
   const platform = emulators.data.find((entry) => entry.platform === game.summary.platform);

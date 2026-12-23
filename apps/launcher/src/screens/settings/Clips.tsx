@@ -157,7 +157,9 @@ function PerformanceSettings({ settings }: { settings: Settings }) {
       </h2>
       <p className="text-fg-muted">{t("performance-settings-hint")}</p>
       {tools.isPending && <Skeleton className="h-10" />}
-      {tools.isError && <QueryError error={tools.error} onRetry={() => void tools.refetch()} />}
+      {tools.isLoadingError && (
+        <QueryError error={tools.error} onRetry={() => void tools.refetch()} />
+      )}
       {copy && copy.kind !== "missing" && (
         <p className="fade-in flex items-center gap-2 text-fg" role="status">
           <CircleCheck aria-hidden size={16} className="text-success" />
@@ -294,7 +296,7 @@ function Recorder() {
     onSuccess: (next) => client.setQueryData(keys.recorder, next),
   });
   if (status.isPending) return <Skeleton className="h-20" />;
-  if (status.isError) {
+  if (status.isLoadingError) {
     return <QueryError error={status.error} onRetry={() => void status.refetch()} />;
   }
   return (

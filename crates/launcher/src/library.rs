@@ -10,9 +10,11 @@ use patina_search::SearchDocument;
 use sqlx::SqlitePool;
 
 use crate::content::ContentFilter;
+use crate::customize::EditedField;
 use crate::db::now_seconds;
 use crate::error::{CommandError, CommandResult};
 use crate::model::{GameDetail, GameSource, GameSummary, LaunchOptions, PlayStats, RelatedEntry};
+use crate::sharp_art::ArtChoice;
 
 const SECONDS_PER_MINUTE: i64 = 60;
 /// Leading articles ignored when sorting by title.
@@ -382,6 +384,25 @@ pub async fn fill_artwork(
     Ok(())
 }
 
+/// Keeps a larger list icon beside the store's small one.
+pub async fn set_sharp_icon(
+    pool: &SqlitePool,
+    game_id: &str,
+    icon: Option<String>,
+) -> CommandResult<()> {
+    if icon.is_none() {
+        return Ok(());
+    }
+    sqlx::query!(
+        "UPDATE games SET sharp_icon_path = ? WHERE id = ?",
+        icon,
+        game_id
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
 /// Sets the game's list icon when it has none.
 pub async fn fill_icon(
     pool: &SqlitePool,
@@ -405,11 +426,20 @@ pub async fn list_summaries(
     pool: &SqlitePool,
     profile_id: &str,
 ) -> CommandResult<Vec<GameSummary>> {
+    read_summaries(pool, profile_id, None).await
+}
+
+/// Every game the profile may see, or only `game_id`.
+async fn read_summaries(
+    pool: &SqlitePool,
+    profile_id: &str,
+    game_id: Option<&str>,
+) -> CommandResult<Vec<GameSummary>> {
     let rows = sqlx::query!(
         r#"SELECT
              g.id AS "id!", g.merge_key, g.title, g.sort_title, g.platform, g.cover_path, g.hero_path, g.header_path, g.icon_path, g.added_at,
              g.genres, g.release_year AS "release_year: i32", g.is_adult AS "is_adult: bool", g.age_rating,
-             g.multiplayer, g.series,
+             g.multiplayer, g.series, g.sharp_cover_path, g.sharp_hero_path, g.sharp_icon_path,
              (SELECT group_concat(DISTINCT s.store) FROM game_sources s WHERE s.game_id = g.id) AS "stores: String",
              (SELECT max(s.is_installed) FROM game_sources s WHERE s.game_id = g.id) AS "is_installed: bool",
              (SELECT max(s.store_playtime_minutes) FROM game_sources s WHERE s.game_id = g.id) AS "store_minutes: i64",
@@ -418,13 +448,16 @@ pub async fn list_summaries(
              (SELECT sum(p.duration_seconds) FROM play_sessions p WHERE p.game_id = g.id AND p.profile_id = ?1) AS "session_seconds: i64",
              (SELECT max(p.ended_at) FROM play_sessions p WHERE p.game_id = g.id AND p.profile_id = ?1) AS "session_last_played: i64"
            FROM games g
+           WHERE ?2 IS NULL OR g.id = ?2
            ORDER BY g.sort_title"#,
-        profile_id
+        profile_id,
+        game_id
     )
     .fetch_all(pool)
     .await?;
     let filter = ContentFilter::for_profile(pool, profile_id).await?;
     let averages = crate::picker::average_session_minutes(pool, profile_id).await?;
+    let art = ArtChoice::load(pool).await?;
 
     Ok(rows
         .into_iter()
@@ -443,13 +476,16 @@ pub async fn list_summaries(
                 .as_deref()
                 .and_then(|text| serde_json::from_str(text).ok()),
             series: serde_json::from_str(&row.series).unwrap_or_default(),
+            cover_path: art
+                .large(&row.id, EditedField::Cover, row.sharp_cover_path)
+                .or(row.cover_path),
+            large_hero_path: art.large(&row.id, EditedField::Hero, row.sharp_hero_path),
+            icon_path: art.large_icon(row.sharp_icon_path).or(row.icon_path),
             id: row.id,
             title: row.title,
             sort_title: row.sort_title,
-            cover_path: row.cover_path,
             hero_path: row.hero_path,
             header_path: row.header_path,
-            icon_path: row.icon_path,
             age_rating: row.age_rating.and_then(|age| i32::try_from(age).ok()),
             added_at: row.added_at,
             size_bytes: row.size_bytes,
@@ -520,19 +556,24 @@ pub async fn get_detail(
     game_id: &str,
     is_running: bool,
 ) -> CommandResult<GameDetail> {
-    let library = list_summaries(pool, profile_id).await?;
-    let summary = library
-        .iter()
-        .find(|game| game.id == game_id)
-        .cloned()
+    let summary = read_summaries(pool, profile_id, Some(game_id))
+        .await?
+        .pop()
         .ok_or_else(|| CommandError::not_found("game"))?;
 
     let game = sqlx::query!(
-        "SELECT description, developer, publisher, tags, related, logo_path FROM games WHERE id = ?",
+        "SELECT description, developer, publisher, tags, related, logo_path, sharp_logo_path FROM games WHERE id = ?",
         game_id
     )
     .fetch_one(pool)
     .await?;
+
+    // The whole library is only read for the few games with other releases.
+    let library = if game.related == "[]" {
+        Vec::new()
+    } else {
+        list_summaries(pool, profile_id).await?
+    };
 
     let sources = sqlx::query!(
         r#"SELECT id AS "id!", store, external_id, is_installed AS "is_installed: bool", install_path, size_bytes, version, launch_kind,
@@ -587,7 +628,10 @@ pub async fn get_detail(
         publisher: game.publisher,
         tags: parse_tags(&game.tags),
         related: link_related(&game.related, &library, game_id),
-        logo_path: game.logo_path,
+        logo_path: ArtChoice::load(pool)
+            .await?
+            .large(game_id, EditedField::Logo, game.sharp_logo_path)
+            .or(game.logo_path),
         sources,
         launch_options: load_launch_options(pool, game_id).await?,
         is_running,

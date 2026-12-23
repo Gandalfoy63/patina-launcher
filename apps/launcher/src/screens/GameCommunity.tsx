@@ -59,7 +59,7 @@ export function GameCommunity({ game }: { game: GameSummary }) {
     queryFn: () => api.getGameCommunity(game.id),
   });
   if (community.isPending) return <Skeleton className="h-32" />;
-  if (community.isError) {
+  if (community.isLoadingError) {
     return <QueryError error={community.error} onRetry={() => void community.refetch()} />;
   }
   const { links, news, is_news_unavailable } = community.data;
@@ -208,7 +208,7 @@ export function GameCompatibility({ game }: { game: GameSummary }) {
     queryFn: () => api.getGameCompatibility(game.id),
   });
   if (compatibility.isPending) return <Skeleton className="h-24" />;
-  if (compatibility.isError) {
+  if (compatibility.isLoadingError) {
     return <QueryError error={compatibility.error} onRetry={() => void compatibility.refetch()} />;
   }
   const { emulator_id, pcsx2_rating, depot, is_depot_unavailable } = compatibility.data;

@@ -36,7 +36,7 @@ export function OverlayInjection({ gameId }: { gameId: string }) {
     onSettled: () => client.invalidateQueries({ queryKey: keys.overlaySupport(gameId) }),
   });
   if (support.isPending) return <Skeleton className="h-12" />;
-  if (support.isError) {
+  if (support.isLoadingError) {
     return <QueryError error={support.error} onRetry={() => void support.refetch()} />;
   }
   if (!support.data.can_inject) return null;

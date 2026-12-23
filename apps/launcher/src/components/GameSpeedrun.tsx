@@ -172,7 +172,7 @@ export function GameSpeedrun({ gameId }: { gameId: string }) {
   const time = useLiveTime(speedrun.data, fetchedAt);
 
   if (speedrun.isPending) return <Skeleton className="h-32" />;
-  if (speedrun.isError) {
+  if (speedrun.isLoadingError) {
     return <QueryError error={speedrun.error} onRetry={() => void speedrun.refetch()} />;
   }
   const view = speedrun.data;

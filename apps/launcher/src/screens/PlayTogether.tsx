@@ -27,7 +27,8 @@ export function PlayTogether({
     queryFn: () => api.getNetplayInfo(game.id),
   });
   if (info.isPending) return <Skeleton className="h-12" />;
-  if (info.isError) return <QueryError error={info.error} onRetry={() => void info.refetch()} />;
+  if (info.isLoadingError)
+    return <QueryError error={info.error} onRetry={() => void info.refetch()} />;
   const hasNetplay = info.data.has_netplay;
   return (
     <div className="flex flex-col gap-3">
@@ -139,7 +140,7 @@ function TogetherDialog({
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 font-semibold">{t("together-friends")}</legend>
           {people.isPending && <Skeleton className="h-20" />}
-          {people.isError && (
+          {people.isLoadingError && (
             <QueryError error={people.error} onRetry={() => void people.refetch()} />
           )}
           {people.data && people.data.friends.length === 0 && (

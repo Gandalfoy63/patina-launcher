@@ -15,7 +15,7 @@ export function GamePrivacy({ gameId, gameKey }: { gameId: string; gameKey: stri
     onSuccess: () => client.invalidateQueries({ queryKey: ["social"] }),
   });
   if (me.isPending) return <Skeleton className="h-12" />;
-  if (me.isError) return <QueryError error={me.error} onRetry={() => void me.refetch()} />;
+  if (me.isLoadingError) return <QueryError error={me.error} onRetry={() => void me.refetch()} />;
   const isHidden = me.data.hidden_games.includes(gameKey);
   return (
     <div className="flex flex-col gap-2">

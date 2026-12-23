@@ -39,7 +39,7 @@ export function Calendar() {
       </div>
     );
   }
-  if (calendar.isError) {
+  if (calendar.isLoadingError) {
     return <QueryError error={calendar.error} onRetry={() => void calendar.refetch()} />;
   }
   if (months.length === 0) {

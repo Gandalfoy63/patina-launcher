@@ -184,7 +184,8 @@ function LinuxSession() {
   const addToMenu = useMutation({ mutationFn: api.addToAppMenu, onSuccess: refresh });
 
   if (info.isPending) return <Skeleton className="h-40" />;
-  if (info.isError) return <QueryError error={info.error} onRetry={() => void info.refetch()} />;
+  if (info.isLoadingError)
+    return <QueryError error={info.error} onRetry={() => void info.refetch()} />;
   const { session } = info.data;
   const error = install.error ?? remove.error ?? addToMenu.error;
 

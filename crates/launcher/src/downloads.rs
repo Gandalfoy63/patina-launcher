@@ -127,6 +127,9 @@ pub struct DownloadProgress {
 pub struct DownloadControl {
     pub wake: Notify,
     active: Mutex<Option<(i64, Arc<AtomicBool>)>>,
+    /// Patina is about to restart: nothing new begins.
+    is_paused: AtomicBool,
+    went_idle: Notify,
     /// Minutes east of UTC, reported by the UI, for the download window.
     pub utc_offset_minutes: AtomicI32,
 }
@@ -141,6 +144,30 @@ impl DownloadControl {
                 true
             }
             _ => false,
+        }
+    }
+
+    /// Stops the running download where it is and starts no other. Returns
+    /// once nothing is written any more. The next start of Patina continues
+    /// it, or [`Self::resume_all`].
+    pub async fn pause_all(&self) {
+        self.is_paused.store(true, Ordering::SeqCst);
+        loop {
+            {
+                let active = self.active.lock().expect("download lock is never poisoned");
+                match active.as_ref() {
+                    Some((_, stop)) => stop.store(true, Ordering::SeqCst),
+                    None => return,
+                }
+            }
+            self.went_idle.notified().await;
+        }
+    }
+
+    /// After [`Self::pause_all`], when Patina did not restart after all.
+    pub fn resume_all(&self) {
+        if self.is_paused.swap(false, Ordering::SeqCst) {
+            self.wake.notify_one();
         }
     }
 }
@@ -259,7 +286,7 @@ async fn set_status(
 }
 
 /// Free bytes on the disk holding `path`, when known.
-fn free_bytes(path: &Path) -> Option<u64> {
+pub(crate) fn free_bytes(path: &Path) -> Option<u64> {
     let disks = sysinfo::Disks::new_with_refreshed_list().ok()?;
     disks
         .iter()
@@ -739,6 +766,10 @@ pub async fn run_worker(app: AppHandle) {
         tracing::error!(?error, "could not recover downloads");
     }
     loop {
+        if state.downloads.is_paused.load(Ordering::SeqCst) {
+            let _ = tokio::time::timeout(IDLE_CHECK, state.downloads.wake.notified()).await;
+            continue;
+        }
         let job = match next_job(&state).await {
             Ok(job) => job,
             Err(error) => {
@@ -763,6 +794,7 @@ pub async fn run_worker(app: AppHandle) {
             .active
             .lock()
             .expect("download lock is never poisoned") = None;
+        state.downloads.went_idle.notify_one();
         if let Err(error) = result {
             tracing::warn!(?error, "download failed");
             let message = error.detail.clone();

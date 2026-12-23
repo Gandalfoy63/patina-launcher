@@ -21,15 +21,15 @@ import { QueryError } from "../components/ErrorMessage";
 import { MyProgression } from "../components/Progression";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatPlaytime } from "../lib/format";
-import { api, fileUrl } from "../lib/ipc";
+import { fileUrl } from "../lib/ipc";
 import { platformLabel } from "../lib/labels";
-import { keys } from "../lib/queries";
+import { libraryStatsQuery } from "../lib/queries";
 
 const SKELETON_TILES = 4;
 
 export function Stats() {
   const { t } = useI18n();
-  const stats = useQuery({ queryKey: keys.stats, queryFn: api.getLibraryStats });
+  const stats = useQuery(libraryStatsQuery);
 
   return (
     <div className="flex flex-col gap-6 p-8">
@@ -51,7 +51,7 @@ export function Stats() {
           </div>
           <Skeleton className="h-65.5" />
         </div>
-      ) : stats.isError ? (
+      ) : stats.isLoadingError ? (
         <QueryError error={stats.error} onRetry={() => void stats.refetch()} />
       ) : stats.data.game_count === 0 ? (
         <EmptyState

@@ -511,8 +511,8 @@ export function ActivityFeed() {
           ))}
         </div>
       )}
-      {feed.isError && <QueryError error={feed.error} onRetry={() => void feed.refetch()} />}
-      {feed.isSuccess && entries.length === 0 && (
+      {feed.isLoadingError && <QueryError error={feed.error} onRetry={() => void feed.refetch()} />}
+      {feed.data !== undefined && entries.length === 0 && (
         <EmptyState
           icon={Newspaper}
           title={t("feed-empty-title")}

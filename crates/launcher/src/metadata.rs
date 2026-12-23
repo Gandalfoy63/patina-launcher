@@ -9,11 +9,10 @@ use patina_core::manifest::{COVER_FILE, HERO_FILE, LOGO_FILE};
 use patina_core::platform::Platform;
 use patina_core::sources::Service;
 use patina_metadata::{ArtworkUrls, FoundMetadata, igdb, libretro, steam_store, steamgriddb};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
 use crate::db::now_seconds;
 use crate::error::CommandResult;
-use crate::import::LIBRARY_CHANGED_EVENT;
 use crate::library;
 use crate::sources::Sources;
 use crate::state::AppState;
@@ -38,19 +37,33 @@ struct GameRow {
     logo_path: Option<String>,
     header_path: Option<String>,
     icon_path: Option<String>,
+    sharp_icon_path: Option<String>,
     steam_app_id: Option<String>,
     verified_name: Option<String>,
 }
 
+impl GameRow {
+    /// The store's 32 pixel icon is all there is: blurry on a scaled screen.
+    fn wants_large_icon(&self, is_sharp: bool) -> bool {
+        is_sharp
+            && self.sharp_icon_path.is_none()
+            && self
+                .icon_path
+                .as_deref()
+                .is_some_and(crate::sharp_art::is_small_icon)
+    }
+}
+
 pub async fn refresh_all(app: &AppHandle) -> CommandResult<()> {
     let state = app.state::<AppState>();
-    if !crate::db::load_settings(&state.pool).await?.fetch_metadata {
+    let settings = crate::db::load_settings(&state.pool).await?;
+    if !settings.fetch_metadata {
         return Ok(());
     }
     let stale_before = now_seconds() - RECHECK_AFTER_SECONDS;
     let games = sqlx::query_as!(
         GameRow,
-        r#"SELECT g.id AS "id!", g.title, g.platform, g.cover_path, g.hero_path, g.logo_path, g.header_path, g.icon_path,
+        r#"SELECT g.id AS "id!", g.title, g.platform, g.cover_path, g.hero_path, g.logo_path, g.header_path, g.icon_path, g.sharp_icon_path,
                   (SELECT s.external_id FROM game_sources s WHERE s.game_id = g.id AND s.store = 'steam' LIMIT 1) AS steam_app_id,
                   (SELECT s.verified_name FROM game_sources s WHERE s.game_id = g.id AND s.verified_name IS NOT NULL LIMIT 1) AS verified_name
            FROM games g
@@ -70,16 +83,18 @@ pub async fn refresh_all(app: &AppHandle) -> CommandResult<()> {
     let providers =
         crate::plugins::load(&state, patina_plugins::PluginKind::MetadataProvider).await?;
     for (index, game) in games.iter().enumerate() {
-        if let Err(error) = refresh_game(&state, &sources, &providers, game).await {
+        if let Err(error) =
+            refresh_game(&state, &sources, &providers, game, settings.sharp_pictures).await
+        {
             tracing::debug!(?error, "metadata refresh failed for one game");
         }
         if (index + 1) % NOTIFY_EVERY == 0 {
-            let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
+            crate::library_watch::announce_changes(app).await?;
         }
         tokio::time::sleep(PAUSE_BETWEEN_GAMES).await;
     }
     crate::import::reindex(&state).await?;
-    let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
+    crate::library_watch::announce_changes(app).await?;
     Ok(())
 }
 
@@ -88,6 +103,7 @@ async fn refresh_game(
     sources: &Sources,
     providers: &[crate::plugins::Loaded],
     game: &GameRow,
+    is_sharp: bool,
 ) -> CommandResult<()> {
     let platform = Platform::from_folder(&game.platform).unwrap_or(Platform::Pc);
     // Verified names are the most reliable title for retro games.
@@ -131,7 +147,8 @@ async fn refresh_game(
     let needs_art = game.cover_path.is_none()
         || game.hero_path.is_none()
         || game.logo_path.is_none()
-        || game.icon_path.is_none();
+        || game.icon_path.is_none()
+        || game.wants_large_icon(is_sharp);
     if needs_art && sources.has(Service::SteamGridDb) {
         let reference = match &game.steam_app_id {
             Some(app_id) => steamgriddb::GameRef::Steam(app_id),
@@ -154,7 +171,7 @@ async fn refresh_game(
             .and_then(|name| libretro::boxart_url(platform, name));
     }
 
-    save_artwork(state, game, &artwork).await?;
+    save_artwork(state, game, &artwork, is_sharp).await?;
     save_metadata(state, &game.id, &found).await
 }
 
@@ -193,6 +210,7 @@ async fn save_artwork(
     state: &AppState,
     game: &GameRow,
     artwork: &ArtworkUrls,
+    is_sharp: bool,
 ) -> CommandResult<()> {
     let folder = state.paths.game_metadata_dir(&game.id);
     let fetch = async |url: &Option<String>,
@@ -221,7 +239,12 @@ async fn save_artwork(
     let header = fetch(&artwork.header, &game.header_path, HEADER_FILE).await;
     let icon = fetch(&artwork.icon, &game.icon_path, ICON_FILE).await;
     library::fill_artwork(&state.pool, &game.id, cover, hero, logo, header).await?;
-    library::fill_icon(&state.pool, &game.id, icon).await
+    library::fill_icon(&state.pool, &game.id, icon).await?;
+    if game.wants_large_icon(is_sharp) {
+        let icon = fetch(&artwork.icon, &None, ICON_FILE).await;
+        library::set_sharp_icon(&state.pool, &game.id, icon).await?;
+    }
+    Ok(())
 }
 
 /// Fills empty fields only: details the user or a store gave are kept.

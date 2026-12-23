@@ -3,7 +3,8 @@ import { listen } from "@tauri-apps/api/event";
 import { useSyncExternalStore } from "react";
 import { type Cue, playCue } from "./feedback";
 import { type GamepadAction, runGamepadAction } from "./gamepadActions";
-import { type Direction, moveFocus } from "./spatialNavigation";
+import { noteFocusInput } from "./inputMode";
+import { type Direction, focusInView, moveFocus } from "./spatialNavigation";
 
 // Standard gamepad mapping: https://w3c.github.io/gamepad/#remapping
 // Buttons are named by position: 0 is the bottom face button on every pad.
@@ -187,12 +188,16 @@ export function jumpRow(delta: -1 | 1): boolean {
   const current = rows.findIndex((row) => active && row.contains(active));
   const next = current === -1 ? (delta > 0 ? 0 : rows.length - 1) : current + delta;
   const row = rows[next];
+  // A row of covers starts at its first cover, not at the link beside its title.
   const target = row
-    ? [...row.querySelectorAll<HTMLElement>(FOCUSABLE)].find((element) => isVisible(element))
+    ? [
+        ...row.querySelectorAll<HTMLElement>("ul a, ul button"),
+        ...row.querySelectorAll<HTMLElement>(FOCUSABLE),
+      ].find((element) => isVisible(element))
     : undefined;
   if (!target) return false;
-  target.focus();
-  target.scrollIntoView({ block: "nearest", inline: "nearest" });
+  noteFocusInput();
+  focusInView(target);
   return true;
 }
 
@@ -219,6 +224,7 @@ export function installGamepadNavigation(options: GamepadOptions): () => void {
     const wasDown = pressed.has(button);
     if (isDown) pressed.add(button);
     else pressed.delete(button);
+    if (isDown && !wasDown) noteFocusInput();
     return isDown && !wasDown;
   };
   const isReleased = (pad: Pad, button: number) => {

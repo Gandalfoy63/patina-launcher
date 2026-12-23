@@ -75,7 +75,9 @@ function CanIRunIt({ gameId }: { gameId: string }) {
         )}
       </div>
       {check.isPending && <Skeleton className="h-24" />}
-      {check.isError && <QueryError error={check.error} onRetry={() => void check.refetch()} />}
+      {check.isLoadingError && (
+        <QueryError error={check.error} onRetry={() => void check.refetch()} />
+      )}
       {check.data && (check.data.source === null || check.data.items.length === 0) && (
         <p className="text-fg-muted text-sm">{t("performance-can-run-unknown")}</p>
       )}
@@ -186,10 +188,12 @@ function SessionReports({
         {t("performance-reports")}
       </h3>
       {(reports.isPending || tools.isPending) && <Skeleton className="h-40" />}
-      {reports.isError && (
+      {reports.isLoadingError && (
         <QueryError error={reports.error} onRetry={() => void reports.refetch()} />
       )}
-      {tools.isError && <QueryError error={tools.error} onRetry={() => void tools.refetch()} />}
+      {tools.isLoadingError && (
+        <QueryError error={tools.error} onRetry={() => void tools.refetch()} />
+      )}
       {reports.data?.length === 0 && tools.data && (
         <EmptyState
           icon={Activity}
@@ -382,7 +386,7 @@ function CommunityPerformance({ gameKey }: { gameKey: string }) {
         {t("performance-community")}
       </h3>
       {community.isPending && <Skeleton className="h-16" />}
-      {community.isError && (
+      {community.isLoadingError && (
         <QueryError error={community.error} onRetry={() => void community.refetch()} />
       )}
       {community.data?.groups.length === 0 && (

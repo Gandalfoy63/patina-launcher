@@ -53,7 +53,7 @@ function SendForm({ gameId, states }: { gameId: string; states: GameSaveStates }
     return <p className="text-fg-muted text-sm">{t("save-states-none-local")}</p>;
   }
   if (people.isPending) return <Skeleton className="h-10 max-w-xl" />;
-  if (people.isError) {
+  if (people.isLoadingError) {
     return <QueryError error={people.error} onRetry={() => void people.refetch()} />;
   }
   if (people.data.friends.length === 0) {
@@ -147,7 +147,7 @@ export function SharedSaveStates({ gameId }: { gameId: string }) {
   const error = install.error ?? remove.error;
 
   if (states.isPending) return <Skeleton className="h-32 max-w-xl" />;
-  if (states.isError) {
+  if (states.isLoadingError) {
     return <QueryError error={states.error} onRetry={() => void states.refetch()} />;
   }
   if (!states.data.is_supported) {

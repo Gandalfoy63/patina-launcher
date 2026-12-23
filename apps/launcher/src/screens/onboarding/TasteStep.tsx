@@ -77,7 +77,7 @@ export function TasteStep({ phase, onFinished }: TasteStepProps) {
     queryFn: api.getFavouriteCandidates,
   });
   const taste = useQuery({ queryKey: keys.taste, queryFn: api.getTaste });
-  const refresh = useMutation({ mutationFn: api.refreshCatalog });
+  const refresh = useMutation({ mutationFn: () => api.refreshCatalog(true) });
   const toggle = useToggleFavourite();
   const [finale, setFinale] = useState<Finale | null>(null);
   const [haveTilesFallen, setHaveTilesFallen] = useState(false);
@@ -135,13 +135,13 @@ export function TasteStep({ phase, onFinished }: TasteStepProps) {
   let content = null;
   if (isPending) {
     content = <SkeletonGrid fit={fit} />;
-  } else if (candidates.isError) {
+  } else if (candidates.isLoadingError) {
     content = (
       <div className="taste-reveal">
         <QueryError error={candidates.error} onRetry={() => void candidates.refetch()} />
       </div>
     );
-  } else if (taste.isError) {
+  } else if (taste.isLoadingError) {
     content = (
       <div className="taste-reveal">
         <QueryError error={taste.error} onRetry={() => void taste.refetch()} />

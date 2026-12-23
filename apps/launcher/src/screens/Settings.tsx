@@ -34,7 +34,7 @@ import {
   Trash2,
   Wine,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import studioLogo from "../assets/gandasdev.svg";
 import { BrandMark, RUNNER_MARKS } from "../components/BrandIcon";
@@ -44,6 +44,7 @@ import { MoveSuggestions } from "../components/MoveSuggestions";
 import { PlatformFoldersDialog } from "../components/PlatformFolders";
 import { ReorganizeRoms } from "../components/ReorganizeRoms";
 import { useI18n } from "../i18n/I18nProvider";
+import { useEntranceOnce } from "../lib/entrances";
 import { formatBytes } from "../lib/format";
 import { api } from "../lib/ipc";
 import { keys, useBootstrap, useUpdateSettings } from "../lib/queries";
@@ -66,7 +67,7 @@ import {
   StreamingIcon,
 } from "../shell/navIcons";
 import { Appearance } from "./settings/Appearance";
-import { AppUpdates } from "./settings/AppUpdates";
+import { AppUpdates, PackagedUpdates } from "./settings/AppUpdates";
 import { Backup } from "./settings/Backup";
 import { BigPictureSettings } from "./settings/BigPicture";
 import { ClipsSettings } from "./settings/Clips";
@@ -142,6 +143,11 @@ export function Settings() {
   ];
   const requested = params.get("tab");
   const selected = sections.find((section) => section.id === requested) ?? sections[0];
+  const paneRef = useRef<HTMLElement>(null);
+  const selectedId = selected?.id;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new section opens at its top
+  useLayoutEffect(() => paneRef.current?.scrollTo({ top: 0, behavior: "instant" }), [selectedId]);
+  useEntranceOnce(paneRef, `settings:${selectedId}`, { isInner: true });
   if (!selected) return null;
 
   return (
@@ -180,77 +186,85 @@ export function Settings() {
         </ul>
       </nav>
       <section
-        // A new section opens at its top, not at the last one's scroll position.
-        key={selected.id}
+        ref={paneRef}
         data-nav-region
+        data-page="whole"
         aria-labelledby="settings-section-title"
-        className="settings-pane min-w-0 flex-1 overflow-y-auto px-10 py-8"
+        className="settings-pane min-w-0 flex-1 overflow-y-auto px-10 py-8 will-change-[transform,opacity]"
       >
-        <div data-page className="max-w-2xl">
-          <h2
-            id="settings-section-title"
-            className="mb-6 flex items-center gap-3 font-semibold text-fg text-xl"
-          >
-            <selected.icon aria-hidden size={24} weight="duotone" className="text-accent" />
-            <span>{selected.label}</span>
-          </h2>
-          {bootstrap.isPending && <Skeleton className="h-64" />}
-          {bootstrap.isError && (
-            <QueryError error={bootstrap.error} onRetry={() => void bootstrap.refetch()} />
-          )}
-          {bootstrap.data && selected.id === "privacy" && (
-            <PrivacySettingsSection settings={bootstrap.data.settings} />
-          )}
-          {bootstrap.data && selected.id === "clips" && (
-            <ClipsSettings settings={bootstrap.data.settings} />
-          )}
-          {bootstrap.data && selected.id === "streaming" && (
-            <StreamingSettings settings={bootstrap.data.settings} />
-          )}
-          {selected.id === "plugins" && <PluginsSettings />}
-          {bootstrap.data && selected.id === "big-picture" && (
-            <BigPictureSettings settings={bootstrap.data.settings} />
-          )}
-          {bootstrap.data && selected.id === "general" && (
-            <GeneralSettings settings={bootstrap.data.settings} />
-          )}
-          {selected.id === "backup" && <Backup />}
-          {bootstrap.data && selected.id === "appearance" && (
-            <Appearance settings={bootstrap.data.settings} />
-          )}
-          {selected.id === "library" && (
-            <div className="flex flex-col gap-10">
-              <LibraryFolders />
-              <MoveSuggestions />
-              <InstallFromDrive />
-              <ReorganizeRoms />
-              <DatFiles />
-            </div>
-          )}
-          {bootstrap.data && selected.id === "depot" && (
-            <Depot
-              settings={bootstrap.data.settings}
-              isChild={
-                bootstrap.data.profiles.find(
-                  (profile) => profile.id === bootstrap.data.active_profile_id,
-                )?.is_child ?? false
-              }
-            />
-          )}
-          {bootstrap.data && selected.id === "emulators" && (
-            <Emulators settings={bootstrap.data.settings} />
-          )}
-          {bootstrap.data && selected.id === "metadata" && (
-            <Metadata settings={bootstrap.data.settings} />
-          )}
-          {selected.id === "compatibility" && <Compatibility />}
-          {bootstrap.data && selected.id === "profiles" && <Profiles bootstrap={bootstrap.data} />}
-          {bootstrap.data && selected.id === "about" && (
-            <div className="flex flex-col gap-10">
-              <About version={bootstrap.data.version} />
-              {bootstrap.data.can_self_update && <AppUpdates settings={bootstrap.data.settings} />}
-            </div>
-          )}
+        {/* One layer for every section, scrolled or not: see Shell. */}
+        <div className="will-change-transform">
+          <div key={selected.id} className="max-w-2xl">
+            <h2
+              id="settings-section-title"
+              className="mb-6 flex items-center gap-3 font-semibold text-fg text-xl"
+            >
+              <selected.icon aria-hidden size={24} weight="duotone" className="text-accent" />
+              <span>{selected.label}</span>
+            </h2>
+            {bootstrap.isPending && <Skeleton className="h-64" />}
+            {bootstrap.isLoadingError && (
+              <QueryError error={bootstrap.error} onRetry={() => void bootstrap.refetch()} />
+            )}
+            {bootstrap.data && selected.id === "privacy" && (
+              <PrivacySettingsSection settings={bootstrap.data.settings} />
+            )}
+            {bootstrap.data && selected.id === "clips" && (
+              <ClipsSettings settings={bootstrap.data.settings} />
+            )}
+            {bootstrap.data && selected.id === "streaming" && (
+              <StreamingSettings settings={bootstrap.data.settings} />
+            )}
+            {selected.id === "plugins" && <PluginsSettings />}
+            {bootstrap.data && selected.id === "big-picture" && (
+              <BigPictureSettings settings={bootstrap.data.settings} />
+            )}
+            {bootstrap.data && selected.id === "general" && (
+              <GeneralSettings settings={bootstrap.data.settings} />
+            )}
+            {selected.id === "backup" && <Backup />}
+            {bootstrap.data && selected.id === "appearance" && (
+              <Appearance settings={bootstrap.data.settings} />
+            )}
+            {selected.id === "library" && (
+              <div className="flex flex-col gap-10">
+                <LibraryFolders />
+                <MoveSuggestions />
+                <InstallFromDrive />
+                <ReorganizeRoms />
+                <DatFiles />
+              </div>
+            )}
+            {bootstrap.data && selected.id === "depot" && (
+              <Depot
+                settings={bootstrap.data.settings}
+                isChild={
+                  bootstrap.data.profiles.find(
+                    (profile) => profile.id === bootstrap.data.active_profile_id,
+                  )?.is_child ?? false
+                }
+              />
+            )}
+            {bootstrap.data && selected.id === "emulators" && (
+              <Emulators settings={bootstrap.data.settings} />
+            )}
+            {bootstrap.data && selected.id === "metadata" && (
+              <Metadata settings={bootstrap.data.settings} />
+            )}
+            {selected.id === "compatibility" && <Compatibility />}
+            {bootstrap.data && selected.id === "profiles" && (
+              <Profiles bootstrap={bootstrap.data} />
+            )}
+            {bootstrap.data && selected.id === "about" && (
+              <div className="flex flex-col gap-10">
+                <About version={bootstrap.data.version} />
+                {bootstrap.data.can_self_update && (
+                  <AppUpdates settings={bootstrap.data.settings} />
+                )}
+                {bootstrap.data.is_package_managed && <PackagedUpdates />}
+              </div>
+            )}
+          </div>
         </div>
       </section>
     </div>
@@ -407,7 +421,7 @@ function LibraryFolders() {
     <div className="flex flex-col gap-4">
       <p className="text-fg-muted">{t("library-folders-description")}</p>
       {folders.isPending && <Skeleton className="h-16" />}
-      {folders.isError && (
+      {folders.isLoadingError && (
         <QueryError error={folders.error} onRetry={() => void folders.refetch()} />
       )}
       {folders.data?.length === 0 && (
@@ -502,7 +516,7 @@ function Compatibility() {
     <div className="flex flex-col gap-4">
       <p className="text-fg-muted">{t("runners-description")}</p>
       {runners.isPending && <Skeleton className="h-16" />}
-      {runners.isError && (
+      {runners.isLoadingError && (
         <QueryError error={runners.error} onRetry={() => void runners.refetch()} />
       )}
       {runners.data?.length === 0 && <EmptyState icon={Wine} title={t("runners-empty")} />}

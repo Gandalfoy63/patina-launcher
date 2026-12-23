@@ -3,6 +3,8 @@
 pub mod accounts;
 pub mod achievements;
 pub mod anticheat;
+#[cfg(target_os = "linux")]
+mod app_image_swap;
 pub mod archives;
 pub mod autosplit;
 pub mod backup;
@@ -44,6 +46,7 @@ pub mod lan_share;
 pub mod launch;
 pub mod launch_scripts;
 pub mod library;
+pub mod library_watch;
 pub mod live;
 pub mod mangohud;
 #[cfg(target_os = "linux")]
@@ -71,11 +74,12 @@ pub mod protondb;
 pub mod quick_resume;
 pub mod recap;
 #[cfg(target_os = "linux")]
-mod relaunch;
+pub mod relaunch;
 pub mod relocate;
 pub mod remap;
 pub mod remote;
 pub mod reorganize;
+pub mod restart_gate;
 pub mod rom_patches;
 pub mod run_check;
 pub mod runners;
@@ -89,6 +93,7 @@ pub mod session;
 pub mod settings;
 pub mod setup;
 pub mod shared_states;
+pub mod sharp_art;
 pub mod shortcuts;
 pub mod social;
 pub mod soundtrack;
@@ -105,6 +110,10 @@ pub mod tasks;
 pub mod themes;
 pub mod transfer;
 pub mod tray;
+pub mod update_guard;
+mod update_log;
+#[cfg(target_os = "linux")]
+pub mod update_supervisor;
 pub mod updates;
 #[cfg(target_os = "linux")]
 pub mod web_engine;
@@ -118,25 +127,54 @@ use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 use tauri_plugin_deep_link::DeepLinkExt;
-use tracing_subscriber::EnvFilter;
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
+use tracing_subscriber::{EnvFilter, Layer};
 
 use crate::state::{AppPaths, AppState};
 
-const DATABASE_FILE: &str = "patina.db";
+pub(crate) const DATABASE_FILE: &str = "patina.db";
 const LOG_FILTER_VARIABLE: &str = "PATINA_LOG";
 const MINIMIZED_FLAG: &str = "--minimized";
+/// Prints the version and stops. Never remove it: each installed Patina asks
+/// the next one with this flag before it lets that one replace it.
+pub(crate) const SELF_CHECK_FLAG: &str = "--self-check";
 const AUTO_SCAN_CHECK_INTERVAL: Duration = Duration::from_secs(60);
 
 /// Builds and runs the launcher until the user quits.
 #[cfg(windows)]
 pub use mods::usvfs_dir;
 
-pub fn run() -> anyhow::Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_env(LOG_FILTER_VARIABLE).unwrap_or_else(|_| EnvFilter::new("info")),
-        )
+/// Answers `patina --self-check`, which the installed Patina asks a new one
+/// before it lets it replace itself. Call first in `main`. Whether it did.
+pub fn answers_self_check() -> bool {
+    let is_asked = std::env::args_os()
+        .nth(1)
+        .is_some_and(|argument| argument == SELF_CHECK_FLAG);
+    if is_asked {
+        println!("{}", update_guard::VERSION);
+    }
+    is_asked
+}
+
+fn start_logging() {
+    let filter =
+        EnvFilter::try_from_env(LOG_FILTER_VARIABLE).unwrap_or_else(|_| EnvFilter::new("info"));
+    let update_log = match update_guard::folder() {
+        Ok(folder) => update_log::layer(&folder),
+        Err(error) => {
+            eprintln!("Patina keeps no update log: {error}");
+            None
+        }
+    };
+    tracing_subscriber::registry()
+        .with(tracing_subscriber::fmt::layer().with_filter(filter))
+        .with(update_log)
         .init();
+}
+
+pub fn run() -> anyhow::Result<()> {
+    start_logging();
 
     let mut builder = tauri::Builder::default();
     if let Some(updater) = self_update::plugin() {
@@ -560,14 +598,88 @@ pub fn run() -> anyhow::Result<()> {
             commands::delete_collection,
             commands::set_collection_member,
             commands::install_app_update,
+            commands::get_app_update,
+            commands::repair_app,
+            commands::cancel_app_update,
+            commands::dismiss_app_update,
+            commands::show_app_update,
+            commands::open_app_update_log,
+            commands::confirm_app_started,
         ])
         .build(tauri::generate_context!())?;
 
     app.run(|_app, event| {
         if let RunEvent::ExitRequested { .. } = event {
             tracing::info!("Patina is closing");
+        } else if let RunEvent::Exit = event {
+            update_guard::closing();
         }
     });
+    Ok(())
+}
+
+/// Opens the library. After a failed update, the copy from before it steps in
+/// when the newer version left one that this version cannot read.
+fn open_database(path: &std::path::Path) -> anyhow::Result<sqlx::SqlitePool> {
+    let folder = update_guard::folder()?;
+    // Nothing would tell a library that is gone from a first start.
+    if !path.try_exists()? && update_guard::restore_database(&folder, path)? {
+        tracing::warn!("the library was missing after an update that failed");
+    }
+    let error = match tauri::async_runtime::block_on(open_and_migrate(path, &folder)) {
+        Ok(pool) => return Ok(pool),
+        Err(error) => error,
+    };
+    tracing::error!(%error, "could not open the library");
+    if !db::is_unreadable(&error) || !update_guard::restore_database(&folder, path)? {
+        return Err(error.into());
+    }
+    Ok(tauri::async_runtime::block_on(open_and_migrate(
+        path, &folder,
+    ))?)
+}
+
+/// Copies the library before this version changes its layout, unless the update
+/// did: an older Patina may not open it afterwards.
+async fn open_and_migrate(
+    path: &std::path::Path,
+    folder: &std::path::Path,
+) -> Result<sqlx::SqlitePool, sqlx::Error> {
+    let pool = db::connect(path).await?;
+    if let Some(schema) = db::schema_to_change(&pool).await?
+        && !update_guard::has_library_copy(folder, update_guard::VERSION)
+        && let Err(error) = keep_library_copy(&pool, folder, schema).await
+    {
+        // No reason to stay closed: a change that fails is undone by SQLite.
+        tracing::error!(%error, "could not copy the library before changing it");
+    }
+    db::migrate(pool).await
+}
+
+async fn keep_library_copy(
+    pool: &sqlx::SqlitePool,
+    folder: &std::path::Path,
+    schema: i64,
+) -> anyhow::Result<()> {
+    std::fs::create_dir_all(folder)?;
+    let copy = update_guard::library_copy_path(folder, update_guard::VERSION, schema);
+    let partial = copy.with_extension("part");
+    update_guard::remove_if_there(&partial)?;
+    let written = async {
+        db::copy_to(pool, &partial).await?;
+        std::fs::File::options()
+            .write(true)
+            .open(&partial)?
+            .sync_all()?;
+        std::fs::rename(&partial, &copy)?;
+        anyhow::Ok(())
+    };
+    if let Err(error) = written.await {
+        update_guard::remove_if_there(&partial)?;
+        return Err(error);
+    }
+    update_guard::note_library_copy(folder, copy)?;
+    tracing::info!(schema, "copied the library before changing it");
     Ok(())
 }
 
@@ -575,7 +687,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
     let paths = AppPaths::new(app.path().app_data_dir()?);
     paths.create_all()?;
 
-    let pool = tauri::async_runtime::block_on(db::open(&paths.data_dir.join(DATABASE_FILE)))?;
+    let pool = open_database(&paths.data_dir.join(DATABASE_FILE))?;
     let profile_id = tauri::async_runtime::block_on(db::ensure_active_profile(&pool))?;
     let settings = tauri::async_runtime::block_on(db::load_settings(&pool))?;
 
@@ -591,7 +703,10 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
         background_lock: tokio::sync::Mutex::new(()),
         pin_attempts: Mutex::new(profiles::PinAttempts::default()),
         catalog_lock: tokio::sync::Mutex::new(()),
+        library_watch: library_watch::LibraryWatch::default(),
         downloads: downloads::DownloadControl::default(),
+        app_update: self_update::UpdateControl::default(),
+        restart_gate: restart_gate::RestartGate::default(),
         pending_depot_link: Mutex::new(None),
         discord_login: discord_login::PendingLogin::default(),
         notifications: notifications::Feed::default(),
@@ -612,10 +727,17 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
         .set_global(&settings.controller_combos);
     hotkeys::apply(app, &settings);
     app.state::<AppState>().big_picture.set_triggers(&settings);
-    let is_autostart = std::env::args().any(|argument| argument == MINIMIZED_FLAG);
+    // Coming back from an update, Patina shows itself however it was started
+    // before: Windows starts it with the old arguments.
+    let restart = update_guard::folder()
+        .ok()
+        .and_then(|folder| update_guard::take_restart(&folder));
+    let is_updated = restart.is_some();
+    let is_autostart = !is_updated && std::env::args().any(|argument| argument == MINIMIZED_FLAG);
     let is_big_picture_start = std::env::args()
         .any(|argument| argument == big_picture::BIG_PICTURE_FLAG)
         || big_picture::is_session()
+        || restart == Some(true)
         || (is_autostart && settings.big_picture_at_login);
 
     if is_big_picture_start {
@@ -628,7 +750,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
     if settings.is_onboarded {
         commands::apply_autostart(app, settings.start_with_os);
     }
-    register_deep_links(app);
+    register_deep_links(app, is_updated);
     #[cfg(target_os = "linux")]
     menu_entry::start(app);
     controller::start_quit_combo_watcher(app.clone());
@@ -653,6 +775,9 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
     tauri::async_runtime::spawn(async move {
         if let Err(error) = allow_library_artwork(&handle).await {
             tracing::warn!(?error, "could not allow library folders for artwork");
+        }
+        if let Err(error) = library_watch::remember(&handle.state::<AppState>()).await {
+            tracing::warn!(?error, "could not note the library as it starts");
         }
         if let Err(error) = import::reindex(&handle.state::<AppState>()).await {
             tracing::warn!(?error, "could not build the search index");
@@ -711,7 +836,7 @@ pub async fn sync_depot_now(app: &AppHandle) -> error::CommandResult<usize> {
     if let Err(error) = remote::take_queue(&state).await {
         tracing::warn!(?error, "could not take this PC's remote installs");
     }
-    let _ = app.emit(import::LIBRARY_CHANGED_EVENT, ());
+    library_watch::announce_changes(app).await?;
     Ok(count)
 }
 
@@ -771,7 +896,8 @@ async fn auto_scan_loop(app: AppHandle, is_onboarded: bool) {
     }
 }
 
-fn register_deep_links(app: &AppHandle) {
+/// `is_updated`: the link in the arguments was opened before the restart.
+fn register_deep_links(app: &AppHandle, is_updated: bool) {
     // Registration writes OS handler entries, so debug builds leave the system alone.
     #[cfg(all(not(debug_assertions), any(windows, target_os = "linux")))]
     if let Err(error) = app.deep_link().register_all() {
@@ -779,7 +905,7 @@ fn register_deep_links(app: &AppHandle) {
     }
 
     // nxm:// is registered at run time, so the plugin leaves its links to us.
-    if let Some(link) = std::env::args().find(|argument| nexus::is_link(argument)) {
+    if !is_updated && let Some(link) = std::env::args().find(|argument| nexus::is_link(argument)) {
         nexus::open_link(app, &link);
     }
 
@@ -789,7 +915,7 @@ fn register_deep_links(app: &AppHandle) {
             open_launch_link(&handle, url.as_str());
         }
     });
-    if let Ok(Some(urls)) = app.deep_link().get_current() {
+    if !is_updated && let Ok(Some(urls)) = app.deep_link().get_current() {
         for url in urls {
             open_launch_link(app, url.as_str());
         }
@@ -833,4 +959,60 @@ fn open_launch_link(app: &AppHandle, url: &str) {
             tracing::warn!(?error, "could not launch a game from a link");
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The newest migration 0.1.5 knows.
+    const OLDER_SCHEMA: i64 = 38;
+
+    async fn older_library(path: &std::path::Path) -> String {
+        let pool = db::open_older(path, OLDER_SCHEMA).await;
+        let profile = db::create_profile(&pool, "Player").await.unwrap();
+        pool.close().await;
+        profile
+    }
+
+    #[tokio::test]
+    async fn copies_an_older_library_before_changing_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let updates = folder.path().join("update");
+        let path = folder.path().join("patina.db");
+        let profile = older_library(&path).await;
+        let pool = open_and_migrate(&path, &updates).await.unwrap();
+        assert_eq!(db::ensure_active_profile(&pool).await.unwrap(), profile);
+        assert_eq!(db::schema_to_change(&pool).await.unwrap(), None);
+
+        let copy = update_guard::library_copy_path(&updates, update_guard::VERSION, OLDER_SCHEMA);
+        assert_eq!(
+            update_guard::read(&updates).library_copies,
+            std::slice::from_ref(&copy)
+        );
+        // Still what 0.1.5 knows, with everything in it.
+        let copied = db::connect(&copy).await.unwrap();
+        assert_eq!(
+            db::schema_to_change(&copied).await.unwrap(),
+            Some(OLDER_SCHEMA)
+        );
+        assert_eq!(db::ensure_active_profile(&copied).await.unwrap(), profile);
+
+        // Nothing to change the second time, so nothing to copy.
+        std::fs::remove_file(&copy).unwrap();
+        pool.close().await;
+        open_and_migrate(&path, &updates).await.unwrap();
+        assert!(!copy.exists());
+    }
+
+    #[tokio::test]
+    async fn a_library_that_cannot_be_copied_still_opens() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("patina.db");
+        let profile = older_library(&path).await;
+        let blocked = folder.path().join("update");
+        std::fs::write(&blocked, "a file where the folder should be").unwrap();
+        let pool = open_and_migrate(&path, &blocked).await.unwrap();
+        assert_eq!(db::ensure_active_profile(&pool).await.unwrap(), profile);
+    }
 }

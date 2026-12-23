@@ -107,10 +107,10 @@ export function ControllerLayoutSection({ gameId, gameKey }: { gameId: string; g
   });
   const isLinked = useDepotStatus().data?.is_linked ?? false;
   if (status.isPending || layout.isPending) return <Skeleton className="h-48" />;
-  if (status.isError) {
+  if (status.isLoadingError) {
     return <QueryError error={status.error} onRetry={() => void status.refetch()} />;
   }
-  if (layout.isError) {
+  if (layout.isLoadingError) {
     return <QueryError error={layout.error} onRetry={() => void layout.refetch()} />;
   }
   return (
@@ -690,7 +690,7 @@ function SharedLayouts({ gameId, gameKey }: { gameId: string; gameKey: string })
       </h3>
       {layouts.isPending ? (
         <Skeleton className="h-24" />
-      ) : layouts.isError ? (
+      ) : layouts.isLoadingError ? (
         <QueryError error={layouts.error} onRetry={() => void layouts.refetch()} />
       ) : layouts.data.length === 0 ? (
         <p className="text-fg-muted text-sm">{t("remap-shared-empty")}</p>

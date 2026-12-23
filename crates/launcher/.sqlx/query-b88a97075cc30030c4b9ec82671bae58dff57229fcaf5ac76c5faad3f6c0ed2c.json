@@ -1,66 +1,55 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT description, developer, publisher, tags, related, logo_path FROM games WHERE id = ?",
+  "query": "SELECT g.id AS \"id!\", s.external_id AS \"external_id!\", g.cover_path, g.hero_path, g.logo_path\n           FROM games g JOIN game_sources s ON s.game_id = g.id AND s.store = 'steam'\n           WHERE g.sharp_checked_at IS NULL\n           GROUP BY g.id\n           ORDER BY max(s.store_last_played) DESC, g.added_at DESC\n           LIMIT ?",
   "describe": {
     "columns": [
       {
-        "name": "description",
+        "name": "id!",
         "ordinal": 0,
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "games",
-            "name": "description"
+            "name": "id"
           }
         }
       },
       {
-        "name": "developer",
+        "name": "external_id!",
         "ordinal": 1,
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "games",
-            "name": "developer"
+            "table": "game_sources",
+            "name": "external_id"
           }
         }
       },
       {
-        "name": "publisher",
+        "name": "cover_path",
         "ordinal": 2,
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "games",
-            "name": "publisher"
+            "name": "cover_path"
           }
         }
       },
       {
-        "name": "tags",
+        "name": "hero_path",
         "ordinal": 3,
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "games",
-            "name": "tags"
-          }
-        }
-      },
-      {
-        "name": "related",
-        "ordinal": 4,
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "games",
-            "name": "related"
+            "name": "hero_path"
           }
         }
       },
       {
         "name": "logo_path",
-        "ordinal": 5,
+        "ordinal": 4,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -77,10 +66,9 @@
       true,
       true,
       true,
-      false,
-      false,
+      true,
       true
     ]
   },
-  "hash": "fb43d972bd14d1da7408acbcafa0cf729290f73b3ad6df99c1b24cebbba17bf6"
+  "hash": "b88a97075cc30030c4b9ec82671bae58dff57229fcaf5ac76c5faad3f6c0ed2c"
 }

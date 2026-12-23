@@ -53,7 +53,7 @@ export function Depot({ settings, isChild }: { settings: Settings; isChild: bool
           {t("depot-link-heading")}
         </h3>
         {status.isPending && <Skeleton className="h-32" />}
-        {status.isError && (
+        {status.isLoadingError && (
           <QueryError error={status.error} onRetry={() => void status.refetch()} />
         )}
         {status.data &&

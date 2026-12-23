@@ -2,13 +2,14 @@ import type { GameSummary } from "@patina/bindings/GameSummary";
 import { cx, Skeleton } from "@patina/ui";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronRight, FolderClosed, Gamepad2, LayoutGrid, Search } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
-import { NavLink, Outlet } from "react-router";
+import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { NavLink, Outlet, useMatch } from "react-router";
 import { useT } from "../i18n/I18nProvider";
 import { hasArt } from "../lib/art";
 import { useBigPicture } from "../lib/bigPicture";
 import { fileUrl } from "../lib/ipc";
-import { useBootstrap, useGames } from "../lib/queries";
+import { useBootstrap, useGames, usePrefetchGame } from "../lib/queries";
+import { useScrollMemory } from "../lib/scrollMemory";
 
 const ROW_HEIGHT = 40;
 const SKELETON_ROWS = 12;
@@ -20,11 +21,20 @@ const SKELETON_ROWS = 12;
 export function LibraryLayout() {
   // Big Picture shows covers only, like a console: no list beside them.
   const isBigPicture = useBigPicture().data?.is_on ?? false;
+  const pageRef = useRef<HTMLDivElement>(null);
+  useScrollMemory(pageRef, "library");
   return (
     <div className="flex h-full min-h-0">
       {!isBigPicture && <GameListPanel />}
-      <div data-page className="min-w-0 flex-1 overflow-y-auto">
-        <Outlet />
+      {/* A layer for good, like the shell's regions: see lib/entrances.ts. */}
+      <div
+        ref={pageRef}
+        data-page="whole"
+        className="min-w-0 flex-1 overflow-y-auto will-change-[transform,opacity]"
+      >
+        <div className="h-full will-change-transform">
+          <Outlet />
+        </div>
       </div>
     </div>
   );
@@ -39,7 +49,7 @@ function GameIcon({ game }: { game: GameSummary }) {
     return (
       <span
         aria-hidden
-        className="flex size-7 shrink-0 items-center justify-center rounded-sm bg-surface-raised text-fg-subtle"
+        className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-surface-raised text-fg-subtle"
       >
         <Gamepad2 size={16} />
       </span>
@@ -49,13 +59,41 @@ function GameIcon({ game }: { game: GameSummary }) {
     <img
       src={icon}
       alt=""
-      loading="lazy"
-      width={28}
-      height={28}
-      className="size-7 shrink-0 rounded-sm object-cover"
+      // Only rows near the view exist, so each is wanted now, with its row.
+      decoding="sync"
+      // The store's own size: drawn pixel for pixel, never squeezed.
+      width={32}
+      height={32}
+      className="size-8 shrink-0 rounded-sm object-cover"
     />
   );
 }
+
+/** One game of the list. Rows around it come and go while scrolling, so it only renders for its own changes. */
+const GameLink = memo(function GameLink({ game }: { game: GameSummary }) {
+  const prefetch = usePrefetchGame();
+  const read = () => prefetch(game);
+  return (
+    <NavLink
+      to={`/game/${game.id}`}
+      onPointerEnter={read}
+      onFocus={read}
+      className={({ isActive }) =>
+        cx(
+          "flex h-full items-center gap-3 rounded-sm px-2 outline-none transition-colors duration-(--duration-fast) ease-standard focus-visible:ring-2 focus-visible:ring-focus",
+          isActive ? "bg-surface-raised text-fg" : "hover:bg-surface-hover",
+          !isActive && (game.is_installed ? "text-fg-muted hover:text-fg" : "text-fg-subtle"),
+        )
+      }
+    >
+      <GameIcon game={game} />
+      <span className="truncate text-base">{game.title}</span>
+    </NavLink>
+  );
+});
+
+/** Where the list was scrolled when it was last on screen. */
+let lastListOffset = 0;
 
 function GameListPanel() {
   const t = useT();
@@ -95,7 +133,27 @@ function GameListPanel() {
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
     overscan: 10,
+    initialOffset: () => lastListOffset,
+    // Rows may follow the scroll by a frame; the overscan covers it.
+    useFlushSync: false,
   });
+
+  // The list comes back where it was, moved only when the open game is out of view.
+  const openGameId = useMatch("/game/:gameId")?.params.gameId;
+  const hasRows = rows.length > 0;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the rows are there
+  useLayoutEffect(() => {
+    const region = scrollRef.current;
+    if (!region || !hasRows) return;
+    region.scrollTop = lastListOffset;
+    const index = rows.findIndex((row) => row.kind === "game" && row.game.id === openGameId);
+    const top = index * ROW_HEIGHT;
+    const isInView =
+      top >= lastListOffset && top + ROW_HEIGHT <= lastListOffset + region.clientHeight;
+    if (index >= 0 && !isInView) {
+      region.scrollTop = top - (region.clientHeight - ROW_HEIGHT) / 2;
+    }
+  }, [hasRows]);
 
   return (
     <aside
@@ -138,7 +196,14 @@ function GameListPanel() {
         <LayoutGrid aria-hidden size={14} />
         {t("library-list-heading", { count: visible.length })}
       </NavLink>
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+      <div
+        ref={scrollRef}
+        data-still-images
+        onScroll={(event) => {
+          lastListOffset = event.currentTarget.scrollTop;
+        }}
+        className="min-h-0 flex-1 overflow-y-auto px-2 pb-3"
+      >
         {games.isPending ? (
           <div className="flex flex-col gap-2 px-2" aria-busy="true">
             {Array.from({ length: SKELETON_ROWS }, (_, index) => (
@@ -189,20 +254,7 @@ function GameListPanel() {
                   className="absolute right-0 left-0"
                   style={{ top: item.start, height: ROW_HEIGHT }}
                 >
-                  <NavLink
-                    to={`/game/${game.id}`}
-                    className={({ isActive }) =>
-                      cx(
-                        "flex h-full items-center gap-3 rounded-sm px-2 outline-none transition-colors duration-(--duration-fast) ease-standard focus-visible:ring-2 focus-visible:ring-focus",
-                        isActive ? "bg-surface-raised text-fg" : "hover:bg-surface-hover",
-                        !isActive &&
-                          (game.is_installed ? "text-fg-muted hover:text-fg" : "text-fg-subtle"),
-                      )
-                    }
-                  >
-                    <GameIcon game={game} />
-                    <span className="truncate text-base">{game.title}</span>
-                  </NavLink>
+                  <GameLink game={game} />
                 </li>
               );
             })}

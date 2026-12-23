@@ -55,7 +55,7 @@ export function GameSoundtrack({ gameId }: { gameId: string }) {
   useEffect(() => () => audio.current?.pause(), []);
 
   if (tracks.isPending) return <Skeleton className="h-16" />;
-  if (tracks.isError) {
+  if (tracks.isLoadingError) {
     return <QueryError error={tracks.error} onRetry={() => void tracks.refetch()} />;
   }
   if (list.length === 0) {

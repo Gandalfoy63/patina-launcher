@@ -112,6 +112,10 @@ big_picture_card_playtime: boolean, big_picture_card_age: boolean, big_picture_c
  */
 hide_games_without_art: boolean, 
 /**
+ * Fetch and show covers, backgrounds, logos and icons at twice the size.
+ */
+sharp_pictures: boolean, 
+/**
  * 0 to 100, 0 for off.
  */
 menu_sound_volume: number, 

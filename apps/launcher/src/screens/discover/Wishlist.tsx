@@ -28,7 +28,7 @@ export function Wishlist() {
       </div>
     );
   }
-  if (wishlist.isError) {
+  if (wishlist.isLoadingError) {
     return <QueryError error={wishlist.error} onRetry={() => void wishlist.refetch()} />;
   }
   if (wishlist.data.length === 0) {

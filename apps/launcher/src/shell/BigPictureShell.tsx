@@ -6,11 +6,14 @@ import { ButtonGlyph, type GlyphButton } from "../components/ButtonGlyph";
 import { useI18n } from "../i18n/I18nProvider";
 import { LaunchOverlay } from "../launch/LaunchOverlay";
 import { useBigPicture, useSetBigPicture } from "../lib/bigPicture";
+import { useEntranceOnce } from "../lib/entrances";
 import { TEXT_ENTRY_EVENT } from "../lib/gamepad";
 import { useGamepadAction, useGamepadActionLabels } from "../lib/gamepadActions";
-import { Backdrop } from "./Backdrop";
+import { useScrollMemory } from "../lib/scrollMemory";
 import { DepotLinkPrompt } from "./DepotLinkPrompt";
 import { DiscordLoginResult } from "./DiscordLoginResult";
+import { FocusCursor } from "./FocusCursor";
+import { HeroStage } from "./HeroStage";
 import { useSlidingItems } from "./motion";
 import { NotificationCenter } from "./NotificationCenter";
 import { type NavItem, tabIndex } from "./navItems";
@@ -19,6 +22,7 @@ import { PowerMenu } from "./PowerMenu";
 import { ProfileMenu } from "./ProfileMenu";
 import { SearchBox } from "./SearchBox";
 import { TrackingPaused } from "./TrackingPaused";
+import { UpdatePrompt } from "./UpdatePrompt";
 
 const CLOCK_TICK_MS = 15_000;
 
@@ -50,7 +54,7 @@ function HintBar() {
   const { t } = useI18n();
   const labels = useGamepadActionLabels();
   return (
-    <footer className="flex h-14 shrink-0 items-center justify-end gap-6 border-border border-t bg-surface/85 px-8 text-fg-muted">
+    <footer className="flex h-14 shrink-0 items-center justify-end gap-6 border-border border-t bg-surface/85 px-8 text-fg-muted will-change-transform">
       <Hint button="a" label={t("big-picture-hint-select")} />
       <Hint button="b" label={t("big-picture-hint-back")} />
       {/* Keyed by label: a hint fades in when it changes, not when the screen renders. */}
@@ -80,19 +84,28 @@ export function BigPictureShell({ items }: { items: NavItem[] }) {
   const setBigPicture = useSetBigPicture();
   const isSession = useBigPicture().data?.is_session ?? false;
   const navRef = useRef<HTMLElement>(null);
-  const current = items[tabIndex(items, useLocation().pathname)]?.to ?? "";
+  const { pathname } = useLocation();
+  const current = items[tabIndex(items, pathname)]?.to ?? "";
   // The current tab opens to show its name, so its neighbours move aside.
   const navKey = [current, ...items.map(({ to, label }) => to + label)].join(" ");
   useSlidingItems(navRef, navKey);
   useGamepadAction("y", t("big-picture-hint-search"), openSearch);
   useGamepadAction("start", t("big-picture-hint-power"), () => setIsPowerOpen(true));
 
+  const mainRef = useRef<HTMLElement>(null);
+  useEntranceOnce(mainRef, `big-picture ${pathname}`);
+  useScrollMemory(mainRef, "big-picture");
+
+  // As on the desktop, each region keeps one layer for good (lib/entrances.ts).
   return (
-    <div className="relative isolate flex h-full flex-col">
-      <Backdrop />
+    <div className="flex h-full flex-col">
+      <HeroStage />
       <DepotLinkPrompt />
       <DiscordLoginResult />
-      <header className="flex h-20 min-w-0 shrink-0 items-center gap-4 border-border border-b bg-surface/85 px-8">
+      <UpdatePrompt />
+      {/* Above the page, which has a layer too: the search results, notifications and
+          the profile menu open over it. */}
+      <header className="relative z-10 flex h-20 min-w-0 shrink-0 items-center gap-4 border-border border-b bg-surface/85 px-8 will-change-transform">
         <Logo variant="mark" />
         <nav
           ref={navRef}
@@ -122,7 +135,7 @@ export function BigPictureShell({ items }: { items: NavItem[] }) {
                         <Icon
                           aria-hidden
                           data-nav-icon
-                          size={22}
+                          size="1.375rem"
                           weight={isActive ? "fill" : "regular"}
                           className={isActive ? "text-accent" : undefined}
                         />
@@ -164,13 +177,21 @@ export function BigPictureShell({ items }: { items: NavItem[] }) {
           />
         </div>
       </header>
-      <main id="main" data-page className="min-h-0 flex-1 overflow-y-auto">
-        <Outlet />
+      <main
+        ref={mainRef}
+        id="main"
+        data-page="whole"
+        className="no-scrollbars min-h-0 flex-1 overflow-y-auto will-change-[transform,opacity]"
+      >
+        <div className="h-full will-change-transform">
+          <Outlet />
+        </div>
       </main>
       <HintBar />
       <OnScreenKeyboard />
       <PowerMenu isOpen={isPowerOpen} onClose={() => setIsPowerOpen(false)} />
       <LaunchOverlay trigger="big-picture" />
+      <FocusCursor />
     </div>
   );
 }

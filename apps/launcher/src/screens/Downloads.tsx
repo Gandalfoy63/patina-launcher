@@ -66,7 +66,7 @@ function QuotaLine() {
     queryFn: api.getDepotQuota,
     refetchInterval: QUOTA_REFRESH_MS,
   });
-  if (quota.isPending || quota.isError || !quota.data) return null;
+  if (quota.isPending || quota.isLoadingError || !quota.data) return null;
   const { used_bytes, quota: allowance } = quota.data;
   const isUsedUp = used_bytes >= allowance.bytes;
   return (
@@ -90,7 +90,7 @@ function SpaceForecast() {
     refetchInterval: QUOTA_REFRESH_MS,
   });
   if (forecast.isPending) return <Skeleton className="h-12" />;
-  if (forecast.isError) {
+  if (forecast.isLoadingError) {
     return (
       <p role="alert" className="reveal-in text-danger">
         {describeError(t, forecast.error)}
@@ -217,10 +217,10 @@ export function Downloads() {
           <Skeleton className="h-16" />
         </div>
       )}
-      {downloads.isError && (
+      {downloads.isLoadingError && (
         <QueryError error={downloads.error} onRetry={() => void downloads.refetch()} />
       )}
-      {downloads.isSuccess && items.length === 0 && (
+      {downloads.data !== undefined && items.length === 0 && (
         <EmptyState
           className="mt-8"
           icon={depot.data?.is_linked ? Download : Server}

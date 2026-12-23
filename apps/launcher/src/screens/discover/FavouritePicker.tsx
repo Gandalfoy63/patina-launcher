@@ -40,10 +40,10 @@ export function FavouriteGrid() {
       </div>
     );
   }
-  if (candidates.isError) {
+  if (candidates.isLoadingError) {
     return <QueryError error={candidates.error} onRetry={() => void candidates.refetch()} />;
   }
-  if (taste.isError) {
+  if (taste.isLoadingError) {
     return <QueryError error={taste.error} onRetry={() => void taste.refetch()} />;
   }
   if (candidates.data.length === 0) {

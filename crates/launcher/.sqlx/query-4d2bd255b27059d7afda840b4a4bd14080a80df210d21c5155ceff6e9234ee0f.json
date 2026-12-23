@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\",\n             json_array(title, sort_title, platform, merge_key, description, developer, publisher,\n                 release_year, release_date, genres, tags, multiplayer, series, related,\n                 cover_path, hero_path, logo_path, header_path, icon_path,\n                 sharp_cover_path, sharp_hero_path, sharp_logo_path, sharp_icon_path,\n                 is_adult, age_rating, added_at) AS \"facts!: String\"\n           FROM games",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "facts!: String",
+        "ordinal": 1,
+        "type_info": "Null",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "4d2bd255b27059d7afda840b4a4bd14080a80df210d21c5155ceff6e9234ee0f"
+}

@@ -13,7 +13,7 @@ import {
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { PlatformIcon } from "../components/BrandIcon";
 import { CardRow, CardRowSkeleton } from "../components/CardRow";
@@ -31,9 +31,10 @@ import { type Translate, useI18n } from "../i18n/I18nProvider";
 import { useBigPicture } from "../lib/bigPicture";
 import { formatPrice } from "../lib/format";
 import { api } from "../lib/ipc";
+import { useKeptFocus } from "../lib/keptFocus";
 import { platformLabel } from "../lib/labels";
 import { isPlayMode, PLAY_MODES } from "../lib/multiplayer";
-import { keys, useGames } from "../lib/queries";
+import { keys, SHORT_LIVED_MS, useCatalogRefresh, useGames } from "../lib/queries";
 import { Calendar } from "./discover/Calendar";
 import { TasteProfile } from "./discover/TasteProfile";
 import { Wishlist } from "./discover/Wishlist";
@@ -93,10 +94,13 @@ function useDiscoverParams() {
 export function Discover() {
   const { t } = useI18n();
   const { tab, filters, hasFilters, update } = useDiscoverParams();
+  useCatalogRefresh();
+  const pageRef = useRef<HTMLDivElement>(null);
+  useKeptFocus(pageRef, "discover");
   const tabs = TABS.map((id) => ({ id, label: t(`discover-tab-${id}`) }));
 
   return (
-    <div className="flex flex-col gap-6 p-8">
+    <div ref={pageRef} className="flex flex-col gap-6 p-8">
       <div className="flex flex-col gap-4">
         <h1 className="font-semibold text-2xl text-fg">{t("nav-discover")}</h1>
         <Tabs
@@ -186,8 +190,11 @@ function ForYou({ filters, hasFilters, update }: ForYouProps) {
     queryKey: keys.discover(filters),
     queryFn: () => api.getDiscover(filters),
     placeholderData: (previous) => previous,
+    // What changes it is announced: rows never reorder because time went by.
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: hasFilters ? SHORT_LIVED_MS : Number.POSITIVE_INFINITY,
   });
-  const refresh = useMutation({ mutationFn: api.refreshCatalog });
+  const refresh = useMutation({ mutationFn: () => api.refreshCatalog(true) });
   const clearFilters = () =>
     update({ platform: null, genre: null, era: null, price: null, owned: null, players: null });
 
@@ -214,7 +221,7 @@ function ForYou({ filters, hasFilters, update }: ForYouProps) {
       </div>
     );
   }
-  if (feed.isError) {
+  if (feed.isLoadingError) {
     return <QueryError error={feed.error} onRetry={() => void feed.refetch()} />;
   }
   if (feed.data.is_hidden_by_limits) {

@@ -45,6 +45,16 @@ Big Picture is Patina full screen for a TV or a handheld, driven by a controller
 - **Linux session**: install gamescope, then Settings > Big Picture > **Install session**. The login screen then offers a Patina session; **Switch to desktop** in its power menu goes back to your desktop.
 - **Steam Deck**: download the AppImage in Desktop Mode, make it executable, start it, then Settings > Big Picture > **Add to the app menu**. In Steam choose **Add a non-Steam game**, pick **Patina Big Picture**, and start it from Game Mode.
 
+## Going back to an older version
+
+Patina goes back by itself when an update does not start. To return to 0.1.5 by hand, put back the library from before the update too, because 0.1.5 cannot open the newer one:
+
+1. Close Patina.
+2. In `~/.local/share/app.patina.launcher/`, move `patina.db`, `patina.db-wal` and `patina.db-shm` (if they are there) to another folder.
+3. Copy `update/patina-before-0.1.6-from-38.db` from there to `patina.db`, then start 0.1.5.
+
+On Windows the library is in `%APPDATA%\app.patina.launcher` and the copy in `%LOCALAPPDATA%\app.patina.launcher\update`. Patina removes the copy at the second start that works.
+
 ## Releases
 
 `scripts/release.sh 0.2.0` sets the version in the root `Cargo.toml`, runs every check below, builds the installer for this platform (AppImage on Linux, NSIS setup on Windows) into `release/v0.2.0/` with a `SHA256SUMS` file, then commits and tags `v0.2.0`. It never pushes. `git push origin main v0.2.0` starts the release workflow, which builds Linux and Windows and attaches both installers to a draft GitHub release; publishing the draft is a manual step.

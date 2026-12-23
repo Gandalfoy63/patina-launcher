@@ -1,10 +1,20 @@
+import type { Bootstrap } from "@patina/bindings/Bootstrap";
+import type { DiscoverFilters } from "@patina/bindings/DiscoverFilters";
+import type { GameSummary } from "@patina/bindings/GameSummary";
 import type { ReportEvent } from "@patina/bindings/ReportEvent";
 import type { SessionEvent } from "@patina/bindings/SessionEvent";
 import type { Settings } from "@patina/bindings/Settings";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
-import { useEffect } from "react";
-import { api } from "./ipc";
+import { useCallback, useEffect } from "react";
+import { keepArtReady } from "./artMemory";
+import { api, fileUrl, PatinaError } from "./ipc";
 
 export const keys = {
   bootstrap: ["bootstrap"] as const,
@@ -59,7 +69,6 @@ export const keys = {
   reviews: (gameKey: string) => ["feed", "reviews", gameKey] as const,
   invites: ["feed", "invites"] as const,
   depotQuota: ["depot", "quota"] as const,
-  appUpdate: ["app-update"] as const,
   collections: ["collections"] as const,
   themes: ["themes"] as const,
   screenshots: (gameId: string) => ["screenshots", gameId] as const,
@@ -139,8 +148,49 @@ const DISCOVER_KEYS = [
   ["feedback"],
 ] as const;
 
-export function invalidateDiscover(client: ReturnType<typeof useQueryClient>) {
+/** Discover as it opens. */
+export const NO_FILTERS: DiscoverFilters = {
+  platform: null,
+  genre: null,
+  era: null,
+  max_price_cents: null,
+  ownership: "all",
+  players: null,
+};
+
+/** After a press that changes what Discover shows: read it all again now. */
+export function invalidateDiscover(client: QueryClient) {
   for (const queryKey of DISCOVER_KEYS) void client.invalidateQueries({ queryKey });
+}
+
+/**
+ * After a change nobody asked for: what is on screen stays as it is, so no row
+ * reorders under the reader. The rest is read now, ready for the next visit.
+ */
+function invalidateDiscoverQuietly(client: QueryClient) {
+  for (const queryKey of DISCOVER_KEYS) {
+    void client.invalidateQueries({ queryKey, refetchType: "none" });
+  }
+  readOutdatedFeed(client);
+}
+
+/** Reads the feed again while Discover is not on screen, so it opens up to date. */
+function readOutdatedFeed(client: QueryClient) {
+  void client.refetchQueries({
+    queryKey: ["discover"],
+    type: "inactive",
+    predicate: (query) => query.state.isInvalidated,
+  });
+}
+
+/** Brings the store catalog up to date while a screen that shows it is open. */
+export function useCatalogRefresh() {
+  const client = useQueryClient();
+  useEffect(() => {
+    void api.refreshCatalog(false);
+    // Once the screen has let go of its queries: what changed meanwhile.
+    return () => void setTimeout(() => readOutdatedFeed(client));
+  }, [client]);
 }
 
 // Names of the events the backend emits; they match the Rust constants.
@@ -164,10 +214,59 @@ export const DOWNLOAD_PROGRESS_EVENT = "download-progress";
 export const DEPOT_LINK_EVENT = "depot-link";
 export const DISCORD_LOGIN_EVENT = "discord-login";
 
-export const useBootstrap = () => useQuery({ queryKey: keys.bootstrap, queryFn: api.getBootstrap });
-export const useGames = () => useQuery({ queryKey: keys.games, queryFn: api.listGames });
-export const useGame = (gameId: string) =>
-  useQuery({ queryKey: keys.game(gameId), queryFn: () => api.getGame(gameId) });
+/**
+ * For data whose every change is announced, by an event or by the mutation that
+ * made it: reading it again on each mount would only cost time.
+ */
+const ANNOUNCED = { staleTime: Number.POSITIVE_INFINITY } as const;
+/** For keys that make an entry per typed text or filter: they are dropped after a while. */
+export const SHORT_LIVED_MS = 5 * 60_000;
+
+export const useBootstrap = () =>
+  useQuery({ queryKey: keys.bootstrap, queryFn: api.getBootstrap, ...ANNOUNCED });
+export const useGames = () =>
+  useQuery({ queryKey: keys.games, queryFn: api.listGames, ...ANNOUNCED });
+
+export const gameQuery = (gameId: string) => ({
+  queryKey: keys.game(gameId),
+  queryFn: () => api.getGame(gameId),
+});
+
+export const storeGameQuery = (catalogId: string) => ({
+  queryKey: keys.catalogGame(catalogId),
+  queryFn: () => api.getCatalogGame(catalogId),
+});
+
+export const libraryStatsQuery = { queryKey: keys.stats, queryFn: api.getLibraryStats };
+
+/** `keepsPrevious`: another game stays in place until this one is there. */
+export const useGame = (gameId: string, keepsPrevious = false) =>
+  useQuery({
+    ...gameQuery(gameId),
+    placeholderData: keepsPrevious ? keepPreviousData : undefined,
+    // A game that is gone does not come back by asking twice.
+    retry: (failures, error) =>
+      failures < 1 && !(error instanceof PatinaError && error.code === "not_found"),
+  });
+
+/** Moving over a list passes many games: only one stayed on this long is read ahead. */
+const PREFETCH_AFTER_MS = 150;
+let prefetchTimer: number | undefined;
+
+/** Reads a game and its art as the pointer or focus rests on its link, so its page opens at once. */
+export function usePrefetchGame() {
+  const client = useQueryClient();
+  return useCallback(
+    (game: GameSummary) => {
+      window.clearTimeout(prefetchTimer);
+      prefetchTimer = window.setTimeout(() => {
+        void client.prefetchQuery(gameQuery(game.id));
+        keepArtReady(fileUrl(game.hero_path ?? game.header_path));
+      }, PREFETCH_AFTER_MS);
+    },
+    [client],
+  );
+}
 
 export function useSearch(query: string) {
   const trimmed = query.trim();
@@ -176,14 +275,55 @@ export function useSearch(query: string) {
     queryFn: () => api.searchGames(trimmed),
     enabled: trimmed.length > 0,
     placeholderData: (previous) => previous,
+    gcTime: SHORT_LIVED_MS,
   });
 }
 
+const SETTINGS_WRITE = ["update-settings"] as const;
+
+/**
+ * Settings change on screen at once and are saved behind it. Writes run one
+ * after the other, and only the last one reads the result back, so an answer
+ * to an earlier press never undoes a later one.
+ */
 export function useUpdateSettings() {
   const client = useQueryClient();
+  const show = (settings: Settings) =>
+    client.setQueryData<Bootstrap>(keys.bootstrap, (now) => now && { ...now, settings });
   return useMutation({
+    mutationKey: SETTINGS_WRITE,
+    scope: { id: SETTINGS_WRITE[0] },
     mutationFn: (settings: Settings) => api.updateSettings(settings),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.bootstrap }),
+    onMutate: async (settings) => {
+      const previous = client.getQueryData<Bootstrap>(keys.bootstrap)?.settings;
+      show(settings);
+      await client.cancelQueries({ queryKey: keys.bootstrap });
+      return { previous };
+    },
+    onSuccess: (saved) => {
+      if (client.isMutating({ mutationKey: SETTINGS_WRITE }) === 1) show(saved);
+    },
+    onError: (_error, _settings, context) => {
+      if (context?.previous && client.isMutating({ mutationKey: SETTINGS_WRITE }) === 1) {
+        show(context.previous);
+      }
+    },
+    onSettled: (_saved, _error, settings, context) => {
+      // The content filter decides which games the library and Discover list.
+      if (settings.hide_adult_content !== context?.previous?.hide_adult_content) {
+        void client.invalidateQueries({ queryKey: keys.games });
+        void client.invalidateQueries({ queryKey: ["search"] });
+        invalidateDiscover(client);
+      }
+      // It chooses between two sizes of every picture.
+      if (settings.sharp_pictures !== context?.previous?.sharp_pictures) {
+        void client.invalidateQueries({ queryKey: keys.games });
+        void client.invalidateQueries({ queryKey: ["game"] });
+        invalidateDiscover(client);
+      }
+      if (client.isMutating({ mutationKey: SETTINGS_WRITE }) > 1) return;
+      void client.invalidateQueries({ queryKey: keys.bootstrap });
+    },
   });
 }
 
@@ -203,24 +343,67 @@ export function useLaunchGame() {
   });
 }
 
+/** The ids of the games that changed, or null when anything may have. */
+type LibraryChange = string[] | null;
+/** Scans, syncs and lookups report in bursts: they are answered once. */
+const LIBRARY_BURST_MS = 1000;
+
+function refreshAfterLibraryChange(client: QueryClient, change: LibraryChange) {
+  void client.invalidateQueries({ queryKey: keys.games });
+  void client.invalidateQueries({ queryKey: keys.stats });
+  void client.invalidateQueries({ queryKey: ["search"] });
+  invalidateDiscoverQuietly(client);
+  if (change === null) {
+    void client.invalidateQueries({ queryKey: keys.depot });
+    void client.invalidateQueries({ queryKey: ["game"] });
+    // A game that was removed or merged leaves its collections too.
+    void client.invalidateQueries({ queryKey: keys.collections });
+    return;
+  }
+  // The link's own state only: requests and quota are calls to the Depot.
+  void client.invalidateQueries({ queryKey: keys.depot, exact: true });
+  for (const gameId of change) void client.invalidateQueries({ queryKey: keys.game(gameId) });
+}
+
+/** Someone's own action shows at once; the ids of background work are gathered first. */
+function createLibraryRefresh(client: QueryClient) {
+  const changed = new Set<string>();
+  let timer: number | undefined;
+  return {
+    add(change: LibraryChange) {
+      if (change === null) {
+        refreshAfterLibraryChange(client, null);
+        return;
+      }
+      for (const gameId of change) changed.add(gameId);
+      timer ??= window.setTimeout(() => {
+        timer = undefined;
+        refreshAfterLibraryChange(client, [...changed]);
+        changed.clear();
+      }, LIBRARY_BURST_MS);
+    },
+    stop: () => window.clearTimeout(timer),
+  };
+}
+
 /** Keeps cached data in step with what the backend changes on its own. */
 export function useBackendEvents() {
   const client = useQueryClient();
   useEffect(() => {
-    const catalogChanged = listen(CATALOG_CHANGED_EVENT, () => invalidateDiscover(client));
-    const libraryChanged = listen(LIBRARY_CHANGED_EVENT, () => {
-      void client.invalidateQueries({ queryKey: keys.depot });
-      invalidateDiscover(client);
-      void client.invalidateQueries({ queryKey: keys.stats });
-      void client.invalidateQueries({ queryKey: keys.games });
-      void client.invalidateQueries({ queryKey: ["game"] });
-      void client.invalidateQueries({ queryKey: ["search"] });
-    });
+    const catalogChanged = listen<boolean>(CATALOG_CHANGED_EVENT, ({ payload: showsNow }) =>
+      showsNow ? invalidateDiscover(client) : invalidateDiscoverQuietly(client),
+    );
+    const libraryRefresh = createLibraryRefresh(client);
+    const libraryChanged = listen<LibraryChange>(LIBRARY_CHANGED_EVENT, ({ payload }) =>
+      libraryRefresh.add(payload),
+    );
     const session = listen<SessionEvent>(SESSION_EVENT, (event) => {
       void client.invalidateQueries({ queryKey: keys.game(event.payload.game_id) });
       if (event.payload.state === "stopped") {
         void client.invalidateQueries({ queryKey: keys.games });
         void client.invalidateQueries({ queryKey: keys.progression });
+        // Playtime is what the taste profile is made of.
+        invalidateDiscoverQuietly(client);
       }
     });
     const downloadsChanged = listen(DOWNLOADS_CHANGED_EVENT, () => {
@@ -266,6 +449,7 @@ export function useBackendEvents() {
       void client.invalidateQueries({ queryKey: ["depot", "open-request"] });
     });
     return () => {
+      libraryRefresh.stop();
       void notificationAdded.then((unlisten) => unlisten());
       void clipsChanged.then((unlisten) => unlisten());
       void reportReady.then((unlisten) => unlisten());
@@ -306,9 +490,10 @@ export const useNotifications = () =>
   useQuery({ queryKey: keys.notifications, queryFn: api.listNotifications });
 
 export const useCollections = () =>
-  useQuery({ queryKey: keys.collections, queryFn: api.listCollections });
+  useQuery({ queryKey: keys.collections, queryFn: api.listCollections, ...ANNOUNCED });
 
-export const useThemes = () => useQuery({ queryKey: keys.themes, queryFn: api.listThemes });
+export const useThemes = () =>
+  useQuery({ queryKey: keys.themes, queryFn: api.listThemes, ...ANNOUNCED });
 
 /**
  * Screenshots, hero, logo and trailer for a store game, downloaded on first

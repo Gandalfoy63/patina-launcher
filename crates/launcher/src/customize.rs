@@ -33,7 +33,7 @@ pub enum EditedField {
 }
 
 impl EditedField {
-    fn as_str(self) -> &'static str {
+    pub fn as_str(self) -> &'static str {
         match self {
             Self::Title => "title",
             Self::Tags => "tags",

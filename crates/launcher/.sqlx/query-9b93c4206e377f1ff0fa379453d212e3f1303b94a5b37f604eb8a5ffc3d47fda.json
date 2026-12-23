@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id!\", title, platforms, genres, tags, description, developer,\n                  release_year AS \"release_year: i32\", release_date, is_coming_soon AS \"is_coming_soon: bool\",\n                  is_adult AS \"is_adult: bool\", age_rating, score, review_count, store_url, currency,\n                  price_cents, original_price_cents, discount_percent, is_free AS \"is_free: bool\",\n                  lists, steam_app_id, cover_path, hero_path, header_path,\n                  percent_positive, user_review_count, current_players, popular_rank,\n                  has_ai_content AS \"has_ai_content: bool\"\n           FROM catalog_games WHERE is_game = 1",
+  "query": "SELECT id AS \"id!\", title, platforms, genres, tags, description, developer,\n                  release_year AS \"release_year: i32\", release_date, is_coming_soon AS \"is_coming_soon: bool\",\n                  is_adult AS \"is_adult: bool\", age_rating, score, review_count, store_url, currency,\n                  price_cents, original_price_cents, discount_percent, is_free AS \"is_free: bool\",\n                  lists, steam_app_id, cover_path, sharp_cover_path, hero_path, header_path,\n                  percent_positive, user_review_count, current_players, popular_rank,\n                  has_ai_content AS \"has_ai_content: bool\"\n           FROM catalog_games WHERE is_game = 1",
   "describe": {
     "columns": [
       {
@@ -257,8 +257,19 @@
         }
       },
       {
-        "name": "hero_path",
+        "name": "sharp_cover_path",
         "ordinal": 23,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "sharp_cover_path"
+          }
+        }
+      },
+      {
+        "name": "hero_path",
+        "ordinal": 24,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -269,7 +280,7 @@
       },
       {
         "name": "header_path",
-        "ordinal": 24,
+        "ordinal": 25,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -280,7 +291,7 @@
       },
       {
         "name": "percent_positive",
-        "ordinal": 25,
+        "ordinal": 26,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -291,7 +302,7 @@
       },
       {
         "name": "user_review_count",
-        "ordinal": 26,
+        "ordinal": 27,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -302,7 +313,7 @@
       },
       {
         "name": "current_players",
-        "ordinal": 27,
+        "ordinal": 28,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -313,7 +324,7 @@
       },
       {
         "name": "popular_rank",
-        "ordinal": 28,
+        "ordinal": 29,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -324,7 +335,7 @@
       },
       {
         "name": "has_ai_content: bool",
-        "ordinal": 29,
+        "ordinal": 30,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -367,8 +378,9 @@
       true,
       true,
       true,
+      true,
       false
     ]
   },
-  "hash": "20fda906e7b117c8ea4999a187c8f55cde1363dac3220eac9e0908127150ad41"
+  "hash": "9b93c4206e377f1ff0fa379453d212e3f1303b94a5b37f604eb8a5ffc3d47fda"
 }

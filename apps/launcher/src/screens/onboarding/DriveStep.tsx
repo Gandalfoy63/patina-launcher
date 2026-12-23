@@ -154,7 +154,7 @@ export function DriveStep({
   let bay: ReactNode;
   if (scan.isPending) {
     bay = <BaySkeleton />;
-  } else if (scan.isError) {
+  } else if (scan.isLoadingError) {
     bay = <QueryError error={scan.error} onRetry={() => void scan.refetch()} />;
   } else if (drives.length === 0) {
     bay = (

@@ -57,7 +57,9 @@ export function Metadata({ settings }: { settings: Settings }) {
         <p className="text-fg-muted text-sm">{t("metadata-keys-help")}</p>
       </div>
       {status.isPending && KEY_CARD_SKELETONS.map((key) => <Skeleton key={key} className="h-40" />)}
-      {status.isError && <QueryError error={status.error} onRetry={() => void status.refetch()} />}
+      {status.isLoadingError && (
+        <QueryError error={status.error} onRetry={() => void status.refetch()} />
+      )}
       {status.data && !status.data.is_keyring_available && (
         <p role="alert" className="flex items-center gap-2 text-warning">
           <CircleAlert aria-hidden size={16} />

@@ -133,7 +133,7 @@ export function PlatformFoldersDialog({
     >
       {folder && <p className="mb-4 truncate font-mono text-fg-muted text-sm">{folder.path}</p>}
       {presets.isPending && <Skeleton className="h-64" />}
-      {presets.isError && (
+      {presets.isLoadingError && (
         <QueryError error={presets.error} onRetry={() => void presets.refetch()} />
       )}
       {create.isSuccess && (

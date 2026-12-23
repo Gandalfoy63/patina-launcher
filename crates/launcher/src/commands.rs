@@ -62,6 +62,7 @@ pub async fn get_bootstrap(state: State<'_, AppState>) -> CommandResult<Bootstra
         platform: std::env::consts::OS.to_owned(),
         has_discord: crate::discord::is_available(),
         can_self_update: crate::self_update::is_available(),
+        is_package_managed: crate::self_update::is_package_managed(),
     })
 }
 
@@ -122,6 +123,9 @@ pub async fn update_settings(
     let previous = db::load_settings(&state.pool).await?;
     db::save_settings(&state.pool, &settings).await?;
     state.combos.set_global(&settings.controller_combos);
+    if settings.sharp_pictures && !previous.sharp_pictures {
+        import::start_background_pass(&app);
+    }
     // The schedule or speed limit may have changed.
     state.downloads.wake.notify_one();
     if previous.lan_sharing != settings.lan_sharing || previous.lan_scope != settings.lan_scope {
@@ -592,6 +596,7 @@ pub async fn run_setup_step(
     game_id: String,
     step_index: usize,
 ) -> CommandResult<()> {
+    let _work = state.restart_gate.enter()?;
     let plan = crate::setup::plan(&state, &game_id)
         .await?
         .ok_or_else(|| CommandError::new(ErrorCode::InvalidInput, "nothing to set up"))?;
@@ -704,6 +709,7 @@ pub async fn install_proton_ge(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> CommandResult<RunnerInfo> {
+    let _work = state.restart_gate.enter()?;
     let reporter = crate::tasks::TaskReporter::start(
         &app,
         crate::tasks::TaskKind::Runner,
@@ -892,6 +898,7 @@ pub async fn install_emulator(
     app: AppHandle,
     emulator_id: String,
 ) -> CommandResult<EmulatorStatus> {
+    let _work = app.state::<AppState>().restart_gate.enter()?;
     let emulator = emulators::find(&emulator_id)?;
     emulators::install_latest(&app, emulator).await
 }
@@ -901,6 +908,7 @@ pub async fn uninstall_emulator(
     state: State<'_, AppState>,
     emulator_id: String,
 ) -> CommandResult<EmulatorStatus> {
+    let _work = state.restart_gate.enter()?;
     let emulator = emulators::find(&emulator_id)?;
     emulators::uninstall(&state.paths, emulator).await
 }
@@ -918,6 +926,7 @@ pub async fn install_system_file_from_depot(
     emulator_id: String,
     kind: SystemFileKind,
 ) -> CommandResult<EmulatorStatus> {
+    let _work = state.restart_gate.enter()?;
     let emulator = emulators::find(&emulator_id)?;
     depot_system::install(&state, emulator, kind).await
 }
@@ -929,6 +938,7 @@ pub async fn import_system_file(
     kind: SystemFileKind,
     path: String,
 ) -> CommandResult<EmulatorStatus> {
+    let _work = state.restart_gate.enter()?;
     let emulator = emulators::find(&emulator_id)?;
     let source = PathBuf::from(path);
     if !source.exists() {
@@ -1061,6 +1071,7 @@ pub async fn apply_reorganization(
     source_ids: Vec<i64>,
     mode: TransferMode,
 ) -> CommandResult<ReorganizeReport> {
+    let _work = state.restart_gate.enter()?;
     let _guard = state.import_lock.lock().await;
     let report = reorganize::apply(&state.pool, &state.paths.data_dir, source_ids, mode).await?;
     let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
@@ -1080,6 +1091,7 @@ pub async fn undo_reorganization(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> CommandResult<ReorganizeReport> {
+    let _work = state.restart_gate.enter()?;
     let _guard = state.import_lock.lock().await;
     let report = reorganize::undo_latest(&state.pool, &state.paths.data_dir).await?;
     let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
@@ -1088,16 +1100,9 @@ pub async fn undo_reorganization(
 
 #[tauri::command]
 pub async fn get_discover(
-    app: AppHandle,
     state: State<'_, AppState>,
     filters: Option<DiscoverFilters>,
 ) -> CommandResult<DiscoverFeed> {
-    let refresh_app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        if let Err(error) = catalog::refresh(&refresh_app, false).await {
-            tracing::warn!(?error, "catalog refresh failed");
-        }
-    });
     discover::feed(
         &state.pool,
         &state.profile_id(),
@@ -1106,10 +1111,13 @@ pub async fn get_discover(
     .await
 }
 
+/// `is_forced` asks the stores again; without it, only for what is out of
+/// date. Discover does that when it opens and not with each reading of the
+/// feed: a refresh changes the feed, which is then read again.
 #[tauri::command]
-pub async fn refresh_catalog(app: AppHandle) -> CommandResult<()> {
+pub async fn refresh_catalog(app: AppHandle, is_forced: bool) -> CommandResult<()> {
     tauri::async_runtime::spawn(async move {
-        if let Err(error) = catalog::refresh(&app, true).await {
+        if let Err(error) = catalog::refresh(&app, is_forced).await {
             tracing::warn!(?error, "catalog refresh failed");
         }
     });
@@ -1242,7 +1250,7 @@ pub async fn set_feedback(
     feedback: Option<Feedback>,
 ) -> CommandResult<()> {
     discover::set_feedback(&state.pool, &state.profile_id(), &item_key, feedback).await?;
-    let _ = app.emit(crate::catalog::CATALOG_CHANGED_EVENT, ());
+    let _ = app.emit(crate::catalog::CATALOG_CHANGED_EVENT, true);
     Ok(())
 }
 
@@ -1681,14 +1689,57 @@ pub async fn get_depot_quota(
 #[tauri::command]
 pub async fn check_app_update(
     app: AppHandle,
-) -> CommandResult<Option<crate::self_update::AppUpdate>> {
+) -> CommandResult<crate::self_update::AppUpdateStatus> {
     crate::self_update::check(&app).await
 }
 
-/// Installs the update and restarts Patina.
+/// How Patina's own update goes, for a window that opened in the middle.
 #[tauri::command]
-pub async fn install_app_update(app: AppHandle) -> CommandResult<()> {
-    crate::self_update::install(&app).await
+pub fn get_app_update(state: State<'_, AppState>) -> crate::self_update::AppUpdateStatus {
+    state.app_update.status()
+}
+
+/// Installs the update in the background and restarts Patina.
+#[tauri::command]
+pub fn install_app_update(
+    app: AppHandle,
+    waits_for_game: bool,
+) -> crate::self_update::AppUpdateStatus {
+    crate::self_update::start_install(&app, waits_for_game)
+}
+
+/// Downloads Patina again when its own file is gone or broken.
+#[tauri::command]
+pub fn repair_app(app: AppHandle) -> crate::self_update::AppUpdateStatus {
+    crate::self_update::start_repair(&app)
+}
+
+#[tauri::command]
+pub fn cancel_app_update(app: AppHandle) -> crate::self_update::AppUpdateStatus {
+    crate::self_update::cancel(&app)
+}
+
+#[tauri::command]
+pub async fn dismiss_app_update(
+    app: AppHandle,
+) -> CommandResult<crate::self_update::AppUpdateStatus> {
+    crate::self_update::dismiss(&app).await
+}
+
+#[tauri::command]
+pub fn show_app_update(app: AppHandle) -> crate::self_update::AppUpdateStatus {
+    crate::self_update::show_prompt(&app)
+}
+
+#[tauri::command]
+pub fn open_app_update_log(app: AppHandle) -> CommandResult<()> {
+    crate::self_update::open_log(&app)
+}
+
+/// The main window has loaded and answers, which ends a new version's trial.
+#[tauri::command]
+pub fn confirm_app_started() {
+    tauri::async_runtime::spawn(crate::update_guard::window_works());
 }
 
 async fn game_after_edit(state: &AppState, game_id: &str) -> CommandResult<GameDetail> {
@@ -1949,6 +2000,7 @@ pub async fn import_backup(
     state: State<'_, AppState>,
     path: String,
 ) -> CommandResult<crate::backup::ImportSummary> {
+    let _work = state.restart_gate.enter()?;
     crate::profiles::ensure_not_child(&state).await?;
     crate::backup::import(&state, PathBuf::from(path)).await
 }
@@ -2453,6 +2505,7 @@ pub async fn install_mod_file(
     path: String,
     subfolder: Option<String>,
 ) -> CommandResult<()> {
+    let _work = state.restart_gate.enter()?;
     crate::profiles::ensure_not_child(&state).await?;
     crate::mods::install_file(&state, &game_id, Path::new(&path), subfolder.as_deref()).await?;
     Ok(())
@@ -2483,6 +2536,7 @@ pub async fn remove_mod(
     game_id: String,
     mod_id: i64,
 ) -> CommandResult<()> {
+    let _work = state.restart_gate.enter()?;
     crate::profiles::ensure_not_child(&state).await?;
     crate::mods::remove(&state, &game_id, mod_id).await
 }
@@ -2557,6 +2611,7 @@ pub async fn install_modio_mod(
     game_id: String,
     modio_mod_id: i64,
 ) -> CommandResult<()> {
+    let _work = state.restart_gate.enter()?;
     crate::profiles::ensure_not_child(&state).await?;
     crate::modio::install(&state, &game_id, modio_mod_id).await?;
     Ok(())
@@ -2695,6 +2750,7 @@ pub async fn install_modpack(
     game_id: String,
     modpack_id: i64,
 ) -> CommandResult<crate::modpacks::ModpackInstall> {
+    let _work = state.restart_gate.enter()?;
     crate::profiles::ensure_not_child(&state).await?;
     crate::modpacks::install(&state, &game_id, modpack_id).await
 }
@@ -2736,6 +2792,7 @@ pub async fn install_shader_cache(
     game_id: String,
     cache_id: i64,
 ) -> CommandResult<()> {
+    let _work = state.restart_gate.enter()?;
     crate::emulator_data::install_shader_cache(&state, &game_id, cache_id).await
 }
 
@@ -3146,6 +3203,7 @@ pub async fn install_save_state(
     game_id: String,
     state_id: i64,
 ) -> CommandResult<String> {
+    let _work = state.restart_gate.enter()?;
     crate::shared_states::install(&state, &game_id, state_id).await
 }
 
@@ -3218,6 +3276,7 @@ pub async fn install_native_port(
     game_id: String,
     port_id: String,
 ) -> CommandResult<crate::ports::GamePorts> {
+    let _work = state.restart_gate.enter()?;
     crate::profiles::ensure_not_child(&state).await?;
     crate::ports::install(&state, &game_id, &port_id).await
 }
@@ -3228,6 +3287,7 @@ pub async fn uninstall_native_port(
     game_id: String,
     port_id: String,
 ) -> CommandResult<crate::ports::GamePorts> {
+    let _work = state.restart_gate.enter()?;
     crate::profiles::ensure_not_child(&state).await?;
     crate::ports::uninstall(&state, &game_id, &port_id).await
 }
@@ -3320,6 +3380,7 @@ pub async fn move_game(
     game_id: String,
     library_folder_id: i64,
 ) -> CommandResult<()> {
+    let _work = state.restart_gate.enter()?;
     profiles::ensure_not_child(&state).await?;
     crate::relocate::move_game(&app, &game_id, library_folder_id).await
 }
@@ -3340,6 +3401,7 @@ pub async fn archive_game(
     game_id: String,
     library_folder_id: i64,
 ) -> CommandResult<crate::archives::GameArchive> {
+    let _work = state.restart_gate.enter()?;
     profiles::ensure_not_child(&state).await?;
     crate::archives::archive_game(&app, &game_id, library_folder_id).await
 }
@@ -3350,6 +3412,7 @@ pub async fn restore_game(
     state: State<'_, AppState>,
     game_id: String,
 ) -> CommandResult<()> {
+    let _work = state.restart_gate.enter()?;
     profiles::ensure_not_child(&state).await?;
     crate::archives::restore_game(&app, &game_id).await
 }
@@ -3360,6 +3423,7 @@ pub async fn delete_game_archive(
     state: State<'_, AppState>,
     game_id: String,
 ) -> CommandResult<()> {
+    let _work = state.restart_gate.enter()?;
     profiles::ensure_not_child(&state).await?;
     crate::archives::delete_archive(&app, &game_id).await
 }
@@ -3371,6 +3435,7 @@ pub async fn export_game_to_drive(
     game_id: String,
     destination: String,
 ) -> CommandResult<String> {
+    let _work = state.restart_gate.enter()?;
     profiles::ensure_not_child(&state).await?;
     crate::transfer::export_game(&state, &game_id, PathBuf::from(destination)).await
 }
@@ -3390,6 +3455,7 @@ pub async fn install_from_drive(
     folder: String,
     library_folder_id: i64,
 ) -> CommandResult<()> {
+    let _work = state.restart_gate.enter()?;
     profiles::ensure_not_child(&state).await?;
     crate::transfer::import_game(&app, PathBuf::from(folder), library_folder_id).await
 }

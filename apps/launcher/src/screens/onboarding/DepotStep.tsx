@@ -242,7 +242,7 @@ function LinkPanel({ onLinked, isScrollable }: { onLinked: () => void; isScrolla
         <Skeleton className="h-10 w-40" />
       </div>
     );
-  } else if (status.isError) {
+  } else if (status.isLoadingError) {
     content = <QueryError error={status.error} onRetry={() => void status.refetch()} />;
   } else if (status.data.is_linked) {
     content = (

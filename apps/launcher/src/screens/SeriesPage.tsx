@@ -6,7 +6,7 @@ import { useMemo } from "react";
 import { useParams } from "react-router";
 import { PlatformIcon } from "../components/BrandIcon";
 import { QueryError } from "../components/ErrorMessage";
-import { GameCard } from "../components/GameCard";
+import { GameCard, useCardLook } from "../components/GameCard";
 import { useI18n } from "../i18n/I18nProvider";
 import { api } from "../lib/ipc";
 import { platformLabel } from "../lib/labels";
@@ -50,7 +50,7 @@ function ElsewhereInSeries({ name, owned }: { name: string; owned: GameSummary[]
   });
   const ownedKeys = useMemo(() => new Set(owned.map((game) => titleKey(game.title))), [owned]);
   if (catalog.isPending) return <Skeleton className="h-24 max-w-3xl" />;
-  if (catalog.isError) {
+  if (catalog.isLoadingError) {
     return <QueryError error={catalog.error} onRetry={() => void catalog.refetch()} />;
   }
   if (catalog.data.status === "not_configured") {
@@ -108,6 +108,7 @@ export function SeriesPage() {
   const { t } = useI18n();
   const { name = "" } = useParams();
   const games = useGames();
+  const look = useCardLook();
   const members = useMemo(
     () =>
       (games.data ?? [])
@@ -127,7 +128,7 @@ export function SeriesPage() {
       <header className="flex flex-col gap-2">
         <h1 className="font-semibold text-fg text-xl">{name}</h1>
         {games.isPending && <Skeleton className="h-5 w-48" />}
-        {games.isSuccess && members.length > 0 && (
+        {games.data !== undefined && members.length > 0 && (
           <p className="flex flex-wrap items-center gap-3 text-fg-muted text-sm">
             <span className="tabular-nums">{t("series-count", { count: members.length })}</span>
             {platforms.map((platform) => (
@@ -151,8 +152,10 @@ export function SeriesPage() {
           ))}
         </div>
       )}
-      {games.isError && <QueryError error={games.error} onRetry={() => void games.refetch()} />}
-      {games.isSuccess && members.length === 0 && (
+      {games.isLoadingError && (
+        <QueryError error={games.error} onRetry={() => void games.refetch()} />
+      )}
+      {games.data !== undefined && members.length === 0 && (
         <EmptyState
           icon={Library}
           title={t("series-empty-title")}
@@ -163,7 +166,7 @@ export function SeriesPage() {
         <ol className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-4">
           {members.map((game) => (
             <li key={game.id} className="flex flex-col gap-2">
-              <GameCard game={game} />
+              <GameCard game={game} look={look} />
               <div className="flex flex-wrap items-center gap-2">
                 <Standing game={game} />
                 {game.release_year !== null && (
@@ -174,7 +177,7 @@ export function SeriesPage() {
           ))}
         </ol>
       )}
-      {name && games.isSuccess && <ElsewhereInSeries name={name} owned={members} />}
+      {name && games.data !== undefined && <ElsewhereInSeries name={name} owned={members} />}
     </div>
   );
 }

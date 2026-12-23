@@ -64,7 +64,8 @@ export function GameMods({ gameId, gameKey }: { gameId: string; gameKey: string 
     queryFn: () => api.getGameMods(gameId),
   });
   if (mods.isPending) return <Skeleton className="h-32" />;
-  if (mods.isError) return <QueryError error={mods.error} onRetry={() => void mods.refetch()} />;
+  if (mods.isLoadingError)
+    return <QueryError error={mods.error} onRetry={() => void mods.refetch()} />;
   if (mods.data.support !== "ready") {
     const isAntiCheat = mods.data.support === "anti_cheat";
     const Icon = isAntiCheat ? ShieldAlert : Info;

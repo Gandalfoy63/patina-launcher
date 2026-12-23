@@ -12,20 +12,30 @@ body,
 }
 
 body {
-  @apply bg-canvas font-sans text-sm text-fg antialiased;
+  @apply bg-canvas font-sans text-sm text-fg;
 }
 
 :root[data-window="overlay"] body {
   background: transparent;
 }
 
-/* Big Picture's slow pan on hero art: transform only, stopped by reduced motion, paused when idle. */
-.ten-foot-pan {
-  animation: ten-foot-pan var(--ten-foot-pan-duration) var(--ease-standard) infinite alternate;
+/* Big Picture has no scrollbars: a controller moves focus, and the bars showed as
+   dark lines during each move. A class on its page and not the root's attribute, which
+   comes a moment later: WebKitGTK keeps a bar it has already made. */
+:is(.no-scrollbars, .no-scrollbars *) {
+  scrollbar-width: none;
 }
-
-:root[data-idle] .ten-foot-pan {
-  animation-play-state: paused;
+:is(.no-scrollbars, .no-scrollbars *)::-webkit-scrollbar {
+  display: none;
+}
+/* Its scripts scroll the rows (lib/glideScroll.ts), so CSS must not. */
+:root[data-ten-foot] main ul {
+  scroll-behavior: auto;
+}
+/* Each card keeps a layer of its own. Without one, WebKitGTK sorts the covers into
+   other layers when the hero above changes, and the whole row is gone for a frame. */
+:root[data-ten-foot] main ul[data-still-images] > li {
+  will-change: transform;
 }
 
 /* Discover's featured picks: the bar under the current pick fills over the

@@ -69,10 +69,10 @@ export function Overlay({ settings }: { settings: Settings }) {
         className="flex w-96 flex-col gap-6 rounded-lg border border-border bg-canvas/95 p-6 shadow-lg"
       >
         {overlay.isPending && <Skeleton className="h-24" />}
-        {overlay.isError && (
+        {overlay.isLoadingError && (
           <QueryError error={overlay.error} onRetry={() => void overlay.refetch()} />
         )}
-        {overlay.isSuccess && !overlay.data && (
+        {overlay.data !== undefined && !overlay.data && (
           <p className="fade-in text-fg-muted">{t("overlay-no-game")}</p>
         )}
         {overlay.data && <Session overlay={overlay.data} canClip={settings.clips_enabled} />}
@@ -238,7 +238,7 @@ function Friends() {
     enabled: isLinked,
     refetchOnWindowFocus: true,
   });
-  if (depot.isSuccess && !isLinked) return null;
+  if (depot.data !== undefined && !isLinked) return null;
   const online = people.data?.friends.filter((person) => person.presence !== null) ?? [];
   return (
     <section aria-labelledby="overlay-friends" className="flex flex-col gap-2">
@@ -246,8 +246,10 @@ function Friends() {
         {t("overlay-friends")}
       </h2>
       {(depot.isPending || people.isPending) && <Skeleton className="h-12" />}
-      {people.isError && <QueryError error={people.error} onRetry={() => void people.refetch()} />}
-      {people.isSuccess && online.length === 0 && (
+      {people.isLoadingError && (
+        <QueryError error={people.error} onRetry={() => void people.refetch()} />
+      )}
+      {people.data !== undefined && online.length === 0 && (
         <p className="fade-in text-fg-muted">{t("overlay-no-friends")}</p>
       )}
       {online.length > 0 && (

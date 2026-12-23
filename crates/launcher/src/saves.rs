@@ -44,6 +44,13 @@ pub struct SaveControl {
     busy: tokio::sync::Mutex<()>,
 }
 
+impl SaveControl {
+    /// Returns once no save files are being read or written.
+    pub async fn wait_until_idle(&self) {
+        drop(self.busy.lock().await);
+    }
+}
+
 /// Why a snapshot was made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reason {

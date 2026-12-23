@@ -46,7 +46,7 @@ export function Friends() {
     <div ref={glideSections} className="mx-auto flex max-w-4xl flex-col gap-8 p-8">
       <h1 className="font-semibold text-2xl text-fg">{t("friends-title")}</h1>
       {me.isPending && <Skeleton className="h-34" />}
-      {me.isError && <QueryError error={me.error} onRetry={() => void me.refetch()} />}
+      {me.isLoadingError && <QueryError error={me.error} onRetry={() => void me.refetch()} />}
       {me.data && <MyStatus me={me.data} />}
       <div className="flex items-center gap-3">
         <Tabs
@@ -70,7 +70,7 @@ export function Friends() {
           ))}
         </div>
       )}
-      {tab !== "activity" && tab !== "challenges" && people.isError && (
+      {tab !== "activity" && tab !== "challenges" && people.isLoadingError && (
         <QueryError error={people.error} onRetry={() => void people.refetch()} />
       )}
       {tab === "activity" && <ActivityFeed />}

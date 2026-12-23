@@ -15,7 +15,7 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { HomeAccountSetup } from "../components/AccountSetup";
 import { QueryError } from "../components/ErrorMessage";
@@ -24,9 +24,17 @@ import { GameRow, GameRowSkeleton } from "../components/GameRow";
 import { BacklogRouletteDialog, PlayPickerDialog } from "../components/PlayPicker";
 import { useI18n, useT } from "../i18n/I18nProvider";
 import { hasArt, isSoftware } from "../lib/art";
+import { keepArtReady } from "../lib/artMemory";
 import { formatPlaytime, formatRelativeTime } from "../lib/format";
 import { api, fileUrl } from "../lib/ipc";
-import { keys, useDepotStatus, useGame, useGames, useImportLibrary } from "../lib/queries";
+import {
+  keys,
+  libraryStatsQuery,
+  useDepotStatus,
+  useGame,
+  useGames,
+  useImportLibrary,
+} from "../lib/queries";
 import { SHORT_SESSION_MINUTES } from "../lib/sessions";
 import { PlayButton } from "./GamePage";
 import "../components/home-motion.css";
@@ -89,7 +97,7 @@ export function Home() {
       </div>
     );
   }
-  if (games.isError) {
+  if (games.isLoadingError) {
     return (
       <div className="p-8">
         <QueryError error={games.error} onRetry={() => void games.refetch()} />
@@ -173,15 +181,19 @@ function ResumeBanner({ game }: { game: GameSummary }) {
   const detail = useGame(game.id);
   const art = fileUrl(game.hero_path ?? game.header_path);
   const logo = fileUrl(detail.data?.logo_path ?? null);
+  useEffect(() => keepArtReady(art), [art]);
   return (
     <section
       aria-labelledby="resume-title"
+      data-still-images
       className="relative flex min-h-80 items-end overflow-hidden rounded-lg bg-surface"
     >
       {art && (
         <img
           src={art}
           alt=""
+          // Held since the last visit, so it comes back with the page and not after it.
+          decoding="sync"
           className="absolute inset-0 h-full w-full object-cover"
           draggable={false}
         />
@@ -197,6 +209,7 @@ function ResumeBanner({ game }: { game: GameSummary }) {
           <img
             src={logo}
             alt={game.title}
+            decoding="sync"
             id="resume-title"
             className="max-h-24 max-w-sm self-start object-contain object-left"
           />
@@ -278,7 +291,7 @@ function PanelEmpty({ children }: { children: ReactNode }) {
 
 function PlaytimePanel() {
   const { t, locale } = useI18n();
-  const stats = useQuery({ queryKey: keys.stats, queryFn: api.getLibraryStats });
+  const stats = useQuery(libraryStatsQuery);
   const now = new Date();
   const thisMonth =
     stats.data?.history.find(
@@ -287,8 +300,10 @@ function PlaytimePanel() {
   return (
     <Panel title={t("home-your-playtime")} icon={ChartColumn} href="/stats">
       {stats.isPending && <PanelSkeleton />}
-      {stats.isError && <QueryError error={stats.error} onRetry={() => void stats.refetch()} />}
-      {stats.isSuccess &&
+      {stats.isLoadingError && (
+        <QueryError error={stats.error} onRetry={() => void stats.refetch()} />
+      )}
+      {stats.data !== undefined &&
         (stats.data.total_minutes === 0 ? (
           <PanelEmpty>{t("stats-none-played")}</PanelEmpty>
         ) : (
@@ -341,10 +356,10 @@ function AchievementsPanel() {
   return (
     <Panel title={t("home-recent-achievements")} icon={Trophy} href={null}>
       {unlocks.isPending && <PanelSkeleton />}
-      {unlocks.isError && (
+      {unlocks.isLoadingError && (
         <QueryError error={unlocks.error} onRetry={() => void unlocks.refetch()} />
       )}
-      {unlocks.isSuccess &&
+      {unlocks.data !== undefined &&
         (unlocks.data.length === 0 ? (
           <PanelEmpty>{t("home-achievements-empty")}</PanelEmpty>
         ) : (
@@ -400,8 +415,10 @@ function CommunityPanel() {
   return (
     <Panel title={t("home-community")} icon={Users} href={isLinked ? "/friends" : null}>
       {(depot.isPending || (isLinked && feed.isPending)) && <PanelSkeleton />}
-      {depot.isError && <QueryError error={depot.error} onRetry={() => void depot.refetch()} />}
-      {depot.isSuccess && !isLinked && (
+      {depot.isLoadingError && (
+        <QueryError error={depot.error} onRetry={() => void depot.refetch()} />
+      )}
+      {depot.data !== undefined && !isLinked && (
         <div className="my-auto flex flex-col items-center gap-3">
           <PanelEmpty>{t("home-community-unlinked")}</PanelEmpty>
           <Link to="/settings" className={buttonClasses("secondary", "sm")}>
@@ -409,11 +426,11 @@ function CommunityPanel() {
           </Link>
         </div>
       )}
-      {isLinked && feed.isError && (
+      {isLinked && feed.isLoadingError && (
         <QueryError error={feed.error} onRetry={() => void feed.refetch()} />
       )}
       {isLinked &&
-        feed.isSuccess &&
+        feed.data !== undefined &&
         (feed.data.items.length === 0 ? (
           <PanelEmpty>{t("home-community-empty")}</PanelEmpty>
         ) : (

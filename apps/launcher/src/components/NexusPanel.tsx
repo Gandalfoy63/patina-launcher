@@ -28,7 +28,7 @@ export function NexusPanel({ gameId }: { gameId: string }) {
     onSuccess: refresh,
   });
   if (status.isPending) return <Skeleton className="h-16" />;
-  if (status.isError)
+  if (status.isLoadingError)
     return <QueryError error={status.error} onRetry={() => void status.refetch()} />;
   if (!status.data.is_available) return null;
   const error = signIn.error ?? signOut.error ?? link.error;

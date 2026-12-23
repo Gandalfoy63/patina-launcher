@@ -35,7 +35,7 @@ export function DatFiles() {
       <h3 className="font-semibold text-fg">{t("dat-files-title")}</h3>
       <p className="text-fg-muted">{t("dat-files-description")}</p>
       {dats.isPending && <Skeleton className="h-16" />}
-      {dats.isError && <QueryError error={dats.error} onRetry={() => void dats.refetch()} />}
+      {dats.isLoadingError && <QueryError error={dats.error} onRetry={() => void dats.refetch()} />}
       {dats.data?.length === 0 && <EmptyState icon={FileCheck} title={t("dat-files-empty")} />}
       {dats.data && dats.data.length > 0 && (
         <MotionList className="fade-in flex flex-col gap-2">

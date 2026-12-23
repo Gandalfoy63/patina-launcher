@@ -1,6 +1,7 @@
 import type { Settings } from "@patina/bindings/Settings";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { configureFeedback } from "./feedback";
+import { trackInputMode } from "./inputMode";
 
 /** The hero art stops panning after this long without input. */
 const IDLE_AFTER_MS = 60_000;
@@ -18,7 +19,8 @@ export function useTenFoot(isOn: boolean, settings: Settings | undefined) {
   const volume = settings?.menu_sound_volume ?? 0;
   const rumble = settings?.rumble_strength ?? 0;
 
-  useEffect(() => {
+  // Before the first paint: the layout must not be seen at desktop size first.
+  useLayoutEffect(() => {
     const root = document.documentElement;
     if (!isOn) return;
     root.dataset.tenFoot = "";
@@ -28,6 +30,8 @@ export function useTenFoot(isOn: boolean, settings: Settings | undefined) {
       delete root.dataset.distance;
     };
   }, [isOn, distance]);
+
+  useLayoutEffect(() => (isOn ? trackInputMode() : undefined), [isOn]);
 
   useEffect(() => {
     configureFeedback(isOn ? { volume, rumble } : { volume: 0, rumble: 0 });

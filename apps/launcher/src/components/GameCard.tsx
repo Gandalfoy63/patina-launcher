@@ -1,32 +1,61 @@
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import { Clock, ShieldCheck, User, Users } from "lucide-react";
+import { memo, useMemo } from "react";
 import { Link } from "react-router";
 import { type Translate, useI18n } from "../i18n/I18nProvider";
 import { useBigPicture } from "../lib/bigPicture";
 import { formatPlaytime, formatRelativeTime } from "../lib/format";
-import { useBootstrap } from "../lib/queries";
+import { useBootstrap, usePrefetchGame } from "../lib/queries";
 import { Cover } from "./Cover";
 
-export function GameCard({ game }: { game: GameSummary }) {
-  const { locale, t } = useI18n();
+export type CardLook = {
+  isBigPicture: boolean;
+  /** What a Big Picture card says about its game. */
+  showsPlaytime: boolean;
+  showsAge: boolean;
+  showsPlayers: boolean;
+};
+
+/** Read once by the list and passed to its cards, so a card only renders for its own game. */
+export function useCardLook(): CardLook {
   const isBigPicture = useBigPicture().data?.is_on ?? false;
   const settings = useBootstrap().data?.settings;
-  if (isBigPicture) {
+  const showsPlaytime = settings?.big_picture_card_playtime !== false;
+  const showsAge = settings?.big_picture_card_age !== false;
+  const showsPlayers = settings?.big_picture_card_players !== false;
+  return useMemo(
+    () => ({ isBigPicture, showsPlaytime, showsAge, showsPlayers }),
+    [isBigPicture, showsPlaytime, showsAge, showsPlayers],
+  );
+}
+
+type GameCardProps = {
+  game: GameSummary;
+  look: CardLook;
+  /** In a virtualized grid: the cover loads with its row. */
+  isEager?: boolean;
+};
+
+export const GameCard = memo(function GameCard({ game, look, isEager }: GameCardProps) {
+  const { locale, t } = useI18n();
+  const prefetch = usePrefetchGame();
+  const read = () => prefetch(game);
+  if (look.isBigPicture) {
     // Covers only, like a console: a small pill on the cover's bottom shows
     // what Settings, Big Picture chose, while the card is hovered or focused.
     const facts = [
-      settings?.big_picture_card_playtime !== false && {
+      look.showsPlaytime && {
         key: "time",
         icon: Clock,
         text: cardCaption(game, locale, t),
       },
-      settings?.big_picture_card_age !== false &&
+      look.showsAge &&
         game.age_rating !== null && {
           key: "age",
           icon: ShieldCheck,
           text: t("card-age", { age: game.age_rating }),
         },
-      settings?.big_picture_card_players !== false &&
+      look.showsPlayers &&
         game.multiplayer !== null && {
           key: "players",
           icon: isCoop(game) ? Users : User,
@@ -37,10 +66,13 @@ export function GameCard({ game }: { game: GameSummary }) {
       <Link
         to={`/game/${game.id}`}
         aria-label={[game.title, ...facts.map((fact) => fact.text)].join(", ")}
+        onPointerEnter={read}
+        onFocus={read}
         className="group relative block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
       >
         <Cover
           game={game}
+          isEager={isEager}
           className="transition-opacity duration-(--duration-slow) ease-standard"
         />
         {facts.length > 0 && (
@@ -51,7 +83,7 @@ export function GameCard({ game }: { game: GameSummary }) {
             <span className="flex max-w-[calc(100%-1rem)] items-center gap-2 truncate rounded-full bg-scrim px-2.5 py-1 text-fg text-xs tabular-nums">
               {facts.map(({ key, icon: Icon, text }) => (
                 <span key={key} className="flex shrink-0 items-center gap-1">
-                  <Icon aria-hidden size={12} className="text-fg-muted" />
+                  <Icon aria-hidden size="0.75rem" className="text-fg-muted" />
                   {text}
                 </span>
               ))}
@@ -64,10 +96,13 @@ export function GameCard({ game }: { game: GameSummary }) {
   return (
     <Link
       to={`/game/${game.id}`}
+      onPointerEnter={read}
+      onFocus={read}
       className="group block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
     >
       <Cover
         game={game}
+        isEager={isEager}
         className="transition-[border-color,opacity] duration-(--duration-base) ease-standard group-hover:border-border-strong"
       />
       <div className="mt-2 min-w-0">
@@ -78,7 +113,7 @@ export function GameCard({ game }: { game: GameSummary }) {
       </div>
     </Link>
   );
-}
+});
 
 function cardCaption(game: GameSummary, locale: string, t: Translate): string {
   if (!game.is_installed) return t("game-not-installed");

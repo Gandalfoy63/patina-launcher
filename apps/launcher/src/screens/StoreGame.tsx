@@ -20,28 +20,31 @@ import { Link, useNavigate, useParams } from "react-router";
 import { PlatformIcon } from "../components/BrandIcon";
 import { FeedbackButtons, matchExplanation } from "../components/DiscoverCard";
 import { describeError, QueryError } from "../components/ErrorMessage";
+import { HeroArt } from "../components/HeroArt";
 import { PriceHistory } from "../components/PriceHistory";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatDate, formatPrice } from "../lib/format";
 import { api, fileUrl, PatinaError } from "../lib/ipc";
 import { platformLabel } from "../lib/labels";
-import { invalidateDiscover, keys, useDepotRequests, useDepotStatus } from "../lib/queries";
+import {
+  invalidateDiscover,
+  keys,
+  storeGameQuery,
+  useDepotRequests,
+  useDepotStatus,
+} from "../lib/queries";
 import { useLandingFocus } from "../lib/useLandingFocus";
 import { BarStat, Detail } from "./GamePage";
-import "../components/game-motion.css";
 
 /** A store game from Discover: art, price, why it matches, and a link to buy it. */
 export function StoreGame() {
   const { catalogId = "" } = useParams();
   const { t } = useI18n();
   const navigate = useNavigate();
-  const game = useQuery({
-    queryKey: keys.catalogGame(catalogId),
-    queryFn: () => api.getCatalogGame(catalogId),
-  });
+  const game = useQuery(storeGameQuery(catalogId));
 
   if (game.isPending) return <StoreGameSkeleton />;
-  if (game.isError) {
+  if (game.isLoadingError) {
     if (game.error instanceof PatinaError && game.error.code === "not_found") {
       return (
         <EmptyState
@@ -126,18 +129,7 @@ function StoreGameView({ game }: { game: CatalogGameDetail }) {
           hero ? "min-h-96" : "min-h-40",
         )}
       >
-        {hero && (
-          <div className="game-hero-art absolute inset-0">
-            <img src={hero} alt="" className="h-full w-full object-cover" draggable={false} />
-          </div>
-        )}
-        {/* The only gradient allowed: a scrim so text stays readable over art. */}
-        {hero && (
-          <div
-            className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/40 to-transparent"
-            aria-hidden
-          />
-        )}
+        {hero && <HeroArt key={hero} src={hero} />}
         <div className="relative flex w-full flex-col gap-4 px-8 pt-6 pb-6">
           <Button
             variant="ghost"
@@ -148,7 +140,7 @@ function StoreGameView({ game }: { game: CatalogGameDetail }) {
           >
             {t("action-back")}
           </Button>
-          <h1 className="game-hero-title mt-12 font-semibold text-4xl text-fg">{item.title}</h1>
+          <h1 className="mt-12 font-semibold text-4xl text-fg">{item.title}</h1>
         </div>
       </header>
 
@@ -298,7 +290,7 @@ function RequestButton({ item }: { item: DiscoverItem }) {
   const open = useQuery({
     queryKey: keys.depotOpenRequest(catalogKey),
     queryFn: () => api.depotOpenRequest(catalogKey),
-    enabled: isLinked && requests.isSuccess && !followed,
+    enabled: isLinked && requests.data !== undefined && !followed,
   });
   const ask = useMutation({
     mutationFn: () =>
@@ -321,7 +313,7 @@ function RequestButton({ item }: { item: DiscoverItem }) {
     }
   }, [state]);
 
-  if (!isLinked || requests.isError) return null;
+  if (!isLinked || requests.isLoadingError) return null;
   if (followed) {
     return (
       <Link

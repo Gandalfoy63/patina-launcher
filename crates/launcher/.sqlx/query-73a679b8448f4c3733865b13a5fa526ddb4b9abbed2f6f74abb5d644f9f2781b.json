@@ -1,0 +1,40 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT s.game_id AS \"id!\",\n             json_array(s.store, s.external_id, s.is_installed, s.install_path, s.size_bytes,\n                 s.launch_kind, s.launch_target, s.launch_arguments, s.launch_working_directory,\n                 s.store_playtime_minutes, s.store_last_played, s.version, s.file_format,\n                 s.serial, s.verified_name) AS \"facts!: String\",\n             (SELECT group_concat(json_array(u.profile_id, u.build_id, u.from_version, u.to_version, u.size_bytes))\n              FROM depot_updates u\n              WHERE s.store = 'depot' AND u.depot_game_id = s.external_id) AS \"update: String\"\n           FROM game_sources s\n           ORDER BY s.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "game_sources",
+            "name": "game_id"
+          }
+        }
+      },
+      {
+        "name": "facts!: String",
+        "ordinal": 1,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "update: String",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      null,
+      true
+    ]
+  },
+  "hash": "73a679b8448f4c3733865b13a5fa526ddb4b9abbed2f6f74abb5d644f9f2781b"
+}

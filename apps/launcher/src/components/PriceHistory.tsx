@@ -170,7 +170,10 @@ export function PriceHistory({
   const prices = useQuery({ queryKey, queryFn: load, staleTime: 60 * 60 * 1000 });
 
   // No Depot, a console game or no key: nothing to show and nothing to fix here.
-  if (prices.isSuccess && (prices.data === null || prices.data.status === "not_configured")) {
+  if (
+    prices.data !== undefined &&
+    (prices.data === null || prices.data.status === "not_configured")
+  ) {
     return null;
   }
   const money = (point: PricePoint) => formatPrice(locale, point.price_cents, point.currency);
@@ -186,7 +189,9 @@ export function PriceHistory({
           <Skeleton className="aspect-[4/1] w-full max-w-2xl" />
         </div>
       )}
-      {prices.isError && <QueryError error={prices.error} onRetry={() => void prices.refetch()} />}
+      {prices.isLoadingError && (
+        <QueryError error={prices.error} onRetry={() => void prices.refetch()} />
+      )}
       {prices.data?.status === "not_found" && (
         <p className="fade-in text-fg-muted">{t("prices-not-found")}</p>
       )}

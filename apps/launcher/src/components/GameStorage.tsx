@@ -40,7 +40,7 @@ function ArchivedGame({ gameId }: { gameId: string }) {
     onSuccess: () => invalidateStorage(client, gameId),
   });
   if (archive.isPending) return <Skeleton className="h-16" />;
-  if (archive.isError) {
+  if (archive.isLoadingError) {
     return <QueryError error={archive.error} onRetry={() => void archive.refetch()} />;
   }
   if (!archive.data) return null;
@@ -151,10 +151,10 @@ export function GameStorage({ gameId }: { gameId: string }) {
     return <Skeleton className="h-20" />;
   }
   if (archive.data) return <ArchivedGame gameId={gameId} />;
-  if (movable.isError) {
+  if (movable.isLoadingError) {
     return <QueryError error={movable.error} onRetry={() => void movable.refetch()} />;
   }
-  if (folders.isError) {
+  if (folders.isLoadingError) {
     return <QueryError error={folders.error} onRetry={() => void folders.refetch()} />;
   }
   const current = movable.data;

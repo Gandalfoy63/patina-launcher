@@ -69,10 +69,9 @@ export function Profiles({ bootstrap }: { bootstrap: Bootstrap }) {
         description={t("setting-hide-adult-help")}
         checked={bootstrap.settings.hide_adult_content}
         disabled={isLocked}
-        onChange={(checked) => {
-          if (updateSettings.isPending) return;
-          updateSettings.mutate({ ...bootstrap.settings, hide_adult_content: checked });
-        }}
+        onChange={(checked) =>
+          updateSettings.mutate({ ...bootstrap.settings, hide_adult_content: checked })
+        }
       />
       <MotionList className="flex flex-col gap-2">
         {bootstrap.profiles.map((profile) => {

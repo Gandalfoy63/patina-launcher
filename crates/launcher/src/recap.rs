@@ -362,6 +362,7 @@ mod tests {
             is_installed: false,
             cover_path: None,
             hero_path: None,
+            large_hero_path: None,
             header_path: None,
             icon_path: None,
             age_rating: None,

@@ -133,7 +133,7 @@ export function ReorganizeDialog({ isOpen, onClose }: { isOpen: boolean; onClose
       }
     >
       {plan.isPending && <Skeleton className="h-48" />}
-      {plan.isError && <QueryError error={plan.error} onRetry={() => void plan.refetch()} />}
+      {plan.isLoadingError && <QueryError error={plan.error} onRetry={() => void plan.refetch()} />}
       {apply.isSuccess && (
         <p aria-live="polite" className="fade-in text-fg">
           {t("reorganize-result", { done: apply.data.done, failed: apply.data.failed })}

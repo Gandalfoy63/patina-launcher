@@ -7,6 +7,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import {
   Check,
   FileUp,
+  Focus,
   FolderClosed,
   LayoutGrid,
   Palette,
@@ -131,6 +132,14 @@ export function Appearance({ settings }: { settings: Settings }) {
       />
 
       <Switch
+        icon={Focus}
+        label={t("setting-sharp-pictures")}
+        description={t("setting-sharp-pictures-help")}
+        checked={settings.sharp_pictures}
+        onChange={(checked) => change({ sharp_pictures: checked })}
+      />
+
+      <Switch
         icon={Wind}
         label={t("settings-reduce-motion")}
         description={t("settings-reduce-motion-help")}
@@ -144,13 +153,13 @@ export function Appearance({ settings }: { settings: Settings }) {
         </h3>
         <p className="text-fg-subtle text-sm">{t("appearance-imported-help")}</p>
         {themes.isPending && <Skeleton className="h-16" />}
-        {themes.isError && (
+        {themes.isLoadingError && (
           <QueryError error={themes.error} onRetry={() => void themes.refetch()} />
         )}
-        {themes.isSuccess && themes.data.length === 0 && (
+        {themes.data !== undefined && themes.data.length === 0 && (
           <p className="fade-in text-fg-muted">{t("appearance-no-themes")}</p>
         )}
-        {themes.isSuccess && themes.data.length > 0 && (
+        {themes.data !== undefined && themes.data.length > 0 && (
           <Field icon={Palette} label={t("appearance-active-theme")}>
             {(id) => (
               <Select
@@ -165,7 +174,7 @@ export function Appearance({ settings }: { settings: Settings }) {
             )}
           </Field>
         )}
-        {themes.isSuccess && themes.data.length > 0 && (
+        {themes.data !== undefined && themes.data.length > 0 && (
           <MotionList className="fade-in flex flex-col gap-2">
             {themes.data.map((theme) => (
               <li

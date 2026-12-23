@@ -2,11 +2,16 @@
 //! which has connect and total timeouts.
 
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
 use tokio::io::AsyncWriteExt;
 
 use crate::error::{CommandError, CommandResult, ErrorCode};
+
+/// A fast connection brings thousands of chunks a second; a progress bar
+/// needs a few steps. The bar's own transition smooths them.
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(200);
 
 /// Downloads `url` to `destination` through a temporary file, so a failed
 /// download never leaves a half-written file in place. Returns `false` on a
@@ -37,6 +42,7 @@ pub async fn download_to(
     let partial = destination.with_extension("partial");
     let mut file = tokio::fs::File::create(&partial).await?;
     let mut received: u64 = 0;
+    let mut reported_at = Instant::now();
     let mut stream = response.bytes_stream();
     while let Some(chunk) = stream.next().await {
         let chunk = match chunk {
@@ -57,8 +63,12 @@ pub async fn download_to(
             ));
         }
         file.write_all(&chunk).await?;
-        on_progress(received, total);
+        if reported_at.elapsed() >= PROGRESS_INTERVAL {
+            reported_at = Instant::now();
+            on_progress(received, total);
+        }
     }
+    on_progress(received, total);
     file.flush().await?;
     drop(file);
     tokio::fs::rename(&partial, destination).await?;

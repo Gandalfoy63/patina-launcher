@@ -59,7 +59,9 @@ export function GroupEvents({ group }: { group: GroupDetail }) {
         {t("action-plan-event")}
       </Button>
       {events.isPending && <Skeleton className="h-28" />}
-      {events.isError && <QueryError error={events.error} onRetry={() => void events.refetch()} />}
+      {events.isLoadingError && (
+        <QueryError error={events.error} onRetry={() => void events.refetch()} />
+      )}
       {events.data && events.data.length === 0 && (
         <p className="fade-in text-fg-muted">{t("events-none")}</p>
       )}

@@ -109,7 +109,7 @@ export function InstallFromDrive() {
               </Button>
             </form>
           )}
-          {!picked.game.is_installed && folders.isSuccess && available.length === 0 && (
+          {!picked.game.is_installed && folders.data !== undefined && available.length === 0 && (
             <p className="text-fg-muted">{t("drive-no-library-folder")}</p>
           )}
           {install.isPending && (

@@ -306,7 +306,7 @@ export function NotificationCenter() {
                   <Skeleton key={index} className="h-10 w-full" />
                 ))}
               </div>
-            ) : notifications.isError ? (
+            ) : notifications.isLoadingError ? (
               <div className="p-2">
                 <QueryError error={notifications.error} onRetry={() => notifications.refetch()} />
               </div>

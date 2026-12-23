@@ -49,7 +49,7 @@ export function RomPatches({ gameId }: { gameId: string }) {
   const error = add.error ?? choose.error ?? remove.error;
 
   if (patches.isPending) return <Skeleton className="h-24 max-w-xl" />;
-  if (patches.isError) {
+  if (patches.isLoadingError) {
     return <QueryError error={patches.error} onRetry={() => void patches.refetch()} />;
   }
   const activeId = patches.data.find((patch) => patch.is_active)?.id ?? null;

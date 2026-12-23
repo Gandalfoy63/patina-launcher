@@ -184,7 +184,7 @@ export function GameAutoSplitter({ gameId }: { gameId: string }) {
   });
 
   if (query.isPending) return <Skeleton className="h-24" />;
-  if (query.isError) {
+  if (query.isLoadingError) {
     return <QueryError error={query.error} onRetry={() => void query.refetch()} />;
   }
   const view = query.data;

@@ -15,9 +15,22 @@ const SETTINGS_KEY: &str = "launcher";
 const ACTIVE_PROFILE_KEY: &str = "active_profile_id";
 const FALLBACK_PROFILE_NAME: &str = "Player";
 
-pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
+/// Migrations only add to the database. One that a newer Patina made is no
+/// reason to refuse it: after a failed update the version before comes back
+/// and must open the same file.
+fn migrator() -> sqlx::migrate::Migrator {
+    let mut migrator = sqlx::migrate!("./migrations");
+    migrator.set_ignore_missing(true);
+    migrator
+}
 
 pub async fn open(path: &Path) -> Result<SqlitePool, sqlx::Error> {
+    let pool = connect(path).await?;
+    migrate(pool).await
+}
+
+/// Opens the file as it is, whatever version of Patina left it.
+pub async fn connect(path: &Path) -> Result<SqlitePool, sqlx::Error> {
     let options = SqliteConnectOptions::from_str(&format!("sqlite://{}", path.display()))?
         .create_if_missing(true)
         .journal_mode(SqliteJournalMode::Wal)
@@ -26,12 +39,78 @@ pub async fn open(path: &Path) -> Result<SqlitePool, sqlx::Error> {
         .synchronous(SqliteSynchronous::Normal)
         .foreign_keys(true)
         .busy_timeout(BUSY_TIMEOUT);
-    let pool = SqlitePoolOptions::new()
+    SqlitePoolOptions::new()
         .max_connections(MAX_CONNECTIONS)
         .connect_with(options)
-        .await?;
-    MIGRATOR.run(&pool).await?;
+        .await
+}
+
+/// Brings the database to this version's layout. Closes it on failure, so the
+/// file can be replaced.
+pub async fn migrate(pool: SqlitePool) -> Result<SqlitePool, sqlx::Error> {
+    if let Err(error) = migrator().run(&pool).await {
+        pool.close().await;
+        return Err(error.into());
+    }
     Ok(pool)
+}
+
+/// The newest migration in a library that this version is about to change.
+/// None for a new library, and for one that is up to date.
+pub async fn schema_to_change(pool: &SqlitePool) -> Result<Option<i64>, sqlx::Error> {
+    // sqlx's own table is not in the schema its checked queries know.
+    let is_known: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM sqlite_master WHERE name = '_sqlx_migrations'")
+            .fetch_one(pool)
+            .await?;
+    if is_known == 0 {
+        return Ok(None);
+    }
+    let applied: Vec<i64> = sqlx::query_scalar("SELECT version FROM _sqlx_migrations")
+        .fetch_all(pool)
+        .await?;
+    let has_pending = migrator()
+        .iter()
+        .any(|migration| !applied.contains(&migration.version));
+    Ok(applied.into_iter().max().filter(|_| has_pending))
+}
+
+/// Whether `error` is about what is in the file. A busy or full disk, or one
+/// that cannot be read right now, says nothing about the library.
+pub fn is_unreadable(error: &sqlx::Error) -> bool {
+    use sqlx::migrate::MigrateError;
+    /// SQLite's codes for a wrong statement, a damaged file and no database.
+    const CONTENT_CODES: [i32; 3] = [1, 11, 26];
+    match error {
+        sqlx::Error::Database(error) => error
+            .code()
+            .and_then(|code| code.parse::<i32>().ok())
+            // An extended code holds the plain one in its lowest byte.
+            .is_some_and(|code| CONTENT_CODES.contains(&(code & 0xff))),
+        sqlx::Error::Migrate(error) => match &**error {
+            MigrateError::Execute(error) | MigrateError::ExecuteMigration(error, _) => {
+                is_unreadable(error)
+            }
+            MigrateError::VersionMissing(_)
+            | MigrateError::VersionMismatch(_)
+            | MigrateError::VersionTooOld(..)
+            | MigrateError::VersionTooNew(..)
+            | MigrateError::Dirty(_) => true,
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+/// Writes a copy of the whole database, consistent while Patina uses it.
+pub async fn copy_to(pool: &SqlitePool, path: &Path) -> Result<(), sqlx::Error> {
+    // The target is a value, but SQLite reads it before the statement runs, so
+    // sqlx cannot check this one against the schema.
+    sqlx::query("VACUUM INTO ?")
+        .bind(path.to_string_lossy().into_owned())
+        .execute(pool)
+        .await?;
+    Ok(())
 }
 
 pub fn now_seconds() -> i64 {
@@ -129,6 +208,19 @@ fn default_profile_name() -> String {
         .unwrap_or_else(|| FALLBACK_PROFILE_NAME.to_owned())
 }
 
+/// A library as an earlier version left it, with migrations up to `newest`.
+#[cfg(test)]
+pub async fn open_older(path: &Path, newest: i64) -> SqlitePool {
+    let mut older = migrator();
+    older
+        .migrations
+        .to_mut()
+        .retain(|migration| migration.version <= newest);
+    let pool = connect(path).await.expect("database");
+    older.run(&pool).await.expect("migrations");
+    pool
+}
+
 #[cfg(test)]
 pub async fn test_pool() -> SqlitePool {
     let options = SqliteConnectOptions::from_str("sqlite::memory:")
@@ -139,7 +231,7 @@ pub async fn test_pool() -> SqlitePool {
         .connect_with(options)
         .await
         .expect("memory database");
-    MIGRATOR.run(&pool).await.expect("migrations");
+    migrator().run(&pool).await.expect("migrations");
     pool
 }
 
@@ -158,6 +250,87 @@ mod tests {
             .await
             .expect("count");
         assert_eq!(count, 1);
+    }
+
+    #[tokio::test]
+    async fn opens_a_database_a_newer_version_changed() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("patina.db");
+        let pool = open(&path).await.unwrap();
+        let profile = create_profile(&pool, "Player").await.unwrap();
+        for statement in [
+            "CREATE TABLE from_the_future (id INTEGER PRIMARY KEY)",
+            "INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time)
+             VALUES (99999, 'from the future', 1, x'00', 0)",
+        ] {
+            sqlx::query(statement).execute(&pool).await.unwrap();
+        }
+        pool.close().await;
+        let pool = open(&path).await.unwrap();
+        assert_eq!(ensure_active_profile(&pool).await.unwrap(), profile);
+    }
+
+    #[tokio::test]
+    async fn knows_when_it_is_about_to_change_a_library() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("patina.db");
+        let pool = connect(&path).await.unwrap();
+        assert_eq!(schema_to_change(&pool).await.unwrap(), None);
+        let pool = migrate(pool).await.unwrap();
+        assert_eq!(schema_to_change(&pool).await.unwrap(), None);
+        let newest: i64 = sqlx::query_scalar(
+            "DELETE FROM _sqlx_migrations
+             WHERE version = (SELECT max(version) FROM _sqlx_migrations) RETURNING version",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(schema_to_change(&pool).await.unwrap(), Some(newest - 1));
+    }
+
+    #[tokio::test]
+    async fn tells_a_library_it_cannot_read_from_a_disk_in_trouble() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("patina.db");
+        std::fs::write(
+            &path,
+            "not a database, and long enough to be read as one".repeat(40),
+        )
+        .unwrap();
+        assert!(is_unreadable(&open(&path).await.unwrap_err()));
+        // A folder in its place cannot be opened, which is no damage.
+        let blocked = folder.path().join("blocked.db");
+        std::fs::create_dir(&blocked).unwrap();
+        assert!(!is_unreadable(&open(&blocked).await.unwrap_err()));
+        assert!(!is_unreadable(&sqlx::Error::PoolTimedOut));
+        assert!(is_unreadable(
+            &sqlx::migrate::MigrateError::VersionMismatch(3).into()
+        ));
+
+        let full = open(&folder.path().join("full.db")).await.unwrap();
+        // The limit belongs to a connection: the same one must do both.
+        let mut connection = full.acquire().await.unwrap();
+        for (statement, is_expected) in [
+            ("PRAGMA max_page_count = 1", true),
+            ("CREATE TABLE filler (content BLOB)", false),
+        ] {
+            let result = sqlx::query(statement).execute(&mut *connection).await;
+            assert_eq!(result.is_ok(), is_expected, "{statement}");
+            if let Err(error) = result {
+                assert!(!is_unreadable(&error), "{error}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn copies_the_library_while_it_is_open() {
+        let folder = tempfile::tempdir().unwrap();
+        let pool = open(&folder.path().join("patina.db")).await.unwrap();
+        let profile = create_profile(&pool, "Player").await.unwrap();
+        let copy = folder.path().join("it's a copy.db");
+        copy_to(&pool, &copy).await.unwrap();
+        let copied = open(&copy).await.unwrap();
+        assert_eq!(ensure_active_profile(&copied).await.unwrap(), profile);
     }
 
     #[tokio::test]

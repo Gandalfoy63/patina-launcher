@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\", steam_app_id AS \"steam_app_id!\", cover_path\n           FROM catalog_games\n           WHERE steam_app_id IS NOT NULL AND cover_path IS NOT NULL AND sharp_checked_at IS NULL\n           ORDER BY seen_at DESC\n           LIMIT ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "steam_app_id!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "steam_app_id"
+          }
+        }
+      },
+      {
+        "name": "cover_path",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "cover_path"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "d97d3106a5b6ccdaad9e3ce21f48e5859b20795b35b911c0d5e50e75ec80ff78"
+}

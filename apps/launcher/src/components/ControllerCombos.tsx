@@ -101,7 +101,7 @@ export function GameControllerCombos({ gameId }: { gameId: string }) {
     queryFn: () => api.getControllerCombos(gameId),
   });
   if (combos.isPending) return <Skeleton className="h-48" />;
-  if (combos.isError) {
+  if (combos.isLoadingError) {
     return <QueryError error={combos.error} onRetry={() => void combos.refetch()} />;
   }
   // The form restarts from the saved value after each save.

@@ -65,7 +65,7 @@ export function ButtonGlyph({ button }: { button: GlyphButton }) {
     const Icon = glyph.icon;
     return (
       <span className={shape} role="img" aria-label={t(glyph.name)}>
-        <Icon aria-hidden size={12} strokeWidth={3} />
+        <Icon aria-hidden size="0.75rem" strokeWidth={3} />
       </span>
     );
   }

@@ -1,0 +1,98 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT description, developer, publisher, tags, related, logo_path, sharp_logo_path FROM games WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "description",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "name": "developer",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "developer"
+          }
+        }
+      },
+      {
+        "name": "publisher",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "publisher"
+          }
+        }
+      },
+      {
+        "name": "tags",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "tags"
+          }
+        }
+      },
+      {
+        "name": "related",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "related"
+          }
+        }
+      },
+      {
+        "name": "logo_path",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "logo_path"
+          }
+        }
+      },
+      {
+        "name": "sharp_logo_path",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "sharp_logo_path"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "bc50965a1c3b087eee851db0274b659644992ed1366ba9c3d2a64caf8b6c9a81"
+}

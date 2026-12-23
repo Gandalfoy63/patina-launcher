@@ -55,10 +55,10 @@ export function GameCollectionsDialog({
     >
       <div className="flex flex-col gap-6">
         {collections.isPending && <Skeleton className="h-24" />}
-        {collections.isError && (
+        {collections.isLoadingError && (
           <QueryError error={collections.error} onRetry={() => void collections.refetch()} />
         )}
-        {collections.isSuccess && manual.length === 0 && (
+        {collections.data !== undefined && manual.length === 0 && (
           <EmptyState icon={FolderPlus} title={t("collections-empty")} />
         )}
         {manual.length > 0 && (

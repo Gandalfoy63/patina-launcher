@@ -57,7 +57,7 @@ export function Chat() {
             ))}
           </div>
         )}
-        {conversations.isError && (
+        {conversations.isLoadingError && (
           <QueryError error={conversations.error} onRetry={() => void conversations.refetch()} />
         )}
         {conversations.data && conversations.data.length === 0 && (
@@ -343,10 +343,10 @@ function Thread({ conversation }: { conversation: Conversation }) {
           </Button>
         )}
         {thread.isPending && <ThreadSkeleton />}
-        {thread.isError && (
+        {thread.isLoadingError && (
           <QueryError error={thread.error} onRetry={() => void thread.refetch()} />
         )}
-        {thread.isSuccess && messages.length === 0 && (
+        {thread.data !== undefined && messages.length === 0 && (
           <p className="fade-in m-auto text-fg-muted">
             {t("chat-empty", { name: person.display_name })}
           </p>

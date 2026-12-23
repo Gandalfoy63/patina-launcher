@@ -11,6 +11,9 @@ export function useLandingFocus(ref: RefObject<HTMLElement | null>, pageKey: str
   useEffect(() => {
     const active = document.activeElement;
     if (active && active !== document.body) return;
-    ref.current?.querySelector<HTMLElement>("button:not([disabled]), a[href]")?.focus();
+    // Without scrolling: Back has just put the page where it was left.
+    ref.current
+      ?.querySelector<HTMLElement>("button:not([disabled]), a[href]")
+      ?.focus({ preventScroll: true });
   }, [pageKey]);
 }

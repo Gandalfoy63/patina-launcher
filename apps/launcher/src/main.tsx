@@ -1,4 +1,5 @@
 import { installImageFade } from "@patina/ui";
+import { LucideProvider } from "lucide-react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
@@ -15,8 +16,13 @@ if (!rootElement) {
 
 installImageFade();
 
+/** Lucide's 2 falls between pixels at 16 px and looks grey; this comes close to one and a half. */
+const ICON_STROKE = 2.25;
+
 createRoot(rootElement).render(
   <StrictMode>
-    <App />
+    <LucideProvider strokeWidth={ICON_STROKE}>
+      <App />
+    </LucideProvider>
   </StrictMode>,
 );

@@ -2,7 +2,7 @@ import type { Accounts } from "@patina/bindings/Accounts";
 import type { AchievementsOverview } from "@patina/bindings/AchievementsOverview";
 import type { Activity } from "@patina/bindings/Activity";
 import type { AppliedSettings } from "@patina/bindings/AppliedSettings";
-import type { AppUpdate } from "@patina/bindings/AppUpdate";
+import type { AppUpdateStatus } from "@patina/bindings/AppUpdateStatus";
 import type { AutoSplitterView } from "@patina/bindings/AutoSplitterView";
 import type { BigPictureState } from "@patina/bindings/BigPictureState";
 import type { Bootstrap } from "@patina/bindings/Bootstrap";
@@ -299,8 +299,16 @@ export const api = {
   getInvites: () => call<GameInvite[]>("get_invites"),
   getDiscordLogin: (url: string) => call<boolean>("get_discord_login", { url }),
   getDepotQuota: () => call<QuotaUsage | null>("get_depot_quota"),
-  checkAppUpdate: () => call<AppUpdate | null>("check_app_update"),
-  installAppUpdate: () => call<void>("install_app_update"),
+  checkAppUpdate: () => call<AppUpdateStatus>("check_app_update"),
+  getAppUpdate: () => call<AppUpdateStatus>("get_app_update"),
+  installAppUpdate: (waitsForGame: boolean) =>
+    call<AppUpdateStatus>("install_app_update", { waitsForGame }),
+  repairApp: () => call<AppUpdateStatus>("repair_app"),
+  cancelAppUpdate: () => call<AppUpdateStatus>("cancel_app_update"),
+  dismissAppUpdate: () => call<AppUpdateStatus>("dismiss_app_update"),
+  showAppUpdate: () => call<AppUpdateStatus>("show_app_update"),
+  openAppUpdateLog: () => call<void>("open_app_update_log"),
+  confirmAppStarted: () => call<void>("confirm_app_started"),
   editGame: (gameId: string, title: string | null, tags: string[] | null) =>
     call<GameDetail>("edit_game", { gameId, title, tags }),
   setGameArt: (gameId: string, field: EditedField, path: string) =>
@@ -625,7 +633,7 @@ export const api = {
   getReorganizationUndo: () => call<UndoSummary | null>("get_reorganization_undo"),
   undoReorganization: () => call<ReorganizeReport>("undo_reorganization"),
   getDiscover: (filters: DiscoverFilters) => call<DiscoverFeed>("get_discover", { filters }),
-  refreshCatalog: () => call<void>("refresh_catalog"),
+  refreshCatalog: (isForced: boolean) => call<void>("refresh_catalog", { isForced }),
   getCatalogGame: (catalogId: string) => call<CatalogGameDetail>("get_catalog_game", { catalogId }),
   getStoreMedia: (catalogId: string, wanted: MediaUse) =>
     call<StoreMediaPaths>("get_store_media", { catalogId, wanted }),

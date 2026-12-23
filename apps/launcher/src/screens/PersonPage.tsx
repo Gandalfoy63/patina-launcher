@@ -34,7 +34,7 @@ export function PersonPage() {
       </div>
     );
   }
-  if (profile.isError) {
+  if (profile.isLoadingError) {
     if (profile.error instanceof PatinaError && profile.error.code === "not_found") {
       return (
         <EmptyState

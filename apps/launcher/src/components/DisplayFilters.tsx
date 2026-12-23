@@ -45,7 +45,7 @@ export function DisplayFilterSettings({ settings }: { settings: Settings }) {
       </h3>
       <p className="text-fg-muted">{t("display-filters-description")}</p>
       {pack.isPending && <Skeleton className="h-40" />}
-      {pack.isError && <QueryError error={pack.error} onRetry={() => void pack.refetch()} />}
+      {pack.isLoadingError && <QueryError error={pack.error} onRetry={() => void pack.refetch()} />}
       {pack.data && !pack.data.is_available && (
         <p className="fade-in text-fg-muted text-sm">{t("display-filters-needs-retroarch")}</p>
       )}
@@ -127,7 +127,7 @@ export function GameDisplayFilter({ gameId }: { gameId: string }) {
     onSuccess: (data) => client.setQueryData(keys.gameDisplayFilter(gameId), data),
   });
   if (filter.isPending) return <Skeleton className="h-12 max-w-xl" />;
-  if (filter.isError) {
+  if (filter.isLoadingError) {
     return <QueryError error={filter.error} onRetry={() => void filter.refetch()} />;
   }
   const data = filter.data;

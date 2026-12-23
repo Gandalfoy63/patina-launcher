@@ -5,12 +5,14 @@ import { ArrowRight, Gift, Heart, Minus, ThumbsDown, ThumbsUp } from "lucide-rea
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { type Translate, useI18n } from "../i18n/I18nProvider";
+import { hasBeenShown, noteShown, untilDrawable } from "../lib/artMemory";
 import { formatPrice } from "../lib/format";
 import { api, fileUrl } from "../lib/ipc";
 import { useReducedMotion } from "../lib/motion";
 import { useStoreMedia } from "../lib/queries";
 import { REVIEW_TONE_CLASSES, type ReviewTone, reviewSummary } from "../lib/reviews";
 import { useIsWatched } from "../lib/useIsWatched";
+import { useLoadedImage } from "../lib/useLoadedImage";
 import { itemCaption, itemHref, matchExplanation } from "./DiscoverCard";
 import { useLeaving } from "./discoverMotion";
 import { StoreHoverCard } from "./StoreHoverCard";
@@ -24,8 +26,6 @@ const COLUMN_KINDS = ["top_sellers", "new_releases", "on_sale"] as const;
 const TRAILER_DELAY_MS = 1200;
 /** Past the art's fade in styles.css, when what it covers can go. */
 const ART_COVERED_MS = 400;
-/** Decoding ahead avoids a blank frame, but a picture never waits longer for it. */
-const DECODE_LIMIT_MS = 500;
 /** Pictures kept under the newest while someone sweeps over the picks. */
 const MAX_COVERED = 3;
 
@@ -77,13 +77,14 @@ function Capsule({ item, className }: { item: DiscoverItem; className?: string }
   const [hasFailed, setHasFailed] = useState(false);
   const source = hasFailed ? null : fileUrl(item.header_path ?? item.cover_path);
   return (
-    <div className={cx("overflow-hidden bg-surface-raised", className)}>
+    <div data-still-images className={cx("overflow-hidden bg-surface-raised", className)}>
       {source && (
         <img
           src={source}
           alt=""
           loading="lazy"
-          decoding="async"
+          // Small, so quick to decode: the row shows whole and not one hole at a time.
+          decoding="sync"
           draggable={false}
           onError={() => setHasFailed(true)}
           className="h-full w-full object-cover"
@@ -183,21 +184,20 @@ function ArrivingImage({
     };
   }, []);
   const reveal = async (image: HTMLImageElement) => {
-    // A refused decode still leaves a loaded image, which the browser decodes as it paints.
-    const decoded = image.decode().catch(() => undefined);
-    const limit = new Promise((resolve) => setTimeout(resolve, DECODE_LIMIT_MS));
-    await Promise.race([decoded, limit]);
+    await untilDrawable(image);
     // Another picture may have taken its place meanwhile.
     if (!isMounted.current) return;
+    noteShown(src);
     setIsReady(true);
     onReady?.();
   };
+  const loaded = useLoadedImage(src, (image) => void reveal(image));
   return (
     <img
+      {...loaded}
       src={src}
       alt=""
       draggable={false}
-      onLoad={(event) => void reveal(event.currentTarget)}
       onError={onError}
       className={cx(className, isReady ? arrival : "invisible")}
     />
@@ -213,6 +213,8 @@ type ArtLayer = {
   src: string | null;
   owner: string;
   state: "loading" | "shown" | "blank" | "kept";
+  /** Back on a page that already showed it: just there, without a fade. */
+  isReturn?: boolean;
 };
 
 /** Never reused: a late answer from a dropped picture must not settle another one. */
@@ -230,6 +232,13 @@ function stackArt(layers: ArtLayer[], src: string | null, owner: string): ArtLay
   ];
 }
 
+/** The stack as its page opens. */
+function firstArt(src: string | null, owner: string): ArtLayer[] {
+  const layers = stackArt([], src, owner);
+  if (src === null || !hasBeenShown(src)) return layers;
+  return layers.map((layer) => ({ ...layer, state: "shown", isReturn: true }));
+}
+
 /** What stays once the newest picture has faded in. */
 function dropCovered(layers: ArtLayer[]): ArtLayer[] {
   const newest = layers.at(-1);
@@ -240,8 +249,17 @@ function dropCovered(layers: ArtLayer[]): ArtLayer[] {
 }
 
 /** The art of `owner`: what is on screen stays until the next picture is ready to cover it. */
-function ArtStack({ src, owner }: { src: string | null; owner: string }) {
-  const [layers, setLayers] = useState<ArtLayer[]>(() => stackArt([], src, owner));
+function ArtStack({
+  src,
+  owner,
+  fallback,
+}: {
+  src: string | null;
+  owner: string;
+  /** Shown when the art cannot be read. */
+  fallback: string | null;
+}) {
+  const [layers, setLayers] = useState<ArtLayer[]>(() => firstArt(src, owner));
   const newest = layers.at(-1);
   if (newest?.src !== src || newest.owner !== owner) setLayers(stackArt(layers, src, owner));
 
@@ -257,16 +275,35 @@ function ArtStack({ src, owner }: { src: string | null; owner: string }) {
         if (layer.id !== id) return layer;
         if (hasLoaded) return { ...layer, state: "shown" };
         const hasOwnArt = now.some(
-          (other) => other.state === "shown" && other.owner === layer.owner,
+          (other) => other.id !== id && other.state === "shown" && other.owner === layer.owner,
         );
-        return { ...layer, state: hasOwnArt ? "kept" : "blank" };
+        return { ...layer, state: hasOwnArt ? "kept" : "blank", isReturn: false };
       }),
     );
 
-  return layers.map(({ id, src: art, state }) => {
+  return layers.map(({ id, src: art, state, isReturn }) => {
     if (state === "kept") return null;
+    if (isReturn && art !== null) {
+      return (
+        <img
+          key={id}
+          src={art}
+          alt=""
+          decoding="sync"
+          draggable={false}
+          onError={() => settle(id, false)}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      );
+    }
     if (state === "blank" || art === null) {
-      return <div key={id} className="spotlight-art absolute inset-0 bg-surface-raised" />;
+      return (
+        <div key={id} className="spotlight-art absolute inset-0 bg-surface-raised">
+          {art !== null && fallback !== null && fallback !== art && (
+            <img src={fallback} alt="" className="h-full w-full object-cover" draggable={false} />
+          )}
+        </div>
+      );
     }
     return (
       <ArrivingImage
@@ -331,15 +368,17 @@ function FeaturedMedia({ item, shown }: { item: DiscoverItem; shown: Shown }) {
 
   const data = media.data;
   const logo = fileUrl(data?.logo_path ?? null);
-  const trailer = fileUrl(data?.trailer_path ?? null);
+  // Only once due: a visit in passing starts no decoder, whose end can blank a frame.
+  const trailer = dueKey === item.key ? fileUrl(data?.trailer_path ?? null) : null;
   const screenshot =
     shown.kind === "screenshot"
       ? fileUrl(data?.screenshots_full[shown.index] ?? data?.screenshots[shown.index] ?? null)
       : null;
-  // While the sharp art loads, the capsule holds the place.
+  // The feed's own art is there at once. The same picture read again for this
+  // slot must not take its place: that would fade into itself.
   const art =
-    screenshot ?? fileUrl(data?.hero_path ?? null) ?? fileUrl(item.header_path ?? item.cover_path);
-  const isTrailerShown = shown.kind === "hero" && dueKey === item.key;
+    screenshot ?? fileUrl(item.hero_path ?? data?.hero_path ?? item.header_path ?? item.cover_path);
+  const isTrailerShown = shown.kind === "hero" && trailer !== null;
   const { leaving: leavingLogo } = useLeaving(logo, logo);
   const { leaving: leavingTrailer } = useLeaving(trailer, trailer);
 
@@ -347,9 +386,13 @@ function FeaturedMedia({ item, shown }: { item: DiscoverItem; shown: Shown }) {
     // The images here bring their own fade.
     <div
       data-still-images
-      className="relative aspect-[2/1] w-full overflow-hidden bg-surface-raised"
+      className="relative aspect-[2/1] w-full overflow-hidden bg-surface-raised will-change-transform"
     >
-      <ArtStack src={art} owner={item.key} />
+      <ArtStack
+        src={art}
+        owner={item.key}
+        fallback={fileUrl(item.header_path ?? item.cover_path)}
+      />
       {withLeaving(leavingTrailer, trailer).map((src) => (
         <Trailer key={src} src={src} isShown={src === trailer && isTrailerShown} />
       ))}
@@ -478,7 +521,11 @@ export function Spotlight({ items }: { items: DiscoverItem[] }) {
             {/* The height with screenshots, so the page below never moves when they load or a pick has none. */}
             <div className="flex min-h-27 flex-col items-end justify-end gap-3">
               {thumbnails.length > 0 && (
-                <ul className="list-in flex gap-2" aria-label={t("spotlight-screenshots")}>
+                <ul
+                  data-still-images
+                  className="fade-in flex gap-2"
+                  aria-label={t("spotlight-screenshots")}
+                >
                   {thumbnails.map((shot, index) => (
                     <li key={shot}>
                       <button

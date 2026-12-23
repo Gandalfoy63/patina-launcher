@@ -12,7 +12,7 @@ import { describeError, QueryError } from "./ErrorMessage";
 export function Invites() {
   const invites = useQuery({ queryKey: keys.invites, queryFn: api.getInvites });
   if (invites.isPending) return null;
-  if (invites.isError) {
+  if (invites.isLoadingError) {
     return <QueryError error={invites.error} onRetry={() => void invites.refetch()} />;
   }
   if (invites.data.length === 0) return null;

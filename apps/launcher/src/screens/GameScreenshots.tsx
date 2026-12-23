@@ -106,7 +106,7 @@ export function GameScreenshots({ gameId }: { gameId: string }) {
     add.error ?? upload.error ?? download.error ?? remove.error ?? removeFromDepot.error;
 
   if (gallery.isPending) return <Skeleton className="h-40" />;
-  if (gallery.isError) {
+  if (gallery.isLoadingError) {
     return <QueryError error={gallery.error} onRetry={() => void gallery.refetch()} />;
   }
   const { local, depot_only, is_depot_linked, is_depot_unavailable } = gallery.data;

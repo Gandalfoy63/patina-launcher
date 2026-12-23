@@ -32,10 +32,10 @@ export function GameSystemSettings({ gameId }: { gameId: string }) {
   });
 
   if (capabilities.isPending || settings.isPending) return <Skeleton className="h-24" />;
-  if (capabilities.isError) {
+  if (capabilities.isLoadingError) {
     return <QueryError error={capabilities.error} onRetry={() => void capabilities.refetch()} />;
   }
-  if (settings.isError) {
+  if (settings.isLoadingError) {
     return <QueryError error={settings.error} onRetry={() => void settings.refetch()} />;
   }
   const { modes, can_set_hdr, can_set_power, power_limit } = capabilities.data;

@@ -12,10 +12,11 @@ use patina_importers::rom_folder::RomFolderSource;
 use patina_importers::steam::SteamSource;
 use patina_importers::{Artwork, ImportedGame, LibrarySource};
 use patina_metadata::steam_owned::OwnedGame;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
 use crate::error::CommandResult;
 use crate::library::{self, MergeOutcome};
+use crate::library_watch;
 use crate::model::{ImportReport, SourceReport};
 use crate::sources::Sources;
 use crate::state::{AppPaths, AppState};
@@ -91,7 +92,9 @@ pub async fn import_all(app: &AppHandle) -> CommandResult<ImportReport> {
             if let Err(error) = crate::plugins::fetch_covers(&state, &plugin_covers).await {
                 tracing::warn!(?error, "could not fetch plugin covers");
             }
-            let _ = covers_app.emit(LIBRARY_CHANGED_EVENT, ());
+            if let Err(error) = library_watch::announce_changes(&covers_app).await {
+                tracing::warn!(?error, "could not announce plugin covers");
+            }
         });
     }
 
@@ -122,7 +125,7 @@ pub async fn import_all(app: &AppHandle) -> CommandResult<ImportReport> {
     }
 
     reindex(&state).await?;
-    let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
+    library_watch::announce_changes(app).await?;
 
     start_background_pass(app);
     Ok(report)
@@ -295,6 +298,9 @@ pub fn start_background_pass(app: &AppHandle) {
         if let Err(error) = crate::metadata::refresh_all(&app).await {
             tracing::warn!(%error, "metadata refresh failed");
         }
+        if let Err(error) = crate::sharp_art::refresh(&app).await {
+            tracing::warn!(?error, "could not fetch larger pictures");
+        }
     });
 }
 
@@ -341,7 +347,6 @@ async fn fetch_missing_steam_artwork(app: &AppHandle) -> CommandResult<()> {
     .fetch_all(&state.pool)
     .await?;
 
-    let mut changed = false;
     for game in missing {
         let Ok(app_id) = game.external_id.parse::<u32>() else {
             continue;
@@ -372,12 +377,9 @@ async fn fetch_missing_steam_artwork(app: &AppHandle) -> CommandResult<()> {
         let hero = fetch("library_hero.jpg", HERO_FILE).await;
         let logo = fetch("logo.png", LOGO_FILE).await;
         let header = fetch("header.jpg", HEADER_FILE).await;
-        changed |= cover.is_some() || hero.is_some() || logo.is_some();
         library::fill_artwork(&state.pool, &game.id, cover, hero, logo, header).await?;
     }
-    if changed {
-        let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
-    }
+    library_watch::announce_changes(app).await?;
     Ok(())
 }
 

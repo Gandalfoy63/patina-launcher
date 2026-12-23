@@ -119,7 +119,7 @@ export function GameReviews({ game }: { game: GameSummary }) {
     queryFn: () => api.getReviews(game.game_key),
   });
   if (reviews.isPending) return <Skeleton className="h-40" />;
-  if (reviews.isError) {
+  if (reviews.isLoadingError) {
     return <QueryError error={reviews.error} onRetry={() => void reviews.refetch()} />;
   }
   const { positive, negative, mine } = reviews.data;

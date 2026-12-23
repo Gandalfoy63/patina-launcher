@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE games SET sharp_cover_path = ?, sharp_hero_path = ?, sharp_logo_path = ?, sharp_icon_path = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "6a375eee8004e979c0cf0f9a16f7fba39b16122928553bcc762995def05b7122"
+}

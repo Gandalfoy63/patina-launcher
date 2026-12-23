@@ -24,7 +24,7 @@ export function GameSaves({ gameId }: { gameId: string }) {
   });
 
   if (saves.isPending) return <Skeleton className="h-40 w-full" />;
-  if (saves.isError) {
+  if (saves.isLoadingError) {
     return <QueryError error={saves.error} onRetry={() => void saves.refetch()} />;
   }
   const overview = saves.data;

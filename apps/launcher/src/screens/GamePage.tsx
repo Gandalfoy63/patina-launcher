@@ -23,7 +23,7 @@ import {
   Square,
   Trash2,
 } from "lucide-react";
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { BrandMark, PlatformIcon, RUNNER_MARKS, StoreIcon } from "../components/BrandIcon";
 import { MonthlyChart } from "../components/Charts";
@@ -40,12 +40,14 @@ import { GameMods } from "../components/GameMods";
 import { GamePerformance } from "../components/GamePerformance";
 import { GamePlayTogether } from "../components/GamePlayTogether";
 import { GameScans } from "../components/GameScans";
+import { GameSection } from "../components/GameSection";
 import { GameSoundtrack } from "../components/GameSoundtrack";
 import { GameSpeedrun } from "../components/GameSpeedrun";
 import { GameStorage } from "../components/GameStorage";
 import { GameSystemSettings } from "../components/GameSystemSettings";
 import { GameVersions } from "../components/GameVersions";
 import { useBecameTrue } from "../components/gameMotion";
+import { HeroArt } from "../components/HeroArt";
 import { LaunchScripts } from "../components/LaunchScripts";
 import { Leaderboard } from "../components/Leaderboard";
 import { NativePorts } from "../components/NativePorts";
@@ -55,6 +57,7 @@ import { RomPatches } from "../components/RomPatches";
 import { SharedSaveStates } from "../components/SharedSaveStates";
 import { useI18n } from "../i18n/I18nProvider";
 import { useBigPicture } from "../lib/bigPicture";
+import { useEntranceOnce } from "../lib/entrances";
 import { platformFamily, setFeedbackFamily } from "../lib/feedback";
 import { formatBytes, formatDate, formatPlaytime, formatRelativeTime } from "../lib/format";
 import { api, fileUrl, PatinaError } from "../lib/ipc";
@@ -81,12 +84,14 @@ import { PlayTogether } from "./PlayTogether";
 
 export function GamePage() {
   const { gameId = "" } = useParams();
-  const game = useGame(gameId);
+  // The open game stays until the next one is there: never an empty page between two.
+  const game = useGame(gameId, true);
   const { t } = useI18n();
   const navigate = useNavigate();
+  const lastArt = useRef<string | null | undefined>(undefined);
 
   if (game.isPending) return <GamePageSkeleton />;
-  if (game.isError) {
+  if (game.isLoadingError) {
     if (game.error instanceof PatinaError && game.error.code === "not_found") {
       return (
         <EmptyState
@@ -108,22 +113,30 @@ export function GamePage() {
     );
   }
   // One page per game: the next one arrives, and nothing of the last one stays.
-  return <GameView key={game.data.summary.id} game={game.data} />;
+  return <GameView key={game.data.summary.id} game={game.data} lastArt={lastArt} />;
 }
 
-function GameView({ game }: { game: GameDetail }) {
+function GameView({
+  game,
+  lastArt,
+}: {
+  game: GameDetail;
+  /** The art shown before this game's; undefined when the page has just opened. */
+  lastArt: RefObject<string | null | undefined>;
+}) {
   const { locale, t } = useI18n();
   const navigate = useNavigate();
   const bootstrap = useBootstrap();
   const { summary, stats } = game;
   const actionBarRef = useRef<HTMLDivElement>(null);
   useLandingFocus(actionBarRef, summary.id);
-  // The scrolling region outlives the page: a new game starts at its top.
   const pageRef = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    pageRef.current?.closest("[data-page]")?.scrollTo(0, 0);
-  }, []);
   const hero = fileUrl(summary.hero_path ?? summary.header_path);
+  const [previousArt] = useState(lastArt.current);
+  useEffect(() => {
+    lastArt.current = hero;
+  }, [lastArt, hero]);
+  useEntranceOnce(pageRef, `game:${summary.id}`, { isContinued: previousArt !== undefined });
   const logo = fileUrl(game.logo_path);
   const isLinux = bootstrap.data?.platform === "linux";
   const isSteam = summary.stores.includes("steam");
@@ -160,18 +173,7 @@ function GameView({ game }: { game: GameDetail }) {
           hero ? "min-h-96" : "min-h-40",
         )}
       >
-        {hero && (
-          <div className="game-hero-art absolute inset-0">
-            <img src={hero} alt="" className="h-full w-full object-cover" draggable={false} />
-          </div>
-        )}
-        {/* The only gradient allowed: a scrim so text stays readable over art. */}
-        {hero && (
-          <div
-            className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/40 to-transparent"
-            aria-hidden
-          />
-        )}
+        {hero && <HeroArt src={hero} previous={previousArt ?? null} />}
         <div className="relative flex w-full flex-col gap-4 px-8 pt-6 pb-6">
           <Button
             variant="ghost"
@@ -186,12 +188,10 @@ function GameView({ game }: { game: GameDetail }) {
             <img
               src={logo}
               alt={summary.title}
-              className="game-hero-title mt-12 max-h-32 max-w-md self-start object-contain object-left"
+              className="mt-12 max-h-32 max-w-md self-start object-contain object-left"
             />
           ) : (
-            <h1 className="game-hero-title mt-12 font-semibold text-4xl text-fg">
-              {summary.title}
-            </h1>
+            <h1 className="mt-12 font-semibold text-4xl text-fg">{summary.title}</h1>
           )}
         </div>
       </header>
@@ -305,18 +305,12 @@ function GameView({ game }: { game: GameDetail }) {
             <GameScreenshots gameId={summary.id} />
           </section>
 
-          <section aria-labelledby="clips-heading">
-            <h2 id="clips-heading" className="mb-4 font-semibold text-fg text-lg">
-              {t("section-clips")}
-            </h2>
+          <GameSection id="clips" gameId={summary.id} title={t("section-clips")}>
             <GameClips gameId={summary.id} />
-          </section>
+          </GameSection>
 
           {isLaunchedByPatina && (
-            <section aria-labelledby="launch-heading">
-              <h2 id="launch-heading" className="mb-4 font-semibold text-fg text-lg">
-                {t("section-launch-options")}
-              </h2>
+            <GameSection id="launch" gameId={summary.id} title={t("section-launch-options")}>
               <LaunchOptionsForm game={game} isLinux={isLinux} isEmulated={isEmulated} />
               <div className="mt-6">
                 <LaunchScripts gameId={summary.id} />
@@ -334,193 +328,138 @@ function GameView({ game }: { game: GameDetail }) {
                   <OverlayInjection gameId={summary.id} />
                 </div>
               )}
-            </section>
+            </GameSection>
           )}
 
           {isEmulated && (
-            <section aria-labelledby="rom-patches-heading">
-              <h2 id="rom-patches-heading" className="mb-4 font-semibold text-fg text-lg">
-                {t("section-rom-patches")}
-              </h2>
+            <GameSection id="rom-patches" gameId={summary.id} title={t("section-rom-patches")}>
               <div className="flex flex-col gap-6">
                 <GameDisplayFilter gameId={game.summary.id} />
                 <RomPatches gameId={game.summary.id} />
               </div>
-            </section>
+            </GameSection>
           )}
 
           {isEmulated && <NativePorts gameId={game.summary.id} />}
 
           {isEmulated && (
-            <section aria-labelledby="scans-heading">
-              <h2 id="scans-heading" className="mb-4 font-semibold text-fg text-lg">
-                {t("section-scans")}
-              </h2>
+            <GameSection id="scans" gameId={summary.id} title={t("section-scans")}>
               <GameScans gameId={game.summary.id} />
-            </section>
+            </GameSection>
           )}
 
           {isEmulated && (
-            <section aria-labelledby="save-states-heading">
-              <h2 id="save-states-heading" className="mb-4 font-semibold text-fg text-lg">
-                {t("section-save-states")}
-              </h2>
+            <GameSection id="save-states" gameId={summary.id} title={t("section-save-states")}>
               <SharedSaveStates gameId={game.summary.id} />
-            </section>
+            </GameSection>
           )}
 
           {summary.is_installed && (
-            <section aria-labelledby="speedrun-heading">
-              <h2 id="speedrun-heading" className="mb-4 font-semibold text-fg text-lg">
-                {t("section-speedrun")}
-              </h2>
+            <GameSection id="speedrun" gameId={summary.id} title={t("section-speedrun")}>
               <GameSpeedrun gameId={summary.id} />
-            </section>
+            </GameSection>
           )}
 
           {(summary.is_installed || summary.stores.includes("depot")) && (
-            <section aria-labelledby="soundtrack-heading">
-              <h2 id="soundtrack-heading" className="mb-4 font-semibold text-fg text-lg">
-                {t("section-soundtrack")}
-              </h2>
+            <GameSection id="soundtrack" gameId={summary.id} title={t("section-soundtrack")}>
               <GameSoundtrack gameId={summary.id} />
-            </section>
+            </GameSection>
           )}
 
           {summary.is_installed && (
-            <section aria-labelledby="system-heading">
-              <h2 id="system-heading" className="mb-4 font-semibold text-fg text-lg">
-                {t("section-system")}
-              </h2>
+            <GameSection id="system" gameId={summary.id} title={t("section-system")}>
               <GameSystemSettings gameId={summary.id} />
-            </section>
+            </GameSection>
           )}
 
           {isLaidOutByPatina && (
-            <section aria-labelledby="storage-heading">
-              <h2 id="storage-heading" className="mb-4 font-semibold text-fg text-lg">
-                {t("section-storage")}
-              </h2>
+            <GameSection id="storage" gameId={summary.id} title={t("section-storage")}>
               <GameStorage gameId={game.summary.id} />
-            </section>
+            </GameSection>
           )}
 
           {isLaunchedByPatina && (
-            <section aria-labelledby="versions-heading">
-              <h2 id="versions-heading" className="mb-4 font-semibold text-fg text-lg">
-                {t("section-versions")}
-              </h2>
+            <GameSection id="versions" gameId={summary.id} title={t("section-versions")}>
               <GameVersions game={game} />
-            </section>
+            </GameSection>
           )}
 
           {isLaunchedByPatina && (
-            <section aria-labelledby="controller-heading">
-              <h2 id="controller-heading" className="mb-4 font-semibold text-fg text-lg">
-                {t("section-controller")}
-              </h2>
+            <GameSection id="controller" gameId={summary.id} title={t("section-controller")}>
               <ControllerLayoutSection gameId={summary.id} gameKey={summary.game_key} />
-            </section>
+            </GameSection>
           )}
 
           {(summary.platform === "pc" || isEmulated) && installedSource && (
-            <section aria-labelledby="mods-heading">
-              <h2 id="mods-heading" className="mb-4 font-semibold text-fg text-lg">
-                {t("section-mods")}
-              </h2>
+            <GameSection id="mods" gameId={summary.id} title={t("section-mods")}>
               <GameMods gameId={summary.id} gameKey={summary.game_key} />
-            </section>
+            </GameSection>
           )}
 
           {isLaunchedByPatina && installedSource && (
-            <section aria-labelledby="performance-heading">
-              <h2 id="performance-heading" className="mb-4 font-semibold text-fg text-lg">
-                {t("section-performance")}
-              </h2>
+            <GameSection id="performance" gameId={summary.id} title={t("section-performance")}>
               <GamePerformance gameId={summary.id} gameKey={summary.game_key} />
-            </section>
+            </GameSection>
           )}
 
           {isEmulated && installedSource && (
-            <section aria-labelledby="emulator-data-heading">
-              <h2 id="emulator-data-heading" className="mb-4 font-semibold text-fg text-lg">
-                {t("section-emulator-data")}
-              </h2>
+            <GameSection id="emulator-data" gameId={summary.id} title={t("section-emulator-data")}>
               <EmulatorData gameId={summary.id} />
-            </section>
+            </GameSection>
           )}
 
           {((summary.platform === "pc" && installedSource) || isEmulated) && (
-            <section aria-labelledby="saves-heading">
-              <h2 id="saves-heading" className="mb-4 font-semibold text-fg text-lg">
-                {t("section-saves")}
-              </h2>
+            <GameSection id="saves" gameId={summary.id} title={t("section-saves")}>
               <GameSaves gameId={summary.id} />
-            </section>
+            </GameSection>
           )}
 
           {isDepotLinked && (
-            <section aria-labelledby="together-heading">
-              <h2 id="together-heading" className="mb-4 font-semibold text-fg text-lg">
-                {t("section-play-together")}
-              </h2>
+            <GameSection
+              id="together"
+              gameId={summary.id}
+              title={t("section-play-together")}
+              isEager={params.get("together") === "1"}
+            >
               <PlayTogether game={summary} isInitiallyOpen={params.get("together") === "1"} />
-            </section>
+            </GameSection>
           )}
 
           {isDepotLinked && (
-            <section aria-labelledby="leaderboard-heading">
-              <h2 id="leaderboard-heading" className="mb-4 font-semibold text-fg text-lg">
-                {t("section-leaderboard")}
-              </h2>
+            <GameSection id="leaderboard" gameId={summary.id} title={t("section-leaderboard")}>
               <Leaderboard
                 queryKey={keys.gameLeaderboard(summary.id)}
                 load={(metric, period) => api.getGameLeaderboard(summary.id, metric, period)}
               />
-            </section>
+            </GameSection>
           )}
 
           {isDepotLinked && (
-            <section aria-labelledby="reviews-heading">
-              <h2 id="reviews-heading" className="mb-4 font-semibold text-fg text-lg">
-                {t("section-reviews")}
-              </h2>
+            <GameSection id="reviews" gameId={summary.id} title={t("section-reviews")}>
               <GameReviews game={summary} />
-            </section>
+            </GameSection>
           )}
 
           {isDepotLinked && (
-            <section aria-labelledby="game-privacy-heading">
-              <h2 id="game-privacy-heading" className="mb-4 font-semibold text-fg text-lg">
-                {t("section-privacy")}
-              </h2>
+            <GameSection id="game-privacy" gameId={summary.id} title={t("section-privacy")}>
               <GamePrivacy gameId={summary.id} gameKey={summary.game_key} />
-            </section>
+            </GameSection>
           )}
 
           {isEmulated && (
-            <section aria-labelledby="compatibility-heading">
-              <h2 id="compatibility-heading" className="mb-4 font-semibold text-fg text-lg">
-                {t("section-compatibility")}
-              </h2>
+            <GameSection id="compatibility" gameId={summary.id} title={t("section-compatibility")}>
               <GameCompatibility game={summary} />
-            </section>
+            </GameSection>
           )}
 
-          <section aria-labelledby="community-heading">
-            <h2 id="community-heading" className="mb-4 font-semibold text-fg text-lg">
-              {t("section-community")}
-            </h2>
+          <GameSection id="community" gameId={summary.id} title={t("section-community")}>
             <GameCommunity game={summary} />
-          </section>
+          </GameSection>
 
           {isEmulated && (
-            <section aria-labelledby="dependencies-heading">
-              <h2 id="dependencies-heading" className="mb-4 font-semibold text-fg text-lg">
-                {t("section-dependencies")}
-              </h2>
+            <GameSection id="dependencies" gameId={summary.id} title={t("section-dependencies")}>
               <GameDependencies game={game} />
-            </section>
+            </GameSection>
           )}
         </div>
 
@@ -680,7 +619,8 @@ function ResumeButton({ game }: { game: GameDetail }) {
   );
 }
 
-export function PlayButton({ game }: { game: GameDetail }) {
+/** `asksLate`: setup, which reads the game's folder, is only looked at once Play is pressed. */
+export function PlayButton({ game, asksLate = false }: { game: GameDetail; asksLate?: boolean }) {
   const { t } = useI18n();
   const launch = useLaunchGame();
   const gameId = game.summary.id;
@@ -696,7 +636,7 @@ export function PlayButton({ game }: { game: GameDetail }) {
   const setup = useQuery({
     queryKey: keys.setupPlan(gameId),
     queryFn: () => api.getSetupPlan(gameId),
-    enabled: game.summary.is_installed,
+    enabled: game.summary.is_installed && !asksLate,
   });
   const client = useQueryClient();
   const [isChecking, setIsChecking] = useState(false);
@@ -708,12 +648,14 @@ export function PlayButton({ game }: { game: GameDetail }) {
     let plan = setup.data;
     // The check takes a moment on each page: the button only shows it to
     // someone who pressed Play before the answer, instead of always blinking.
-    if (setup.isPending) {
+    if (asksLate || setup.isPending) {
       setIsChecking(true);
       plan = await client
         .fetchQuery({
           queryKey: keys.setupPlan(gameId),
           queryFn: () => api.getSetupPlan(gameId),
+          // Setup may be done since, or needed now.
+          staleTime: 0,
         })
         // Without an answer the game starts as it is; launching reports its own errors.
         .catch(() => null);
@@ -776,7 +718,8 @@ export function PlayButton({ game }: { game: GameDetail }) {
           onClose={() => setIsSetupOpen(false)}
           onFinished={() => {
             setIsSetupOpen(false);
-            void client.invalidateQueries({ queryKey: keys.setupPlan(gameId) });
+            // Known now: nothing asks again by itself where setup is asked late.
+            client.setQueryData(keys.setupPlan(gameId), null);
             launch.mutate(gameId);
           }}
         />
@@ -1093,7 +1036,7 @@ function GameTasteControls({ gameId }: { gameId: string }) {
   if (completion.isPending || feedback.isPending) {
     return <Skeleton className="h-10 w-56" />;
   }
-  if (completion.isError || feedback.isError) {
+  if (completion.isLoadingError || feedback.isLoadingError) {
     return (
       <p role="alert" className="text-danger text-sm">
         {describeError(t, completion.error ?? feedback.error)}
@@ -1132,7 +1075,7 @@ function GameHistory({ gameId }: { gameId: string }) {
     queryFn: () => api.getGameHistory(gameId),
   });
   if (history.isPending) return <Skeleton className="h-56 w-full" />;
-  if (history.isError) {
+  if (history.isLoadingError) {
     return <QueryError error={history.error} onRetry={() => void history.refetch()} />;
   }
   return (

@@ -78,17 +78,17 @@ export function MoveSuggestions() {
       </h3>
       <p className="text-fg-muted text-sm">{t("storage-suggestions-description")}</p>
       {suggestions.isPending && <Skeleton className="h-16" />}
-      {suggestions.isError && (
+      {suggestions.isLoadingError && (
         <QueryError error={suggestions.error} onRetry={() => void suggestions.refetch()} />
       )}
-      {suggestions.isSuccess && suggestions.data.length === 0 && (
+      {suggestions.data !== undefined && suggestions.data.length === 0 && (
         <EmptyState
           icon={HardDrive}
           title={t("storage-suggestions-empty")}
           description={t("storage-suggestions-empty-description")}
         />
       )}
-      {suggestions.isSuccess && suggestions.data.length > 0 && (
+      {suggestions.data !== undefined && suggestions.data.length > 0 && (
         <ul
           ref={glideList}
           className="list-in relative divide-y divide-border rounded-md border border-border"

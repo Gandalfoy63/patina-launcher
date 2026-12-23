@@ -141,12 +141,17 @@ jobs:
           args: --bundles ${{ matrix.bundles }} ${{ steps.updater.outputs.args }} ${{ steps.overlay.outputs.args }}
       # Without its tray library the launcher starts with no tray icon, and
       # v0.1.0 crashed. The draft must not be published if this fails.
-      - name: Check the Linux packages carry the tray and media libraries
+      - name: Check the Linux packages start and carry the tray and media libraries
         if: runner.os == 'Linux'
         run: |
           appimage=$(find "$PWD/target/release/bundle/appimage" -maxdepth 1 -name 'Patina_*.AppImage')
           deb=$(find "$PWD/target/release/bundle/deb" -maxdepth 1 -name '*.deb')
           cd "$RUNNER_TEMP"
+          # Each installed Patina runs this on the next version before it lets
+          # that one replace it: a release that fails it reaches nobody.
+          # The runner has no FUSE, so the AppImage unpacks itself.
+          version=$(APPIMAGE_EXTRACT_AND_RUN=1 timeout 60 "$appimage" --self-check)
+          grep -Fx "${GITHUB_REF_NAME#v}" <<< "$version" || { echo "The self check answered: $version"; exit 1; }
           "$appimage" --appimage-extract 'usr/lib/lib*' > /dev/null
           ls squashfs-root/usr/lib/libayatana-appindicator3.so.1 squashfs-root/usr/lib/libdbusmenu-gtk3.so.4
           # Without these the web view aborts at the first sound or video.

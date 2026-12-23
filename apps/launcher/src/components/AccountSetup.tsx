@@ -92,7 +92,7 @@ export function AccountSettings() {
         {t("accounts-title")}
       </h3>
       {accounts.isPending && <Skeleton className="h-48" />}
-      {accounts.isError && (
+      {accounts.isLoadingError && (
         <QueryError error={accounts.error} onRetry={() => void accounts.refetch()} />
       )}
       {accounts.data && <AccountRows accounts={accounts.data} />}

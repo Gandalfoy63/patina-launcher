@@ -1,0 +1,117 @@
+/*
+ * Big Picture's cursor (FocusCursor.tsx). Every piece has its layer from the
+ * start and keeps it: cursorMotion.ts only moves and stretches them.
+ */
+.focus-cursor {
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: none;
+  color: var(--color-focus);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms var(--ease-standard);
+  will-change: opacity;
+}
+.focus-cursor[data-shown] {
+  opacity: 1;
+}
+.focus-cursor-body,
+.focus-cursor-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+.focus-cursor-ring {
+  will-change: opacity;
+}
+.focus-cursor-ring[data-ring="glow"] {
+  opacity: 0.3;
+}
+.focus-cursor-ring > i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  background: currentcolor;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.focus-cursor-ring > :is([data-piece="top"], [data-piece="bottom"]) {
+  height: var(--cursor-line);
+}
+.focus-cursor-ring > :is([data-piece="left"], [data-piece="right"]) {
+  width: var(--cursor-line);
+}
+/* A corner is one quarter of a small rounded box, seen through a window. */
+.focus-cursor-ring > :is([data-piece^="top-"], [data-piece^="bottom-"]) {
+  width: var(--cursor-corner);
+  height: var(--cursor-corner);
+  overflow: hidden;
+  background: none;
+}
+.focus-cursor-ring > i::before {
+  position: absolute;
+  width: calc(2 * var(--cursor-corner));
+  height: calc(2 * var(--cursor-corner));
+  box-sizing: border-box;
+  border: var(--cursor-line) solid currentcolor;
+  border-radius: var(--cursor-radius);
+}
+.focus-cursor-ring > :is([data-piece^="top-"], [data-piece^="bottom-"])::before {
+  content: "";
+}
+.focus-cursor-ring > [data-piece^="top-"]::before {
+  top: 0;
+}
+.focus-cursor-ring > [data-piece^="bottom-"]::before {
+  bottom: 0;
+}
+.focus-cursor-ring > [data-piece$="-left"]::before {
+  left: 0;
+}
+.focus-cursor-ring > [data-piece$="-right"]::before {
+  right: 0;
+}
+/* The outer band is as far from the frame as the frame is thick. */
+.focus-cursor-ring[data-ring="glow"] > i::before {
+  border-radius: calc(var(--cursor-radius) + var(--cursor-line));
+}
+
+/*
+ * At rest it breathes: a ring in one piece swells out of the frame and brightens.
+ * It is laid out while unseen, so it can scale evenly where pieces would part.
+ */
+.focus-cursor-breath {
+  position: absolute;
+  box-sizing: border-box;
+  border: var(--cursor-line) solid currentcolor;
+  border-radius: var(--cursor-radius);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+[data-rest] > .focus-cursor-breath {
+  animation: cursor-breath 1.4s ease-in-out infinite alternate;
+}
+:root[data-idle] .focus-cursor-breath {
+  animation-play-state: paused;
+}
+@keyframes cursor-breath {
+  to {
+    opacity: 0.7;
+    transform: scale(var(--cursor-breath-x), var(--cursor-breath-y));
+  }
+}
+
+/* A controller or the keyboard is in use: the mouse pointer would only be in the way. */
+:root[data-ten-foot][data-input="focus"] * {
+  cursor: none;
+}

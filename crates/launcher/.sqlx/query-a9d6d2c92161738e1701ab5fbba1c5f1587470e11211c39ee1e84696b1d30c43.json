@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT\n             g.id AS \"id!\", g.merge_key, g.title, g.sort_title, g.platform, g.cover_path, g.hero_path, g.header_path, g.icon_path, g.added_at,\n             g.genres, g.release_year AS \"release_year: i32\", g.is_adult AS \"is_adult: bool\", g.age_rating,\n             g.multiplayer, g.series,\n             (SELECT group_concat(DISTINCT s.store) FROM game_sources s WHERE s.game_id = g.id) AS \"stores: String\",\n             (SELECT max(s.is_installed) FROM game_sources s WHERE s.game_id = g.id) AS \"is_installed: bool\",\n             (SELECT max(s.store_playtime_minutes) FROM game_sources s WHERE s.game_id = g.id) AS \"store_minutes: i64\",\n             (SELECT max(s.store_last_played) FROM game_sources s WHERE s.game_id = g.id) AS \"store_last_played: i64\",\n             (SELECT sum(s.size_bytes) FROM game_sources s WHERE s.game_id = g.id AND s.is_installed = 1) AS \"size_bytes: i64\",\n             (SELECT sum(p.duration_seconds) FROM play_sessions p WHERE p.game_id = g.id AND p.profile_id = ?1) AS \"session_seconds: i64\",\n             (SELECT max(p.ended_at) FROM play_sessions p WHERE p.game_id = g.id AND p.profile_id = ?1) AS \"session_last_played: i64\"\n           FROM games g\n           ORDER BY g.sort_title",
+  "query": "SELECT\n             g.id AS \"id!\", g.merge_key, g.title, g.sort_title, g.platform, g.cover_path, g.hero_path, g.header_path, g.icon_path, g.added_at,\n             g.genres, g.release_year AS \"release_year: i32\", g.is_adult AS \"is_adult: bool\", g.age_rating,\n             g.multiplayer, g.series, g.sharp_cover_path, g.sharp_hero_path, g.sharp_icon_path,\n             (SELECT group_concat(DISTINCT s.store) FROM game_sources s WHERE s.game_id = g.id) AS \"stores: String\",\n             (SELECT max(s.is_installed) FROM game_sources s WHERE s.game_id = g.id) AS \"is_installed: bool\",\n             (SELECT max(s.store_playtime_minutes) FROM game_sources s WHERE s.game_id = g.id) AS \"store_minutes: i64\",\n             (SELECT max(s.store_last_played) FROM game_sources s WHERE s.game_id = g.id) AS \"store_last_played: i64\",\n             (SELECT sum(s.size_bytes) FROM game_sources s WHERE s.game_id = g.id AND s.is_installed = 1) AS \"size_bytes: i64\",\n             (SELECT sum(p.duration_seconds) FROM play_sessions p WHERE p.game_id = g.id AND p.profile_id = ?1) AS \"session_seconds: i64\",\n             (SELECT max(p.ended_at) FROM play_sessions p WHERE p.game_id = g.id AND p.profile_id = ?1) AS \"session_last_played: i64\"\n           FROM games g\n           WHERE ?2 IS NULL OR g.id = ?2\n           ORDER BY g.sort_title",
   "describe": {
     "columns": [
       {
@@ -180,50 +180,83 @@
         }
       },
       {
-        "name": "stores: String",
+        "name": "sharp_cover_path",
         "ordinal": 16,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "sharp_cover_path"
+          }
+        }
+      },
+      {
+        "name": "sharp_hero_path",
+        "ordinal": 17,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "sharp_hero_path"
+          }
+        }
+      },
+      {
+        "name": "sharp_icon_path",
+        "ordinal": 18,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "sharp_icon_path"
+          }
+        }
+      },
+      {
+        "name": "stores: String",
+        "ordinal": 19,
         "type_info": "Text",
         "origin": "Expression"
       },
       {
         "name": "is_installed: bool",
-        "ordinal": 17,
-        "type_info": "Integer",
-        "origin": "Expression"
-      },
-      {
-        "name": "store_minutes: i64",
-        "ordinal": 18,
-        "type_info": "Integer",
-        "origin": "Expression"
-      },
-      {
-        "name": "store_last_played: i64",
-        "ordinal": 19,
-        "type_info": "Integer",
-        "origin": "Expression"
-      },
-      {
-        "name": "size_bytes: i64",
         "ordinal": 20,
         "type_info": "Integer",
         "origin": "Expression"
       },
       {
-        "name": "session_seconds: i64",
+        "name": "store_minutes: i64",
         "ordinal": 21,
         "type_info": "Integer",
         "origin": "Expression"
       },
       {
-        "name": "session_last_played: i64",
+        "name": "store_last_played: i64",
         "ordinal": 22,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "size_bytes: i64",
+        "ordinal": 23,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "session_seconds: i64",
+        "ordinal": 24,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "session_last_played: i64",
+        "ordinal": 25,
         "type_info": "Integer",
         "origin": "Expression"
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 2
     },
     "nullable": [
       false,
@@ -248,8 +281,11 @@
       true,
       true,
       true,
+      true,
+      true,
+      true,
       true
     ]
   },
-  "hash": "8feb61ebb436603a80038c771f7d876751b0cae29a819aa94365507b13e647d8"
+  "hash": "a9d6d2c92161738e1701ab5fbba1c5f1587470e11211c39ee1e84696b1d30c43"
 }

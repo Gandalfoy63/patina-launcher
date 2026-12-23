@@ -18,7 +18,11 @@ key: string, catalog_id: string | null,
 /**
  * Set when the game is in the library.
  */
-game_id: string | null, title: string, cover_path: string | null, header_path: string | null, platforms: Array<Platform>, genres: Array<string>, release_year: number | null, release_date: number | null, is_coming_soon: boolean, price: Price | null, is_free: boolean, 
+game_id: string | null, title: string, cover_path: string | null, 
+/**
+ * Wide art for a large slot or a full screen.
+ */
+hero_path: string | null, header_path: string | null, platforms: Array<Platform>, genres: Array<string>, release_year: number | null, release_date: number | null, is_coming_soon: boolean, price: Price | null, is_free: boolean, 
 /**
  * End of a giveaway, Unix seconds.
  */

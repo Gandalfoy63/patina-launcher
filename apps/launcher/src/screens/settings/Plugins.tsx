@@ -51,17 +51,17 @@ export function PluginsSettings() {
           ))}
         </div>
       )}
-      {plugins.isError && (
+      {plugins.isLoadingError && (
         <QueryError error={plugins.error} onRetry={() => void plugins.refetch()} />
       )}
-      {plugins.isSuccess && plugins.data.length === 0 && (
+      {plugins.data !== undefined && plugins.data.length === 0 && (
         <EmptyState
           icon={Puzzle}
           title={t("plugins-empty-title")}
           description={t("plugins-empty-description")}
         />
       )}
-      {plugins.isSuccess && plugins.data.length > 0 && (
+      {plugins.data !== undefined && plugins.data.length > 0 && (
         <MotionList className="flex flex-col gap-3">
           {plugins.data.map((plugin) => (
             <PluginRow key={plugin.id} plugin={plugin} onReview={() => setReviewing(plugin)} />

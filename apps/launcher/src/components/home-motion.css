@@ -74,16 +74,15 @@
   opacity: 0;
 }
 
-/* Big Picture: the focused game's art fades in over the one before. */
-.hero-art {
-  animation: motion-fade 400ms var(--ease-standard) backwards;
+/* Big Picture's rows run to the screen's edges, as wide as the page's own margin. */
+.wide-rows ul {
+  margin-inline: -3rem;
+  padding-inline: 3rem;
 }
-/*
- * The words and buttons of the game shown wide. They wait two beats, so a
- * logo read from disk is there before the title it replaces was ever seen.
- */
-.hero-words {
-  animation: hero-words 240ms var(--ease-out-soft) calc(2 * var(--motion-stagger)) backwards;
+
+/* Big Picture's hero changes in place: its buttons must not land again for each game. */
+.hero-words :is(.icon-land > svg, .swap-in) {
+  animation: none;
 }
 
 @keyframes chart-bar {
@@ -142,11 +141,5 @@
   from {
     opacity: 0;
     transform: translateX(-8px);
-  }
-}
-@keyframes hero-words {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
   }
 }

@@ -44,3 +44,32 @@
     transform: translateY(100%);
   }
 }
+
+/*
+ * Big Picture's art (HeroStage.tsx), paused after a minute without input. It
+ * pans inside the room its box has on each side: no scale, so it stays sharp.
+ */
+.hero-pan {
+  animation: hero-pan var(--ten-foot-pan-duration) ease-in-out infinite alternate;
+}
+/* Where it cannot pan, a veil slowly comes and goes, like light on the picture. */
+.hero-light {
+  opacity: 0;
+  animation: hero-light calc(var(--ten-foot-pan-duration) / 4) ease-in-out infinite alternate;
+}
+:root[data-idle] :is(.hero-pan, .hero-light) {
+  animation-play-state: paused;
+}
+@keyframes hero-pan {
+  from {
+    transform: translateX(calc(var(--ten-foot-pan-distance) * -1));
+  }
+  to {
+    transform: translateX(var(--ten-foot-pan-distance));
+  }
+}
+@keyframes hero-light {
+  to {
+    opacity: 0.22;
+  }
+}

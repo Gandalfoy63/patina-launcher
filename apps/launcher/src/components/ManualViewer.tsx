@@ -169,7 +169,7 @@ export function ManualViewer({
     >
       <div className="flex flex-col gap-3">
         {manual.isPending && <Skeleton className="h-[60vh] w-full" />}
-        {manual.isError && (
+        {manual.isLoadingError && (
           <QueryError error={manual.error} onRetry={() => void manual.refetch()} />
         )}
         {manual.data && pageCount === 0 && <p className="text-fg-muted">{t("manual-empty")}</p>}

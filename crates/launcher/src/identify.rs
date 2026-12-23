@@ -10,12 +10,11 @@ use std::path::{Path, PathBuf};
 use patina_importers::{dat, hashing};
 use serde::Serialize;
 use sqlx::SqlitePool;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 use ts_rs::TS;
 
 use crate::db::now_seconds;
 use crate::error::{CommandError, CommandResult, ErrorCode};
-use crate::import::LIBRARY_CHANGED_EVENT;
 use crate::state::AppState;
 
 /// Switch dumps have no DATs and are many gigabytes: never hashed.
@@ -139,7 +138,7 @@ struct RomRow {
 pub async fn identify_all(app: &AppHandle) -> CommandResult<u32> {
     let identified = identify_pending(&app.state::<AppState>().pool).await?;
     if identified > 0 {
-        let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
+        crate::library_watch::announce_changes(app).await?;
     }
     Ok(identified)
 }

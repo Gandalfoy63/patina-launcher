@@ -8,6 +8,7 @@ import { Button, cx, EmptyState, IconButton, Select, Skeleton } from "@patina/ui
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarRange, ChevronLeft, ChevronRight, CircleCheck, Send, X } from "lucide-react";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate, useParams } from "react-router";
 import { describeError, QueryError } from "../components/ErrorMessage";
 import { GoalList } from "../components/Progression";
@@ -40,7 +41,7 @@ export function YearInReview() {
   let content: ReactNode;
   if (years.isPending) {
     content = <Skeleton className={STORY_SIZE} />;
-  } else if (years.isError) {
+  } else if (years.isLoadingError) {
     content = <QueryError error={years.error} onRetry={() => void years.refetch()} />;
   } else if (year === null || !years.data.includes(year)) {
     content = (
@@ -62,7 +63,8 @@ export function YearInReview() {
     );
   }
 
-  return (
+  // Outside the page's region, which is a layer of its own and would hold it in.
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -75,7 +77,8 @@ export function YearInReview() {
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-8 pb-8">
         {content}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -211,7 +214,7 @@ function Story({
   }, [next, previous, onClose]);
 
   if (review.isPending) return <Skeleton className={STORY_SIZE} />;
-  if (review.isError) {
+  if (review.isLoadingError) {
     return <QueryError error={review.error} onRetry={() => void review.refetch()} />;
   }
   if (review.data.total_minutes === 0) {
@@ -290,11 +293,17 @@ function Loaded<T>({
   query,
   children,
 }: {
-  query: { isPending: boolean; isError: boolean; error: unknown; data?: T; refetch: () => unknown };
+  query: {
+    isPending: boolean;
+    isLoadingError: boolean;
+    error: unknown;
+    data?: T;
+    refetch: () => unknown;
+  };
   children: (data: T) => ReactNode;
 }) {
   if (query.isPending) return <Skeleton className="h-80" />;
-  if (query.isError || query.data === undefined) {
+  if (query.isLoadingError || query.data === undefined) {
     return <QueryError error={query.error} onRetry={() => void query.refetch()} />;
   }
   return <div className="fade-in">{children(query.data)}</div>;

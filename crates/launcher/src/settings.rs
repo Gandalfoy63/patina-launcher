@@ -167,6 +167,8 @@ pub struct Settings {
     /// Games with no cover art wait in a "No artwork" folder instead of
     /// the library grid and list.
     pub hide_games_without_art: bool,
+    /// Fetch and show covers, backgrounds, logos and icons at twice the size.
+    pub sharp_pictures: bool,
     /// 0 to 100, 0 for off.
     pub menu_sound_volume: u8,
     /// 0 to 100, 0 for off.
@@ -268,6 +270,7 @@ impl Default for Settings {
             big_picture_card_age: true,
             big_picture_card_players: true,
             hide_games_without_art: true,
+            sharp_pictures: true,
             menu_sound_volume: 40,
             rumble_strength: 40,
             pause_tracking: false,

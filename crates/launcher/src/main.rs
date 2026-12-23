@@ -5,11 +5,21 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 fn main() -> anyhow::Result<()> {
+    if patina_launcher::answers_self_check() {
+        return Ok(());
+    }
+    #[cfg(target_os = "linux")]
+    if let Some(code) = patina_launcher::update_supervisor::run_if_asked() {
+        std::process::exit(code?);
+    }
     // First, while the process has one thread: entering the namespace that
     // shows a game its mods needs that on Linux.
     if let Some(command) = with_mods_command()? {
         return run_with_mods(command);
     }
+    #[cfg(target_os = "linux")]
+    patina_launcher::relaunch::forget_start_variables();
+    patina_launcher::update_guard::begin();
     #[cfg(target_os = "linux")]
     patina_launcher::web_engine::prepare();
     patina_launcher::run()

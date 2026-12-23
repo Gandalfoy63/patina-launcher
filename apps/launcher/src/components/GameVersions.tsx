@@ -88,7 +88,7 @@ function DepotBuilds({ game, depotGameId }: { game: GameDetail; depotGameId: str
     onSuccess: () => client.invalidateQueries({ queryKey: keys.downloads }),
   });
   if (builds.isPending) return <Skeleton className="h-24" />;
-  if (builds.isError) {
+  if (builds.isLoadingError) {
     return <QueryError error={builds.error} onRetry={() => void builds.refetch()} />;
   }
   const kept = new Set(

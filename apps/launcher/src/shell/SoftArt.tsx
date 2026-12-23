@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { untilDrawable } from "../lib/artMemory";
+import { useLoadedImage } from "../lib/useLoadedImage";
 
 /** The blurred picture's size: the browser stretches it over the window. */
 const WIDTH = 320;
@@ -7,6 +9,18 @@ const HEIGHT = 180;
 const SMALLEST = 20;
 /** Read back as soon as it is drawn, so it stays off the graphics card. */
 const READ_BACK: CanvasRenderingContext2DSettings = { willReadFrequently: true };
+
+/** Softened pictures by their source, newest last: known art shows at once. */
+const softened = new Map<string, string>();
+const MAX_SOFTENED = 50;
+/** New art waits until the page's own entrance is over, so it never holds that up. */
+const SOFTEN_AFTER_MS = 400;
+
+function remember(src: string, picture: string) {
+  softened.set(src, picture);
+  const oldest = softened.keys().next().value;
+  if (softened.size > MAX_SOFTENED && oldest !== undefined) softened.delete(oldest);
+}
 
 /** `image` cropped to 16:9 and blurred, by shrinking it and growing it back in steps. */
 function soften(image: HTMLImageElement): string | null {
@@ -40,6 +54,25 @@ function soften(image: HTMLImageElement): string | null {
   return canvas.toDataURL("image/png");
 }
 
+/** The softened picture of `src`, or null when it cannot be read. */
+export async function softPicture(src: string): Promise<string | null> {
+  const known = softened.get(src);
+  if (known) return known;
+  const image = new Image();
+  // Local files come from another origin, whose pixels are only readable this way.
+  image.crossOrigin = "anonymous";
+  const hasLoaded = await new Promise<boolean>((resolve) => {
+    image.onload = () => resolve(true);
+    image.onerror = () => resolve(false);
+    image.src = src;
+  });
+  if (!hasLoaded) return null;
+  await untilDrawable(image);
+  const picture = soften(image);
+  if (picture) remember(src, picture);
+  return picture;
+}
+
 /**
  * Game art, blurred once into a small picture. A CSS blur looks the same but
  * is drawn again for the whole window on every frame something moves, which
@@ -55,32 +88,31 @@ export function SoftArt({
   className: string;
   onReady: (picture: HTMLImageElement) => void;
 }) {
-  const [soft, setSoft] = useState<string | null>(null);
+  const [soft, setSoft] = useState<string | null>(() => softened.get(src) ?? null);
   useEffect(() => {
+    if (softened.has(src)) return;
     let isCurrent = true;
+    let timer: number | undefined;
     const image = new Image();
     // Local files come from another origin, whose pixels are only readable this way.
     image.crossOrigin = "anonymous";
+    // Unreadable art never gets here: it leaves the plain background, like a game without art.
+    image.onload = async () => {
+      await untilDrawable(image);
+      if (!isCurrent) return;
+      timer = window.setTimeout(() => {
+        const picture = soften(image);
+        if (picture) remember(src, picture);
+        setSoft(picture);
+      }, SOFTEN_AFTER_MS);
+    };
     image.src = src;
-    image.decode().then(
-      () => {
-        if (isCurrent) setSoft(soften(image));
-      },
-      // Unreadable art leaves the plain background, like a game without art.
-      () => undefined,
-    );
     return () => {
       isCurrent = false;
+      window.clearTimeout(timer);
     };
   }, [src]);
+  const loaded = useLoadedImage(soft ?? "", onReady);
   if (!soft) return null;
-  return (
-    <img
-      src={soft}
-      alt=""
-      draggable={false}
-      onLoad={(event) => onReady(event.currentTarget)}
-      className={className}
-    />
-  );
+  return <img {...loaded} src={soft} alt="" draggable={false} className={className} />;
 }

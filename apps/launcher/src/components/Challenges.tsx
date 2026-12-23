@@ -46,7 +46,7 @@ export function ChallengeList({ groupId }: { groupId?: number }) {
     (challenge) => groupId === undefined || challenge.group_id === groupId,
   );
   if (challenges.isPending) return <Skeleton className="h-32" />;
-  if (challenges.isError) {
+  if (challenges.isLoadingError) {
     return <QueryError error={challenges.error} onRetry={() => void challenges.refetch()} />;
   }
   if (shown.length === 0) return <p className="fade-in text-fg-muted">{t("challenges-none")}</p>;

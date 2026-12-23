@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE catalog_games SET sharp_cover_path = coalesce(?, sharp_cover_path), sharp_checked_at = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "e67b5fe5fb5d1759b53ff35b183f8bb9487aa3ad4df47bd5e65f7f8c9cfde723"
+}

@@ -86,7 +86,7 @@ export function CommentThread({ source }: { source: CommentSource }) {
   return (
     <div className="flex flex-col gap-3 border-border border-t pt-3">
       {comments.isPending && <Skeleton className="h-10" />}
-      {comments.isError && (
+      {comments.isLoadingError && (
         <QueryError error={comments.error} onRetry={() => void comments.refetch()} />
       )}
       {comments.data && comments.data.length === 0 && (

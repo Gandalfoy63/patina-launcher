@@ -44,14 +44,32 @@ pub fn install(app: &AppHandle) {
                 }
                 let is_reloading = reloads.borrow_mut().allows(Instant::now());
                 tracing::error!(?reason, is_reloading, "the window's web process stopped");
+                crate::update_guard::window_stopped();
                 if is_reloading {
                     view.reload();
+                } else {
+                    give_up_on_new_version();
                 }
             });
     });
     if let Err(error) = installed {
         tracing::warn!(%error, "could not watch the window's web process");
     }
+}
+
+/// A window that keeps crashing right after an update is the new version's
+/// fault: the one before comes back. Does nothing once the trial is over.
+fn give_up_on_new_version() {
+    let folder = match crate::update_guard::folder() {
+        Ok(folder) if crate::update_guard::is_on_trial(&folder) => folder,
+        Ok(_) => return,
+        Err(error) => {
+            tracing::warn!(%error, "could not read the last update");
+            return;
+        }
+    };
+    let error = crate::update_guard::start_previous(&folder);
+    tracing::error!(%error, "could not go back to the version before");
 }
 
 #[cfg(test)]

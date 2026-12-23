@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT g.id AS \"id!\", g.title, g.platform, g.cover_path, g.hero_path, g.logo_path, g.header_path, g.icon_path,\n                  (SELECT s.external_id FROM game_sources s WHERE s.game_id = g.id AND s.store = 'steam' LIMIT 1) AS steam_app_id,\n                  (SELECT s.verified_name FROM game_sources s WHERE s.game_id = g.id AND s.verified_name IS NOT NULL LIMIT 1) AS verified_name\n           FROM games g\n           WHERE g.metadata_checked_at IS NULL OR g.metadata_checked_at < ?\n           ORDER BY g.added_at DESC\n           LIMIT ?",
+  "query": "SELECT g.id AS \"id!\", g.title, g.platform, g.cover_path, g.hero_path, g.logo_path, g.header_path, g.icon_path, g.sharp_icon_path,\n                  (SELECT s.external_id FROM game_sources s WHERE s.game_id = g.id AND s.store = 'steam' LIMIT 1) AS steam_app_id,\n                  (SELECT s.verified_name FROM game_sources s WHERE s.game_id = g.id AND s.verified_name IS NOT NULL LIMIT 1) AS verified_name\n           FROM games g\n           WHERE g.metadata_checked_at IS NULL OR g.metadata_checked_at < ?\n           ORDER BY g.added_at DESC\n           LIMIT ?",
   "describe": {
     "columns": [
       {
@@ -92,8 +92,19 @@
         }
       },
       {
-        "name": "steam_app_id",
+        "name": "sharp_icon_path",
         "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "games",
+            "name": "sharp_icon_path"
+          }
+        }
+      },
+      {
+        "name": "steam_app_id",
+        "ordinal": 9,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -104,7 +115,7 @@
       },
       {
         "name": "verified_name",
-        "ordinal": 9,
+        "ordinal": 10,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -127,8 +138,9 @@
       true,
       true,
       true,
+      true,
       true
     ]
   },
-  "hash": "0912b61b091519cf697688977b45e95e8e8ffac22a811a2109a7d58d27b6fb49"
+  "hash": "02e79c28d7ee1cf0e73dac0ad338a5e68ea71eaa28028973cf50849b420b8a4f"
 }

@@ -37,6 +37,11 @@ pub fn hero_url(app_id: &str) -> String {
     format!("{STEAM_ASSETS}/{app_id}/library_hero.jpg")
 }
 
+/// The logo at 1280 pixels wide. Not every app has one.
+pub fn large_logo_url(app_id: &str) -> String {
+    format!("{STEAM_ASSETS}/{app_id}/logo_2x.png")
+}
+
 pub fn store_page_url(app_id: &str) -> String {
     format!("https://store.steampowered.com/app/{app_id}/")
 }
@@ -533,6 +538,9 @@ pub struct StoreAssets {
     pub cover_url: Option<String>,
     pub hero_url: Option<String>,
     pub header_url: Option<String>,
+    /// The same pictures at twice the size, for the apps that have them.
+    pub large_cover_url: Option<String>,
+    pub large_hero_url: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -575,7 +583,9 @@ pub struct ReviewSummary {
 struct ItemAssets {
     asset_url_format: Option<String>,
     library_capsule: Option<String>,
+    library_capsule_2x: Option<String>,
     library_hero: Option<String>,
+    library_hero_2x: Option<String>,
     header: Option<String>,
 }
 
@@ -611,6 +621,8 @@ pub fn parse_assets(body: &str) -> Result<HashMap<String, StoreAssets>> {
                     cover_url: assets.url(assets.library_capsule.as_ref()),
                     hero_url: assets.url(assets.library_hero.as_ref()),
                     header_url: assets.url(assets.header.as_ref()),
+                    large_cover_url: assets.url(assets.library_capsule_2x.as_ref()),
+                    large_hero_url: assets.url(assets.library_hero_2x.as_ref()),
                 },
             ))
         })
@@ -1157,7 +1169,7 @@ mod tests {
     fn reads_hashed_and_plain_asset_paths() {
         let body = r#"{"response":{"store_items":[
             {"appid":3764200,"assets":{"asset_url_format":"steam/apps/3764200/${FILENAME}?t=1797557257",
-              "library_capsule":"ed3b/library_capsule.jpg","library_hero":"90d7/library_hero.jpg","header":"ce54/header.jpg"}},
+              "library_capsule":"ed3b/library_capsule.jpg","library_capsule_2x":"ed3b/library_capsule_2x.jpg","library_hero":"90d7/library_hero.jpg","header":"ce54/header.jpg"}},
             {"appid":620,"assets":{"asset_url_format":"steam/apps/620/${FILENAME}?t=1",
               "library_capsule":"library_600x900.jpg"}},
             {"appid":7,"assets":{"asset_url_format":"steam/apps/7/${FILENAME}","library_capsule":"../../evil.jpg"}},
@@ -1177,6 +1189,13 @@ mod tests {
                 .as_deref()
                 .is_some_and(|url| url.contains("90d7/library_hero.jpg"))
         );
+        assert!(
+            requiem
+                .large_cover_url
+                .as_deref()
+                .is_some_and(|url| url.contains("ed3b/library_capsule_2x.jpg"))
+        );
+        assert_eq!(requiem.large_hero_url, None, "not every app has one");
         assert_eq!(assets["620"].hero_url, None);
         assert_eq!(
             assets["7"].cover_url, None,

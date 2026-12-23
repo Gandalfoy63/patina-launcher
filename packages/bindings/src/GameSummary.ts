@@ -9,6 +9,11 @@ export type GameSummary = { id: string,
  */
 game_key: string, title: string, sort_title: string, platform: Platform, stores: Array<Store>, is_installed: boolean, cover_path: string | null, hero_path: string | null, 
 /**
+ * The hero at twice the size, for a full screen. `None` when there is
+ * none, or while Sharper pictures is off.
+ */
+large_hero_path: string | null, 
+/**
  * Wide store capsule, used in search results.
  */
 header_path: string | null, 

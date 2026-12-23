@@ -50,7 +50,7 @@ export function GameAchievements({ gameId }: { gameId: string }) {
   });
 
   if (overview.isPending) return <Skeleton className="h-48 w-full" />;
-  if (overview.isError) {
+  if (overview.isLoadingError) {
     return <QueryError error={overview.error} onRetry={() => void overview.refetch()} />;
   }
   const { milestones, list, needs_key, fetch_error } = overview.data;

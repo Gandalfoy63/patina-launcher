@@ -68,7 +68,7 @@ export function Modpacks({ gameId, gameKey }: { gameId: string; gameKey: string 
         </Button>
       </div>
       {modpacks.isPending && <Skeleton className="h-20" />}
-      {modpacks.isError && (
+      {modpacks.isLoadingError && (
         <QueryError error={modpacks.error} onRetry={() => void modpacks.refetch()} />
       )}
       {modpacks.data?.length === 0 && (
@@ -208,7 +208,7 @@ function ModpackBody({
     onSuccess: () => client.invalidateQueries({ queryKey: ["mods"] }),
   });
   if (modpack.isPending) return <Skeleton className="h-60" />;
-  if (modpack.isError) {
+  if (modpack.isLoadingError) {
     return <QueryError error={modpack.error} onRetry={() => void modpack.refetch()} />;
   }
   const { summary, mods, config_files: configFiles } = modpack.data;
@@ -436,7 +436,8 @@ function ShareForm({
     setConfigPaths((current) => [...new Set([...current, ...picked])].slice(0, MAX_CONFIG_FILES));
   };
   if (draft.isPending) return <Skeleton className="h-40" />;
-  if (draft.isError) return <QueryError error={draft.error} onRetry={() => void draft.refetch()} />;
+  if (draft.isLoadingError)
+    return <QueryError error={draft.error} onRetry={() => void draft.refetch()} />;
   if (draft.data.mods.length === 0) {
     return (
       <EmptyState

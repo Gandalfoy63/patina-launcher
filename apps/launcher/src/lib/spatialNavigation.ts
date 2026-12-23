@@ -3,7 +3,13 @@
  * in that direction, so every screen works without a mouse.
  */
 
+import { revealInBigPicture } from "./glideScroll";
+import { inputMode, noteFocusInput } from "./inputMode";
+
 export type Direction = "up" | "down" | "left" | "right";
+
+/** Sent on window with the direction when nothing lies further that way. */
+export const FOCUS_EDGE_EVENT = "patina-focus-edge";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -118,23 +124,65 @@ function nearestRow(from: DOMRect, ahead: Placed[], direction: Direction): Place
   return ahead.filter((placed) => gap(placed) <= closest + ROW_BAND);
 }
 
+/**
+ * Up and Down go to a row's cards: its "See all" link sits above them and
+ * would catch every move. Right from the last
+ * card leads to it instead.
+ */
+const CARD_LIST = "[data-card-list]";
+const ROW_LINK = "[data-row-link]";
+
+function afterLastCard(current: HTMLElement): HTMLElement | null {
+  const card = current.closest(`${CARD_LIST} > li`);
+  if (!card || card.nextElementSibling) return null;
+  return card.closest("section")?.querySelector<HTMLElement>(ROW_LINK) ?? null;
+}
+
+/** Moves focus and brings it into view, in one scroll. */
+export function focusInView(element: HTMLElement): void {
+  // Scrolled first, so the cursor knows where its new target will come to rest.
+  if (inputMode() !== undefined) revealInBigPicture(element);
+  else element.scrollIntoView({ block: "nearest", inline: "nearest" });
+  element.focus({ preventScroll: true });
+}
+
+/** The first control of the page that is on screen: where a move without a start begins. */
+function firstInPage(candidates: HTMLElement[]): HTMLElement | undefined {
+  const page = document.getElementById("main");
+  if (!page) return undefined;
+  const frame = page.getBoundingClientRect();
+  return candidates.find((element) => {
+    if (!page.contains(element)) return false;
+    const rect = element.getBoundingClientRect();
+    return rect.top >= frame.top - OVERLAP_TOLERANCE && rect.top < frame.bottom;
+  });
+}
+
 export function moveFocus(direction: Direction): boolean {
+  noteFocusInput();
   const current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const isVertical = direction === "up" || direction === "down";
   const candidates = [...scope(current).querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-    (element) => element !== current && isVisible(element),
+    (element) =>
+      element !== current && !(isVertical && element.matches(ROW_LINK)) && isVisible(element),
   );
   if (!current || current === document.body) {
-    candidates[0]?.focus();
-    return candidates.length > 0;
+    const start = firstInPage(candidates) ?? candidates[0];
+    if (start) focusInView(start);
+    return start !== undefined;
   }
 
   const from = current.getBoundingClientRect();
   const region = current.closest(REGION);
   const inRegion = region ? candidates.filter((element) => region.contains(element)) : [];
-  const best = nearest(from, inRegion, direction) ?? nearest(from, candidates, direction);
-  if (!best) return false;
-  best.focus();
-  best.scrollIntoView({ block: "nearest", inline: "nearest" });
+  const rowLink = direction === "right" ? afterLastCard(current) : null;
+  const best =
+    rowLink ?? nearest(from, inRegion, direction) ?? nearest(from, candidates, direction);
+  if (!best) {
+    window.dispatchEvent(new CustomEvent(FOCUS_EDGE_EVENT, { detail: direction }));
+    return false;
+  }
+  focusInView(best);
   return true;
 }
 

@@ -10,4 +10,8 @@ has_discord: boolean,
 /**
  * This build can update itself (release builds with an update address).
  */
-can_self_update: boolean, };
+can_self_update: boolean, 
+/**
+ * A package manager installed Patina and updates it.
+ */
+is_package_managed: boolean, };

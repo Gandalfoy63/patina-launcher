@@ -68,7 +68,7 @@ export function TasteProfile() {
       </div>
     );
   }
-  if (taste.isError) {
+  if (taste.isLoadingError) {
     return <QueryError error={taste.error} onRetry={() => void taste.refetch()} />;
   }
 

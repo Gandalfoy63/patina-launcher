@@ -42,7 +42,9 @@ function SunshineSettings() {
       </h3>
       <p className="text-fg-muted text-sm">{t("sunshine-description")}</p>
       {status.isPending && <Skeleton className="h-10" />}
-      {status.isError && <QueryError error={status.error} onRetry={() => void status.refetch()} />}
+      {status.isLoadingError && (
+        <QueryError error={status.error} onRetry={() => void status.refetch()} />
+      )}
       {status.data && !status.data.is_found && (
         <Badge tone="neutral" icon={CircleSlash} className="fade-in">
           {t("sunshine-not-found")}
@@ -102,7 +104,7 @@ function WakeSettings() {
       </h3>
       <p className="text-fg-muted text-sm">{t("wake-description")}</p>
       {devices.isPending && <Skeleton className="h-16" />}
-      {devices.isError && (
+      {devices.isLoadingError && (
         <QueryError error={devices.error} onRetry={() => void devices.refetch()} />
       )}
       {devices.data && others.length === 0 && <EmptyState icon={Monitor} title={t("wake-empty")} />}
@@ -278,7 +280,7 @@ function ObsSettings({ settings }: { settings: Settings }) {
         >
           {t("obs-load-scenes")}
         </Button>
-        {scenes.isSuccess && (
+        {scenes.data !== undefined && (
           <span role="status" className="reveal-in text-fg-muted text-sm">
             {t("obs-connected", { count: scenes.data.length })}
           </span>

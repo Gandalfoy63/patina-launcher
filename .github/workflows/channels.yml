@@ -23,6 +23,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ github.event.release.tag_name }}
       IS_PRERELEASE: ${{ github.event.release.prerelease }}
+      RELEASE_NOTES: ${{ github.event.release.body }}
     steps:
       - name: Copy the manifest to the channels
         run: |
@@ -32,6 +33,10 @@ jobs:
             echo "No latest.json: the release was built without the updater key"
             exit 0
           fi
+          # What the update prompt shows under "What's new" is the published
+          # release's own text. The package signatures do not cover the notes.
+          jq --arg notes "$RELEASE_NOTES" '.notes = $notes' "$folder/latest.json" > "$folder/with-notes.json"
+          mv "$folder/with-notes.json" "$folder/latest.json"
           channels=(updater-beta)
           [[ "$IS_PRERELEASE" == "true" ]] || channels+=(updater-stable)
           for channel in "${channels[@]}"; do

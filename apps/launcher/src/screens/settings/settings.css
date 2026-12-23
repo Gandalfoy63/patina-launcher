@@ -4,7 +4,7 @@
  * entrance: an answer to a press must not wait for its turn in the stagger.
  */
 
-/* The shell raises its page's columns whole. Here the sections inside rise one by one instead. */
+/* A region of its own, which brings its sections in itself (lib/entrances.ts). */
 .settings-pane {
   animation: none;
 }

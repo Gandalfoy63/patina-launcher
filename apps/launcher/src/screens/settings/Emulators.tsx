@@ -85,11 +85,11 @@ export function Emulators({ settings }: { settings: Settings }) {
       <p className="text-fg-muted">{t("emulators-description")}</p>
       {emulators.isPending &&
         PLATFORM_SKELETONS.map((key) => <Skeleton key={key} className="h-48" />)}
-      {emulators.isError && (
+      {emulators.isLoadingError && (
         <QueryError error={emulators.error} onRetry={() => void emulators.refetch()} />
       )}
       {emulators.data?.length === 0 && <EmptyState icon={Gamepad2} title={t("emulators-empty")} />}
-      {depot.isError && (
+      {depot.isLoadingError && (
         <p role="alert" className="reveal-in text-fg-subtle text-sm">
           {t("system-files-depot-error")}
         </p>

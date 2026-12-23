@@ -101,7 +101,7 @@ export function Groups() {
             ))}
           </div>
         )}
-        {groups.isError && (
+        {groups.isLoadingError && (
           <QueryError error={groups.error} onRetry={() => void groups.refetch()} />
         )}
         {groups.data && groups.data.length === 0 && (
@@ -290,7 +290,7 @@ function GroupView({ groupId }: { groupId: number }) {
   const tab: Tab = requested && tabs.includes(requested) ? requested : "chat";
 
   if (detail.isPending) return <GroupSkeleton isChat={tab === "chat"} />;
-  if (detail.isError) {
+  if (detail.isLoadingError) {
     return (
       <div className="p-4">
         <QueryError error={detail.error} onRetry={() => void detail.refetch()} />
@@ -464,10 +464,10 @@ function GroupChat({ summary }: { summary: GroupSummary }) {
           </Button>
         )}
         {thread.isPending && <ThreadSkeleton />}
-        {thread.isError && (
+        {thread.isLoadingError && (
           <QueryError error={thread.error} onRetry={() => void thread.refetch()} />
         )}
-        {thread.isSuccess && messages.length === 0 && (
+        {thread.data !== undefined && messages.length === 0 && (
           <p className="fade-in m-auto text-fg-muted">{t("groups-chat-empty")}</p>
         )}
         {thread.data && (
@@ -704,10 +704,10 @@ function GroupMembers({ group }: { group: GroupDetail }) {
           <h3 id="group-invite" className="font-semibold text-fg">
             {t("groups-invite-people")}
           </h3>
-          {people.isError && (
+          {people.isLoadingError && (
             <QueryError error={people.error} onRetry={() => void people.refetch()} />
           )}
-          {people.isSuccess && candidates.length === 0 && (
+          {people.data !== undefined && candidates.length === 0 && (
             <p className="text-fg-muted">{t("groups-no-one-to-invite")}</p>
           )}
           {candidates.length > 0 && (
