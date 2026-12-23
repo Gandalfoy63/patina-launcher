@@ -921,7 +921,16 @@ async fn download_file(
             is_from_lan = from_lan.is_some();
             let response = match from_lan {
                 Some(response) => response,
-                None => client.file(&game.id, build, &file.path, start).await?,
+                None => {
+                    let answer = client
+                        .file(&game.id, build, &file.path, start, transfer.stop)
+                        .await;
+                    if answer.is_err() && transfer.stop.load(Ordering::SeqCst) {
+                        transfer.report(start, DownloadStatus::Paused, true).await;
+                        return Ok(FileOutcome::Stopped);
+                    }
+                    answer?
+                }
             };
             // A server that ignores the range sends the whole file again.
             let is_partial = response.status() == reqwest::StatusCode::PARTIAL_CONTENT;
@@ -1695,6 +1704,8 @@ mod tests {
         #[derive(Default)]
         struct Behaviour {
             corrupt_answers: AtomicUsize,
+            /// Answers that ask to wait a second first.
+            busy_answers: AtomicUsize,
             is_range_ignored: AtomicBool,
             ranges: Mutex<Vec<Option<String>>>,
             /// The `build` each request asked for.
@@ -1725,6 +1736,11 @@ mod tests {
                 .is_some_and(|value| value.as_bytes() == format!("Bearer {KEY}").as_bytes());
             if !is_authorized {
                 return StatusCode::UNAUTHORIZED.into_response();
+            }
+            if server.behaviour.busy_answers.load(Ordering::SeqCst) > 0 {
+                server.behaviour.busy_answers.fetch_sub(1, Ordering::SeqCst);
+                let wait = [(header::RETRY_AFTER, "1")];
+                return (StatusCode::TOO_MANY_REQUESTS, wait).into_response();
             }
             let range = headers
                 .get(header::RANGE)
@@ -1970,6 +1986,23 @@ mod tests {
                     .iter()
                     .all(|range| range.as_deref().is_some_and(|range| !range.ends_with('-')))
             );
+        }
+
+        #[tokio::test]
+        async fn a_download_waits_when_the_depot_is_busy() {
+            let running = start().await;
+            running
+                .server
+                .behaviour
+                .busy_answers
+                .store(2, Ordering::SeqCst);
+            let folder = tempfile::tempdir().unwrap();
+            let destination = folder.path().join("data/game.bin");
+            let outcome = download(&running, &running.fingerprint, &destination)
+                .await
+                .unwrap();
+            assert!(matches!(outcome, FileOutcome::Done));
+            assert_eq!(std::fs::read(&destination).unwrap(), running.server.content);
         }
 
         #[tokio::test]

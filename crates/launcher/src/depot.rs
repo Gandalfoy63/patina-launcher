@@ -3,7 +3,8 @@
 
 use base64::Engine as _;
 use std::sync::Arc;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 use patina_core::api::Rating;
 use patina_core::api::{
@@ -45,6 +46,9 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// Downloads have no total limit, but a stalled stream fails after this.
 const READ_TIMEOUT: Duration = Duration::from_secs(60);
 const RANGE_RETRIES: u32 = 4;
+const FILE_RETRIES: u32 = 10;
+/// How often a wait looks whether the download was paused.
+const STOP_CHECK: Duration = Duration::from_millis(200);
 const MAX_RANGE_WAIT: Duration = Duration::from_secs(60);
 
 pub use patina_depot_link::{
@@ -132,6 +136,43 @@ pub struct DepotClient {
     downloads: reqwest::Client,
     base: String,
     key: String,
+}
+
+/// How long the Depot asked to wait before the next request.
+fn asked_wait(response: &reqwest::Response) -> Duration {
+    let seconds = response
+        .headers()
+        .get(reqwest::header::RETRY_AFTER)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse().ok());
+    seconds
+        .map_or(MAX_RANGE_WAIT, Duration::from_secs)
+        .clamp(Duration::from_secs(1), MAX_RANGE_WAIT)
+}
+
+/// Sends a file request, and again after the wait the Depot asks for: a game
+/// of many small files can use up a minute's requests. Setting `stop` ends
+/// the wait with the Depot's refusal.
+async fn send_patiently(
+    request: reqwest::RequestBuilder,
+    stop: &AtomicBool,
+) -> CommandResult<reqwest::Response> {
+    let refused = || CommandError::new(ErrorCode::DepotRefused, "the Depot asked to slow down");
+    for _ in 0..FILE_RETRIES {
+        let attempt = request.try_clone().ok_or_else(refused)?;
+        let response = attempt.send().await?;
+        if response.status() != reqwest::StatusCode::TOO_MANY_REQUESTS {
+            return DepotClient::check(response).await;
+        }
+        let until = Instant::now() + asked_wait(&response);
+        while Instant::now() < until {
+            if stop.load(Ordering::SeqCst) {
+                return Err(refused());
+            }
+            tokio::time::sleep(STOP_CHECK).await;
+        }
+    }
+    Err(refused())
 }
 
 impl DepotClient {
@@ -312,7 +353,7 @@ impl DepotClient {
             percent_encode(path)
         );
         let request = self.downloads.get(url).bearer_auth(&self.key);
-        Self::check(request.send().await?).await
+        send_patiently(request, &AtomicBool::new(false)).await
     }
 
     pub async fn add_friend(&self, user_id: i64) -> CommandResult<Friendship> {
@@ -783,7 +824,7 @@ impl DepotClient {
                 percent_encode(path)
             ))
             .bearer_auth(&self.key);
-        Self::check(request.send().await?).await
+        send_patiently(request, &AtomicBool::new(false)).await
     }
 
     /// Starts a file download at `from_byte`, to resume a partial file.
@@ -795,6 +836,7 @@ impl DepotClient {
         build: Option<&str>,
         path: &str,
         from_byte: u64,
+        stop: &AtomicBool,
     ) -> CommandResult<reqwest::Response> {
         let mut url = format!(
             "{}/games/{game_id}/file?path={}",
@@ -811,7 +853,7 @@ impl DepotClient {
         if from_byte > 0 {
             request = request.header(reqwest::header::RANGE, format!("bytes={from_byte}-"));
         }
-        Self::check(request.send().await?).await
+        send_patiently(request, stop).await
     }
 
     fn file_url(
@@ -880,14 +922,7 @@ impl DepotClient {
                 }
                 return Ok(response);
             }
-            let wait = response
-                .headers()
-                .get(reqwest::header::RETRY_AFTER)
-                .and_then(|value| value.to_str().ok())
-                .and_then(|value| value.parse::<u64>().ok())
-                .unwrap_or(MAX_RANGE_WAIT.as_secs())
-                .min(MAX_RANGE_WAIT.as_secs());
-            tokio::time::sleep(Duration::from_secs(wait.max(1))).await;
+            tokio::time::sleep(asked_wait(&response)).await;
         }
         Err(CommandError::new(
             ErrorCode::DepotRefused,
