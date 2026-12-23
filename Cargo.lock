@@ -4518,7 +4518,7 @@ dependencies = [
 
 [[package]]
 name = "patina-autosplit"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -4562,7 +4562,7 @@ dependencies = [
 
 [[package]]
 name = "patina-emulators"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "blake3",
  "crc32fast",
@@ -4605,7 +4605,7 @@ dependencies = [
 
 [[package]]
 name = "patina-inject"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -4614,7 +4614,7 @@ dependencies = [
 
 [[package]]
 name = "patina-input"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "evdev",
  "gilrs",
@@ -4628,7 +4628,7 @@ dependencies = [
 
 [[package]]
 name = "patina-launcher"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "anyhow",
  "argon2",
@@ -4704,7 +4704,7 @@ dependencies = [
 
 [[package]]
 name = "patina-metadata"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "patina-core",
  "reqwest",
@@ -4715,7 +4715,7 @@ dependencies = [
 
 [[package]]
 name = "patina-mods"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "patina-importers",
  "patina-system",
@@ -4731,7 +4731,7 @@ dependencies = [
 
 [[package]]
 name = "patina-overlay-hook"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "hudhook",
  "patina-inject",
@@ -4740,7 +4740,7 @@ dependencies = [
 
 [[package]]
 name = "patina-plugins"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "serde",
  "serde_json",
@@ -4753,7 +4753,7 @@ dependencies = [
 
 [[package]]
 name = "patina-recommend"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "patina-core",
  "serde",
@@ -4776,7 +4776,7 @@ dependencies = [
 
 [[package]]
 name = "patina-search"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "tantivy",
  "thiserror 2.0.21",
@@ -4784,7 +4784,7 @@ dependencies = [
 
 [[package]]
 name = "patina-system"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "serde",
  "serde_json",
