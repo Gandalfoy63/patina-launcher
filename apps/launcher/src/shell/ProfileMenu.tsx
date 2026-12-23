@@ -7,7 +7,7 @@ import { useT } from "../i18n/I18nProvider";
 import { useBootstrap } from "../lib/queries";
 
 const ITEM =
-  "flex h-9 w-full items-center gap-3 rounded-md px-3 text-left text-fg-muted outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus";
+  "flex w-full items-center gap-3 rounded-md px-3 text-left text-fg-muted outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus";
 
 /**
  * The active profile, with the profile's stats and taste and the other
@@ -17,6 +17,8 @@ const ITEM =
  */
 export function ProfileMenu({ opens = "up" }: { opens?: "up" | "down" }) {
   const isDown = opens === "down";
+  const item = cx(ITEM, isDown ? "h-12" : "h-9");
+  const iconSize = isDown ? "1.375rem" : 16;
   const t = useT();
   const bootstrap = useBootstrap();
   const [isOpen, setIsOpen] = useState(false);
@@ -58,7 +60,7 @@ export function ProfileMenu({ opens = "up" }: { opens?: "up" | "down" }) {
     <div
       ref={rootRef}
       data-focus-scope={isOpen ? "" : undefined}
-      className={cx("relative", isDown ? "z-30" : "border-border border-t p-2")}
+      className={cx("relative", isDown ? "z-30 min-w-14 max-w-52" : "border-border border-t p-2")}
     >
       {isOpen && (
         <div
@@ -67,16 +69,16 @@ export function ProfileMenu({ opens = "up" }: { opens?: "up" | "down" }) {
           className={cx(
             "pop-in absolute flex min-w-48 flex-col gap-1 rounded-md border border-border bg-surface-raised p-1 shadow-overlay",
             isDown
-              ? "top-full right-0 left-0 mt-2 origin-top"
+              ? "top-full right-0 mt-2 w-64 origin-top-right"
               : "[--motion-pop-y:4px] right-2 bottom-full left-2 mb-1 origin-bottom",
           )}
         >
-          <Link to="/stats" className={ITEM} onClick={close}>
-            <BarChart3 aria-hidden size={16} />
+          <Link to="/stats" className={item} onClick={close}>
+            <BarChart3 aria-hidden size={iconSize} />
             {t("nav-stats")}
           </Link>
-          <Link to="/discover?tab=taste" className={ITEM} onClick={close}>
-            <Fingerprint aria-hidden size={16} />
+          <Link to="/discover?tab=taste" className={item} onClick={close}>
+            <Fingerprint aria-hidden size={iconSize} />
             {t("discover-tab-taste")}
           </Link>
           {profiles.length > 1 && <div className="my-1 border-border border-t" />}
@@ -85,7 +87,7 @@ export function ProfileMenu({ opens = "up" }: { opens?: "up" | "down" }) {
               <button
                 key={profile.id}
                 type="button"
-                className={cx(ITEM, profile.id === active.id && "text-fg")}
+                className={cx(item, profile.id === active.id && "text-fg")}
                 aria-current={profile.id === active.id}
                 onClick={() => {
                   close();
@@ -93,16 +95,16 @@ export function ProfileMenu({ opens = "up" }: { opens?: "up" | "down" }) {
                 }}
               >
                 {profile.id === active.id ? (
-                  <Check aria-hidden size={16} className="text-accent" />
+                  <Check aria-hidden size={iconSize} className="text-accent" />
                 ) : (
-                  <UserRound aria-hidden size={16} />
+                  <UserRound aria-hidden size={iconSize} />
                 )}
                 <span className="truncate">{profile.name}</span>
               </button>
             ))}
           <div className="my-1 border-border border-t" />
-          <Link to="/settings?tab=profiles" className={ITEM} onClick={close}>
-            <Users aria-hidden size={16} />
+          <Link to="/settings?tab=profiles" className={item} onClick={close}>
+            <Users aria-hidden size={iconSize} />
             {t("nav-manage-profiles")}
           </Link>
         </div>
@@ -114,9 +116,14 @@ export function ProfileMenu({ opens = "up" }: { opens?: "up" | "down" }) {
         aria-controls="profile-menu"
         title={active.name}
         onClick={() => setIsOpen(!isOpen)}
-        className="flex h-10 w-full items-center gap-3 rounded-md px-3 text-fg-muted outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
+        className={cx(
+          "flex w-full items-center gap-3 rounded-md outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus",
+          isDown
+            ? "h-14 overflow-hidden border border-border-strong bg-surface-raised px-4 text-fg"
+            : "h-10 px-3 text-fg-muted",
+        )}
       >
-        <UserRound aria-hidden size={18} />
+        <UserRound aria-hidden size={isDown ? "1.625rem" : 18} className="shrink-0" />
         <span
           key={active.id}
           className="fade-in hidden min-w-0 flex-1 truncate text-left lg:inline"
@@ -125,9 +132,9 @@ export function ProfileMenu({ opens = "up" }: { opens?: "up" | "down" }) {
         </span>
         <ChevronUp
           aria-hidden
-          size={14}
+          size={isDown ? "1.125rem" : 14}
           className={cx(
-            "hidden transition-transform duration-(--duration-base) ease-standard lg:inline",
+            "hidden shrink-0 transition-transform duration-(--duration-base) ease-standard lg:inline",
             !isOpen && "rotate-180",
           )}
         />

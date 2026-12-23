@@ -81,7 +81,7 @@ function suggest(dictionary: string[], prefix: string): string[] {
  * The on-screen keyboard of Big Picture and onboarding. A on a text field opens it docked at the
  * bottom; D-pad, stick, a trackpad or touch pick keys. Long press on a letter
  * offers its accents. X deletes, Y types a space, Start or B closes it and
- * gives focus back to the field.
+ * gives focus back to the field. A real keyboard types into the field too.
  */
 export function OnScreenKeyboard() {
   const t = useT();
@@ -92,6 +92,8 @@ export function OnScreenKeyboard() {
   const [isShifted, setIsShifted] = useState(false);
   const [accentsOf, setAccentsOf] = useState<string | null>(null);
   const suppressClick = useRef(false);
+  /** The last characters came from a real keyboard: its Enter then submits. */
+  const isTyping = useRef(false);
   const dictionary = useDictionary();
   const suggestions = suggest(dictionary, currentWord(text.slice(0, field ? caretOf(field) : 0)));
 
@@ -102,6 +104,7 @@ export function OnScreenKeyboard() {
       setText(target.value);
       setLayer("letters");
       setAccentsOf(null);
+      isTyping.current = false;
       dialogRef.current?.show();
       dialogRef.current?.querySelector<HTMLButtonElement>("[data-key]")?.focus();
     };
@@ -159,7 +162,26 @@ export function OnScreenKeyboard() {
   useGamepadAction("start", t("osk-done"), close, isOpen);
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Escape" || !accentsOf) return;
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    const isCharacter = [...event.key].length === 1;
+    if (isCharacter || event.key === "Backspace" || (event.key === "Enter" && isTyping.current)) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (isCharacter) edit((before, after) => [before + event.key, after]);
+      else if (event.key === "Enter") submit();
+      else erase();
+      isTyping.current = true;
+      return;
+    }
+    if (event.key.startsWith("Arrow")) isTyping.current = false;
+    if (event.key !== "Escape") return;
+    if (!accentsOf) {
+      // Opened beside the page, not over it: Escape does not close it by itself.
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+      return;
+    }
     // Escape (or B) closes the accent row first, then the keyboard.
     event.preventDefault();
     event.stopPropagation();

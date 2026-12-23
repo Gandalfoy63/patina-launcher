@@ -1,12 +1,23 @@
 import type { GameSummary } from "@patina/bindings/GameSummary";
 import { cx, Kbd } from "@patina/ui";
 import { ArrowRight, Search } from "lucide-react";
-import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  type FocusEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
 import { PlatformIcon, StoreIcon } from "../components/BrandIcon";
 import { useI18n } from "../i18n/I18nProvider";
 import { useBigPicture } from "../lib/bigPicture";
 import { formatPlaytime } from "../lib/format";
+import { TEXT_ENTRY_EVENT } from "../lib/gamepad";
 import { fileUrl } from "../lib/ipc";
 import { platformLabel } from "../lib/labels";
 import { useGames, useSearch } from "../lib/queries";
@@ -18,13 +29,21 @@ const MAX_SUGGESTIONS = 6;
  * Instant library search in the style of Steam's: wide capsule art per result,
  * typo tolerant, and a last row that opens the Library filtered by the query.
  * Ctrl+K focuses it from anywhere.
+ *
+ * In Big Picture it is a button until it is pressed: moving along the top bar
+ * passes over it. Pressing it opens the field with the on-screen keyboard, and
+ * the results take focus one by one.
  */
 export function SearchBox() {
   const isBigPicture = useBigPicture().data?.is_on ?? false;
   const { locale, t } = useI18n();
   const navigate = useNavigate();
   const listId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const isButton = isBigPicture && !isEditing;
   const [query, setQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -38,6 +57,10 @@ export function SearchBox() {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
+        if (buttonRef.current) {
+          buttonRef.current.click();
+          return;
+        }
         inputRef.current?.focus();
         inputRef.current?.select();
       }
@@ -64,8 +87,35 @@ export function SearchBox() {
 
   const close = () => {
     setIsOpen(false);
+    setIsEditing(false);
     setQuery("");
     inputRef.current?.blur();
+  };
+  const startEditing = () => {
+    // The field takes focus only once it is no longer inert.
+    flushSync(() => setIsEditing(true));
+    const field = inputRef.current;
+    if (!field) return;
+    field.focus();
+    window.dispatchEvent(new CustomEvent(TEXT_ENTRY_EVENT, { detail: field }));
+  };
+  /** Big Picture: Escape or B goes back to the button, where the cursor was. */
+  const stopEditing = () => {
+    flushSync(close);
+    buttonRef.current?.focus();
+  };
+  const onBigPictureBlur = (event: FocusEvent) => {
+    const next = event.relatedTarget;
+    // The keyboard and the results belong to the search; another window does not end it.
+    if (!document.hasFocus() || rootRef.current?.contains(next)) return;
+    if (next?.closest("dialog")) return;
+    close();
+  };
+  const onBigPictureKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || !isEditing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    stopEditing();
   };
   const openGame = (game: GameSummary) => {
     close();
@@ -89,7 +139,8 @@ export function SearchBox() {
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      if (optionCount === 0) return;
+      // In Big Picture focus itself moves to the results.
+      if (optionCount === 0 || isBigPicture) return;
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
       setActiveIndex((index) => (index + step + optionCount) % optionCount);
@@ -97,7 +148,7 @@ export function SearchBox() {
       // Only what is on screen: before the first answer the results are the last search's.
       if (isListVisible) activate(activeIndex);
       else isEnterWaiting.current = wantsList;
-    } else if (event.key === "Escape") {
+    } else if (event.key === "Escape" && !isBigPicture) {
       if (wantsList) event.preventDefault();
       setIsOpen(false);
       inputRef.current?.blur();
@@ -105,15 +156,68 @@ export function SearchBox() {
   };
 
   const optionId = (index: number) => `${listId}-${index}`;
+  const optionProps = (index: number) => ({
+    id: optionId(index),
+    role: "option",
+    "aria-selected": index === activeIndex,
+    tabIndex: isBigPicture ? 0 : -1,
+    onMouseEnter: () => setActiveIndex(index),
+    ...(isBigPicture
+      ? {
+          onFocus: () => setActiveIndex(index),
+          onClick: () => activate(index),
+          onKeyDown: (event: KeyboardEvent) => {
+            if (event.key === "Enter") activate(index);
+          },
+        }
+      : {
+          onMouseDown: (event: MouseEvent) => {
+            event.preventDefault();
+            activate(index);
+          },
+        }),
+  });
 
   return (
-    <div className="relative max-w-xl flex-1">
-      <Search
-        aria-hidden
-        size={16}
-        className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-subtle"
-      />
+    // biome-ignore lint/a11y/noStaticElementInteractions: it only follows focus and Escape inside it.
+    <div
+      ref={rootRef}
+      data-focus-scope={isBigPicture && isListVisible ? "" : undefined}
+      onBlur={isBigPicture ? onBigPictureBlur : undefined}
+      onKeyDown={isBigPicture ? onBigPictureKeyDown : undefined}
+      className={cx(
+        "relative",
+        isBigPicture ? "h-14 w-56 min-w-14 shrink-[99]" : "max-w-xl flex-1",
+      )}
+    >
+      {isBigPicture && (
+        <button
+          ref={buttonRef}
+          type="button"
+          data-open-search
+          aria-label={t("search-label")}
+          onClick={startEditing}
+          className={cx(
+            "flex h-full w-full items-center gap-3 overflow-hidden rounded-md border border-border-strong bg-surface-raised px-4 text-fg-muted outline-none hover:bg-surface-hover hover:text-fg",
+            isEditing && "hidden",
+          )}
+        >
+          <Search aria-hidden size="1.5rem" className="shrink-0" />
+          <span className="truncate">{t("search-short")}</span>
+        </button>
+      )}
+      {!isButton && (
+        <Search
+          aria-hidden
+          size={isBigPicture ? "1.5rem" : 16}
+          className={cx(
+            "pointer-events-none absolute top-1/2 -translate-y-1/2 text-fg-subtle",
+            isBigPicture ? "left-4" : "left-3",
+          )}
+        />
+      )}
       <input
+        inert={isButton}
         ref={inputRef}
         type="text"
         role="combobox"
@@ -132,12 +236,17 @@ export function SearchBox() {
         }}
         onFocus={() => setIsOpen(true)}
         onBlur={() => {
+          if (isBigPicture) return;
           // Escape and leaving the field both end here.
           isEnterWaiting.current = false;
           setIsOpen(false);
         }}
         onKeyDown={onKeyDown}
-        className="h-9 w-full rounded-sm border border-border bg-surface-raised pr-16 pl-9 text-fg placeholder:text-fg-subtle focus:border-focus focus:outline-none"
+        className={cx(
+          "w-full border border-border bg-surface-raised text-fg placeholder:text-fg-subtle focus:border-focus focus:outline-none",
+          isBigPicture ? "h-full rounded-md pr-4 pl-13" : "h-9 rounded-sm pr-16 pl-9",
+          isButton && "hidden",
+        )}
       />
       {/* Big Picture shows the controller's Y button in the hint bar instead. */}
       {!isBigPicture && (
@@ -151,7 +260,10 @@ export function SearchBox() {
           id={listId}
           role="listbox"
           aria-label={t("search-results")}
-          className="pop-in absolute top-full right-0 left-0 origin-top z-30 mt-1 overflow-hidden rounded-sm border border-border bg-surface-raised shadow-overlay"
+          className={cx(
+            "pop-in absolute top-full right-0 z-30 mt-1 origin-top overflow-hidden rounded-sm border border-border bg-surface-raised shadow-overlay",
+            isBigPicture ? "w-[32rem]" : "left-0",
+          )}
         >
           {optionCount === 0 && !search.isFetching && (
             <p className="fade-in px-4 py-3 text-fg-muted">
@@ -162,15 +274,7 @@ export function SearchBox() {
             <div
               key={game.id}
               data-slide={game.id}
-              id={optionId(index)}
-              role="option"
-              tabIndex={-1}
-              aria-selected={index === activeIndex}
-              onMouseDown={(event) => {
-                event.preventDefault();
-                openGame(game);
-              }}
-              onMouseEnter={() => setActiveIndex(index)}
+              {...optionProps(index)}
               className={cx(
                 "flex cursor-pointer items-center gap-3 border-border border-b px-2 py-2",
                 index === activeIndex ? "bg-surface-hover" : undefined,
@@ -200,15 +304,7 @@ export function SearchBox() {
           ))}
           {optionCount > 0 && (
             <div
-              id={optionId(results.length)}
-              role="option"
-              tabIndex={-1}
-              aria-selected={activeIndex === results.length}
-              onMouseDown={(event) => {
-                event.preventDefault();
-                openAll();
-              }}
-              onMouseEnter={() => setActiveIndex(results.length)}
+              {...optionProps(results.length)}
               className={cx(
                 "flex cursor-pointer items-center justify-between px-4 py-2 text-fg-muted",
                 activeIndex === results.length && "bg-surface-hover text-fg",

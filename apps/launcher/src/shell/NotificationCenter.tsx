@@ -204,7 +204,8 @@ function NotificationList({
  * marks everything read. Escape, a click outside or moving focus away
  * closes it.
  */
-export function NotificationCenter() {
+export function NotificationCenter({ size = "md" }: { size?: "md" | "lg" }) {
+  const isLarge = size === "lg";
   const { t } = useI18n();
   const client = useQueryClient();
   const notifications = useNotifications();
@@ -269,9 +270,12 @@ export function NotificationCenter() {
         aria-label={label}
         title={label}
         onClick={toggle}
-        className="relative flex size-9 items-center justify-center rounded-md text-fg-muted outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
+        className={cx(
+          "relative flex items-center justify-center rounded-md text-fg-muted outline-none hover:bg-surface-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus",
+          isLarge ? "size-14" : "size-9",
+        )}
       >
-        <Bell aria-hidden size={18} />
+        <Bell aria-hidden size={isLarge ? "1.75rem" : 18} />
         <CountBadge
           count={unread}
           max={MAX_BADGE_COUNT}

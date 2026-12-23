@@ -1,5 +1,5 @@
-import { cx, IconButton, Logo, SelectionMark } from "@patina/ui";
-import { Minimize2, Power } from "lucide-react";
+import { cx, Logo, SelectionMark } from "@patina/ui";
+import { type LucideIcon, Minimize2, Power } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { ButtonGlyph, type GlyphButton } from "../components/ButtonGlyph";
@@ -7,7 +7,6 @@ import { useI18n } from "../i18n/I18nProvider";
 import { LaunchOverlay } from "../launch/LaunchOverlay";
 import { useBigPicture, useSetBigPicture } from "../lib/bigPicture";
 import { useEntranceOnce } from "../lib/entrances";
-import { TEXT_ENTRY_EVENT } from "../lib/gamepad";
 import { useGamepadAction, useGamepadActionLabels } from "../lib/gamepadActions";
 import { useScrollMemory } from "../lib/scrollMemory";
 import { DepotLinkPrompt } from "./DepotLinkPrompt";
@@ -34,9 +33,37 @@ function Clock() {
     return () => window.clearInterval(timer);
   }, []);
   return (
-    <time dateTime={now.toISOString()} className="text-fg-muted tabular-nums">
+    <time
+      dateTime={now.toISOString()}
+      className="shrink-0 font-semibold text-2xl text-fg tabular-nums"
+    >
       {now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}
     </time>
+  );
+}
+
+/** An icon button of the top bar, sized to be read and pressed from the sofa. */
+function BarButton({
+  icon: Icon,
+  label,
+  hint = label,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  hint?: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={hint}
+      onClick={onClick}
+      className="flex size-14 shrink-0 items-center justify-center rounded-md text-fg-muted outline-none hover:bg-surface-hover hover:text-fg"
+    >
+      <Icon aria-hidden size="1.75rem" />
+    </button>
   );
 }
 
@@ -65,12 +92,9 @@ function HintBar() {
   );
 }
 
-/** Focuses the search field and opens the on-screen keyboard on it. */
+/** Presses the search button, which opens the on-screen keyboard. */
 function openSearch() {
-  const field = document.querySelector<HTMLInputElement>("header input");
-  if (!field) return;
-  field.focus();
-  window.dispatchEvent(new CustomEvent(TEXT_ENTRY_EVENT, { detail: field }));
+  document.querySelector<HTMLButtonElement>("[data-open-search]")?.click();
 }
 
 /**
@@ -105,8 +129,9 @@ export function BigPictureShell({ items }: { items: NavItem[] }) {
       <UpdatePrompt />
       {/* Above the page, which has a layer too: the search results, notifications and
           the profile menu open over it. */}
-      <header className="relative z-10 flex h-20 min-w-0 shrink-0 items-center gap-4 border-border border-b bg-surface/85 px-8 will-change-transform">
-        <Logo variant="mark" />
+      <header className="@container relative z-10 flex h-22 min-w-0 shrink-0 items-center gap-4 border-border border-b bg-surface/85 px-8 will-change-transform">
+        {/* In rem, so it grows with the bar on a TV. */}
+        <Logo variant="mark" className="size-14" />
         <nav
           ref={navRef}
           data-selection-track
@@ -139,8 +164,11 @@ export function BigPictureShell({ items }: { items: NavItem[] }) {
                           weight={isActive ? "fill" : "regular"}
                           className={isActive ? "text-accent" : undefined}
                         />
-                        {/* Only the current tab names itself, like a console: the bar fits any width. */}
-                        <span className={isActive ? "fade-in" : "sr-only"}>{label}</span>
+                        {/* Only the current tab names itself, like a console, and only
+                            where the bar has room: the page shows its title anyway. */}
+                        <span className={isActive ? "fade-in @max-[62rem]:sr-only" : "sr-only"}>
+                          {label}
+                        </span>
                       </span>
                     </>
                   )}
@@ -152,29 +180,21 @@ export function BigPictureShell({ items }: { items: NavItem[] }) {
             <ButtonGlyph button="rb" />
           </span>
         </nav>
-        <div className="ml-auto flex items-center gap-4">
+        <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-3">
           <TrackingPaused />
           <SearchBox />
-          <NotificationCenter />
-          <div className="w-44">
-            <ProfileMenu opens="down" />
-          </div>
+          <NotificationCenter size="lg" />
+          <ProfileMenu opens="down" />
           <Clock />
           {!isSession && (
-            <IconButton
+            <BarButton
               icon={Minimize2}
               label={t("big-picture-leave")}
-              title={t("big-picture-leave-hint")}
-              variant="ghost"
+              hint={t("big-picture-leave-hint")}
               onClick={() => setBigPicture.mutate(false)}
             />
           )}
-          <IconButton
-            icon={Power}
-            label={t("power-title")}
-            variant="ghost"
-            onClick={() => setIsPowerOpen(true)}
-          />
+          <BarButton icon={Power} label={t("power-title")} onClick={() => setIsPowerOpen(true)} />
         </div>
       </header>
       <main
