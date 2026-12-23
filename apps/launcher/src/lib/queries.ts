@@ -4,9 +4,14 @@ import type { GameSummary } from "@patina/bindings/GameSummary";
 import type { ReportEvent } from "@patina/bindings/ReportEvent";
 import type { SessionEvent } from "@patina/bindings/SessionEvent";
 import type { Settings } from "@patina/bindings/Settings";
+import type { StorePage } from "@patina/bindings/StorePage";
+import type { StoreQuery } from "@patina/bindings/StoreQuery";
 import {
+  type InfiniteData,
   keepPreviousData,
+  type Query,
   type QueryClient,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -14,6 +19,7 @@ import {
 import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect } from "react";
 import { keepArtReady } from "./artMemory";
+import { readStoreCover } from "./coverQueue";
 import { api, fileUrl, PatinaError } from "./ipc";
 
 export const keys = {
@@ -33,6 +39,13 @@ export const keys = {
   reorganizePlan: ["reorganize-plan"] as const,
   reorganizeUndo: ["reorganize-undo"] as const,
   discover: (filters: object) => ["discover", filters] as const,
+  /** The teasers of store pages: a list of them, each with its query after this. */
+  storePreview: ["store-preview"] as const,
+  /** Discover as it was left, for Back. */
+  leftFeed: ["left-feed"] as const,
+  browseMenu: ["browse-menu"] as const,
+  browseStore: (query: object) => ["browse-store", query] as const,
+  storeCover: (catalogId: string) => ["store-cover", catalogId] as const,
   catalogGame: (catalogId: string) => ["catalog-game", catalogId] as const,
   storeMedia: (catalogId: string, wanted: string) => ["store-media", catalogId, wanted] as const,
   gamePrices: (gameId: string) => ["prices", "game", gameId] as const,
@@ -138,6 +151,7 @@ export const keys = {
 
 /** Everything that depends on the catalog, taste or wishlist. */
 const DISCOVER_KEYS = [
+  keys.storePreview,
   ["discover"],
   ["catalog-game"],
   ["wishlist"],
@@ -146,6 +160,53 @@ const DISCOVER_KEYS = [
   ["favourite-candidates"],
   ["feedback"],
 ] as const;
+
+/** Every page of every store list, and what the search field suggests. */
+const BROWSE_LISTS = ["browse-store"] as const;
+
+/** What the backend chose for one profile, its limits and the content filter. */
+const CHOSEN_KEYS = new Set<unknown>([
+  ...DISCOVER_KEYS.map(([name]) => name).filter((name) => name !== "feedback"),
+  BROWSE_LISTS[0],
+  keys.browseMenu[0],
+  keys.leftFeed[0],
+]);
+const isChosen = (query: Query) => CHOSEN_KEYS.has(query.queryKey[0]);
+
+/**
+ * Takes the store's games off every screen and out of memory, then reads what
+ * is on screen again. For a change of who may see what: games that were right
+ * before must not stay while the store is slow or out of reach.
+ */
+export function forgetStoreGames(client: QueryClient) {
+  void client.resetQueries({ predicate: isChosen });
+}
+
+/** After another profile, or other limits: everything is read again, the store from nothing. */
+export function readForProfile(client: QueryClient) {
+  forgetStoreGames(client);
+  void client.invalidateQueries({ predicate: (query) => !isChosen(query) });
+}
+
+/** Shows or takes away the heart in the lists already read, which stay where they are. */
+export function showWish(client: QueryClient, catalogId: string, isWishlisted: boolean) {
+  const mark = (page: StorePage): StorePage =>
+    page.items.some((item) => item.catalog_id === catalogId)
+      ? {
+          ...page,
+          items: page.items.map((item) =>
+            item.catalog_id === catalogId ? { ...item, is_wishlisted: isWishlisted } : item,
+          ),
+        }
+      : page;
+  client.setQueriesData<InfiniteData<StorePage, number | null> | StorePage>(
+    { queryKey: BROWSE_LISTS },
+    (data) => {
+      if (!data) return data;
+      return "pages" in data ? { ...data, pages: data.pages.map(mark) } : mark(data);
+    },
+  );
+}
 
 /** Discover as it opens. */
 export const NO_FILTERS: DiscoverFilters = {
@@ -193,9 +254,9 @@ export function useCatalogRefresh() {
 }
 
 // Names of the events the backend emits; they match the Rust constants.
-const LIBRARY_CHANGED_EVENT = "library-changed";
+export const LIBRARY_CHANGED_EVENT = "library-changed";
 const SESSION_EVENT = "session";
-const CATALOG_CHANGED_EVENT = "catalog-changed";
+export const CATALOG_CHANGED_EVENT = "catalog-changed";
 const DOWNLOADS_CHANGED_EVENT = "downloads-changed";
 const NOTIFICATION_EVENT = "notification-added";
 const REQUESTS_CHANGED_EVENT = "depot-requests-changed";
@@ -277,6 +338,80 @@ export function useSearch(query: string) {
   });
 }
 
+/** Long enough to look at a few games and come back to the same place. */
+const BROWSE_KEPT_MS = 30 * 60_000;
+
+/**
+ * A store list, page after page. It never reads itself again behind the
+ * reader: that would ask for every page and move what is on screen. Refresh
+ * starts it over from its first page, which replaces the old ones once it is there.
+ */
+export function useStorePages(query: StoreQuery) {
+  const client = useQueryClient();
+  const queryKey = keys.browseStore(query);
+  const pages = useInfiniteQuery({
+    queryKey,
+    queryFn: ({ pageParam }) => api.browseStore(query, pageParam),
+    initialPageParam: null as number | null,
+    getNextPageParam: (page) => page.next_cursor,
+    // A new function each time, unlike `keepPreviousData`: with the same one
+    // React Query would go on showing a list that `forgetStoreGames` took away.
+    placeholderData: (previous) => previous,
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: BROWSE_KEPT_MS,
+  });
+  const refresh = useMutation({
+    mutationFn: ({ wanted, isForced }: { wanted: StoreQuery; isForced: boolean }) =>
+      api.browseStore(wanted, null, isForced),
+    onSuccess: async (page, { wanted }) => {
+      const key = keys.browseStore(wanted);
+      // A next page still on its way would bring the old ones back with it.
+      await client.cancelQueries({ queryKey: key, exact: true });
+      client.setQueryData<InfiniteData<StorePage, number | null>>(key, {
+        pages: [page],
+        pageParams: [null],
+      });
+    },
+  });
+  return { pages, refresh };
+}
+
+/** One text goes on from the other: "hol" and "hollow". */
+const isSameTyping = (left: string, right: string) =>
+  left !== "" && right !== "" && (left.startsWith(right) || right.startsWith(left));
+
+/**
+ * Store games for the search field, once typing has paused; `text` is empty
+ * until then. The last ones stay while more of the same words is typed.
+ */
+export function useStoreSuggestions(query: StoreQuery) {
+  return useQuery({
+    queryKey: [...keys.browseStore(query), "suggestions"],
+    queryFn: () => api.browseStore(query, null),
+    enabled: query.text !== "",
+    placeholderData: (previous, previousQuery) => {
+      const last = previousQuery?.queryKey[1] as StoreQuery | undefined;
+      return last && isSameTyping(last.text, query.text) ? previous : undefined;
+    },
+    gcTime: SHORT_LIVED_MS,
+    retry: false,
+  });
+}
+
+/** The cover of a store card on screen, read in turn when the list came without it. */
+export function useQueuedCover(catalogId: string | null, known: string | null): string | null {
+  const cover = useQuery({
+    queryKey: keys.storeCover(catalogId ?? ""),
+    queryFn: ({ signal }) => readStoreCover(catalogId ?? "", signal),
+    enabled: known === null && catalogId !== null,
+    // A game without a cover today may have one on the next visit.
+    staleTime: (query) => (query.state.data ? Number.POSITIVE_INFINITY : SHORT_LIVED_MS),
+    gcTime: BROWSE_KEPT_MS,
+    retry: false,
+  });
+  return known ?? cover.data ?? null;
+}
+
 const SETTINGS_WRITE = ["update-settings"] as const;
 
 /**
@@ -311,7 +446,7 @@ export function useUpdateSettings() {
       if (settings.hide_adult_content !== context?.previous?.hide_adult_content) {
         void client.invalidateQueries({ queryKey: keys.games });
         void client.invalidateQueries({ queryKey: ["search"] });
-        invalidateDiscover(client);
+        forgetStoreGames(client);
       }
       // It chooses between two sizes of every picture.
       if (settings.sharp_pictures !== context?.previous?.sharp_pictures) {
@@ -346,12 +481,24 @@ type LibraryChange = string[] | null;
 /** Scans, syncs and lookups report in bursts: they are answered once. */
 const LIBRARY_BURST_MS = 1000;
 
+/**
+ * Games that came in by an import, a scan or a sync are not for sale any more.
+ * A list on screen stays as it is, and is read again when it is next opened;
+ * Back to Discover shows it without them.
+ */
+function outdateStoreLists(client: QueryClient) {
+  client.removeQueries({ queryKey: BROWSE_LISTS, type: "inactive" });
+  void client.invalidateQueries({ queryKey: BROWSE_LISTS, refetchType: "none" });
+  client.removeQueries({ queryKey: keys.leftFeed });
+}
+
 function refreshAfterLibraryChange(client: QueryClient, change: LibraryChange) {
   void client.invalidateQueries({ queryKey: keys.games });
   void client.invalidateQueries({ queryKey: keys.stats });
   void client.invalidateQueries({ queryKey: ["search"] });
   invalidateDiscoverQuietly(client);
   if (change === null) {
+    outdateStoreLists(client);
     void client.invalidateQueries({ queryKey: keys.depot });
     void client.invalidateQueries({ queryKey: ["game"] });
     // A game that was removed or merged leaves its collections too.
@@ -366,7 +513,19 @@ function refreshAfterLibraryChange(client: QueryClient, change: LibraryChange) {
 /** Someone's own action shows at once; the ids of background work are gathered first. */
 function createLibraryRefresh(client: QueryClient) {
   const changed = new Set<string>();
+  /** Every id heard of: a game the library hides is only new once. */
+  const known = new Set<string>();
   let timer: number | undefined;
+  /**
+   * Whether games joined the library. Artwork and metadata passes name games
+   * too, and must not cost the reader the place in a long list.
+   */
+  const hasNewGames = (gameIds: string[]) => {
+    for (const game of client.getQueryData<GameSummary[]>(keys.games) ?? []) known.add(game.id);
+    const newIds = gameIds.filter((gameId) => !known.has(gameId));
+    for (const gameId of newIds) known.add(gameId);
+    return newIds.length > 0;
+  };
   return {
     add(change: LibraryChange) {
       if (change === null) {
@@ -376,6 +535,7 @@ function createLibraryRefresh(client: QueryClient) {
       for (const gameId of change) changed.add(gameId);
       timer ??= window.setTimeout(() => {
         timer = undefined;
+        if (hasNewGames([...changed])) outdateStoreLists(client);
         refreshAfterLibraryChange(client, [...changed]);
         changed.clear();
       }, LIBRARY_BURST_MS);

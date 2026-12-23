@@ -35,6 +35,14 @@ export function reviewSummary(
   return band("reviews-negative", "negative");
 }
 
+/** The same in the width of a cover, "96% (774K)". Its icon and colour tell the band. */
+export function shortReviews(percent: number, count: number, locale: string, t: Translate): string {
+  return t("reviews-short", {
+    percent: numberFormat(locale, { style: "percent" }).format(percent / 100),
+    count: numberFormat(locale, { notation: "compact" }).format(count),
+  });
+}
+
 /** Text colour for a summary; the words always carry the meaning too. */
 export const REVIEW_TONE_CLASSES: Record<ReviewTone, string> = {
   positive: "text-accent",

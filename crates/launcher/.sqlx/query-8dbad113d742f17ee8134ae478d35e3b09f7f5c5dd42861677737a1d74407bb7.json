@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id!\", title, platforms, genres, tags, description, developer,\n                  release_year AS \"release_year: i32\", release_date, is_coming_soon AS \"is_coming_soon: bool\",\n                  is_adult AS \"is_adult: bool\", age_rating, score, review_count, store_url, currency,\n                  price_cents, original_price_cents, discount_percent, is_free AS \"is_free: bool\",\n                  lists, steam_app_id, cover_path, sharp_cover_path, hero_path, header_path,\n                  percent_positive, user_review_count, current_players, popular_rank,\n                  has_ai_content AS \"has_ai_content: bool\"\n           FROM catalog_games WHERE is_game = 1",
+  "query": "SELECT id AS \"id!\", title, platforms, genres, tags, description, developer,\n                  release_year AS \"release_year: i32\", release_date, is_coming_soon AS \"is_coming_soon: bool\",\n                  is_adult AS \"is_adult: bool\", age_rating, score, review_count, store_url, currency,\n                  price_cents, original_price_cents, discount_percent, is_free AS \"is_free: bool\",\n                  lists, steam_app_id, cover_path, sharp_cover_path, hero_path, header_path,\n                  percent_positive, user_review_count, current_players, popular_rank,\n                  has_ai_content AS \"has_ai_content: bool\", store_tags, discount_ends_at,\n                  original_year AS \"original_year: i32\", has_ratings AS \"has_ratings: bool\"\n           FROM catalog_games WHERE is_game = 1",
   "describe": {
     "columns": [
       {
@@ -343,6 +343,50 @@
             "name": "has_ai_content"
           }
         }
+      },
+      {
+        "name": "store_tags",
+        "ordinal": 31,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "store_tags"
+          }
+        }
+      },
+      {
+        "name": "discount_ends_at",
+        "ordinal": 32,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "discount_ends_at"
+          }
+        }
+      },
+      {
+        "name": "original_year: i32",
+        "ordinal": 33,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "original_year"
+          }
+        }
+      },
+      {
+        "name": "has_ratings: bool",
+        "ordinal": 34,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "has_ratings"
+          }
+        }
       }
     ],
     "parameters": {
@@ -379,8 +423,12 @@
       true,
       true,
       true,
+      false,
+      false,
+      true,
+      true,
       false
     ]
   },
-  "hash": "9b93c4206e377f1ff0fa379453d212e3f1303b94a5b37f604eb8a5ffc3d47fda"
+  "hash": "8dbad113d742f17ee8134ae478d35e3b09f7f5c5dd42861677737a1d74407bb7"
 }

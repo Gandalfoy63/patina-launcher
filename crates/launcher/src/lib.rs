@@ -9,7 +9,8 @@ pub mod archives;
 pub mod autosplit;
 pub mod backup;
 pub mod big_picture;
-pub mod catalog;
+pub mod browse;
+mod catalog;
 pub mod clips;
 pub mod collections;
 pub mod combos;
@@ -61,6 +62,7 @@ pub mod nexus;
 pub mod notifications;
 pub mod obs;
 pub mod overlay;
+mod owned_index;
 pub mod performance;
 pub mod picker;
 pub mod platform_folders;
@@ -102,7 +104,10 @@ pub mod speedrun;
 pub mod state;
 pub mod stats;
 pub mod storage;
+pub mod store_covers;
+pub mod store_gate;
 pub mod store_media;
+pub mod store_reader;
 pub mod sunshine;
 pub mod system;
 pub mod system_profile;
@@ -305,6 +310,9 @@ pub fn run() -> anyhow::Result<()> {
             commands::set_profile_pin,
             commands::get_discover,
             commands::refresh_catalog,
+            commands::get_browse_menu,
+            commands::browse_store,
+            commands::get_store_cover,
             commands::get_catalog_game,
             commands::get_store_media,
             commands::get_recent_unlocks,
@@ -680,6 +688,7 @@ fn setup(app: &AppHandle) -> anyhow::Result<()> {
         background_lock: tokio::sync::Mutex::new(()),
         pin_attempts: Mutex::new(profiles::PinAttempts::default()),
         catalog_lock: tokio::sync::Mutex::new(()),
+        store: store_reader::StoreControl::default(),
         library_watch: library_watch::LibraryWatch::default(),
         downloads: downloads::DownloadControl::default(),
         app_update: self_update::UpdateControl::default(),

@@ -36,6 +36,11 @@ impl ContentFilter {
         Ok(Self::new(settings.hide_adult_content, age_limit, is_child))
     }
 
+    /// Whether a rating can hide a game from this profile.
+    pub fn has_age_limit(&self) -> bool {
+        self.age_limit.is_some() || self.hides_unrated_store_games
+    }
+
     /// For games in the library: the user added them, so unrated ones stay.
     pub fn allows_owned(&self, is_adult: bool, age_rating: Option<i64>) -> bool {
         if self.hides_adult && is_adult {

@@ -11,8 +11,10 @@ pub mod libretro;
 pub mod retroachievements;
 pub mod source;
 pub mod steam_achievements;
+pub mod steam_events;
 pub mod steam_news;
 pub mod steam_owned;
+pub mod steam_search;
 pub mod steam_store;
 pub mod steamgriddb;
 

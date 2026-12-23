@@ -1,16 +1,16 @@
 import type { DiscoverItem } from "@patina/bindings/DiscoverItem";
 import type { Feedback } from "@patina/bindings/Feedback";
 import { cx } from "@patina/ui";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, EyeOff, Heart, ThumbsDown, ThumbsUp } from "lucide-react";
-import { memo, useState } from "react";
+import { memo, type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { type Translate, useI18n } from "../i18n/I18nProvider";
 import { formatDate, formatPrice } from "../lib/format";
 import { api, fileUrl } from "../lib/ipc";
-import { invalidateDiscover } from "../lib/queries";
-import { REVIEW_TONE_CLASSES, reviewSummary } from "../lib/reviews";
+import { invalidateDiscover, keys, SHORT_LIVED_MS, useQueuedCover } from "../lib/queries";
 import { StoreHoverCard } from "./StoreHoverCard";
+import { PriceBlock, ReviewLine } from "./store/parts";
 
 /** Where a card leads: the store game page, the owned game, or the giveaway page. */
 export function itemHref(item: DiscoverItem): string | null {
@@ -35,7 +35,6 @@ export function itemCaption(item: DiscoverItem, locale: string, t: Translate): s
   return item.release_year !== null ? String(item.release_year) : "";
 }
 
-/** "You played Hades 40 h, likes roguelike and action", for hover and the store page. */
 /** Where a store game's points came from, for its tooltip. */
 export function pointsExplanation(item: DiscoverItem, t: Translate): string | null {
   const points = item.points;
@@ -52,6 +51,7 @@ export function pointsExplanation(item: DiscoverItem, t: Translate): string | nu
   return t("points-summary", { total: points.total, parts: parts.join(", ") });
 }
 
+/** "You played Hades 40 h, likes roguelike and action", for hover and the store page. */
 export function matchExplanation(item: DiscoverItem, t: Translate): string | null {
   if (!item.match) return null;
   const reasons = item.match.reasons
@@ -69,12 +69,35 @@ export function matchExplanation(item: DiscoverItem, t: Translate): string | nul
   return parts.length > 0 ? parts.join(", ") : t("match-percent", { percent: item.match.percent });
 }
 
+/** Tells Discover that the next change of its rows answers a press. */
+export const FEEDBACK_MUTATION = ["feedback"] as const;
+
 export function useFeedback(itemKey: string) {
   const client = useQueryClient();
   return useMutation({
+    mutationKey: FEEDBACK_MUTATION,
     mutationFn: (feedback: Feedback | null) => api.setFeedback(itemKey, feedback),
-    onSuccess: () => invalidateDiscover(client),
+    onSuccess: () => {
+      // Given on the game's own page, it shows in Discover on the way back.
+      client.removeQueries({ queryKey: keys.leftFeed });
+      invalidateDiscover(client);
+    },
   });
+}
+
+/**
+ * The thumb given to a game since its list was read: a long list is not read
+ * again for one press, and Discover waits with a new one.
+ */
+export function useCurrentFeedback(itemKey: string, read: Feedback | null): Feedback | null {
+  const { data } = useQuery<Feedback | null>({
+    queryKey: keys.feedback(itemKey),
+    queryFn: () => api.getFeedback(itemKey),
+    initialData: read,
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: SHORT_LIVED_MS,
+  });
+  return data;
 }
 
 const FEEDBACK_ACTIONS = [
@@ -86,7 +109,7 @@ const FEEDBACK_ACTIONS = [
 /** Thumbs up, thumbs down and Not interested; pressing the active one clears it. */
 export function FeedbackButtons({
   itemKey,
-  current,
+  current: read,
   className,
 }: {
   itemKey: string;
@@ -94,6 +117,7 @@ export function FeedbackButtons({
   className?: string;
 }) {
   const { t } = useI18n();
+  const current = useCurrentFeedback(itemKey, read);
   const feedback = useFeedback(itemKey);
   return (
     // biome-ignore lint/a11y/useSemanticElements: a toolbar of toggles, not a form group
@@ -137,17 +161,78 @@ export function FeedbackButtons({
   );
 }
 
-/** Memoized: a change of the feed renders the cards it touches, not every row. */
-export const DiscoverCard = memo(function DiscoverCard({ item }: { item: DiscoverItem }) {
-  const { locale, t } = useI18n();
-  // The thumbs are only seen on the card in hand, so the others go without.
+/**
+ * A store card's link with what comes over it: the hover preview, and the
+ * thumbs once the pointer or focus is on it. The others go without them.
+ */
+export function StoreCardFrame({
+  item,
+  children,
+  feedbackClassName,
+  className,
+}: {
+  item: DiscoverItem;
+  children: ReactNode;
+  /** Where the thumbs sit over the card. */
+  feedbackClassName: string;
+  className?: string;
+}) {
   const [isHovered, setIsHovered] = useState(false);
   const [hasFocus, setHasFocus] = useState(false);
-  const [hasFailed, setHasFailed] = useState(false);
-  const source = hasFailed ? null : fileUrl(item.cover_path);
   const href = itemHref(item);
-  const reviews = reviewSummary(item.percent_positive, item.review_count, locale, t);
-  const discount = item.price?.discount_percent ?? 0;
+  const linkClasses = cx(
+    "group block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
+    className,
+  );
+  return (
+    <StoreHoverCard item={item}>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: only notes where the pointer and focus are */}
+      <div
+        className="group/card relative h-full"
+        onPointerEnter={() => setIsHovered(true)}
+        onPointerLeave={() => setIsHovered(false)}
+        onFocus={() => setHasFocus(true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false);
+        }}
+      >
+        {href ? (
+          <Link to={href} className={linkClasses}>
+            {children}
+          </Link>
+        ) : (
+          <a
+            href={item.store_url ?? "#"}
+            className={linkClasses}
+            onClick={(event) => {
+              event.preventDefault();
+              if (item.store_url) void api.openLink(item.store_url);
+            }}
+          >
+            {children}
+          </a>
+        )}
+        {(isHovered || hasFocus) && (
+          <FeedbackButtons
+            itemKey={item.key}
+            current={item.feedback}
+            className={cx(
+              "absolute opacity-0 transition-opacity duration-(--duration-fast) ease-standard focus-within:opacity-100 group-hover/card:opacity-100",
+              feedbackClassName,
+            )}
+          />
+        )}
+      </div>
+    </StoreHoverCard>
+  );
+}
+
+/** Memoized: a change of the feed renders the cards it touches, not every row. */
+export const DiscoverCard = memo(function DiscoverCard({ item }: { item: DiscoverItem }) {
+  const { t } = useI18n();
+  const [hasFailed, setHasFailed] = useState(false);
+  const path = useQueuedCover(item.catalog_id, item.cover_path);
+  const source = hasFailed ? null : fileUrl(path);
 
   const cover = (
     <div
@@ -181,11 +266,6 @@ export const DiscoverCard = memo(function DiscoverCard({ item }: { item: Discove
             </span>
           )
         )}
-        {discount > 0 && (
-          <span className="rounded-sm bg-success px-1.5 py-0.5 font-semibold text-canvas text-xs tabular-nums">
-            -{discount}%
-          </span>
-        )}
       </div>
       {item.has_ai_content && (
         <span className="absolute right-2 bottom-2 flex items-center gap-1 rounded-sm bg-canvas/85 px-1.5 py-0.5 text-fg-muted text-xs">
@@ -203,75 +283,16 @@ export const DiscoverCard = memo(function DiscoverCard({ item }: { item: Discove
     </div>
   );
 
-  const body = (
-    <>
+  return (
+    <StoreCardFrame item={item} feedbackClassName="right-2 bottom-18">
       {cover}
       <div className="mt-2 min-w-0">
         <p className="truncate text-fg">{item.title}</p>
-        <p className="truncate text-fg-subtle text-xs tabular-nums">
-          {itemCaption(item, locale, t)}
-        </p>
-        {reviews && (
-          <p
-            className={cx(
-              "flex items-center gap-1 truncate text-xs",
-              REVIEW_TONE_CLASSES[reviews.tone],
-            )}
-          >
-            {reviews.tone === "negative" ? (
-              <ThumbsDown aria-hidden size="0.75rem" className="shrink-0" />
-            ) : (
-              <ThumbsUp aria-hidden size="0.75rem" className="shrink-0" />
-            )}
-            <span className="truncate">{reviews.label}</span>
-          </p>
-        )}
+        <div className="flex h-5 items-center overflow-hidden whitespace-nowrap">
+          <PriceBlock item={item} compact />
+        </div>
+        <ReviewLine item={item} isShort className="h-4" />
       </div>
-    </>
-  );
-
-  const linkClasses =
-    "group block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas";
-
-  return (
-    <StoreHoverCard item={item}>
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: only notes where the pointer and focus are */}
-      <div
-        className="group/card relative"
-        onPointerEnter={() => setIsHovered(true)}
-        onPointerLeave={() => setIsHovered(false)}
-        onFocus={() => setHasFocus(true)}
-        onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false);
-        }}
-      >
-        {href ? (
-          <Link to={href} className={linkClasses}>
-            {body}
-          </Link>
-        ) : (
-          <a
-            href={item.store_url ?? "#"}
-            className={linkClasses}
-            onClick={(event) => {
-              event.preventDefault();
-              if (item.store_url) void api.openLink(item.store_url);
-            }}
-          >
-            {body}
-          </a>
-        )}
-        {(isHovered || hasFocus) && (
-          <FeedbackButtons
-            itemKey={item.key}
-            current={item.feedback}
-            className={cx(
-              "absolute right-2 opacity-0 transition-opacity duration-(--duration-fast) ease-standard focus-within:opacity-100 group-hover/card:opacity-100",
-              reviews ? "bottom-18" : "bottom-14",
-            )}
-          />
-        )}
-      </div>
-    </StoreHoverCard>
+    </StoreCardFrame>
   );
 });

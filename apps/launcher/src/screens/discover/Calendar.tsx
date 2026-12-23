@@ -13,10 +13,11 @@ import { keys } from "../../lib/queries";
 
 const SKELETON_COUNT = 5;
 
-/** Entries grouped by calendar month, in order. */
+/** Entries of store games grouped by calendar month, in order; the library has its own place. */
 function byMonth(entries: CalendarEntry[], locale: string): [string, CalendarEntry[]][] {
   const groups = new Map<string, CalendarEntry[]>();
   for (const entry of entries) {
+    if (entry.item.game_id !== null) continue;
     const month = formatMonth(locale, entry.date);
     groups.set(month, [...(groups.get(month) ?? []), entry]);
   }
@@ -30,8 +31,8 @@ export function Calendar() {
 
   if (calendar.isPending) {
     return (
-      <div className="flex max-w-3xl flex-col gap-2" aria-busy="true">
-        <Skeleton className="mb-1 h-7 w-40" />
+      <div className="grid gap-2 xl:grid-cols-2" aria-busy="true">
+        <Skeleton className="mb-1 h-7 w-40 xl:col-span-2" />
         {Array.from({ length: SKELETON_COUNT }, (_, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size skeleton list
           <Skeleton key={index} className="h-17.5 w-full" />
@@ -53,11 +54,11 @@ export function Calendar() {
     );
   }
   return (
-    <div className="list-in flex max-w-3xl animate-none flex-col gap-8">
+    <div className="list-in flex animate-none flex-col gap-8">
       {months.map(([month, entries]) => (
         <section key={month} aria-label={month}>
           <h2 className="mb-3 font-semibold text-fg text-lg">{month}</h2>
-          <ul className="flex flex-col gap-2">
+          <ul className="grid gap-2 xl:grid-cols-2">
             {entries.map((entry) => (
               <li key={`${entry.kind}-${entry.item.key}`}>
                 <CalendarRow entry={entry} />

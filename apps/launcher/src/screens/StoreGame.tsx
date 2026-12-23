@@ -29,6 +29,7 @@ import { platformLabel } from "../lib/labels";
 import {
   invalidateDiscover,
   keys,
+  showWish,
   storeGameQuery,
   useDepotRequests,
   useDepotStatus,
@@ -117,8 +118,12 @@ function StoreGameView({ game }: { game: CatalogGameDetail }) {
   const hero = fileUrl(game.hero_path ?? item.header_path);
   const explanation = matchExplanation(item, t);
   const wishlist = useMutation({
-    mutationFn: () => api.setWishlisted(item.catalog_id ?? item.key, !item.is_wishlisted),
-    onSuccess: () => invalidateDiscover(client),
+    mutationFn: (isWishlisted: boolean) =>
+      api.setWishlisted(item.catalog_id ?? item.key, isWishlisted),
+    onSuccess: (_saved, isWishlisted) => {
+      showWish(client, item.catalog_id ?? item.key, isWishlisted);
+      invalidateDiscover(client);
+    },
   });
 
   return (
@@ -176,7 +181,7 @@ function StoreGameView({ game }: { game: CatalogGameDetail }) {
             variant={item.is_wishlisted ? "secondary" : "ghost"}
             aria-pressed={item.is_wishlisted}
             isLoading={wishlist.isPending}
-            onClick={() => wishlist.mutate()}
+            onClick={() => wishlist.mutate(!item.is_wishlisted)}
           >
             {/* Hidden, not removed, under the button's spinner: the button keeps its width. */}
             <WishlistHeart isFilled={item.is_wishlisted} isHidden={wishlist.isPending} />

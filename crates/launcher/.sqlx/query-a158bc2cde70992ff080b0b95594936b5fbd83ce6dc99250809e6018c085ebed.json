@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS (SELECT 1 FROM profiles WHERE is_child = 1 OR age_limit IS NOT NULL) AS \"is_limited!: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "is_limited!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a158bc2cde70992ff080b0b95594936b5fbd83ce6dc99250809e6018c085ebed"
+}

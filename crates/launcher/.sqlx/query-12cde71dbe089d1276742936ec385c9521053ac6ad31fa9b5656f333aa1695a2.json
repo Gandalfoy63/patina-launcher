@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE store_batches SET games = ?, has_ratings = 1 WHERE query_key = ? AND start = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "12cde71dbe089d1276742936ec385c9521053ac6ad31fa9b5656f333aa1695a2"
+}

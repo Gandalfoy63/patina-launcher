@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO store_batches (query_key, start, games, app_ids, total, next_start, saved_at)\n             VALUES (?, ?, ?, ?, ?, ?, ?)\n             ON CONFLICT (query_key, start) DO UPDATE SET games = excluded.games, app_ids = excluded.app_ids,\n                 total = excluded.total, next_start = excluded.next_start, has_ratings = 0, saved_at = excluded.saved_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "028a5f2db3a459617e05c33bc65834a88d1fe4730f18f9aaf44dbb4496eea8af"
+}

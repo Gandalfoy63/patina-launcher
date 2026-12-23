@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE catalog_games SET lists = (\n             SELECT json_group_array(value) FROM json_each(catalog_games.lists)\n             WHERE value NOT IN (SELECT value FROM json_each(?)) AND value NOT LIKE ?)\n         WHERE lists <> '[]'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "f8ebea0997491191c95158918e2d9b1217015cb20c2012cf01ab25f5c85b1bba"
+}

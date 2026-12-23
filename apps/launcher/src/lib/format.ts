@@ -34,6 +34,12 @@ export function formatPrice(locale: string, cents: number, currency: string): st
   return numberFormat(locale, { style: "currency", currency }).format(cents / CENTS_PER_UNIT);
 }
 
+/** A price step of a filter: "$10", with cents only when it has some. */
+export function formatWholePrice(locale: string, cents: number, currency: string): string {
+  const options = { style: "currency", currency, trailingZeroDisplay: "stripIfInteger" } as const;
+  return numberFormat(locale, options).format(cents / CENTS_PER_UNIT);
+}
+
 /** "March 2026", for the release calendar. */
 export function formatMonth(locale: string, unixSeconds: number): string {
   return dateTimeFormat(locale, { month: "long", year: "numeric" }).format(unixSeconds * 1000);

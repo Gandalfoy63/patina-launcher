@@ -19,6 +19,11 @@ export const TEST_ITEMS = [
   { id: "retro-username" },
   { id: "depot-tools" },
   { id: "move-game" },
+  { id: "discover-hub" },
+  { id: "discover-new-games" },
+  { id: "store-browse" },
+  { id: "store-search" },
+  { id: "store-age-limit" },
   { id: "windows-install", platform: "windows" },
 ] as const satisfies readonly { id: string; platform?: string }[];
 

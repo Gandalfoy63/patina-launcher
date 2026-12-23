@@ -51,6 +51,7 @@ pub async fn for_catalog(
     state: &AppState,
     catalog_id: &str,
 ) -> CommandResult<Option<PriceHistory>> {
+    crate::catalog::ensure_game(&state.store_reader(), catalog_id).await?;
     let Some(game) = sqlx::query!(
         "SELECT title, platforms, steam_app_id FROM catalog_games WHERE id = ?",
         catalog_id

@@ -127,7 +127,11 @@ impl SearchIndex {
             _ => 0,
         };
         let mut alternatives: Vec<(Occur, Box<dyn Query>)> = Vec::new();
-        for (field, boost) in [(self.title, TITLE_BOOST), (self.keywords, 1.0)] {
+        // Typos count in titles only: a match with a misspelt studio or genre is
+        // not shown anywhere, so `silk` finding a game by Milkstone looks like a bug.
+        for (field, boost, distance) in
+            [(self.title, TITLE_BOOST, distance), (self.keywords, 1.0, 0)]
+        {
             let term = Term::from_field_text(field, word);
             let exact = TermQuery::new(term.clone(), IndexRecordOption::WithFreqs);
             alternatives.push((
@@ -196,6 +200,12 @@ mod tests {
     fn finds_by_title_words_in_any_case() {
         assert_eq!(ids(&index(), "PORTAL"), vec!["4"]);
         assert_eq!(ids(&index(), "breath wild"), vec!["1"]);
+    }
+
+    #[test]
+    fn keywords_match_without_typos() {
+        assert_eq!(ids(&index(), "metroid"), vec!["3"]);
+        assert!(ids(&index(), "nuzzle").is_empty());
     }
 
     #[test]

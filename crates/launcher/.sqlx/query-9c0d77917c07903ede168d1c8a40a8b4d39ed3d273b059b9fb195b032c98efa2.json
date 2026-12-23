@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM catalog_games WHERE id IN (\n             SELECT id FROM catalog_games c\n             WHERE c.id LIKE 'steam:%' AND c.lists = '[]' AND c.popular_rank IS NULL AND c.seen_at < ?\n               AND NOT EXISTS (SELECT 1 FROM wishlist w WHERE w.catalog_id = c.id)\n               AND NOT EXISTS (SELECT 1 FROM taste_seeds t WHERE t.catalog_id = c.id)\n               AND NOT EXISTS (SELECT 1 FROM taste_feedback f WHERE f.item_key = c.id)\n             LIMIT ?)\n           RETURNING id AS \"id!\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9c0d77917c07903ede168d1c8a40a8b4d39ed3d273b059b9fb195b032c98efa2"
+}

@@ -874,6 +874,11 @@ pub async fn set_profile_limits(
 ) -> CommandResult<()> {
     profiles::set_limits(&state, &profile_id, limits).await?;
     let _ = app.emit(LIBRARY_CHANGED_EVENT, ());
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) = catalog::rate_for_limits(&app).await {
+            tracing::warn!(?error, "could not rate the catalog for a new limit");
+        }
+    });
     Ok(())
 }
 
@@ -1148,7 +1153,46 @@ pub async fn get_catalog_game(
     state: State<'_, AppState>,
     catalog_id: String,
 ) -> CommandResult<CatalogGameDetail> {
+    catalog::ensure_details(&state, &catalog_id).await?;
     discover::catalog_game(&state.pool, &state.profile_id(), &catalog_id).await
+}
+
+/// Genres, tags, sales and fests, for the category menu and the filters.
+#[tauri::command]
+pub async fn get_browse_menu(
+    state: State<'_, AppState>,
+) -> CommandResult<crate::browse::BrowseMenu> {
+    crate::browse::menu(&state).await
+}
+
+/// One page of store games. Pass its `next_cursor` back for the next one.
+/// `is_forced` asks the store again; it counts for the first page only.
+#[tauri::command]
+pub async fn browse_store(
+    state: State<'_, AppState>,
+    query: crate::browse::StoreQuery,
+    cursor: Option<u32>,
+    is_forced: bool,
+) -> CommandResult<crate::browse::StorePage> {
+    crate::browse::page(
+        &state.store_reader(),
+        &state.paths.data_dir,
+        &state.profile_id(),
+        query,
+        cursor,
+        is_forced,
+    )
+    .await
+}
+
+/// The local path of a store game's portrait cover, downloaded when it is
+/// not saved yet. `None` when the store has none.
+#[tauri::command]
+pub async fn get_store_cover(
+    state: State<'_, AppState>,
+    catalog_id: String,
+) -> CommandResult<Option<String>> {
+    crate::store_covers::cover(&state, &catalog_id).await
 }
 
 /// Home shows this many.
@@ -1176,6 +1220,9 @@ pub async fn set_wishlisted(
     catalog_id: String,
     is_wishlisted: bool,
 ) -> CommandResult<()> {
+    if is_wishlisted {
+        catalog::ensure_game(&state.store_reader(), &catalog_id).await?;
+    }
     discover::set_wishlisted(&state.pool, &state.profile_id(), &catalog_id, is_wishlisted).await
 }
 
@@ -1208,6 +1255,9 @@ pub async fn set_favourite(
     state: State<'_, AppState>,
     change: FavouriteChange,
 ) -> CommandResult<()> {
+    if change.is_favourite {
+        catalog::ensure_game(&state.store_reader(), &change.key).await?;
+    }
     discover::set_favourite(&state.pool, &state.profile_id(), &change).await
 }
 
@@ -1268,6 +1318,9 @@ pub async fn set_feedback(
     item_key: String,
     feedback: Option<Feedback>,
 ) -> CommandResult<()> {
+    if feedback.is_some() {
+        catalog::ensure_game(&state.store_reader(), &item_key).await?;
+    }
     discover::set_feedback(&state.pool, &state.profile_id(), &item_key, feedback).await?;
     let _ = app.emit(crate::catalog::CATALOG_CHANGED_EVENT, true);
     Ok(())

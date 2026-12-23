@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT total FROM store_batches WHERE query_key = ? AND start = 0 AND start < ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "total",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "store_batches",
+            "name": "total"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "25aa33ebc231ed093f240f64627c2552ede2428e20f50ec68f822c11f84c846e"
+}

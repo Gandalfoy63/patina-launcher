@@ -90,8 +90,9 @@ pub struct AppState {
     /// Held by the background pass (artwork, identification, metadata).
     pub background_lock: tokio::sync::Mutex<()>,
     pub pin_attempts: Mutex<crate::profiles::PinAttempts>,
-    /// Held while the Discover catalog refreshes.
+    /// Held while the store's lists are read for Discover.
     pub catalog_lock: tokio::sync::Mutex<()>,
+    pub store: crate::store_reader::StoreControl,
     /// The library as the UI last heard of it.
     pub library_watch: crate::library_watch::LibraryWatch,
     pub downloads: crate::downloads::DownloadControl,
@@ -124,6 +125,16 @@ impl AppState {
             .read()
             .expect("profile lock is never poisoned")
             .clone()
+    }
+
+    /// Reads the store for the person looking at it.
+    pub fn store_reader(&self) -> crate::store_reader::StoreReader<'_> {
+        crate::store_reader::StoreReader {
+            pool: &self.pool,
+            http: &self.http,
+            control: &self.store,
+            asker: crate::store_gate::Asker::Person,
+        }
     }
 
     pub fn is_running(&self, game_id: &str) -> bool {

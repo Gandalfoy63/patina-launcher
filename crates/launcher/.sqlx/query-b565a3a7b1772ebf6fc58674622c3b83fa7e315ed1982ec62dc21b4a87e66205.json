@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE catalog_games SET is_game = 0 WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "b565a3a7b1772ebf6fc58674622c3b83fa7e315ed1982ec62dc21b4a87e66205"
+}

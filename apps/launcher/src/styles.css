@@ -19,6 +19,11 @@ body {
   background: transparent;
 }
 
+/* Quiet bars in the colours of the interface; Chromium's own are light grey on Windows. */
+* {
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+
 /* Big Picture has no scrollbars: a controller moves focus, and the bars showed as
    dark lines during each move. A class on its page and not the root's attribute, which
    comes a moment later: WebKitGTK keeps a bar it has already made. */

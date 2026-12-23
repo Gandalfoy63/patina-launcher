@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT steam_app_id AS \"steam_app_id!\" FROM catalog_games\n           WHERE steam_app_id IS NOT NULL AND is_game = 1 AND has_ratings = 0\n           ORDER BY lists != '[]' DESC, seen_at DESC",
+  "describe": {
+    "columns": [
+      {
+        "name": "steam_app_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "steam_app_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "fae69b239d1239362d466c907b1027139b21fe25f58951e9e811eba7487268a2"
+}

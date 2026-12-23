@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT steam_app_id FROM catalog_games WHERE id = ?",
+  "query": "SELECT steam_app_id FROM catalog_games WHERE id = ? AND details_at IS NULL",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       true
     ]
   },
-  "hash": "08e5413d0e413b2272394dd748f28795049becba2aee64f7ac9faa2d70f4b85f"
+  "hash": "42a9b7ae4f1545a532d82fc15273b07858f4b1ca5a454d884d5eb3cbcdd64619"
 }

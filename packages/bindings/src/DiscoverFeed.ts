@@ -19,4 +19,8 @@ is_hidden_by_limits: boolean,
 /**
  * Genres and decades present in the catalog, for the filter menus.
  */
-genres: Array<string>, eras: Array<string>, };
+genres: Array<string>, eras: Array<string>, 
+/**
+ * When the store's lists were last read, Unix seconds.
+ */
+updated_at: number | null, };

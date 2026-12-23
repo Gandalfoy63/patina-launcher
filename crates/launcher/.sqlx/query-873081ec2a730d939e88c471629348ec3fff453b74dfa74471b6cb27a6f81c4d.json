@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT saved_at FROM store_batches WHERE query_key = ? ORDER BY start LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "saved_at",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "store_batches",
+            "name": "saved_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "873081ec2a730d939e88c471629348ec3fff453b74dfa74471b6cb27a6f81c4d"
+}

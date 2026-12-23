@@ -8,7 +8,7 @@
 
 pub mod quality;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use patina_core::platform::Platform;
 use serde::{Deserialize, Serialize};
@@ -368,42 +368,98 @@ impl TasteProfile {
     }
 }
 
-/// The played game most like `candidate`, for "Because you played X" rows:
+/// Finds the played game most like another, for "Because you played X" rows:
 /// shared genres and tags, weighted by how much each played game counts.
-pub fn most_similar<'a, Id>(
-    candidate: &GameFeatures,
-    played: &'a [(Id, PlayRecord)],
-) -> Option<&'a Id> {
-    let wanted: Vec<Feature> = candidate
-        .features()
-        .into_iter()
-        .filter(|feature| matches!(feature.kind, FeatureKind::Genre | FeatureKind::Tag))
-        .collect();
-    if wanted.is_empty() {
-        return None;
-    }
-    played
-        .iter()
-        .filter_map(|(id, record)| {
+/// Built once and asked for every store game, so it looks games up by what
+/// they share instead of comparing each pair.
+pub struct Likeness<Id> {
+    /// Id, signal and number of features of every game that was liked.
+    played: Vec<(Id, f64, usize)>,
+    /// The played games that have a genre or tag, by their place above.
+    by_feature: HashMap<Feature, Vec<usize>>,
+}
+
+impl<Id: Clone> Likeness<Id> {
+    pub fn new(records: &[(Id, PlayRecord)]) -> Self {
+        let mut played = Vec::new();
+        let mut by_feature: HashMap<Feature, Vec<usize>> = HashMap::new();
+        for (id, record) in records {
             let signal = record.signal();
             if signal <= 0.0 {
-                return None;
+                continue;
             }
-            let theirs = record.features.features();
-            let shared = wanted
-                .iter()
-                .filter(|feature| theirs.contains(feature))
-                .count();
-            let union = wanted.len() + theirs.len() - shared;
-            (shared > 0).then(|| (shared as f64 / union as f64 * signal, id))
-        })
-        .max_by(|left, right| left.0.total_cmp(&right.0))
-        .map(|(_, id)| id)
+            let features = record.features.features();
+            let place = played.len();
+            played.push((id.clone(), signal, features.len()));
+            for feature in features {
+                if matches!(feature.kind, FeatureKind::Genre | FeatureKind::Tag) {
+                    by_feature.entry(feature).or_default().push(place);
+                }
+            }
+        }
+        Self { played, by_feature }
+    }
+
+    pub fn most_similar(&self, candidate: &GameFeatures) -> Option<&Id> {
+        let wanted: Vec<Feature> = candidate
+            .features()
+            .into_iter()
+            .filter(|feature| matches!(feature.kind, FeatureKind::Genre | FeatureKind::Tag))
+            .collect();
+        let mut shared: BTreeMap<usize, usize> = BTreeMap::new();
+        for place in wanted
+            .iter()
+            .filter_map(|feature| self.by_feature.get(feature))
+            .flatten()
+        {
+            *shared.entry(*place).or_default() += 1;
+        }
+        shared
+            .into_iter()
+            .map(|(place, shared)| {
+                let (id, signal, features) = &self.played[place];
+                let union = wanted.len() + features - shared;
+                (shared as f64 / union as f64 * signal, id)
+            })
+            .max_by(|left, right| left.0.total_cmp(&right.0))
+            .map(|(_, id)| id)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_most_similar_game_shares_the_most_and_was_liked() {
+        let record = |genres: &[&str], minutes| PlayRecord {
+            features: GameFeatures {
+                genres: genres.iter().map(|genre| (*genre).to_owned()).collect(),
+                ..GameFeatures::default()
+            },
+            minutes,
+            days_since_played: Some(1),
+            is_seed: false,
+            is_disliked: false,
+            completion: None,
+        };
+        let likeness = Likeness::new(&[
+            ("shooter", record(&["Action", "Shooter"], 600)),
+            ("puzzle", record(&["Puzzle"], 600)),
+            ("unplayed", record(&["Racing"], 0)),
+        ]);
+        let candidate = |genres: &[&str]| record(genres, 0).features;
+        assert_eq!(
+            likeness.most_similar(&candidate(&["action", "Shooter"])),
+            Some(&"shooter")
+        );
+        assert_eq!(
+            likeness.most_similar(&candidate(&["Puzzle", "Action"])),
+            Some(&"puzzle")
+        );
+        assert_eq!(likeness.most_similar(&candidate(&["Racing"])), None);
+        assert_eq!(likeness.most_similar(&candidate(&[])), None);
+    }
 
     #[test]
     fn apps_filed_as_games_are_software() {
@@ -623,7 +679,8 @@ mod tests {
             ),
         ];
         let candidate = game(&["Action"], &["Roguelike", "Pixel Graphics"], None);
-        assert_eq!(most_similar(&candidate, &library), Some(&"rogue"));
-        assert_eq!(most_similar(&game(&[], &[], None), &library), None);
+        let likeness = Likeness::new(&library);
+        assert_eq!(likeness.most_similar(&candidate), Some(&"rogue"));
+        assert_eq!(likeness.most_similar(&game(&[], &[], None)), None);
     }
 }

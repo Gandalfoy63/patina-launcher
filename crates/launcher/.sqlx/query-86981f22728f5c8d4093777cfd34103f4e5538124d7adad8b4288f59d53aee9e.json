@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT games, total, next_start, has_ratings AS \"has_ratings: bool\", saved_at\n               FROM store_batches WHERE query_key = ? AND start = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "games",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store_batches",
+            "name": "games"
+          }
+        }
+      },
+      {
+        "name": "total",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "store_batches",
+            "name": "total"
+          }
+        }
+      },
+      {
+        "name": "next_start",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "store_batches",
+            "name": "next_start"
+          }
+        }
+      },
+      {
+        "name": "has_ratings: bool",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "store_batches",
+            "name": "has_ratings"
+          }
+        }
+      },
+      {
+        "name": "saved_at",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "store_batches",
+            "name": "saved_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "86981f22728f5c8d4093777cfd34103f4e5538124d7adad8b4288f59d53aee9e"
+}

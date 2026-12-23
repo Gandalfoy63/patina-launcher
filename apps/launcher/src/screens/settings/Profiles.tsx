@@ -17,7 +17,7 @@ import { useState } from "react";
 import { useProfileSwitch } from "../../components/ProfileSwitch";
 import { useI18n } from "../../i18n/I18nProvider";
 import { api } from "../../lib/ipc";
-import { useUpdateSettings } from "../../lib/queries";
+import { readForProfile, useUpdateSettings } from "../../lib/queries";
 import { ErrorLine, MotionList, Reveal, Swap } from "./motion";
 
 /** PEGI ages; they match `profiles::AGE_LIMITS` in the backend. */
@@ -237,7 +237,7 @@ function EditProfileDialog({ profile, isActive, onClose }: EditProfileDialogProp
       if (!isChild && isRemovingPin) await api.setProfilePin(profile.id, null);
     },
     onSuccess: () => {
-      void client.invalidateQueries();
+      readForProfile(client);
       onClose();
     },
   });

@@ -2,7 +2,7 @@
 //! `https://store.steampowered.com/api/appdetails?appids=<id>`.
 //! Steam allows about 200 requests every five minutes; the launcher spaces them.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use std::collections::HashMap;
 
@@ -11,10 +11,10 @@ use crate::{FoundMetadata, Result, check_status, strip_html, year_in};
 
 /// Steam content descriptor ids for adult content: 3 "adult only sexual
 /// content", 4 "frequent nudity or sexual content".
-const ADULT_DESCRIPTORS: &[u32] = &[3, 4];
+pub(crate) const ADULT_DESCRIPTORS: &[u32] = &[3, 4];
 
 /// Prices are in US dollars: the launcher has no store account to localize them.
-const PRICE_COUNTRY: &str = "US";
+pub const PRICE_COUNTRY: &str = "US";
 /// Steam's public image host for store art.
 const STEAM_ASSETS: &str = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps";
 
@@ -46,7 +46,7 @@ pub fn store_page_url(app_id: &str) -> String {
     format!("https://store.steampowered.com/app/{app_id}/")
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Price {
     pub currency: String,
     pub initial_cents: i64,
@@ -139,7 +139,7 @@ const SERVICE_CATEGORIES: &[&str] = &[
     "Subtitle Options",
 ];
 
-fn is_play_mode(category: &str) -> bool {
+pub(crate) fn is_play_mode(category: &str) -> bool {
     PLAY_MODE_CATEGORIES
         .iter()
         .any(|mode| mode.eq_ignore_ascii_case(category))
@@ -229,6 +229,19 @@ struct Rating {
     rating: Option<String>,
 }
 
+/// Minimum age in years for an ESRB letter, in lowercase.
+pub(crate) fn esrb_age(rating: &str) -> Option<u8> {
+    Some(match rating {
+        "ec" => 3,
+        "e" => 6,
+        "e10" | "e10+" => 10,
+        "t" => 13,
+        "m" => 17,
+        "ao" => 18,
+        _ => return None,
+    })
+}
+
 /// Minimum age in years from the rating boards Steam lists, PEGI first.
 fn age_from_ratings(
     ratings: &HashMap<String, Rating>,
@@ -239,17 +252,7 @@ fn age_from_ratings(
     let from_boards = board("pegi")
         .and_then(numeric)
         .or_else(|| board("usk").and_then(numeric))
-        .or_else(|| {
-            Some(match board("esrb")? {
-                "ec" => 3,
-                "e" => 6,
-                "e10" => 10,
-                "t" => 13,
-                "m" => 17,
-                "ao" => 18,
-                _ => return None,
-            })
-        });
+        .or_else(|| esrb_age(board("esrb")?));
     let required = required_age.and_then(|value| match value {
         serde_json::Value::Number(number) => number.as_u64().and_then(|age| u8::try_from(age).ok()),
         serde_json::Value::String(text) => numeric(text),
@@ -580,7 +583,7 @@ pub struct ReviewSummary {
 }
 
 #[derive(Deserialize)]
-struct ItemAssets {
+pub(crate) struct ItemAssets {
     asset_url_format: Option<String>,
     library_capsule: Option<String>,
     library_capsule_2x: Option<String>,
@@ -590,6 +593,11 @@ struct ItemAssets {
 }
 
 impl ItemAssets {
+    /// The portrait cover.
+    pub(crate) fn cover_url(&self) -> Option<String> {
+        self.url(self.library_capsule.as_ref())
+    }
+
     /// `asset_url_format` is `steam/apps/<id>/${FILENAME}?t=<version>`.
     fn url(&self, file: Option<&String>) -> Option<String> {
         let format = self.asset_url_format.as_ref()?;
@@ -900,71 +908,6 @@ pub fn parse_current_players(body: &str) -> Result<Option<u32>> {
         .filter(|_| body.response.result == Some(1)))
 }
 
-/// Lists from Steam's store search, games only (`category1=998`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SearchList {
-    /// Sorted by how many people wishlist and follow each game.
-    PopularUpcoming,
-    /// Best sellers worldwide.
-    TopSellers,
-    /// Best reviewed.
-    TopRated,
-}
-
-impl SearchList {
-    fn query(self) -> &'static str {
-        match self {
-            Self::PopularUpcoming => "filter=popularcomingsoon&count=50",
-            Self::TopSellers => "filter=globaltopsellers&count=100",
-            Self::TopRated => "sort_by=Reviews_DESC&count=100",
-        }
-    }
-}
-
-/// One search list, in Steam's order.
-pub async fn fetch_search(http: &reqwest::Client, list: SearchList) -> Result<String> {
-    let url = format!(
-        "https://store.steampowered.com/search/results/?{}&category1=998&json=1&l=english&cc={PRICE_COUNTRY}",
-        list.query()
-    );
-    let response = check_status(http.get(url).send().await?)?;
-    Ok(response.text().await?)
-}
-
-#[derive(Deserialize)]
-struct SearchBody {
-    #[serde(default)]
-    items: Vec<SearchItem>,
-}
-
-#[derive(Deserialize)]
-struct SearchItem {
-    name: String,
-    logo: Option<String>,
-}
-
-/// `(app id, title)` pairs in the search's order. The answer carries no
-/// app id, only the capsule URL, whose path holds it: `/apps/<id>/`.
-pub fn parse_search_results(body: &str) -> Result<Vec<(String, String)>> {
-    let body: SearchBody = serde_json::from_str(body)
-        .map_err(|error| crate::MetadataError::Format(error.to_string()))?;
-    let mut seen = std::collections::HashSet::new();
-    Ok(body
-        .items
-        .into_iter()
-        .filter_map(|item| {
-            let logo = item.logo?;
-            let after = logo.split("/apps/").nth(1)?;
-            let app_id = after.split('/').next()?;
-            if app_id.is_empty() || !app_id.bytes().all(|byte| byte.is_ascii_digit()) {
-                return None;
-            }
-            seen.insert(app_id.to_owned())
-                .then(|| (app_id.to_owned(), item.name))
-        })
-        .collect())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1041,19 +984,6 @@ mod tests {
         let missing = r#"{"response":{"result":42}}"#;
         assert_eq!(parse_current_players(missing).unwrap(), None);
         assert!(parse_current_players("<html>").is_err());
-    }
-
-    #[test]
-    fn reads_app_ids_from_search_capsules() {
-        let body = r#"{"desc":"","items":[
-            {"name":"ANANTA","logo":"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/4814120/2dd5/capsule_sm_120.jpg?t=1"},
-            {"name":"Bundle","logo":"https://shared.fastly.steamstatic.com/store_item_assets/steam/bundles/55/x.jpg"},
-            {"name":"ANANTA again","logo":"https://x.invalid/steam/apps/4814120/y.jpg"},
-            {"name":"No logo"}]}"#;
-        assert_eq!(
-            parse_search_results(body).unwrap(),
-            [("4814120".to_owned(), "ANANTA".to_owned())]
-        );
     }
 
     #[test]

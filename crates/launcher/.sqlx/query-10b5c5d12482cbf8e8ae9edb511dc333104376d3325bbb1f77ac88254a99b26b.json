@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO catalog_games (id, title, platforms, genres, tags, store_tags, store_url, release_year, release_date,\n             is_coming_soon, is_adult, age_rating, currency, price_cents, original_price_cents, discount_percent,\n             discount_ends_at, is_free, percent_positive, user_review_count, lists, steam_app_id, seen_at,\n             has_ratings, original_year)\n         VALUES (?, ?, '[\"pc\"]', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)\n         ON CONFLICT (id) DO UPDATE SET\n             title = excluded.title,\n             genres = CASE WHEN catalog_games.genres = '[]' THEN excluded.genres ELSE catalog_games.genres END,\n             tags = CASE WHEN catalog_games.tags = '[]' THEN excluded.tags ELSE catalog_games.tags END,\n             store_tags = excluded.store_tags,\n             release_year = coalesce(excluded.release_year, catalog_games.release_year),\n             release_date = coalesce(excluded.release_date, catalog_games.release_date),\n             is_coming_soon = excluded.is_coming_soon,\n             is_adult = max(catalog_games.is_adult, excluded.is_adult),\n             age_rating = nullif(max(coalesce(catalog_games.age_rating, -1), coalesce(excluded.age_rating, -1)), -1),\n             currency = coalesce(excluded.currency, catalog_games.currency),\n             price_cents = coalesce(excluded.price_cents, catalog_games.price_cents),\n             original_price_cents = coalesce(excluded.original_price_cents, catalog_games.original_price_cents),\n             discount_percent = coalesce(excluded.discount_percent, catalog_games.discount_percent),\n             discount_ends_at = excluded.discount_ends_at,\n             is_free = excluded.is_free,\n             percent_positive = excluded.percent_positive,\n             user_review_count = coalesce(excluded.user_review_count, catalog_games.user_review_count),\n             lists = (SELECT json_group_array(value) FROM (\n                 SELECT value FROM json_each(catalog_games.lists) UNION SELECT value FROM json_each(excluded.lists))),\n             has_ratings = max(catalog_games.has_ratings, excluded.has_ratings),\n             original_year = coalesce(excluded.original_year, catalog_games.original_year),\n             seen_at = excluded.seen_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 24
+    },
+    "nullable": []
+  },
+  "hash": "10b5c5d12482cbf8e8ae9edb511dc333104376d3325bbb1f77ac88254a99b26b"
+}

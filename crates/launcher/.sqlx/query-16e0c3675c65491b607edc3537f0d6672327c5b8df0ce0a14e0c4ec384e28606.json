@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM store_batches WHERE saved_at < ? OR saved_at < (\n                 SELECT saved_at FROM store_batches ORDER BY saved_at DESC LIMIT 1 OFFSET ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "16e0c3675c65491b607edc3537f0d6672327c5b8df0ce0a14e0c4ec384e28606"
+}

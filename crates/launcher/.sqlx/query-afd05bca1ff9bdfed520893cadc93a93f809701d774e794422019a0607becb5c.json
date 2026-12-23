@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\", is_game AS \"is_game: bool\", is_adult AS \"is_adult: bool\", age_rating,\n                      has_ai_content AS \"has_ai_content: bool\", details_at\n               FROM catalog_games",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "is_game: bool",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "is_game"
+          }
+        }
+      },
+      {
+        "name": "is_adult: bool",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "is_adult"
+          }
+        }
+      },
+      {
+        "name": "age_rating",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "age_rating"
+          }
+        }
+      },
+      {
+        "name": "has_ai_content: bool",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "has_ai_content"
+          }
+        }
+      },
+      {
+        "name": "details_at",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "details_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "afd05bca1ff9bdfed520893cadc93a93f809701d774e794422019a0607becb5c"
+}

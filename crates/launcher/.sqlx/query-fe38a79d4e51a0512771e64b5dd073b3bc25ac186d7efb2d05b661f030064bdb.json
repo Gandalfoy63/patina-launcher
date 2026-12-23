@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO http_cache (url, body, fetched_at) VALUES (?, ?, ?)\n         ON CONFLICT (url) DO UPDATE SET body = excluded.body, fetched_at = excluded.fetched_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "fe38a79d4e51a0512771e64b5dd073b3bc25ac186d7efb2d05b661f030064bdb"
+}

@@ -31,7 +31,9 @@ export function Wishlist() {
   if (wishlist.isLoadingError) {
     return <QueryError error={wishlist.error} onRetry={() => void wishlist.refetch()} />;
   }
-  if (wishlist.data.length === 0) {
+  // A wish that came true is in the library.
+  const games = wishlist.data.filter((item) => item.game_id === null);
+  if (games.length === 0) {
     return (
       <EmptyState
         className="mt-16"
@@ -43,7 +45,7 @@ export function Wishlist() {
   }
   return (
     <ul className={GRID}>
-      {wishlist.data.map((item) => (
+      {games.map((item) => (
         <li key={item.key}>
           <DiscoverCard item={item} />
         </li>

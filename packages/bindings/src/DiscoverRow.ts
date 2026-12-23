@@ -4,7 +4,8 @@ import type { RowKind } from "./RowKind";
 
 export type DiscoverRow = { kind: RowKind, 
 /**
- * The played game, for "Because you played"; the genre, for "Top in".
+ * The played game, for "Because you played"; the genre, for "Top in";
+ * the price, for "Under".
  */
 subject: string | null, items: Array<DiscoverItem>, 
 /**

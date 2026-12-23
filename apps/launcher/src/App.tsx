@@ -53,6 +53,9 @@ const screens = {
   stats: () => import("./screens/Stats").then(({ Stats }) => ({ Component: Stats })),
   storeGame: () =>
     import("./screens/StoreGame").then(({ StoreGame }) => ({ Component: StoreGame })),
+  storeBrowse: () =>
+    import("./screens/StoreBrowse").then(({ StoreBrowse }) => ({ Component: StoreBrowse })),
+  search: () => import("./screens/Search").then(({ Search }) => ({ Component: Search })),
   recap: () =>
     import("./screens/YearInReview").then(({ YearInReview }) => ({ Component: YearInReview })),
 };
@@ -122,35 +125,43 @@ const router = createHashRouter([
     errorElement: <RouteError />,
     HydrateFallback: () => null,
     children: [
-      { index: true, element: <HomeRoute /> },
-      { path: "discover", lazy: screens.discover },
       {
-        path: "store/:catalogId",
-        lazy: screens.storeGame,
-        loader: ({ params }) => readFirst(storeGameQuery(params.catalogId ?? "")),
-      },
-      { path: "stats", lazy: screens.stats, loader: () => readFirst(libraryStatsQuery) },
-      { path: "recap/:year?", lazy: screens.recap },
-      {
-        element: <LibraryLayout />,
+        // Inside the shell: a broken page leaves the navigation working.
+        errorElement: <RouteError />,
         children: [
-          { path: "library", element: <Library /> },
+          { index: true, element: <HomeRoute /> },
+          { path: "discover", lazy: screens.discover },
+          { path: "discover/browse", lazy: screens.storeBrowse },
+          { path: "search", lazy: screens.search },
           {
-            path: "game/:gameId",
-            element: <GamePage />,
-            loader: ({ params }) => readFirst(gameQuery(params.gameId ?? "")),
+            path: "store/:catalogId",
+            lazy: screens.storeGame,
+            loader: ({ params }) => readFirst(storeGameQuery(params.catalogId ?? "")),
           },
-          { path: "series/:name", lazy: screens.series },
+          { path: "stats", lazy: screens.stats, loader: () => readFirst(libraryStatsQuery) },
+          { path: "recap/:year?", lazy: screens.recap },
+          {
+            element: <LibraryLayout />,
+            children: [
+              { path: "library", element: <Library /> },
+              {
+                path: "game/:gameId",
+                element: <GamePage />,
+                loader: ({ params }) => readFirst(gameQuery(params.gameId ?? "")),
+              },
+              { path: "series/:name", lazy: screens.series },
+            ],
+          },
+          { path: "downloads", lazy: screens.downloads },
+          { path: "requests", lazy: screens.requests },
+          { path: "feed", lazy: screens.feed },
+          { path: "friends", lazy: screens.friends },
+          { path: "people/:userId", lazy: screens.person },
+          { path: "chat", lazy: screens.chat },
+          { path: "chat/:userId", lazy: screens.chat },
+          { path: "settings", lazy: screens.settings },
         ],
       },
-      { path: "downloads", lazy: screens.downloads },
-      { path: "requests", lazy: screens.requests },
-      { path: "feed", lazy: screens.feed },
-      { path: "friends", lazy: screens.friends },
-      { path: "people/:userId", lazy: screens.person },
-      { path: "chat", lazy: screens.chat },
-      { path: "chat/:userId", lazy: screens.chat },
-      { path: "settings", lazy: screens.settings },
     ],
   },
 ]);

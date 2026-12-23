@@ -1,10 +1,12 @@
+import type { DiscoverItem } from "@patina/bindings/DiscoverItem";
 import type { GameSummary } from "@patina/bindings/GameSummary";
-import { cx, Kbd } from "@patina/ui";
+import { cx, Kbd, Skeleton } from "@patina/ui";
 import { ArrowRight, Search } from "lucide-react";
 import {
   type FocusEvent,
   type KeyboardEvent,
   type MouseEvent,
+  type ReactNode,
   useEffect,
   useId,
   useMemo,
@@ -12,22 +14,48 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { PlatformIcon, StoreIcon } from "../components/BrandIcon";
+import { itemHref } from "../components/DiscoverCard";
+import { describeError } from "../components/ErrorMessage";
+import { PriceBlock } from "../components/store/parts";
+import { WideArt } from "../components/store/StoreCard";
 import { useI18n } from "../i18n/I18nProvider";
 import { useBigPicture } from "../lib/bigPicture";
 import { formatPlaytime } from "../lib/format";
 import { TEXT_ENTRY_EVENT } from "../lib/gamepad";
 import { fileUrl } from "../lib/ipc";
 import { platformLabel } from "../lib/labels";
-import { useGames, useSearch } from "../lib/queries";
+import { useGames, useSearch, useStoreSuggestions } from "../lib/queries";
+import { EMPTY_STORE_QUERY, SEARCH_PATH, searchHref } from "../lib/storeQuery";
 import { useSlidingItems } from "./motion";
 
-const MAX_SUGGESTIONS = 6;
+const MAX_LIBRARY = 4;
+const MAX_STORE = 4;
+/** The store is asked once typing pauses this long, and not for a single letter. */
+const STORE_PAUSE_MS = 250;
+const STORE_MIN_LETTERS = 2;
+const STORE_SKELETONS = 2;
+const STORE_GENRES = 3;
+const SEE_ALL = "see-all";
+const NO_ITEMS: DiscoverItem[] = [];
+
+/** `text` once it has stayed the same for a moment; at once when it is emptied. */
+function usePausedText(text: string): string {
+  const [paused, setPaused] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => setPaused(text), text === "" ? 0 : STORE_PAUSE_MS);
+    return () => window.clearTimeout(timer);
+  }, [text]);
+  return text === "" ? "" : paused;
+}
 
 /**
- * Instant library search in the style of Steam's: wide capsule art per result,
- * typo tolerant, and a last row that opens the Library filtered by the query.
+ * Search in the style of Steam's: the library's matches at once, then games of
+ * the store that are not owned, and a last row for the search page. Enter
+ * opens that page too, unless the arrow keys chose a row; a pointer resting on
+ * a row chooses nothing. The store part comes when it can and never holds up
+ * or moves the library's. On the search page the field shows what was searched.
  * Ctrl+K focuses it from anywhere.
  *
  * In Big Picture it is a button until it is pressed: moving along the top bar
@@ -44,11 +72,13 @@ export function SearchBox() {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [isEditing, setIsEditing] = useState(false);
   const isButton = isBigPicture && !isEditing;
-  const [query, setQuery] = useState("");
+  const { pathname } = useLocation();
+  const [params] = useSearchParams();
+  const searched = pathname === SEARCH_PATH ? (params.get("q")?.trim() ?? "") : "";
+  const [query, setQuery] = useState(searched);
   const [isOpen, setIsOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(0);
-  /** Enter came before the first answer: it opens the result once there is one. */
-  const isEnterWaiting = useRef(false);
+  /** The row the arrow keys or focus chose; null until then. By key: rows come and go above it. */
+  const [activeKey, setActiveKey] = useState<string | null>(null);
   const games = useGames();
   const search = useSearch(query);
   const trimmed = query.trim();
@@ -73,9 +103,32 @@ export function SearchBox() {
     const byId = new Map((games.data ?? []).map((game) => [game.id, game]));
     return (search.data ?? []).flatMap((id) => byId.get(id) ?? []);
   }, [games.data, search.data]);
-  const results = matches.slice(0, MAX_SUGGESTIONS);
-  // The last option is "see all results", present whenever there is a match.
-  const optionCount = results.length > 0 ? results.length + 1 : 0;
+  const results = matches.slice(0, MAX_LIBRARY);
+
+  const paused = usePausedText(isOpen && trimmed.length >= STORE_MIN_LETTERS ? trimmed : "");
+  const store = useStoreSuggestions(
+    useMemo(() => ({ ...EMPTY_STORE_QUERY, text: paused }), [paused]),
+  );
+  // Owned games are the part above, whatever the store's page still says.
+  const storeItems =
+    paused === ""
+      ? NO_ITEMS
+      : (store.data?.items ?? NO_ITEMS)
+          .filter((item) => item.game_id === null && itemHref(item) !== null)
+          .slice(0, MAX_STORE);
+  const isStoreAwaited =
+    trimmed.length >= STORE_MIN_LETTERS && (paused === "" || (store.isPending && !store.isError));
+  const hasStorePart = storeItems.length > 0 || isStoreAwaited || (paused !== "" && store.isError);
+
+  const options = [
+    ...results.map((game) => ({ key: `library:${game.id}`, href: `/game/${game.id}` })),
+    ...storeItems.flatMap((item) => {
+      const href = itemHref(item);
+      return href ? [{ key: `store:${item.key}`, href }] : [];
+    }),
+    { key: SEE_ALL, href: searchHref(trimmed) },
+  ];
+  const activeIndex = options.findIndex(({ key }) => key === activeKey);
   const wantsList = isOpen && trimmed.length > 0;
   // The list opens once, with its first answer in it: never empty, never with
   // the last search's games. After that it stays, and only its rows change.
@@ -83,12 +136,29 @@ export function SearchBox() {
   const hasAnswer = (search.data !== undefined && !search.isPlaceholderData) || search.isError;
   if (isListVisible !== wantsList && (!wantsList || hasAnswer)) setIsListVisible(wantsList);
   const listRef = useRef<HTMLDivElement>(null);
-  useSlidingItems(listRef, isListVisible ? results.map((game) => game.id).join(" ") : "");
+  useSlidingItems(
+    listRef,
+    isListVisible
+      ? [options.map(({ key }) => key).join(" "), isStoreAwaited, hasStorePart].join(" ")
+      : "",
+  );
+
+  // Another search page, by Back or a link, shows its own words; other pages leave the field empty.
+  useEffect(() => {
+    setQuery(searched);
+  }, [searched]);
+
+  // The list may be longer than the window: the chosen row stays in sight.
+  useEffect(() => {
+    if (activeKey === null || isBigPicture) return;
+    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [activeKey, isBigPicture]);
 
   const close = () => {
     setIsOpen(false);
     setIsEditing(false);
-    setQuery("");
+    setActiveKey(null);
+    setQuery(searched);
     inputRef.current?.blur();
   };
   const startEditing = () => {
@@ -117,37 +187,38 @@ export function SearchBox() {
     event.stopPropagation();
     stopEditing();
   };
-  const openGame = (game: GameSummary) => {
+  const go = (href: string) => {
     close();
-    navigate(`/game/${game.id}`);
+    navigate(href);
   };
-  const openAll = () => {
+  const openSearchPage = () => {
+    // Nothing to search: on the search page an emptied field leads to its start.
+    if (trimmed === "" && pathname !== SEARCH_PATH) return;
     close();
-    navigate(`/library?q=${encodeURIComponent(trimmed)}`);
+    // The field keeps the words, also when they are the ones already searched.
+    setQuery(trimmed);
+    if (trimmed !== searched) navigate(searchHref(trimmed));
   };
-  const activate = (index: number) => {
-    const game = results[index];
-    if (game) openGame(game);
-    else if (index === results.length && optionCount > 0) openAll();
+  const activate = (option: { key: string; href: string }) => {
+    if (option.key === SEE_ALL) openSearchPage();
+    else go(option.href);
   };
-
-  useEffect(() => {
-    if (!isEnterWaiting.current || !isListVisible || games.isPending) return;
-    isEnterWaiting.current = false;
-    activate(activeIndex);
-  });
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       // In Big Picture focus itself moves to the results.
-      if (optionCount === 0 || isBigPicture) return;
+      if (!isListVisible || isBigPicture) return;
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
-      setActiveIndex((index) => (index + step + optionCount) % optionCount);
+      const first = step > 0 ? 0 : options.length - 1;
+      const next = activeIndex < 0 ? first : (activeIndex + step + options.length) % options.length;
+      setActiveKey(options[next]?.key ?? null);
     } else if (event.key === "Enter") {
-      // Only what is on screen: before the first answer the results are the last search's.
-      if (isListVisible) activate(activeIndex);
-      else isEnterWaiting.current = wantsList;
+      // An input method's Enter ends a word, not the search.
+      if (event.nativeEvent.isComposing) return;
+      const chosen = isListVisible && !isBigPicture ? options[activeIndex] : undefined;
+      if (chosen) activate(chosen);
+      else openSearchPage();
     } else if (event.key === "Escape" && !isBigPicture) {
       if (wantsList) event.preventDefault();
       setIsOpen(false);
@@ -155,28 +226,37 @@ export function SearchBox() {
     }
   };
 
-  const optionId = (index: number) => `${listId}-${index}`;
-  const optionProps = (index: number) => ({
-    id: optionId(index),
-    role: "option",
-    "aria-selected": index === activeIndex,
-    tabIndex: isBigPicture ? 0 : -1,
-    onMouseEnter: () => setActiveIndex(index),
-    ...(isBigPicture
-      ? {
-          onFocus: () => setActiveIndex(index),
-          onClick: () => activate(index),
-          onKeyDown: (event: KeyboardEvent) => {
-            if (event.key === "Enter") activate(index);
-          },
-        }
-      : {
-          onMouseDown: (event: MouseEvent) => {
-            event.preventDefault();
-            activate(index);
-          },
-        }),
-  });
+  const optionId = (key: string) => `${listId}-${key}`;
+  const optionProps = (key: string) => {
+    const option = options.find((candidate) => candidate.key === key);
+    const press = () => option && activate(option);
+    return {
+      id: optionId(key),
+      role: "option",
+      "aria-selected": key === activeKey,
+      "data-slide": key,
+      tabIndex: isBigPicture ? 0 : -1,
+      ...(isBigPicture
+        ? {
+            onFocus: () => setActiveKey(key),
+            onClick: press,
+            onKeyDown: (event: KeyboardEvent) => {
+              if (event.key === "Enter") press();
+            },
+          }
+        : {
+            onMouseDown: (event: MouseEvent) => {
+              event.preventDefault();
+              if (event.button === 0) press();
+            },
+          }),
+    };
+  };
+  const optionClasses = (key: string) =>
+    cx(
+      "flex cursor-pointer items-center gap-3 px-2 py-2 hover:bg-surface-hover",
+      key === activeKey && "bg-surface-hover",
+    );
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: it only follows focus and Escape inside it.
@@ -203,7 +283,7 @@ export function SearchBox() {
           )}
         >
           <Search aria-hidden size="1.5rem" className="shrink-0" />
-          <span className="truncate">{t("search-short")}</span>
+          <span className="truncate">{searched || t("search-short")}</span>
         </button>
       )}
       {!isButton && (
@@ -224,21 +304,23 @@ export function SearchBox() {
         aria-expanded={isListVisible}
         aria-controls={listId}
         aria-autocomplete="list"
-        aria-activedescendant={isListVisible && optionCount > 0 ? optionId(activeIndex) : undefined}
+        aria-activedescendant={
+          isListVisible && activeIndex >= 0 && activeKey !== null ? optionId(activeKey) : undefined
+        }
         aria-label={t("search-label")}
         placeholder={isBigPicture ? t("search-short") : t("search-placeholder")}
         value={query}
         onChange={(event) => {
-          isEnterWaiting.current = false;
           setQuery(event.target.value);
-          setActiveIndex(0);
+          setActiveKey(null);
           setIsOpen(true);
         }}
-        onFocus={() => setIsOpen(true)}
+        onFocus={() => {
+          setActiveKey(null);
+          setIsOpen(true);
+        }}
         onBlur={() => {
           if (isBigPicture) return;
-          // Escape and leaving the field both end here.
-          isEnterWaiting.current = false;
           setIsOpen(false);
         }}
         onKeyDown={onKeyDown}
@@ -260,25 +342,26 @@ export function SearchBox() {
           id={listId}
           role="listbox"
           aria-label={t("search-results")}
+          // The headings and the scrollbar are part of the search: pressing them must not end it.
+          onMouseDown={isBigPicture ? undefined : (event) => event.preventDefault()}
           className={cx(
-            "pop-in absolute top-full right-0 z-30 mt-1 origin-top overflow-hidden rounded-sm border border-border bg-surface-raised shadow-overlay",
-            isBigPicture ? "w-[32rem]" : "left-0",
+            "pop-in absolute top-full right-0 z-30 mt-1 max-h-[calc(100vh-11rem)] origin-top overflow-y-auto rounded-sm border border-border bg-surface-raised shadow-overlay",
+            isBigPicture ? "no-scrollbars w-[34rem]" : "left-0",
           )}
         >
-          {optionCount === 0 && !search.isFetching && (
-            <p className="fade-in px-4 py-3 text-fg-muted">
-              {t("search-no-results", { query: trimmed })}
+          <SectionTitle id={`${listId}-library`}>{t("search-in-library")}</SectionTitle>
+          {results.length === 0 && (
+            <p className="px-3 pt-1 pb-3 text-fg-muted">
+              {search.isError
+                ? describeError(t, search.error)
+                : t("search-library-none", { query: trimmed })}
             </p>
           )}
-          {results.map((game, index) => (
+          {results.map((game) => (
             <div
               key={game.id}
-              data-slide={game.id}
-              {...optionProps(index)}
-              className={cx(
-                "flex cursor-pointer items-center gap-3 border-border border-b px-2 py-2",
-                index === activeIndex ? "bg-surface-hover" : undefined,
-              )}
+              {...optionProps(`library:${game.id}`)}
+              className={optionClasses(`library:${game.id}`)}
             >
               <Capsule game={game} />
               <div className="min-w-0 flex-1">
@@ -302,21 +385,66 @@ export function SearchBox() {
               </span>
             </div>
           ))}
-          {optionCount > 0 && (
-            <div
-              {...optionProps(results.length)}
-              className={cx(
-                "flex cursor-pointer items-center justify-between px-4 py-2 text-fg-muted",
-                activeIndex === results.length && "bg-surface-hover text-fg",
-              )}
-            >
-              <span>{t("search-see-all", { count: matches.length, query: trimmed })}</span>
-              <ArrowRight aria-hidden size={14} />
-            </div>
+          {hasStorePart && (
+            <SectionTitle id={`${listId}-store`}>{t("search-in-store")}</SectionTitle>
           )}
+          {storeItems.map((item) => (
+            <div
+              key={item.key}
+              {...optionProps(`store:${item.key}`)}
+              className={optionClasses(`store:${item.key}`)}
+            >
+              <WideArt item={item} className="h-[2.8125rem] w-[7.5rem]" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-fg">
+                  <Highlight text={item.title} query={trimmed} />
+                </p>
+                <p className="mt-1 truncate text-fg-subtle text-xs">
+                  {item.genres.slice(0, STORE_GENRES).join(", ")}
+                </p>
+              </div>
+              <PriceBlock item={item} compact />
+            </div>
+          ))}
+          {storeItems.length === 0 &&
+            isStoreAwaited &&
+            Array.from({ length: STORE_SKELETONS }, (_, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size skeleton list
+              <div key={index} className="flex items-center gap-3 px-2 py-2">
+                <Skeleton className="h-[2.8125rem] w-[7.5rem] rounded-sm" />
+                <Skeleton className="h-4 w-1/3" />
+              </div>
+            ))}
+          {storeItems.length === 0 && !isStoreAwaited && store.isError && (
+            <p className="px-3 pt-1 pb-3 text-fg-muted">{describeError(t, store.error)}</p>
+          )}
+          <div
+            {...optionProps(SEE_ALL)}
+            className={cx(
+              optionClasses(SEE_ALL),
+              "justify-between border-border border-t px-3 hover:text-fg",
+              activeKey === SEE_ALL ? "text-fg" : "text-fg-muted",
+            )}
+          >
+            <span className="truncate">{t("search-see-all", { query: trimmed })}</span>
+            <ArrowRight aria-hidden size={14} className="shrink-0" />
+          </div>
         </div>
       )}
     </div>
+  );
+}
+
+function SectionTitle({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p
+      id={id}
+      role="presentation"
+      data-slide={id}
+      className="px-3 pt-3 pb-1 font-semibold text-fg-subtle text-xs"
+    >
+      {children}
+    </p>
   );
 }
 
@@ -325,7 +453,7 @@ function Capsule({ game }: { game: GameSummary }) {
   const wide = fileUrl(game.header_path ?? game.hero_path);
   const cover = fileUrl(game.cover_path);
   return (
-    <div className="flex h-[45px] w-[120px] shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface">
+    <div className="flex h-[2.8125rem] w-[7.5rem] shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface">
       {wide ? (
         <img
           src={wide}

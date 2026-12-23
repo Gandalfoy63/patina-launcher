@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT games FROM store_batches\n             WHERE EXISTS (SELECT 1 FROM json_each(store_batches.app_ids) WHERE value = ?)\n             ORDER BY saved_at DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "games",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store_batches",
+            "name": "games"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f1fa8bc7cce1360bff5e6b37d734e47f8994adc49c814c3fc9ce4ea01e710961"
+}

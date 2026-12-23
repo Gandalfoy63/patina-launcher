@@ -5,6 +5,7 @@ import type { AppUpdateStatus } from "@patina/bindings/AppUpdateStatus";
 import type { AutoSplitterView } from "@patina/bindings/AutoSplitterView";
 import type { BigPictureState } from "@patina/bindings/BigPictureState";
 import type { Bootstrap } from "@patina/bindings/Bootstrap";
+import type { BrowseMenu } from "@patina/bindings/BrowseMenu";
 import type { CalendarEntry } from "@patina/bindings/CalendarEntry";
 import type { CatalogGameDetail } from "@patina/bindings/CatalogGameDetail";
 import type { Challenge } from "@patina/bindings/Challenge";
@@ -145,6 +146,8 @@ import type { SharedSaveState } from "@patina/bindings/SharedSaveState";
 import type { SmartFilter } from "@patina/bindings/SmartFilter";
 import type { SpeedrunView } from "@patina/bindings/SpeedrunView";
 import type { StoreMediaPaths } from "@patina/bindings/StoreMediaPaths";
+import type { StorePage } from "@patina/bindings/StorePage";
+import type { StoreQuery } from "@patina/bindings/StoreQuery";
 import type { SunshineStatus } from "@patina/bindings/SunshineStatus";
 import type { SystemCapabilities } from "@patina/bindings/SystemCapabilities";
 import type { SystemFileKind } from "@patina/bindings/SystemFileKind";
@@ -585,6 +588,11 @@ export const api = {
   undoReorganization: () => call<ReorganizeReport>("undo_reorganization"),
   getDiscover: (filters: DiscoverFilters) => call<DiscoverFeed>("get_discover", { filters }),
   refreshCatalog: (isForced: boolean) => call<void>("refresh_catalog", { isForced }),
+  getBrowseMenu: () => call<BrowseMenu>("get_browse_menu"),
+  browseStore: (query: StoreQuery, cursor: number | null, isForced = false) =>
+    call<StorePage>("browse_store", { query, cursor, isForced }),
+  /** The local path of a store game's cover, fetched when it is not saved yet. */
+  getStoreCover: (catalogId: string) => call<string | null>("get_store_cover", { catalogId }),
   getCatalogGame: (catalogId: string) => call<CatalogGameDetail>("get_catalog_game", { catalogId }),
   getStoreMedia: (catalogId: string, wanted: MediaUse) =>
     call<StoreMediaPaths>("get_store_media", { catalogId, wanted }),

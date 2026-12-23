@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT has_ratings AS \"has_ratings: bool\" FROM catalog_games WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "has_ratings: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "catalog_games",
+            "name": "has_ratings"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "820ebb8ab3e0235320d23ab72c8278171a57220aded629b7aeba74cdec5ac824"
+}

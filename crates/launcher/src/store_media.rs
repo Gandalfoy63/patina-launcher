@@ -64,14 +64,10 @@ pub async fn media(
     catalog_id: &str,
     wanted: MediaUse,
 ) -> CommandResult<StoreMediaPaths> {
-    let app_id = sqlx::query_scalar!(
-        "SELECT steam_app_id FROM catalog_games WHERE id = ?",
-        catalog_id
-    )
-    .fetch_optional(&state.pool)
-    .await?
-    .flatten()
-    .ok_or_else(|| CommandError::new(ErrorCode::NotFound, "no Steam page for this game"))?;
+    // The id alone says which page it is, for games outside the catalog too.
+    let app_id = crate::catalog::steam_app_id(catalog_id)
+        .ok_or_else(|| CommandError::new(ErrorCode::NotFound, "no Steam page for this game"))?
+        .to_string();
     let folder = crate::catalog::image_folder(&state.paths.data_dir, catalog_id).join(MEDIA_FOLDER);
     if let Some(known) = read_index(&folder).await
         && now_seconds() - known.fetched_at < FRESH_FOR_SECONDS

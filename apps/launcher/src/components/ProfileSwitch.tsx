@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n/I18nProvider";
 import { api } from "../lib/ipc";
+import { readForProfile } from "../lib/queries";
 import { shake } from "../shell/motion";
 import { describeError } from "./ErrorMessage";
 
@@ -21,7 +22,7 @@ export function useProfileSwitch(activeProfile: Profile | undefined) {
       api.switchProfile(profileId, pin),
     onSuccess: () => {
       setPinTarget(null);
-      void client.invalidateQueries();
+      readForProfile(client);
     },
   });
   const switchTo = (target: Profile) => {
