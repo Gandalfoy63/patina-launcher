@@ -28,6 +28,7 @@ import { BigPictureShell } from "./BigPictureShell";
 import { DepotLinkPrompt } from "./DepotLinkPrompt";
 import { DiscordLoginResult } from "./DiscordLoginResult";
 import { DownloadsBar } from "./DownloadsBar";
+import { LaunchStatus } from "./LaunchStatus";
 import { useSlidingItems } from "./motion";
 import { NotificationCenter } from "./NotificationCenter";
 import {
@@ -227,6 +228,7 @@ export function Shell() {
             </div>
           </header>
           <DesktopPage />
+          <LaunchStatus />
           <DownloadsBar />
         </div>
       </div>

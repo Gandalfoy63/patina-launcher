@@ -69,6 +69,7 @@ import {
   useDownloads,
   useGame,
   useLaunchGame,
+  useLaunchProgress,
 } from "../lib/queries";
 import { useLandingFocus } from "../lib/useLandingFocus";
 import { GameAchievements } from "./GameAchievements";
@@ -624,6 +625,7 @@ export function PlayButton({ game, asksLate = false }: { game: GameDetail; asksL
   const { t } = useI18n();
   const launch = useLaunchGame();
   const gameId = game.summary.id;
+  const isOpening = useLaunchProgress()?.game_id === gameId;
   const [stopError, setStopError] = useState<string | null>(null);
   const playRef = useRef<HTMLButtonElement>(null);
   // Play takes focus back when the Update button beside it goes away.
@@ -699,7 +701,7 @@ export function PlayButton({ game, asksLate = false }: { game: GameDetail; asksL
       </Button>
       {isRunning && (
         <span className="reveal-in text-fg-muted" aria-live="polite">
-          {stopError ?? t("game-running")}
+          {stopError ?? t(isOpening ? "game-opening" : "game-running")}
         </span>
       )}
     </div>

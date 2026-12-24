@@ -107,6 +107,7 @@ action-stop = Arrêter
 action-show-folder = Ouvrir le dossier
 action-create-shortcut = Créer un raccourci
 shortcut-created = Raccourci créé
+game-opening = Ouverture
 game-running = En cours
 game-installed = Installé
 game-not-installed = Non installé
@@ -2617,3 +2618,15 @@ test-store-search-how = Tapez une partie d'un titre, puis appuyez sur Entrée, a
 test-store-age-limit = Limites d'âge dans Découvrir
 test-store-age-limit-how = Donnez une limite d'âge à un profil et passez sur ce profil. Découvrir et les listes de la boutique ne doivent montrer que des jeux permis, aussi une minute plus tard, quand d'autres jeux ont été classés.
 # End of Discover hub
+
+launch-status-label = Démarrage de { $title }
+launch-status-seconds = { $seconds } s
+launch-status-slow = Cela peut prendre une minute, surtout la première fois.
+launch-step-checking_saves = Recherche de sauvegardes plus récentes.
+launch-step-preparing = Préparation du jeu.
+launch-step-setting_up_windows = Premier démarrage : installation de ce qu'il faut aux jeux Windows.
+launch-step-waiting_for_store = En attente de l'application de la boutique, qui doit démarrer le jeu.
+launch-step-preparing_shaders = Steam prépare les shaders du jeu.
+launch-step-waiting_for_window = Le jeu tourne. En attente de sa fenêtre.
+test-launch-status = Voir ce qu'attend un jeu qui démarre
+test-launch-status-how = Lancez un jeu Windows. Une barre indique ce qu'il attend, puis disparaît quand la fenêtre du jeu s'ouvre.

@@ -18,6 +18,7 @@ export const TEST_ITEMS = [
   { id: "profile-picture" },
   { id: "retro-username" },
   { id: "depot-tools" },
+  { id: "launch-status" },
   { id: "move-game" },
   { id: "discover-hub" },
   { id: "discover-new-games" },

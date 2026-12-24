@@ -45,6 +45,7 @@ pub mod injection;
 pub mod lan;
 pub mod lan_share;
 pub mod launch;
+pub mod launch_progress;
 pub mod launch_scripts;
 pub mod library;
 pub mod library_watch;

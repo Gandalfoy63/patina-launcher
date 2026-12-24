@@ -1,6 +1,7 @@
 import type { Bootstrap } from "@patina/bindings/Bootstrap";
 import type { DiscoverFilters } from "@patina/bindings/DiscoverFilters";
 import type { GameSummary } from "@patina/bindings/GameSummary";
+import type { LaunchProgress } from "@patina/bindings/LaunchProgress";
 import type { ReportEvent } from "@patina/bindings/ReportEvent";
 import type { SessionEvent } from "@patina/bindings/SessionEvent";
 import type { Settings } from "@patina/bindings/Settings";
@@ -11,6 +12,7 @@ import {
   keepPreviousData,
   type Query,
   type QueryClient,
+  skipToken,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -256,6 +258,7 @@ export function useCatalogRefresh() {
 // Names of the events the backend emits; they match the Rust constants.
 export const LIBRARY_CHANGED_EVENT = "library-changed";
 const SESSION_EVENT = "session";
+const LAUNCH_PROGRESS_EVENT = "launch-progress";
 export const CATALOG_CHANGED_EVENT = "catalog-changed";
 const DOWNLOADS_CHANGED_EVENT = "downloads-changed";
 const NOTIFICATION_EVENT = "notification-added";
@@ -476,6 +479,26 @@ export function useLaunchGame() {
   });
 }
 
+const LAUNCHING = ["launching"];
+
+/** The game being started and what it waits for, or null. Only the backend's events fill it. */
+export function useLaunchProgress(): LaunchProgress | null {
+  const { data } = useQuery<LaunchProgress | null>({
+    queryKey: LAUNCHING,
+    queryFn: skipToken,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  return data ?? null;
+}
+
+function setLaunchProgress(client: QueryClient, progress: LaunchProgress) {
+  client.setQueryData<LaunchProgress | null>(LAUNCHING, (current) => {
+    if (progress.step !== null) return progress;
+    // The end of one launch says nothing about another.
+    return current?.game_id === progress.game_id ? null : (current ?? null);
+  });
+}
+
 /** The ids of the games that changed, or null when anything may have. */
 type LibraryChange = string[] | null;
 /** Scans, syncs and lookups report in bursts: they are answered once. */
@@ -558,12 +581,16 @@ export function useBackendEvents() {
     const session = listen<SessionEvent>(SESSION_EVENT, (event) => {
       void client.invalidateQueries({ queryKey: keys.game(event.payload.game_id) });
       if (event.payload.state === "stopped") {
+        setLaunchProgress(client, { game_id: event.payload.game_id, step: null });
         void client.invalidateQueries({ queryKey: keys.games });
         void client.invalidateQueries({ queryKey: keys.progression });
         // Playtime is what the taste profile is made of.
         invalidateDiscoverQuietly(client);
       }
     });
+    const launchProgress = listen<LaunchProgress>(LAUNCH_PROGRESS_EVENT, ({ payload }) =>
+      setLaunchProgress(client, payload),
+    );
     const downloadsChanged = listen(DOWNLOADS_CHANGED_EVENT, () => {
       void client.invalidateQueries({ queryKey: keys.downloads });
     });
@@ -605,6 +632,7 @@ export function useBackendEvents() {
     });
     return () => {
       libraryRefresh.stop();
+      void launchProgress.then((unlisten) => unlisten());
       void notificationAdded.then((unlisten) => unlisten());
       void clipsChanged.then((unlisten) => unlisten());
       void reportReady.then((unlisten) => unlisten());

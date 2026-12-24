@@ -13,6 +13,7 @@ import { DepotLinkPrompt } from "./DepotLinkPrompt";
 import { DiscordLoginResult } from "./DiscordLoginResult";
 import { FocusCursor } from "./FocusCursor";
 import { HeroStage } from "./HeroStage";
+import { LaunchStatus } from "./LaunchStatus";
 import { useSlidingItems } from "./motion";
 import { NotificationCenter } from "./NotificationCenter";
 import { type NavItem, tabIndex } from "./navItems";
@@ -207,6 +208,7 @@ export function BigPictureShell({ items }: { items: NavItem[] }) {
           <Outlet />
         </div>
       </main>
+      <LaunchStatus />
       <HintBar />
       <OnScreenKeyboard />
       <PowerMenu isOpen={isPowerOpen} onClose={() => setIsPowerOpen(false)} />

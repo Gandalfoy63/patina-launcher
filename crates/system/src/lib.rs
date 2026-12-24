@@ -18,6 +18,8 @@ use serde::{Deserialize, Serialize};
 pub mod appimage;
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(any(target_os = "linux", windows))]
+pub mod open_windows;
 #[cfg(windows)]
 mod windows;
 

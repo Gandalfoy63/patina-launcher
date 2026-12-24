@@ -110,6 +110,7 @@ action-stop = Stop
 action-show-folder = Show folder
 action-create-shortcut = Create shortcut
 shortcut-created = Shortcut created
+game-opening = Opening
 game-running = Playing now
 game-installed = Installed
 game-not-installed = Not installed
@@ -2620,3 +2621,15 @@ test-store-search-how = Type part of a title, then press Enter, also from the on
 test-store-age-limit = Age limits in Discover
 test-store-age-limit-how = Give a profile an age limit and switch to it. Discover and the store lists should only show games within that limit, also a minute later when more games have been rated.
 # End of Discover hub
+
+launch-status-label = Starting { $title }
+launch-status-seconds = { $seconds } s
+launch-status-slow = This can take a minute, above all the first time.
+launch-step-checking_saves = Checking for newer saves.
+launch-step-preparing = Getting the game ready.
+launch-step-setting_up_windows = First start: setting up what Windows games need.
+launch-step-waiting_for_store = Waiting for the store app to start the game.
+launch-step-preparing_shaders = Steam is preparing the game's shaders.
+launch-step-waiting_for_window = The game is running. Waiting for its window.
+test-launch-status = See what a starting game waits for
+test-launch-status-how = Start a Windows game. A bar says what it waits for, and goes away when the game's window opens.

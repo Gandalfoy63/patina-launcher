@@ -12,6 +12,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::db::{self, now_seconds};
 use crate::emulators;
 use crate::error::{CommandError, CommandResult, ErrorCode};
+use crate::launch_progress::{self, LaunchStep, Started};
 use crate::library;
 use crate::model::{LaunchOptions, SessionEvent};
 use crate::restart_gate::Work;
@@ -104,12 +105,28 @@ pub async fn launch_with(
             "the game is already running",
         ));
     }
+    let launched = prepare_and_start(app, game_id, netplay, is_resume).await;
+    if launched.is_err() {
+        launch_progress::tell(app, game_id, None);
+    }
+    launched
+}
+
+async fn prepare_and_start(
+    app: &AppHandle,
+    game_id: &str,
+    netplay: Option<NetplaySession>,
+    is_resume: bool,
+) -> CommandResult<()> {
+    let state = app.state::<AppState>();
+    launch_progress::tell(app, game_id, Some(LaunchStep::CheckingSaves));
     // Newest save wins: a newer snapshot from the Depot replaces the files
     // here, which are snapshotted first. The game still starts when the
     // Depot is away.
     if let Err(error) = crate::saves::before_launch(app, game_id).await {
         tracing::warn!(%error, "could not check the Depot for newer saves");
     }
+    launch_progress::tell(app, game_id, Some(LaunchStep::Preparing));
     crate::launch_scripts::before_launch(&state.pool, game_id).await?;
     // The display mode and power profile change before the game opens, and
     // go back if it does not start.
@@ -157,13 +174,24 @@ async fn start(
     };
     let mut combos = patina_core::controller::HotkeyCombos::default();
     let mut quits_on_combo = false;
+    let is_windows_on_linux = cfg!(target_os = "linux")
+        && kind == "executable"
+        && options.runner != Some(Runner::Native)
+        && Path::new(&target)
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("exe"));
+    let mut is_first_windows_start = false;
     let tracking = match kind {
         "uri" => {
             crate::host::open_url(app, &target)
                 .map_err(|error| CommandError::new(ErrorCode::LaunchFailed, error.to_string()))?;
             match source.install_path.as_deref() {
                 Some(path) => Tracking::Folder(PathBuf::from(path)),
-                None => return Ok(()),
+                None => {
+                    // Nothing to follow: the store's app takes it from here.
+                    launch_progress::tell(app, game_id, None);
+                    return Ok(());
+                }
             }
         }
         "executable" => {
@@ -180,6 +208,8 @@ async fn start(
                 .or(source.launch_working_directory.clone())
                 .map(PathBuf::from)
                 .or_else(|| Path::new(&target).parent().map(Path::to_path_buf));
+            is_first_windows_start =
+                is_windows_on_linux && !state.paths.prefixes_dir.join(game_id).join("pfx").exists();
             let command = build_executable_command(
                 &state,
                 game_id,
@@ -205,6 +235,7 @@ async fn start(
                 None => command,
             };
             let mut command = tokio::process::Command::from(command);
+            command.env(launch_progress::GAME_VARIABLE, game_id);
             command.envs(&options.environment);
             command.envs(remap_environment.iter().cloned());
             if let Some(directory) = working_directory {
@@ -238,6 +269,7 @@ async fn start(
             has_cheats = emulator.has_cheats;
             quits_on_combo = emulator.quits_on_combo;
             let mut command = tokio::process::Command::from(emulator.command);
+            command.env(launch_progress::GAME_VARIABLE, game_id);
             command.envs(&options.environment);
             command.envs(remap_environment.iter().cloned());
             performance = crate::performance::attach(&state, game_id, &mut command, true).await;
@@ -297,6 +329,21 @@ async fn start(
         SESSION_EVENT,
         SessionEvent::Started {
             game_id: game_id.to_owned(),
+        },
+    );
+    // Proton shows its window through X11 unless it is told to use Wayland.
+    let uses_wayland = options.environment.contains_key("PROTON_ENABLE_WAYLAND");
+    launch_progress::follow(
+        app,
+        game_id,
+        Started {
+            folder: match kind {
+                "rom" => None,
+                _ => source.install_path.as_deref().map(PathBuf::from),
+            },
+            process_id,
+            has_visible_window: cfg!(windows) || (is_windows_on_linux && !uses_wayland),
+            is_first_windows_start,
         },
     );
     crate::obs::game_started(app, game_id);
