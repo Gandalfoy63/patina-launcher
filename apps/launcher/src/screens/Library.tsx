@@ -33,6 +33,7 @@ import { Cover } from "../components/Cover";
 import { QueryError } from "../components/ErrorMessage";
 import { GameCard, useCardLook } from "../components/GameCard";
 import { isSameFilter, LibraryCollections } from "../components/LibraryCollections";
+import { PendingGames } from "../components/PendingGames";
 import { useI18n } from "../i18n/I18nProvider";
 import { hasArt } from "../lib/art";
 import { useBigPicture } from "../lib/bigPicture";
@@ -459,6 +460,7 @@ export function Library() {
         )}
       </div>
 
+      {!isBigPicture && !hasFilters && <PendingGames className="px-8 pb-4" />}
       {games.isPending || (hasGames && !shown) ? (
         filters.view === "list" ? (
           <ListSkeleton />

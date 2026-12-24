@@ -67,6 +67,7 @@ export const keys = {
   depot: ["depot"] as const,
   // Under "depot", so linking or unlinking refreshes it too.
   depotSystemFiles: ["depot", "system-files"] as const,
+  depotPending: ["depot", "pending"] as const,
   depotRequests: ["depot", "requests"] as const,
   depotOpenRequest: (catalogKey: string) => ["depot", "open-request", catalogKey] as const,
   downloads: ["downloads"] as const,
@@ -658,6 +659,16 @@ export const useMySocial = (isLinked = true) =>
 export const useChatStatus = (isLinked: boolean) =>
   useQuery({ queryKey: keys.chatStatus, queryFn: api.getChatStatus, enabled: isLinked });
 export const useDepotStatus = () => useQuery({ queryKey: keys.depot, queryFn: api.depotStatus });
+/** Games the Depot still checks. Refreshed every minute while shown. */
+export const usePendingGames = () =>
+  useQuery({
+    queryKey: keys.depotPending,
+    queryFn: api.depotPendingGames,
+    refetchInterval: 60_000,
+    retry: false,
+  });
+/** Brings the Depot's games in now. The library hears of it by itself. */
+export const useSyncDepot = () => useMutation({ mutationFn: api.syncDepot });
 /** Refreshed every minute while shown: the owner answers from elsewhere. */
 export const useDepotRequests = (isLinked: boolean) =>
   useQuery({

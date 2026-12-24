@@ -93,6 +93,7 @@ import type { Notification } from "@patina/bindings/Notification";
 import type { OpenRequest } from "@patina/bindings/OpenRequest";
 import type { OverlayState } from "@patina/bindings/OverlayState";
 import type { OverlaySupport } from "@patina/bindings/OverlaySupport";
+import type { PendingGame } from "@patina/bindings/PendingGame";
 import type { People } from "@patina/bindings/People";
 import type { PerformanceReport } from "@patina/bindings/PerformanceReport";
 import type { PerformanceTools } from "@patina/bindings/PerformanceTools";
@@ -628,6 +629,7 @@ export const api = {
   linkDepot: (link: string) => call<DepotStatus>("link_depot", { link }),
   unlinkDepot: () => call<void>("unlink_depot"),
   syncDepot: () => call<number>("sync_depot"),
+  depotPendingGames: () => call<PendingGame[]>("depot_pending_games"),
   takePendingDepotLink: () => call<string | null>("take_pending_depot_link"),
   listDownloads: () => call<DownloadItem[]>("list_downloads"),
   startDownload: (depotGameId: string, isBackground = false) =>

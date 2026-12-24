@@ -3,17 +3,18 @@
 //! per-game emulator settings with a variant per kind of computer. Both go
 //! through the Depot; settings apply only while the game runs.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use patina_core::api::Rating;
 use patina_core::emulator_data::{
-    ConfigVariant, EmulatorConfig, GpuVendor, HardwarePreset, NewEmulatorConfig, ShaderCache,
-    ShaderCacheQuery, ShaderCacheUpload, pick_variant,
+    ConfigSetting, ConfigVariant, EmulatorConfig, GpuVendor, HardwarePreset, NewEmulatorConfig,
+    ShaderCache, ShaderCacheQuery, ShaderCacheUpload, pick_variant,
 };
 use patina_emulators::game_settings::{self, SettingsFile};
 use patina_emulators::launch::Installation;
 use patina_emulators::registry::EmulatorInfo;
 use patina_emulators::shader_cache::{self, CacheLocation};
+use patina_emulators::switch_content;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -537,6 +538,36 @@ pub async fn session_settings(
     (Some(context.emulator.id.to_owned()), preset)
 }
 
+/// Hands the updates and DLC beside a Switch game to the emulator, and
+/// returns the settings that takes. The game starts without them when that
+/// fails.
+async fn add_switch_content(
+    emulator: &EmulatorInfo,
+    data_dir: &Path,
+    rom: &Path,
+) -> CommandResult<Vec<ConfigSetting>> {
+    let emulator_id = emulator.id;
+    if !matches!(emulator_id, "eden" | "ryubing") {
+        return Ok(Vec::new());
+    }
+    let (data_dir, rom) = (data_dir.to_owned(), rom.to_owned());
+    let file = game_settings::settings_file(emulator, &data_dir);
+    let added = tokio::task::spawn_blocking(move || {
+        let Some(content) = switch_content::find(&rom) else {
+            return Ok(Vec::new());
+        };
+        match file {
+            Some(file) => switch_content::eden_settings(&file, &content),
+            None => switch_content::register_with_ryubing(&data_dir, &content).map(|()| Vec::new()),
+        }
+    })
+    .await?;
+    Ok(added.unwrap_or_else(|error| {
+        tracing::warn!(%error, emulator_id, "the game starts without its updates and DLC");
+        Vec::new()
+    }))
+}
+
 /// Writes the game's shared settings before it starts. Every launch of
 /// Patina's copy goes through here, so settings an earlier run left behind
 /// are put back even when this game has none.
@@ -545,10 +576,12 @@ pub async fn before_launch(
     game_id: &str,
     emulator: &EmulatorInfo,
     installation: &Installation,
+    rom: &Path,
 ) -> CommandResult<()> {
     let Installation::Managed { data_dir, .. } = installation else {
         return Ok(());
     };
+    let content = add_switch_content(emulator, data_dir, rom).await?;
     let Some(file) = game_settings::settings_file(emulator, data_dir) else {
         return Ok(());
     };
@@ -563,6 +596,9 @@ pub async fn before_launch(
         .and_then(|scale| game_settings::resolution_scale_setting(emulator.id, scale));
     if let Some(scale) = scale {
         settings = game_settings::with_setting(settings, scale);
+    }
+    for setting in content {
+        settings = game_settings::with_setting(settings, setting);
     }
     tokio::task::spawn_blocking(move || game_settings::apply(&file, &settings))
         .await?

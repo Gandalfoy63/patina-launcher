@@ -2633,3 +2633,16 @@ launch-step-preparing_shaders = Steam is preparing the game's shaders.
 launch-step-waiting_for_window = The game is running. Waiting for its window.
 test-launch-status = See what a starting game waits for
 test-launch-status-how = Start a Windows game. A bar says what it waits for, and goes away when the game's window opens.
+
+## Games the Depot still checks
+pending-games = { $count ->
+    [one] 1 game is being checked on your Depot. It joins your library by itself.
+   *[other] { $count } games are being checked on your Depot. They join your library by themselves.
+}
+pending-game = Being checked, { $percent } %
+action-show-list = Show the list
+action-hide-list = Hide the list
+test-pending-games = Games being checked
+test-pending-games-how = Add a large game to your Depot. The Library should say it is being checked, with a percentage, then show the game by itself within a minute of the end.
+test-switch-updates = Switch updates and DLC
+test-switch-updates-how = Install a Switch game that has an update and DLC in your Depot, then play it with Ryubing, and with Eden if you have it. The version shown in the game should be the newest one, and the DLC should be there.

@@ -272,6 +272,7 @@ pub fn run() -> anyhow::Result<()> {
             commands::link_depot,
             commands::unlink_depot,
             commands::sync_depot,
+            commands::depot_pending_games,
             commands::list_downloads,
             commands::start_download,
             commands::update_game,

@@ -2630,3 +2630,16 @@ launch-step-preparing_shaders = Steam prépare les shaders du jeu.
 launch-step-waiting_for_window = Le jeu tourne. En attente de sa fenêtre.
 test-launch-status = Voir ce qu'attend un jeu qui démarre
 test-launch-status-how = Lancez un jeu Windows. Une barre indique ce qu'il attend, puis disparaît quand la fenêtre du jeu s'ouvre.
+
+## Games the Depot still checks
+pending-games = { $count ->
+    [one] 1 jeu est en cours de vérification sur votre Depot. Il rejoindra votre bibliothèque tout seul.
+   *[other] { $count } jeux sont en cours de vérification sur votre Depot. Ils rejoindront votre bibliothèque tout seuls.
+}
+pending-game = En cours de vérification, { $percent } %
+action-show-list = Afficher la liste
+action-hide-list = Masquer la liste
+test-pending-games = Jeux en cours de vérification
+test-pending-games-how = Ajoutez un gros jeu à votre Depot. La bibliothèque doit indiquer qu'il est en cours de vérification, avec un pourcentage, puis afficher le jeu toute seule dans la minute qui suit la fin.
+test-switch-updates = Mises à jour et DLC Switch
+test-switch-updates-how = Installez un jeu Switch qui a une mise à jour et des DLC sur votre Depot, puis jouez-y avec Ryubing, et avec Eden si vous l'avez. La version affichée dans le jeu doit être la plus récente, et les DLC doivent être là.

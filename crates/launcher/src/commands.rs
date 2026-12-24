@@ -446,6 +446,18 @@ pub async fn sync_depot(app: AppHandle, state: State<'_, AppState>) -> CommandRe
     Ok(u32::try_from(count).unwrap_or(u32::MAX))
 }
 
+/// Games of the linked Depot that cannot be installed yet; none without one.
+#[tauri::command]
+pub async fn depot_pending_games(
+    state: State<'_, AppState>,
+) -> CommandResult<Vec<patina_core::api::PendingGame>> {
+    match crate::depot::client(&state).await {
+        Ok(client) => client.pending_games().await,
+        Err(error) if error.code == ErrorCode::NotLinked => Ok(Vec::new()),
+        Err(error) => Err(error),
+    }
+}
+
 #[tauri::command]
 pub async fn list_notifications(
     state: State<'_, AppState>,

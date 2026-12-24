@@ -498,7 +498,7 @@ async fn build_emulator_command(
         netplay.is_some(),
     )
     .await?;
-    crate::emulator_data::before_launch(state, game_id, emulator, &installation).await?;
+    crate::emulator_data::before_launch(state, game_id, emulator, &installation, rom).await?;
     // Only copies Patina installed: a system copy keeps its own settings.
     let mut takes_commands = false;
     let mut quits_on_combo = false;

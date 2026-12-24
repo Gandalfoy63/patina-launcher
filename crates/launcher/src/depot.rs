@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use patina_core::api::Rating;
 use patina_core::api::{
     ApiErrorBody, ApiErrorCode, DepotGame, DepotGameDetail, DepotSystemFile, DepotSystemFileDetail,
-    MeResponse, SetupReportRequest,
+    MeResponse, PendingGame, SetupReportRequest,
 };
 use patina_core::chat::{
     BlockUpdate, ChatMessage, ChatPage, ChatStatus, Conversation, NewChatMessage,
@@ -761,6 +761,15 @@ impl DepotClient {
 
     pub async fn games(&self) -> CommandResult<Vec<DepotGame>> {
         self.get_json("/games").await
+    }
+
+    /// Games whose files the Depot still checks. A Depot before 0.1.7 does
+    /// not tell.
+    pub async fn pending_games(&self) -> CommandResult<Vec<PendingGame>> {
+        match self.get_json("/games/pending").await {
+            Err(error) if error.code == ErrorCode::NotFound => Ok(Vec::new()),
+            answer => answer,
+        }
     }
 
     pub async fn game(&self, game_id: &str) -> CommandResult<DepotGameDetail> {

@@ -20,6 +20,7 @@ pub mod rom_patch;
 pub mod save_states;
 pub mod shader_cache;
 pub mod shaders;
+pub mod switch_content;
 pub mod system_files;
 
 pub use registry::{EMULATORS, EmulatorInfo};
