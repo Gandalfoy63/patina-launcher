@@ -8,6 +8,12 @@ targets = [
 
 [advisories]
 yanked = "deny"
+ignore = [
+  # Only zbus 5 is left: no fixed version of it exists, and the Tauri plugins
+  # and the keyring need it. Another program of the same person can cut Patina
+  # off from D-Bus, nothing more. Remove once they use zbus 6.9 or newer.
+  { id = "RUSTSEC-2026-0724", reason = "no fixed zbus 5; local denial of service only" },
+]
 
 # Patina is GPL-3.0-only. Every licence here is compatible with it.
 [licenses]
