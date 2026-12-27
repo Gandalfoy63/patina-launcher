@@ -1,6 +1,7 @@
-//! Games downloaded from the linked Depot: a queue, one transfer at a time,
-//! resumable files checked against their BLAKE3, then installed into a
-//! library folder in the `<platform>/<format>/<game>/` layout.
+//! Games downloaded from the linked Depot: a queue, one game at a time and
+//! several of its files at once, resumable and checked against their BLAKE3,
+//! then installed into a library folder in the
+//! `<platform>/<format>/<game>/` layout.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -9,6 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
+use futures_util::stream::FuturesUnordered;
 use patina_core::api::{DepotGameDetail, DepotGameFile};
 use patina_core::game::Store;
 use patina_core::manifest::{
@@ -24,6 +26,7 @@ use ts_rs::TS;
 use crate::db::now_seconds;
 use crate::delta;
 use crate::depot::{self, DepotClient};
+use crate::download_lanes::{ADJUST_INTERVAL, FileQueue, Lanes, RequestPace};
 use crate::error::{CommandError, CommandResult, ErrorCode};
 use crate::lan_share::LanSource;
 use crate::settings::MINUTES_PER_DAY;
@@ -34,6 +37,12 @@ pub const CHANGED_EVENT: &str = "downloads-changed";
 /// Staging folder inside each library folder; same disk, so finishing is a rename.
 const STAGING_DIR: &str = ".patina-downloads";
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(500);
+/// The speed shown is measured over this long.
+const SPEED_WINDOW: Duration = Duration::from_secs(5);
+/// Checking a smaller file is over before anyone could read it.
+const SHOWN_CHECK_BYTES: u64 = 32 * 1024 * 1024;
+/// Waits before a file whose connection broke is asked for again.
+const RECONNECT_WAITS: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(4)];
 /// The worker looks at the queue at least this often, for the schedule.
 const IDLE_CHECK: Duration = Duration::from_secs(30);
 /// A file whose checksum is wrong is downloaded once more before failing.
@@ -135,7 +144,7 @@ pub struct DownloadControl {
 }
 
 impl DownloadControl {
-    /// Asks the running download to stop after its current chunk.
+    /// Asks the running download to stop, each file after its current chunk.
     fn interrupt(&self, download_id: i64) -> bool {
         let active = self.active.lock().expect("download lock is never poisoned");
         match active.as_ref() {
@@ -807,37 +816,94 @@ pub async fn run_worker(app: AppHandle) {
 /// Receives progress; the app sends it to the UI as an event.
 type ProgressSink<'a> = &'a (dyn Fn(DownloadProgress) + Send + Sync);
 
+/// What the files being fetched at once share: the progress shown, the speed
+/// limit, and the flag that stops them all.
 struct Transfer<'a> {
     on_progress: ProgressSink<'a>,
     pool: &'a SqlitePool,
     stop: &'a AtomicBool,
     download_id: i64,
     total_bytes: i64,
-    done_before: u64,
     speed_limit: u32,
+    pace: RequestPace,
+    meter: Mutex<Meter>,
+}
+
+struct Meter {
+    /// Finished files, and what is there of the ones being fetched.
+    downloaded: u64,
     window_start: Instant,
     window_bytes: u64,
     last_report: Instant,
+    /// Received over the network, and files finished, since the start.
+    received: u64,
+    finished: u64,
+    running: usize,
 }
 
-impl Transfer<'_> {
-    async fn report(&mut self, received_in_file: u64, status: DownloadStatus, force: bool) {
-        let elapsed = self.last_report.elapsed();
-        if !force && elapsed < PROGRESS_INTERVAL {
-            return;
+impl<'a> Transfer<'a> {
+    fn new(
+        on_progress: ProgressSink<'a>,
+        pool: &'a SqlitePool,
+        stop: &'a AtomicBool,
+        download_id: i64,
+        total_bytes: i64,
+        speed_limit: u32,
+    ) -> Self {
+        Self {
+            on_progress,
+            pool,
+            stop,
+            download_id,
+            total_bytes,
+            speed_limit,
+            pace: RequestPace::default(),
+            meter: Mutex::new(Meter {
+                downloaded: 0,
+                window_start: Instant::now(),
+                window_bytes: 0,
+                last_report: Instant::now(),
+                received: 0,
+                finished: 0,
+                running: 0,
+            }),
         }
-        let downloaded = i64::try_from(self.done_before + received_in_file).unwrap_or(i64::MAX);
-        let since = self.window_start.elapsed().as_secs_f64().max(0.001);
-        // The precision lost converting a byte count to f64 is irrelevant for a speed.
-        #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
-        let bytes_per_second = (self.window_bytes as f64 / since) as i64;
-        (self.on_progress)(DownloadProgress {
-            id: self.download_id,
-            downloaded_bytes: downloaded,
-            total_bytes: self.total_bytes,
-            bytes_per_second,
-            status,
-        });
+    }
+
+    fn meter(&self) -> std::sync::MutexGuard<'_, Meter> {
+        self.meter.lock().expect("meter lock is never poisoned")
+    }
+
+    fn is_stopping(&self) -> bool {
+        self.stop.load(Ordering::SeqCst)
+    }
+
+    async fn report(&self, status: DownloadStatus, force: bool) {
+        let progress = {
+            let mut meter = self.meter();
+            if !force && meter.last_report.elapsed() < PROGRESS_INTERVAL {
+                return;
+            }
+            // Before anything is awaited: the other files must not report too.
+            meter.last_report = Instant::now();
+            let since = meter.window_start.elapsed().as_secs_f64().max(0.001);
+            // The precision lost converting a byte count to f64 is irrelevant for a speed.
+            #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+            let bytes_per_second = (meter.window_bytes as f64 / since) as i64;
+            if meter.window_start.elapsed() > SPEED_WINDOW {
+                meter.window_start = Instant::now();
+                meter.window_bytes = 0;
+            }
+            DownloadProgress {
+                id: self.download_id,
+                downloaded_bytes: i64::try_from(meter.downloaded).unwrap_or(i64::MAX),
+                total_bytes: self.total_bytes,
+                bytes_per_second,
+                status,
+            }
+        };
+        let downloaded = progress.downloaded_bytes;
+        (self.on_progress)(progress);
         // Only progress shown after a restart: a failed write is not fatal.
         if let Err(error) = sqlx::query!(
             "UPDATE downloads SET downloaded_bytes = ? WHERE id = ?",
@@ -849,51 +915,115 @@ impl Transfer<'_> {
         {
             tracing::warn!(%error, "could not save download progress");
         }
-        self.last_report = Instant::now();
-        if self.window_start.elapsed() > Duration::from_secs(5) {
-            self.window_start = Instant::now();
-            self.window_bytes = 0;
-        }
     }
 
-    /// Sleeps as needed to keep under the speed limit.
-    async fn throttle(&mut self) {
+    /// Sleeps as needed to keep all files together under the speed limit.
+    async fn throttle(&self) {
         if self.speed_limit == 0 {
             return;
         }
         let allowed_per_second = f64::from(self.speed_limit) * 1024.0;
-        #[allow(clippy::cast_precision_loss)]
-        let should_take = self.window_bytes as f64 / allowed_per_second;
-        let elapsed = self.window_start.elapsed().as_secs_f64();
-        if should_take > elapsed {
-            tokio::time::sleep(Duration::from_secs_f64(should_take - elapsed)).await;
+        let ahead = {
+            let meter = self.meter();
+            #[allow(clippy::cast_precision_loss)]
+            let should_take = meter.window_bytes as f64 / allowed_per_second;
+            should_take - meter.window_start.elapsed().as_secs_f64()
+        };
+        if ahead > 0.0 {
+            tokio::time::sleep(Duration::from_secs_f64(ahead)).await;
         }
     }
 }
 
+/// One file's part of the progress.
+struct FileProgress<'t, 'a> {
+    transfer: &'t Transfer<'a>,
+    counted: u64,
+}
+
+impl<'t, 'a> FileProgress<'t, 'a> {
+    fn new(transfer: &'t Transfer<'a>) -> Self {
+        Self {
+            transfer,
+            counted: 0,
+        }
+    }
+
+    /// `bytes` of the file are there; a file that starts over goes back.
+    fn set(&mut self, bytes: u64) {
+        let mut meter = self.transfer.meter();
+        meter.downloaded = (meter.downloaded + bytes).saturating_sub(self.counted);
+        self.counted = bytes;
+    }
+
+    /// `new` more bytes came in, which makes `bytes` of the file.
+    async fn receive(&mut self, bytes: u64, new: u64) {
+        self.set(bytes);
+        {
+            let mut meter = self.transfer.meter();
+            meter.window_bytes += new;
+            meter.received += new;
+        }
+        self.transfer
+            .report(DownloadStatus::Downloading, false)
+            .await;
+        self.transfer.throttle().await;
+    }
+
+    /// The whole file is there and gets checked. Only shown when nothing else
+    /// runs: beside other files the download goes on.
+    async fn verify(&mut self, size: u64) {
+        self.set(size);
+        let is_alone = self.transfer.meter().running <= 1;
+        if is_alone && size >= SHOWN_CHECK_BYTES {
+            self.transfer.report(DownloadStatus::Verifying, true).await;
+        } else {
+            self.transfer
+                .report(DownloadStatus::Downloading, false)
+                .await;
+        }
+    }
+}
+
+/// The launchers on the local network that have the build, until one fails.
+struct Lan(Mutex<Option<Arc<LanSource>>>);
+
+impl Lan {
+    fn new(source: Option<LanSource>) -> Self {
+        Self(Mutex::new(source.map(Arc::new)))
+    }
+
+    fn source(&self) -> Option<Arc<LanSource>> {
+        self.0.lock().expect("LAN lock is never poisoned").clone()
+    }
+
+    /// Drops the peers after a failure: the Depot serves the rest.
+    fn stop_using(&self, reason: &str) {
+        let dropped = self.0.lock().expect("LAN lock is never poisoned").take();
+        if dropped.is_some() {
+            tracing::warn!(
+                reason,
+                "downloading from the Depot instead of the local network"
+            );
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum FileOutcome {
     Done,
     Stopped,
 }
 
-/// Drops the LAN peers after a failure: the Depot serves the rest.
-fn stop_using_lan(lan: &mut Option<LanSource>, reason: &str) {
-    if lan.take().is_some() {
-        tracing::warn!(
-            reason,
-            "downloading from the Depot instead of the local network"
-        );
-    }
-}
-
 async fn download_file(
     client: &DepotClient,
-    lan: &mut Option<LanSource>,
-    transfer: &mut Transfer<'_>,
+    lan: &Lan,
+    progress: &mut FileProgress<'_, '_>,
     game: &patina_core::api::DepotGame,
     file: &DepotGameFile,
     destination: &Path,
 ) -> CommandResult<FileOutcome> {
+    let transfer = progress.transfer;
     let expected = u64::try_from(file.size_bytes).unwrap_or(0);
     // A peer gets one try per file; a failure costs no Depot attempt.
     let mut attempt = 0;
@@ -908,11 +1038,11 @@ async fn download_file(
                 tokio::fs::create_dir_all(parent).await?;
             }
             let build = Some(game.build_id.as_str()).filter(|build| !build.is_empty());
-            let from_lan = match (lan.as_ref(), build) {
+            let from_lan = match (lan.source(), build) {
                 (Some(source), Some(build)) => match source.file(build, &file.path, start).await {
                     Ok(response) => Some(response),
                     Err(error) => {
-                        stop_using_lan(lan, &error.detail);
+                        lan.stop_using(&error.detail);
                         None
                     }
                 },
@@ -923,10 +1053,17 @@ async fn download_file(
                 Some(response) => response,
                 None => {
                     let answer = client
-                        .file(&game.id, build, &file.path, start, transfer.stop)
+                        .file(
+                            &game.id,
+                            build,
+                            &file.path,
+                            start,
+                            transfer.stop,
+                            &transfer.pace,
+                        )
                         .await;
-                    if answer.is_err() && transfer.stop.load(Ordering::SeqCst) {
-                        transfer.report(start, DownloadStatus::Paused, true).await;
+                    if answer.is_err() && transfer.is_stopping() {
+                        progress.set(start);
                         return Ok(FileOutcome::Stopped);
                     }
                     answer?
@@ -949,14 +1086,14 @@ async fn download_file(
                 let chunk = match chunk {
                     Ok(chunk) => chunk,
                     Err(_) if is_from_lan => {
-                        stop_using_lan(lan, "a peer stopped sending");
+                        lan.stop_using("a peer stopped sending");
                         continue 'attempts;
                     }
                     Err(error) => return Err(error.into()),
                 };
                 received += chunk.len() as u64;
                 if received > expected && is_from_lan {
-                    stop_using_lan(lan, "a peer sent more than the file size");
+                    lan.stop_using("a peer sent more than the file size");
                     tokio::fs::remove_file(destination).await?;
                     continue 'attempts;
                 }
@@ -967,24 +1104,16 @@ async fn download_file(
                     ));
                 }
                 output.write_all(&chunk).await?;
-                transfer.window_bytes += chunk.len() as u64;
-                transfer
-                    .report(received, DownloadStatus::Downloading, false)
-                    .await;
-                transfer.throttle().await;
-                if transfer.stop.load(Ordering::SeqCst) {
+                progress.receive(received, chunk.len() as u64).await;
+                if transfer.is_stopping() {
                     output.flush().await?;
-                    // Saved, so a paused download shows how far it got.
-                    transfer
-                        .report(received, DownloadStatus::Paused, true)
-                        .await;
                     return Ok(FileOutcome::Stopped);
                 }
             }
             output.flush().await?;
             drop(output);
             if received != expected && is_from_lan {
-                stop_using_lan(lan, "a peer ended the file early");
+                lan.stop_using("a peer ended the file early");
                 continue 'attempts;
             }
             if received != expected {
@@ -994,9 +1123,7 @@ async fn download_file(
                 ));
             }
         }
-        transfer
-            .report(expected, DownloadStatus::Verifying, true)
-            .await;
+        progress.verify(expected).await;
         let path = destination.to_path_buf();
         let actual = tokio::task::spawn_blocking(move || blake3_file(&path)).await??;
         if actual == file.blake3.to_ascii_lowercase() {
@@ -1004,7 +1131,7 @@ async fn download_file(
         }
         tokio::fs::remove_file(destination).await?;
         if is_from_lan {
-            stop_using_lan(lan, "a peer sent a damaged file");
+            lan.stop_using("a peer sent a damaged file");
             continue;
         }
         tracing::warn!(path = %file.path, attempt, "checksum mismatch, downloading again");
@@ -1020,7 +1147,7 @@ async fn download_file(
 /// lacks. `None` when a delta is not possible or not worth it.
 async fn delta_file(
     client: &DepotClient,
-    transfer: &mut Transfer<'_>,
+    progress: &mut FileProgress<'_, '_>,
     game: &patina_core::api::DepotGame,
     file: &DepotGameFile,
     old: &Path,
@@ -1076,16 +1203,9 @@ async fn delta_file(
             }
             output.write_all(&bytes).await?;
             received += bytes.len() as u64;
-            transfer.window_bytes += bytes.len() as u64;
-            transfer
-                .report(received, DownloadStatus::Downloading, false)
-                .await;
-            transfer.throttle().await;
-            if transfer.stop.load(Ordering::SeqCst) {
+            progress.receive(received, bytes.len() as u64).await;
+            if progress.transfer.is_stopping() {
                 // The ranges are fetched again on resume.
-                transfer
-                    .report(received, DownloadStatus::Paused, true)
-                    .await;
                 return Ok(Some(FileOutcome::Stopped));
             }
         }
@@ -1095,7 +1215,7 @@ async fn delta_file(
     }
     output.flush().await?;
     drop(output);
-    transfer.report(size, DownloadStatus::Verifying, true).await;
+    progress.verify(size).await;
     let (old, patch, destination, hash) = (
         old.to_path_buf(),
         patch.to_path_buf(),
@@ -1107,6 +1227,175 @@ async fn delta_file(
     })
     .await??;
     Ok(is_built.then_some(FileOutcome::Done))
+}
+
+/// Where the files of one download come from and go to.
+struct GameSource<'a> {
+    client: &'a DepotClient,
+    lan: Lan,
+    detail: &'a DepotGameDetail,
+    staging: &'a Path,
+    /// The installed game an update starts from.
+    target: &'a Path,
+    installed: std::collections::HashMap<String, String>,
+    is_update: bool,
+}
+
+/// Fetches every file into the staging folder, as many at once as makes it
+/// faster. When one fails or the download is stopped, the others end after
+/// their current chunk: nothing is written any more once this returns.
+async fn fetch_files(
+    source: &GameSource<'_>,
+    transfer: &Transfer<'_>,
+) -> CommandResult<FileOutcome> {
+    let files = &source.detail.files;
+    let mut seen = HashSet::new();
+    for file in files {
+        if !is_safe_file_path(&file.path) || !seen.insert(file.path.to_ascii_lowercase()) {
+            return Err(CommandError::new(
+                ErrorCode::InvalidInput,
+                "the Depot listed an unsafe file",
+            ));
+        }
+    }
+    drop(seen);
+    let mut queue = FileQueue::new(
+        files
+            .iter()
+            .map(|file| u64::try_from(file.size_bytes).unwrap_or(0)),
+    );
+    let mut lanes = Lanes::default();
+    let mut running = FuturesUnordered::new();
+    let mut failure = None;
+    let mut measured = (Instant::now(), 0, 0);
+    let mut ticks = tokio::time::interval(ADJUST_INTERVAL);
+    ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        while !transfer.is_stopping()
+            && let Some(next) = queue.start(&lanes)
+        {
+            let file = &files[next.index];
+            running
+                .push(async move { (next, fetch_file(source, transfer, next.index, file).await) });
+        }
+        transfer.meter().running = queue.running();
+        if running.is_empty() {
+            break;
+        }
+        tokio::select! {
+            Some((next, result)) = running.next() => {
+                queue.finish(next);
+                match result {
+                    Ok(FileOutcome::Done) => transfer.meter().finished += 1,
+                    Ok(FileOutcome::Stopped) => {}
+                    Err(error) => {
+                        // The first failure is the reason; the others follow from it.
+                        failure.get_or_insert(error);
+                        transfer.stop.store(true, Ordering::SeqCst);
+                    }
+                }
+            }
+            _ = ticks.tick() => {
+                let (received, finished) = {
+                    let meter = transfer.meter();
+                    (meter.received, meter.finished)
+                };
+                let elapsed = measured.0.elapsed();
+                if queue.is_empty() {
+                    lanes.forget_speed();
+                } else if elapsed >= ADJUST_INTERVAL / 2 {
+                    lanes.adjust(received - measured.1, finished - measured.2, elapsed);
+                    tracing::debug!(files_at_once = lanes.count(), "download speed compared");
+                }
+                measured = (Instant::now(), received, finished);
+            }
+        }
+    }
+    if let Some(error) = failure {
+        return Err(error);
+    }
+    if transfer.is_stopping() {
+        // Saved, so a paused download shows how far it got.
+        transfer.report(DownloadStatus::Paused, true).await;
+        return Ok(FileOutcome::Stopped);
+    }
+    Ok(FileOutcome::Done)
+}
+
+/// One file: kept from the installed game, rebuilt from its changed parts, or
+/// downloaded, again when the connection breaks.
+async fn fetch_file(
+    source: &GameSource<'_>,
+    transfer: &Transfer<'_>,
+    index: usize,
+    file: &DepotGameFile,
+) -> CommandResult<FileOutcome> {
+    let destination = source.staging.join(&file.path);
+    let old = source.target.join(&file.path);
+    if delta::is_unchanged(file, &source.installed) {
+        let (old, linked, hash) = (old.clone(), destination.clone(), file.blake3.clone());
+        let is_reused =
+            tokio::task::spawn_blocking(move || delta::reuse_unchanged(&old, &linked, &hash))
+                .await??;
+        if is_reused {
+            return Ok(FileOutcome::Done);
+        }
+    }
+    let mut progress = FileProgress::new(transfer);
+    let size = u64::try_from(file.size_bytes).unwrap_or(0);
+    if source.is_update
+        && size >= patina_core::chunks::MIN_DELTA_FILE_BYTES
+        && !destination.exists()
+        && tokio::fs::metadata(&old)
+            .await
+            .is_ok_and(|meta| meta.is_file())
+    {
+        // Several files are rebuilt at once, each from its own patch.
+        let patch = source.staging.with_extension(format!("{index}.delta-part"));
+        let rebuilt = delta_file(
+            source.client,
+            &mut progress,
+            &source.detail.game,
+            file,
+            &old,
+            &destination,
+            &patch,
+        )
+        .await;
+        let _ = tokio::fs::remove_file(&patch).await;
+        match rebuilt {
+            Ok(Some(outcome)) => return Ok(outcome),
+            Ok(None) => {}
+            Err(error) => {
+                tracing::info!(?error, path = %file.path, "delta update failed, downloading the whole file");
+            }
+        }
+    }
+    let mut waits = RECONNECT_WAITS.into_iter();
+    loop {
+        let result = download_file(
+            source.client,
+            &source.lan,
+            &mut progress,
+            &source.detail.game,
+            file,
+            &destination,
+        )
+        .await;
+        match result {
+            Err(error) if error.code == ErrorCode::Network => {
+                if transfer.is_stopping() {
+                    return Ok(FileOutcome::Stopped);
+                }
+                let Some(wait) = waits.next() else {
+                    return Err(error);
+                };
+                tracing::info!(?error, path = %file.path, "asking for a file again");
+                tokio::time::sleep(wait).await;
+            }
+            result => return result,
+        }
+    }
 }
 
 async fn run_job(
@@ -1125,23 +1414,19 @@ async fn run_job(
     let emit_progress = |progress: DownloadProgress| {
         let _ = app.emit(PROGRESS_EVENT, progress);
     };
-    let mut transfer = Transfer {
-        on_progress: &emit_progress,
-        pool: &state.pool,
+    let transfer = Transfer::new(
+        &emit_progress,
+        &state.pool,
         stop,
-        download_id: job.id,
-        total_bytes: job.total_bytes,
-        done_before: 0,
-        speed_limit: settings.download_speed_limit,
-        window_start: Instant::now(),
-        window_bytes: 0,
-        last_report: Instant::now(),
-    };
-    let mut lan = match Some(job.detail.game.build_id.as_str()).filter(|build| !build.is_empty()) {
+        job.id,
+        job.total_bytes,
+        settings.download_speed_limit,
+    );
+    let peers = match Some(job.detail.game.build_id.as_str()).filter(|build| !build.is_empty()) {
         Some(build) => LanSource::find(&client, build).await,
         None => None,
     };
-    if lan.is_some() {
+    if peers.is_some() {
         tracing::info!("downloading from launchers on the local network");
     }
     let installed = if job.is_update {
@@ -1150,85 +1435,24 @@ async fn run_job(
     } else {
         std::collections::HashMap::new()
     };
-    let patch = staging.with_extension("delta-part");
-    let mut seen = HashSet::new();
-    for file in &job.detail.files {
-        if !is_safe_file_path(&file.path) || !seen.insert(file.path.to_ascii_lowercase()) {
-            return Err(CommandError::new(
-                ErrorCode::InvalidInput,
-                "the Depot listed an unsafe file",
-            ));
+    let source = GameSource {
+        client: &client,
+        lan: Lan::new(peers),
+        detail: &job.detail,
+        staging: &staging,
+        target: &job.target_folder,
+        installed,
+        is_update: job.is_update,
+    };
+    if fetch_files(&source, &transfer).await? == FileOutcome::Stopped {
+        // Paused or cancelled by a command, which already set the status.
+        let status = sqlx::query_scalar!("SELECT status FROM downloads WHERE id = ?", job.id)
+            .fetch_one(&state.pool)
+            .await?;
+        if status == DownloadStatus::Cancelled.as_str() {
+            remove_staging(&job.library_folder, job.id).await;
         }
-        let destination = staging.join(&file.path);
-        let old = job.target_folder.join(&file.path);
-        if delta::is_unchanged(file, &installed) {
-            let (old, linked, hash) = (old.clone(), destination.clone(), file.blake3.clone());
-            let is_reused =
-                tokio::task::spawn_blocking(move || delta::reuse_unchanged(&old, &linked, &hash))
-                    .await??;
-            if is_reused {
-                continue;
-            }
-        }
-        let size = u64::try_from(file.size_bytes).unwrap_or(0);
-        let rebuilt = if job.is_update
-            && size >= patina_core::chunks::MIN_DELTA_FILE_BYTES
-            && !destination.exists()
-            && tokio::fs::metadata(&old)
-                .await
-                .is_ok_and(|meta| meta.is_file())
-        {
-            let rebuilt = delta_file(
-                &client,
-                &mut transfer,
-                &job.detail.game,
-                file,
-                &old,
-                &destination,
-                &patch,
-            )
-            .await;
-            let _ = tokio::fs::remove_file(&patch).await;
-            match rebuilt {
-                Ok(outcome) => outcome,
-                Err(error) => {
-                    tracing::info!(?error, path = %file.path, "delta update failed, downloading the whole file");
-                    None
-                }
-            }
-        } else {
-            None
-        };
-        let outcome = match rebuilt {
-            Some(outcome) => outcome,
-            None => {
-                download_file(
-                    &client,
-                    &mut lan,
-                    &mut transfer,
-                    &job.detail.game,
-                    file,
-                    &destination,
-                )
-                .await?
-            }
-        };
-        match outcome {
-            FileOutcome::Done => {
-                transfer.done_before += u64::try_from(file.size_bytes).unwrap_or(0);
-            }
-            FileOutcome::Stopped => {
-                // Paused or cancelled by a command, which already set the status.
-                let status =
-                    sqlx::query_scalar!("SELECT status FROM downloads WHERE id = ?", job.id)
-                        .fetch_one(&state.pool)
-                        .await?;
-                if status == DownloadStatus::Cancelled.as_str() {
-                    remove_staging(&job.library_folder, job.id).await;
-                }
-                return Ok(());
-            }
-        }
+        return Ok(());
     }
 
     set_status(&state.pool, job.id, DownloadStatus::Installing, None).await?;
@@ -1687,7 +1911,6 @@ mod tests {
         use std::net::SocketAddr;
         use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
         use std::sync::{Arc, Mutex};
-        use std::time::Instant;
 
         use axum::extract::State;
         use axum::http::{HeaderMap, StatusCode, header};
@@ -1711,6 +1934,12 @@ mod tests {
             /// The `build` each request asked for.
             builds: Mutex<Vec<Option<String>>>,
             lan_requests: AtomicUsize,
+            /// How long each answer takes.
+            delay_ms: std::sync::atomic::AtomicU64,
+            answering: AtomicUsize,
+            most_at_once: AtomicUsize,
+            /// Files that do not exist here.
+            missing: Mutex<HashSet<String>>,
         }
 
         struct Server {
@@ -1747,6 +1976,19 @@ mod tests {
                 .and_then(|value| value.to_str().ok())
                 .map(str::to_owned);
             server.behaviour.ranges.lock().unwrap().push(range.clone());
+            let behaviour = &server.behaviour;
+            let at_once = behaviour.answering.fetch_add(1, Ordering::SeqCst) + 1;
+            behaviour.most_at_once.fetch_max(at_once, Ordering::SeqCst);
+            let delay = behaviour.delay_ms.load(Ordering::SeqCst);
+            if delay > 0 {
+                tokio::time::sleep(Duration::from_millis(delay)).await;
+            }
+            behaviour.answering.fetch_sub(1, Ordering::SeqCst);
+            let path = query.get("path").cloned().unwrap_or_default();
+            if behaviour.missing.lock().unwrap().contains(&path) {
+                let body = serde_json::json!({ "code": "not_found", "message": "Not found." });
+                return (StatusCode::NOT_FOUND, axum::Json(body)).into_response();
+            }
             let mut body = server.content.clone();
             if server.behaviour.corrupt_answers.load(Ordering::SeqCst) > 0 {
                 server
@@ -1873,38 +2115,27 @@ mod tests {
             fingerprint: &str,
             destination: &Path,
         ) -> CommandResult<FileOutcome> {
-            download_with(running, fingerprint, destination, &mut None).await
+            download_with(running, fingerprint, destination, &Lan::new(None)).await
         }
 
         async fn download_with(
             running: &Running,
             fingerprint: &str,
             destination: &Path,
-            lan: &mut Option<LanSource>,
+            lan: &Lan,
         ) -> CommandResult<FileOutcome> {
             let pool = crate::db::test_pool().await;
             let client = DepotClient::new(&running.url, KEY, Some(fingerprint)).unwrap();
             let stop = AtomicBool::new(false);
             let ignore = |_: DownloadProgress| {};
-            let mut transfer = Transfer {
-                on_progress: &ignore,
-                pool: &pool,
-                stop: &stop,
-                download_id: 1,
-                total_bytes: FILE_SIZE as i64,
-                done_before: 0,
-                speed_limit: 0,
-                window_start: Instant::now(),
-                window_bytes: 0,
-                last_report: Instant::now(),
-            };
+            let transfer = Transfer::new(&ignore, &pool, &stop, 1, FILE_SIZE as i64, 0);
             let mut game = super::detail().game;
             game.id = GAME_ID.to_owned();
             game.build_id = BUILD_ID.to_owned();
             download_file(
                 &client,
                 lan,
-                &mut transfer,
+                &mut FileProgress::new(&transfer),
                 &game,
                 &file(&running.server),
                 destination,
@@ -1944,25 +2175,14 @@ mod tests {
             let client = DepotClient::new(&running.url, KEY, Some(&running.fingerprint)).unwrap();
             let stop = AtomicBool::new(false);
             let ignore = |_: DownloadProgress| {};
-            let mut transfer = Transfer {
-                on_progress: &ignore,
-                pool: &pool,
-                stop: &stop,
-                download_id: 1,
-                total_bytes: new.len() as i64,
-                done_before: 0,
-                speed_limit: 0,
-                window_start: Instant::now(),
-                window_bytes: 0,
-                last_report: Instant::now(),
-            };
+            let transfer = Transfer::new(&ignore, &pool, &stop, 1, new.len() as i64, 0);
             let mut game = super::detail().game;
             game.id = GAME_ID.to_owned();
             game.build_id = BUILD_ID.to_owned();
             let file = file(&running.server);
             let outcome = delta_file(
                 &client,
-                &mut transfer,
+                &mut FileProgress::new(&transfer),
                 &game,
                 &file,
                 &old_path,
@@ -1973,13 +2193,14 @@ mod tests {
             .unwrap();
             assert!(matches!(outcome, Some(FileOutcome::Done)));
             assert_eq!(std::fs::read(&destination).unwrap(), new);
-            assert!(transfer.window_bytes > 0);
+            let received = transfer.meter().received;
+            assert!(received > 0);
             assert!(
-                transfer.window_bytes < new.len() as u64 / 2,
-                "fetched {} of {}",
-                transfer.window_bytes,
+                received < new.len() as u64 / 2,
+                "fetched {received} of {}",
                 new.len()
             );
+            assert_eq!(transfer.meter().downloaded, new.len() as u64);
             let ranges = running.server.behaviour.ranges.lock().unwrap().clone();
             assert!(
                 ranges
@@ -2023,12 +2244,12 @@ mod tests {
             );
         }
 
-        fn peer(running: &Running) -> Option<LanSource> {
-            Some(LanSource::for_tests(
+        fn peer(running: &Running) -> Lan {
+            Lan::new(Some(LanSource::for_tests(
                 &running.url,
                 &running.fingerprint,
                 LAN_TICKET,
-            ))
+            )))
         }
 
         #[tokio::test]
@@ -2037,8 +2258,8 @@ mod tests {
             let neighbour = start().await;
             let folder = tempfile::tempdir().unwrap();
             let destination = folder.path().join("game.bin");
-            let mut lan = peer(&neighbour);
-            download_with(&depot, &depot.fingerprint, &destination, &mut lan)
+            let lan = peer(&neighbour);
+            download_with(&depot, &depot.fingerprint, &destination, &lan)
                 .await
                 .unwrap();
             assert_eq!(std::fs::read(&destination).unwrap(), depot.server.content);
@@ -2054,7 +2275,190 @@ mod tests {
                 depot.server.behaviour.ranges.lock().unwrap().is_empty(),
                 "the Depot sent nothing"
             );
-            assert!(lan.is_some(), "a good peer stays in use");
+            assert!(lan.source().is_some(), "a good peer stays in use");
+        }
+
+        /// A game of `count` files with the server's content.
+        fn game_of(running: &Running, count: usize) -> DepotGameDetail {
+            let mut detail = super::detail();
+            detail.game.id = GAME_ID.to_owned();
+            detail.game.build_id = BUILD_ID.to_owned();
+            detail.files = (0..count)
+                .map(|index| DepotGameFile {
+                    path: format!("data/{}/{index}.bin", index % 7),
+                    ..file(&running.server)
+                })
+                .collect();
+            detail
+        }
+
+        async fn fetch(
+            running: &Running,
+            detail: &DepotGameDetail,
+            staging: &Path,
+            stop: &AtomicBool,
+            on_progress: ProgressSink<'_>,
+        ) -> (CommandResult<FileOutcome>, u64) {
+            let pool = crate::db::test_pool().await;
+            let client = DepotClient::new(&running.url, KEY, Some(&running.fingerprint)).unwrap();
+            let total = detail.files.iter().map(|file| file.size_bytes).sum();
+            let transfer = Transfer::new(on_progress, &pool, stop, 1, total, 0);
+            let source = GameSource {
+                client: &client,
+                lan: Lan::new(None),
+                detail,
+                staging,
+                target: staging,
+                installed: std::collections::HashMap::new(),
+                is_update: false,
+            };
+            let result = fetch_files(&source, &transfer).await;
+            let downloaded = transfer.meter().downloaded;
+            (result, downloaded)
+        }
+
+        #[tokio::test]
+        async fn fetches_several_files_at_once() {
+            let running = start_with(noise(3000)).await;
+            running
+                .server
+                .behaviour
+                .delay_ms
+                .store(20, Ordering::SeqCst);
+            let detail = game_of(&running, 120);
+            let folder = tempfile::tempdir().unwrap();
+            let (result, downloaded) = fetch(
+                &running,
+                &detail,
+                folder.path(),
+                &AtomicBool::new(false),
+                &|_| {},
+            )
+            .await;
+            assert_eq!(result.unwrap(), FileOutcome::Done);
+            assert_eq!(downloaded, 120 * 3000);
+            for file in &detail.files {
+                let written = std::fs::read(folder.path().join(&file.path)).unwrap();
+                assert_eq!(written, running.server.content, "{}", file.path);
+            }
+            let behaviour = &running.server.behaviour;
+            assert!(behaviour.most_at_once.load(Ordering::SeqCst) >= 4);
+            assert_eq!(
+                behaviour.ranges.lock().unwrap().len(),
+                120,
+                "each file once"
+            );
+        }
+
+        #[tokio::test]
+        async fn a_pause_stops_every_file_and_a_resume_finishes() {
+            let running = start_with(noise(3000)).await;
+            running
+                .server
+                .behaviour
+                .delay_ms
+                .store(60, Ordering::SeqCst);
+            let detail = game_of(&running, 60);
+            let folder = tempfile::tempdir().unwrap();
+            let stop = AtomicBool::new(false);
+            let last = Mutex::new(None);
+            let keep = |progress: DownloadProgress| *last.lock().unwrap() = Some(progress);
+            let pause = async {
+                while running.server.behaviour.ranges.lock().unwrap().len() < 5 {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+                stop.store(true, Ordering::SeqCst);
+            };
+            let ((result, downloaded), ()) =
+                tokio::join!(fetch(&running, &detail, folder.path(), &stop, &keep), pause);
+            assert_eq!(result.unwrap(), FileOutcome::Stopped);
+            let asked = running.server.behaviour.ranges.lock().unwrap().len();
+            assert!((1..60).contains(&asked), "{asked} files were asked for");
+            assert_eq!(running.server.behaviour.answering.load(Ordering::SeqCst), 0);
+            let shown = last.lock().unwrap().take().unwrap();
+            assert_eq!(shown.status, DownloadStatus::Paused);
+            assert_eq!(shown.downloaded_bytes, downloaded as i64);
+
+            let go_on = AtomicBool::new(false);
+            let (result, downloaded) =
+                fetch(&running, &detail, folder.path(), &go_on, &|_| {}).await;
+            assert_eq!(result.unwrap(), FileOutcome::Done);
+            assert_eq!(downloaded, 60 * 3000);
+            for file in &detail.files {
+                let written = std::fs::read(folder.path().join(&file.path)).unwrap();
+                assert_eq!(written, running.server.content, "{}", file.path);
+            }
+        }
+
+        #[tokio::test]
+        async fn one_missing_file_ends_the_download_with_its_reason() {
+            let running = start_with(noise(3000)).await;
+            running
+                .server
+                .behaviour
+                .delay_ms
+                .store(20, Ordering::SeqCst);
+            let detail = game_of(&running, 200);
+            let missing = detail.files[3].path.clone();
+            running
+                .server
+                .behaviour
+                .missing
+                .lock()
+                .unwrap()
+                .insert(missing);
+            let folder = tempfile::tempdir().unwrap();
+            let (result, _) = fetch(
+                &running,
+                &detail,
+                folder.path(),
+                &AtomicBool::new(false),
+                &|_| {},
+            )
+            .await;
+            assert_eq!(result.unwrap_err().code, ErrorCode::NotFound);
+            let asked = running.server.behaviour.ranges.lock().unwrap().len();
+            assert!(asked < 100, "it goes on after a failure: {asked} files");
+        }
+
+        #[tokio::test]
+        async fn a_busy_depot_slows_every_file_down_and_loses_none() {
+            let running = start_with(noise(3000)).await;
+            running
+                .server
+                .behaviour
+                .busy_answers
+                .store(6, Ordering::SeqCst);
+            let detail = game_of(&running, 40);
+            let folder = tempfile::tempdir().unwrap();
+            let (result, downloaded) = fetch(
+                &running,
+                &detail,
+                folder.path(),
+                &AtomicBool::new(false),
+                &|_| {},
+            )
+            .await;
+            assert_eq!(result.unwrap(), FileOutcome::Done);
+            assert_eq!(downloaded, 40 * 3000);
+        }
+
+        #[tokio::test]
+        async fn an_unsafe_path_stops_before_anything_is_fetched() {
+            let running = start_with(noise(3000)).await;
+            let mut detail = game_of(&running, 5);
+            detail.files[4].path = "../outside.bin".to_owned();
+            let folder = tempfile::tempdir().unwrap();
+            let (result, _) = fetch(
+                &running,
+                &detail,
+                folder.path(),
+                &AtomicBool::new(false),
+                &|_| {},
+            )
+            .await;
+            assert_eq!(result.unwrap_err().code, ErrorCode::InvalidInput);
+            assert!(running.server.behaviour.ranges.lock().unwrap().is_empty());
         }
 
         #[tokio::test]
@@ -2068,12 +2472,12 @@ mod tests {
                 .store(usize::MAX, Ordering::SeqCst);
             let folder = tempfile::tempdir().unwrap();
             let destination = folder.path().join("game.bin");
-            let mut lan = peer(&neighbour);
-            download_with(&depot, &depot.fingerprint, &destination, &mut lan)
+            let lan = peer(&neighbour);
+            download_with(&depot, &depot.fingerprint, &destination, &lan)
                 .await
                 .unwrap();
             assert_eq!(std::fs::read(&destination).unwrap(), depot.server.content);
-            assert!(lan.is_none(), "the Depot serves the rest");
+            assert!(lan.source().is_none(), "the Depot serves the rest");
             assert_eq!(depot.server.behaviour.ranges.lock().unwrap().len(), 1);
         }
 

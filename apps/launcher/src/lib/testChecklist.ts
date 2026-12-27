@@ -27,6 +27,7 @@ export const TEST_ITEMS = [
   { id: "store-age-limit" },
   { id: "pending-games" },
   { id: "switch-updates" },
+  { id: "parallel-downloads" },
   { id: "windows-install", platform: "windows" },
 ] as const satisfies readonly { id: string; platform?: string }[];
 

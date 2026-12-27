@@ -35,6 +35,7 @@ use sqlx::SqlitePool;
 use ts_rs::TS;
 
 use crate::db::now_seconds;
+use crate::download_lanes::RequestPace;
 use crate::error::{CommandError, CommandResult, ErrorCode};
 use crate::state::AppState;
 
@@ -156,21 +157,28 @@ fn asked_wait(response: &reqwest::Response) -> Duration {
 async fn send_patiently(
     request: reqwest::RequestBuilder,
     stop: &AtomicBool,
+    pace: &RequestPace,
 ) -> CommandResult<reqwest::Response> {
     let refused = || CommandError::new(ErrorCode::DepotRefused, "the Depot asked to slow down");
     for _ in 0..FILE_RETRIES {
+        let start = Instant::now();
+        let until = start + pace.turn(start);
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                break;
+            }
+            if stop.load(Ordering::SeqCst) {
+                return Err(refused());
+            }
+            tokio::time::sleep(left.min(STOP_CHECK)).await;
+        }
         let attempt = request.try_clone().ok_or_else(refused)?;
         let response = attempt.send().await?;
         if response.status() != reqwest::StatusCode::TOO_MANY_REQUESTS {
             return DepotClient::check(response).await;
         }
-        let until = Instant::now() + asked_wait(&response);
-        while Instant::now() < until {
-            if stop.load(Ordering::SeqCst) {
-                return Err(refused());
-            }
-            tokio::time::sleep(STOP_CHECK).await;
-        }
+        pace.refused(Instant::now(), asked_wait(&response));
     }
     Err(refused())
 }
@@ -353,7 +361,7 @@ impl DepotClient {
             percent_encode(path)
         );
         let request = self.downloads.get(url).bearer_auth(&self.key);
-        send_patiently(request, &AtomicBool::new(false)).await
+        send_patiently(request, &AtomicBool::new(false), &RequestPace::default()).await
     }
 
     pub async fn add_friend(&self, user_id: i64) -> CommandResult<Friendship> {
@@ -833,7 +841,7 @@ impl DepotClient {
                 percent_encode(path)
             ))
             .bearer_auth(&self.key);
-        send_patiently(request, &AtomicBool::new(false)).await
+        send_patiently(request, &AtomicBool::new(false), &RequestPace::default()).await
     }
 
     /// Starts a file download at `from_byte`, to resume a partial file.
@@ -846,6 +854,7 @@ impl DepotClient {
         path: &str,
         from_byte: u64,
         stop: &AtomicBool,
+        pace: &RequestPace,
     ) -> CommandResult<reqwest::Response> {
         let mut url = format!(
             "{}/games/{game_id}/file?path={}",
@@ -862,7 +871,7 @@ impl DepotClient {
         if from_byte > 0 {
             request = request.header(reqwest::header::RANGE, format!("bytes={from_byte}-"));
         }
-        send_patiently(request, stop).await
+        send_patiently(request, stop, pace).await
     }
 
     fn file_url(
