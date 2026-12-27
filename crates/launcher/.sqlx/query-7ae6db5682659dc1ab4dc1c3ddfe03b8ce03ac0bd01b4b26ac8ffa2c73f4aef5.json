@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM downloads WHERE profile_id = ? AND status = 'completed'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "7ae6db5682659dc1ab4dc1c3ddfe03b8ce03ac0bd01b4b26ac8ffa2c73f4aef5"
+}

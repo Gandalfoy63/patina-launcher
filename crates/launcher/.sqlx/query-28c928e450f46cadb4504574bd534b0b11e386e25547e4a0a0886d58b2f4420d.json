@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE downloads SET status = 'downloading', error = NULL, finished_at = NULL\n         WHERE id = ? AND status = 'queued'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "28c928e450f46cadb4504574bd534b0b11e386e25547e4a0a0886d58b2f4420d"
+}

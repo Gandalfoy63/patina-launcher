@@ -139,6 +139,10 @@ pub struct DownloadControl {
     /// Patina is about to restart: nothing new begins.
     is_paused: AtomicBool,
     went_idle: Notify,
+    /// Held while a download joins or leaves the list. SQLite gives the id of
+    /// a cleared row to a later download, and the id names the folder its
+    /// files are kept in: that folder must be empty before the id is free.
+    list_lock: tokio::sync::Mutex<()>,
     /// Minutes east of UTC, reported by the UI, for the download window.
     pub utc_offset_minutes: AtomicI32,
 }
@@ -154,6 +158,11 @@ impl DownloadControl {
             }
             _ => false,
         }
+    }
+
+    fn active_id(&self) -> Option<i64> {
+        let active = self.active.lock().expect("download lock is never poisoned");
+        active.as_ref().map(|(id, _)| *id)
     }
 
     /// Stops the running download where it is and starts no other. Returns
@@ -477,10 +486,11 @@ async fn queue(
     let target_text = target.display().to_string();
     let total = i64::try_from(total).unwrap_or(i64::MAX);
     let now = now_seconds();
+    let _list = state.downloads.list_lock.lock().await;
     let inserted = sqlx::query!(
         "INSERT INTO downloads (profile_id, depot_game_id, title, platform, status, is_background, is_update,
              is_extra_version, position, library_folder, target_folder, total_bytes, detail, created_at)
-         VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM downloads), ?, ?, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, 'paused', ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM downloads), ?, ?, ?, ?, ?)",
         profile_id,
         depot_game_id,
         detail.game.title,
@@ -496,8 +506,33 @@ async fn queue(
     )
     .execute(&state.pool)
     .await?;
+    let download_id = inserted.last_insert_rowid();
+    queue_in_empty_folder(&state.pool, &library_folder, download_id).await?;
     state.downloads.wake.notify_one();
-    item(&state.pool, inserted.last_insert_rowid()).await
+    item(&state.pool, download_id).await
+}
+
+/// Lets a new, still paused download start, in a folder without files from
+/// another one: everything in there ends up in the installed game.
+async fn queue_in_empty_folder(
+    pool: &SqlitePool,
+    library_folder: &Path,
+    download_id: i64,
+) -> CommandResult<()> {
+    if let Err(error) = delete_staging(library_folder, download_id).await {
+        tracing::warn!(%error, "could not empty a new download's staging folder");
+        sqlx::query!("DELETE FROM downloads WHERE id = ?", download_id)
+            .execute(pool)
+            .await?;
+        return Err(error.into());
+    }
+    sqlx::query!(
+        "UPDATE downloads SET status = 'queued' WHERE id = ? AND status = 'paused'",
+        download_id
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
 }
 
 async fn item(pool: &SqlitePool, download_id: i64) -> CommandResult<DownloadItem> {
@@ -588,18 +623,34 @@ pub async fn resume(state: &AppState, download_id: i64) -> CommandResult<()> {
 }
 
 pub async fn cancel(state: &AppState, download_id: i64) -> CommandResult<()> {
-    let profile_id = state.profile_id();
+    cancel_in(
+        &state.pool,
+        &state.downloads,
+        &state.profile_id(),
+        download_id,
+    )
+    .await
+}
+
+async fn cancel_in(
+    pool: &SqlitePool,
+    control: &DownloadControl,
+    profile_id: &str,
+    download_id: i64,
+) -> CommandResult<()> {
+    let _list = control.list_lock.lock().await;
     let row = sqlx::query!(
         "SELECT library_folder FROM downloads WHERE id = ? AND profile_id = ?
            AND status IN ('queued', 'downloading', 'paused', 'failed')",
         download_id,
         profile_id
     )
-    .fetch_optional(&state.pool)
+    .fetch_optional(pool)
     .await?
     .ok_or_else(|| CommandError::not_found("download"))?;
-    set_status(&state.pool, download_id, DownloadStatus::Cancelled, None).await?;
-    if !state.downloads.interrupt(download_id) {
+    set_status(pool, download_id, DownloadStatus::Cancelled, None).await?;
+    // The worker removes the files of a running download once it stopped.
+    if !control.interrupt(download_id) {
         remove_staging(&PathBuf::from(row.library_folder), download_id).await;
     }
     Ok(())
@@ -664,14 +715,42 @@ pub async fn move_in_queue(
     Ok(())
 }
 
-/// Removes finished, failed and cancelled downloads from the list.
+/// Removes completed and cancelled downloads from the list.
 pub async fn clear_finished(state: &AppState) -> CommandResult<()> {
-    let profile_id = state.profile_id();
-    sqlx::query!(
-        "DELETE FROM downloads WHERE profile_id = ? AND status IN ('completed', 'cancelled')",
+    clear_finished_in(&state.pool, &state.downloads, &state.profile_id()).await
+}
+
+/// A cancelled download that is still stopping stays in the list: its files
+/// are being written.
+async fn clear_finished_in(
+    pool: &SqlitePool,
+    control: &DownloadControl,
+    profile_id: &str,
+) -> CommandResult<()> {
+    let _list = control.list_lock.lock().await;
+    let active = control.active_id();
+    let cancelled = sqlx::query!(
+        r#"SELECT id AS "id!", library_folder FROM downloads
+           WHERE profile_id = ? AND status = 'cancelled'"#,
         profile_id
     )
-    .execute(&state.pool)
+    .fetch_all(pool)
+    .await?;
+    for row in cancelled {
+        if active == Some(row.id) {
+            continue;
+        }
+        // Left behind when Patina closed before the download had stopped.
+        remove_staging(Path::new(&row.library_folder), row.id).await;
+        sqlx::query!("DELETE FROM downloads WHERE id = ?", row.id)
+            .execute(pool)
+            .await?;
+    }
+    sqlx::query!(
+        "DELETE FROM downloads WHERE profile_id = ? AND status = 'completed'",
+        profile_id
+    )
+    .execute(pool)
     .await?;
     Ok(())
 }
@@ -682,14 +761,50 @@ fn staging_dir(library_folder: &Path, download_id: i64) -> PathBuf {
         .join(download_id.to_string())
 }
 
+async fn delete_staging(library_folder: &Path, download_id: i64) -> std::io::Result<()> {
+    match tokio::fs::remove_dir_all(staging_dir(library_folder, download_id)).await {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error),
+        _ => {}
+    }
+    // Only goes when no other download uses it.
+    let _ = tokio::fs::remove_dir(library_folder.join(STAGING_DIR)).await;
+    Ok(())
+}
+
 async fn remove_staging(library_folder: &Path, download_id: i64) {
-    let staging = staging_dir(library_folder, download_id);
-    if let Err(error) = tokio::fs::remove_dir_all(&staging).await
-        && error.kind() != std::io::ErrorKind::NotFound
-    {
+    if let Err(error) = delete_staging(library_folder, download_id).await {
         tracing::warn!(%error, "could not remove a download's staging folder");
     }
-    let _ = tokio::fs::remove_dir(library_folder.join(STAGING_DIR)).await;
+}
+
+/// Marks a queued download as running. False when it was paused or
+/// cancelled in the meantime.
+async fn begin(pool: &SqlitePool, download_id: i64) -> CommandResult<bool> {
+    let begun = sqlx::query!(
+        "UPDATE downloads SET status = 'downloading', error = NULL, finished_at = NULL
+         WHERE id = ? AND status = 'queued'",
+        download_id
+    )
+    .execute(pool)
+    .await?;
+    Ok(begun.rows_affected() > 0)
+}
+
+/// After a download stopped: removes its files if it was cancelled, or if
+/// its row is gone. Returns whether it did.
+async fn discard_if_cancelled(
+    pool: &SqlitePool,
+    library_folder: &Path,
+    download_id: i64,
+) -> CommandResult<bool> {
+    let status = sqlx::query_scalar!("SELECT status FROM downloads WHERE id = ?", download_id)
+        .fetch_optional(pool)
+        .await?;
+    let is_cancelled = status.is_none_or(|status| status == DownloadStatus::Cancelled.as_str());
+    if is_cancelled {
+        remove_staging(library_folder, download_id).await;
+    }
+    Ok(is_cancelled)
 }
 
 /// Local minute of the day, from the offset the UI reported.
@@ -797,14 +912,25 @@ pub async fn run_worker(app: AppHandle) {
             .lock()
             .expect("download lock is never poisoned") = Some((job.id, stop.clone()));
         let job_id = job.id;
+        let library_folder = job.library_folder.clone();
         let result = run_job(&app, &state, job, &stop).await;
+        // Before the download stops being the active one, so its id is not
+        // given to another while its files are still there.
+        let is_cancelled = discard_if_cancelled(&state.pool, &library_folder, job_id)
+            .await
+            .unwrap_or_else(|error| {
+                tracing::warn!(?error, "could not read a stopped download's status");
+                false
+            });
         *state
             .downloads
             .active
             .lock()
             .expect("download lock is never poisoned") = None;
         state.downloads.went_idle.notify_one();
-        if let Err(error) = result {
+        if let Err(error) = result
+            && !is_cancelled
+        {
             tracing::warn!(?error, "download failed");
             let message = error.detail.clone();
             let _ = set_status(&state.pool, job_id, DownloadStatus::Failed, Some(&message)).await;
@@ -1404,7 +1530,9 @@ async fn run_job(
     job: Job,
     stop: &AtomicBool,
 ) -> CommandResult<()> {
-    set_status(&state.pool, job.id, DownloadStatus::Downloading, None).await?;
+    if !begin(&state.pool, job.id).await? {
+        return Ok(());
+    }
     let _ = app.emit(CHANGED_EVENT, ());
     let client = depot::reachable_client_for(&state.pool, &job.profile_id).await?;
     let settings = crate::db::load_settings(&state.pool).await?;
@@ -1446,12 +1574,6 @@ async fn run_job(
     };
     if fetch_files(&source, &transfer).await? == FileOutcome::Stopped {
         // Paused or cancelled by a command, which already set the status.
-        let status = sqlx::query_scalar!("SELECT status FROM downloads WHERE id = ?", job.id)
-            .fetch_one(&state.pool)
-            .await?;
-        if status == DownloadStatus::Cancelled.as_str() {
-            remove_staging(&job.library_folder, job.id).await;
-        }
         return Ok(());
     }
 
@@ -1735,6 +1857,153 @@ mod tests {
             },
             setup: None,
             builds: Vec::new(),
+        }
+    }
+
+    mod list {
+        use super::*;
+
+        const PROFILE: &str = "p1";
+
+        async fn pool() -> SqlitePool {
+            let pool = crate::db::test_pool().await;
+            sqlx::query("INSERT INTO profiles (id, name, created_at) VALUES ('p1', 'Max', 0)")
+                .execute(&pool)
+                .await
+                .unwrap();
+            pool
+        }
+
+        /// A download with one file on disk, as the worker leaves it.
+        async fn add(pool: &SqlitePool, library: &Path, status: &str) -> i64 {
+            let id = sqlx::query(
+                "INSERT INTO downloads (profile_id, depot_game_id, title, platform, status, position,
+                     library_folder, target_folder, total_bytes, detail, created_at)
+                 VALUES (?, 'g1', 'Patina Quest', 'pc', ?, 1, ?, '', 2, '{}', 0)",
+            )
+            .bind(PROFILE)
+            .bind(status)
+            .bind(library.display().to_string())
+            .execute(pool)
+            .await
+            .unwrap()
+            .last_insert_rowid();
+            write_part(library, id);
+            id
+        }
+
+        fn write_part(library: &Path, id: i64) {
+            let staging = staging_dir(library, id);
+            std::fs::create_dir_all(&staging).unwrap();
+            std::fs::write(staging.join("part.bin"), b"MZ").unwrap();
+        }
+
+        fn run(control: &DownloadControl, id: i64) -> Arc<AtomicBool> {
+            let stop = Arc::new(AtomicBool::new(false));
+            *control.active.lock().unwrap() = Some((id, stop.clone()));
+            stop
+        }
+
+        async fn status(pool: &SqlitePool, id: i64) -> Option<String> {
+            sqlx::query_scalar("SELECT status FROM downloads WHERE id = ?")
+                .bind(id)
+                .fetch_optional(pool)
+                .await
+                .unwrap()
+        }
+
+        #[tokio::test]
+        async fn clearing_the_list_waits_for_a_cancelled_download_to_stop() {
+            let (pool, library) = (pool().await, tempfile::tempdir().unwrap());
+            let control = DownloadControl::default();
+            let id = add(&pool, library.path(), "downloading").await;
+            let stop = run(&control, id);
+
+            cancel_in(&pool, &control, PROFILE, id).await.unwrap();
+            assert!(stop.load(Ordering::SeqCst));
+            clear_finished_in(&pool, &control, PROFILE).await.unwrap();
+            // Still being written: the row keeps its id taken.
+            assert_eq!(status(&pool, id).await.as_deref(), Some("cancelled"));
+
+            assert!(
+                discard_if_cancelled(&pool, library.path(), id)
+                    .await
+                    .unwrap()
+            );
+            *control.active.lock().unwrap() = None;
+            assert!(!library.path().join(STAGING_DIR).exists());
+            clear_finished_in(&pool, &control, PROFILE).await.unwrap();
+            assert_eq!(status(&pool, id).await, None);
+        }
+
+        #[tokio::test]
+        async fn a_stopped_download_without_a_row_leaves_no_files() {
+            let (pool, library) = (pool().await, tempfile::tempdir().unwrap());
+            write_part(library.path(), 7);
+            assert!(
+                discard_if_cancelled(&pool, library.path(), 7)
+                    .await
+                    .unwrap()
+            );
+            assert!(!library.path().join(STAGING_DIR).exists());
+        }
+
+        #[tokio::test]
+        async fn a_paused_or_failed_download_keeps_its_files() {
+            let (pool, library) = (pool().await, tempfile::tempdir().unwrap());
+            let control = DownloadControl::default();
+            for state in ["paused", "failed"] {
+                let id = add(&pool, library.path(), state).await;
+                assert!(
+                    !discard_if_cancelled(&pool, library.path(), id)
+                        .await
+                        .unwrap()
+                );
+                clear_finished_in(&pool, &control, PROFILE).await.unwrap();
+                assert_eq!(status(&pool, id).await.as_deref(), Some(state));
+                assert!(staging_dir(library.path(), id).join("part.bin").is_file());
+            }
+        }
+
+        #[tokio::test]
+        async fn clearing_removes_files_left_when_patina_closed_early() {
+            let (pool, library) = (pool().await, tempfile::tempdir().unwrap());
+            let control = DownloadControl::default();
+            let cancelled = add(&pool, library.path(), "cancelled").await;
+            let paused = add(&pool, library.path(), "paused").await;
+            clear_finished_in(&pool, &control, PROFILE).await.unwrap();
+            assert_eq!(status(&pool, cancelled).await, None);
+            assert!(!staging_dir(library.path(), cancelled).exists());
+            assert!(staging_dir(library.path(), paused).exists());
+        }
+
+        #[tokio::test]
+        async fn a_new_download_starts_in_an_empty_folder() {
+            let (pool, library) = (pool().await, tempfile::tempdir().unwrap());
+            // The files are another game's, left under the id this one got.
+            let id = add(&pool, library.path(), "paused").await;
+            write_part(library.path(), id + 1);
+            queue_in_empty_folder(&pool, library.path(), id)
+                .await
+                .unwrap();
+            assert_eq!(status(&pool, id).await.as_deref(), Some("queued"));
+            assert!(!staging_dir(library.path(), id).exists());
+            assert!(staging_dir(library.path(), id + 1).exists());
+        }
+
+        #[tokio::test]
+        async fn a_download_cancelled_just_before_it_starts_does_not_run() {
+            let (pool, library) = (pool().await, tempfile::tempdir().unwrap());
+            let control = DownloadControl::default();
+            let id = add(&pool, library.path(), "queued").await;
+            cancel_in(&pool, &control, PROFILE, id).await.unwrap();
+            assert!(!begin(&pool, id).await.unwrap());
+            assert_eq!(status(&pool, id).await.as_deref(), Some("cancelled"));
+            assert!(!staging_dir(library.path(), id).exists());
+
+            let other = add(&pool, library.path(), "queued").await;
+            assert!(begin(&pool, other).await.unwrap());
+            assert_eq!(status(&pool, other).await.as_deref(), Some("downloading"));
         }
     }
 

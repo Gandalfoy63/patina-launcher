@@ -2645,6 +2645,6 @@ action-hide-list = Hide the list
 test-pending-games = Games being checked
 test-pending-games-how = Add a large game to your Depot. The Library should say it is being checked, with a percentage, then show the game by itself within a minute of the end.
 test-parallel-downloads = Faster downloads
-test-parallel-downloads-how = Download a game with many small files, such as Hearts of Iron IV, from a Depot on version 0.1.9 or newer. It should take minutes, not hours. Pause it, resume it, and check that it goes on from where it was and the game starts.
+test-parallel-downloads-how = Download a game with many small files, such as Hearts of Iron IV, from a Depot on version 0.1.9 or newer. It should take minutes, not hours. Pause it, resume it, and check that it goes on from where it was and the game starts. Then start another download, cancel it and clear the list at once: no files should stay in the .patina-downloads folder of your library.
 test-switch-updates = Switch updates and DLC
 test-switch-updates-how = Install a Switch game that has an update and DLC in your Depot, then play it with Ryubing, and with Eden if you have it. The version shown in the game should be the newest one, and the DLC should be there.
